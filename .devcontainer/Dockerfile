@@ -1,28 +1,35 @@
-FROM ubuntu:22.04
+# Ambiente de desenvolvimento do SoC RISC-V: o mesmo da máquina de referência do projeto
+# (Ubuntu 24.04: GHDL 4.1, riscv64-unknown-elf-gcc 13.2 com picolibc, Python 3.12).
+# O Vivado não entra aqui: a síntese roda no hospedeiro (ver docs/desenvolvimento/contribuindo.md).
+FROM ubuntu:24.04
 
 # Evitar prompts interativos durante a instalação
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Atualizar e instalar dependências base, GHDL, Python e Toolchain RISC-V
-RUN apt-get update && apt-get install -y \
+# GHDL, toolchain RISC-V com picolibc, Python e utilitários
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    ca-certificates \
     git \
     curl \
-    wget \
     ghdl \
     gtkwave \
     python3 \
     python3-pip \
     python3-dev \
     gcc-riscv64-unknown-elf \
+    picolibc-riscv64-unknown-elf \
     && rm -rf /var/lib/apt/lists/*
 
-# Atualizar o pip e instalar ferramentas Python
-RUN pip3 install --no-cache-dir --upgrade pip && \
-    pip3 install --no-cache-dir cocotb pytest vsg mkdocs pyserial
+# Dependências Python (simulação, scripts, ferramentas do hospedeiro e documentação).
+# O Ubuntu 24.04 protege o Python do sistema (PEP 668); num container descartável, instalar nele é o mais simples.
+COPY requirements.txt /tmp/requirements.txt
+COPY docs/requirements.txt /tmp/requirements-docs.txt
+RUN pip3 install --no-cache-dir --break-system-packages \
+        -r /tmp/requirements.txt -r /tmp/requirements-docs.txt \
+        vsg numpy matplotlib
 
-# Configura um prompt (PS1) nativo, colorido e universal no bashrc
+# Prompt colorido
 RUN echo "export PS1='\[\033[01;32m\]\u@RISC-V\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ '" >> ~/.bashrc
 
-# Definir diretório de trabalho padrão
 WORKDIR /workspace

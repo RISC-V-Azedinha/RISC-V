@@ -52,7 +52,7 @@ A documentação completa do projeto — processador, SoC, periféricos, softwar
 Para visualizar localmente:
 
 ```bash
-pip install mkdocs-material mkdocs-git-revision-date-localized-plugin
+pip install -r docs/requirements.txt
 mkdocs serve
 ```
 

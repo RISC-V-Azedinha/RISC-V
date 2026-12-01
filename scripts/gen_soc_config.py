@@ -116,6 +116,7 @@ def vhdl_name(s):
 
 def gen_vhdl(cfg):
     slaves = cfg['slaves']
+    nw = max(len(s['name']) for s in slaves)          # largura para alinhar as constantes
     enum = ', '.join(['SLV_NONE'] + [vhdl_name(s) for s in slaves])
     L = []
     w = L.append
@@ -148,22 +149,22 @@ def gen_vhdl(cfg):
     w('')
     w('    -- Endereços base')
     for s in slaves:
-        w(f"    constant C_BASE_{s['name'].upper():<8}: std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
+        w(f"    constant C_BASE_{s['name'].upper():<{nw}} : std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
     w('')
     w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde zero na hora)')
     for s in slaves:
-        w(f"    constant C_EN_{s['name'].upper():<10}: boolean := {'true' if s['enabled'] else 'false'};")
+        w(f"    constant C_EN_{s['name'].upper():<{nw}} : boolean := {'true' if s['enabled'] else 'false'};")
     w('')
     w('    -- Fontes de interrupção da PLIC (0 = sem interrupção)')
     for s in slaves:
         if s['irq'] is not None:
-            w(f"    constant C_IRQ_{s['name'].upper():<9}: natural := {s['irq']};")
+            w(f"    constant C_IRQ_{s['name'].upper():<{nw}} : natural := {s['irq']};")
     params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
     if params:
         w('')
         w('    -- Parâmetros dos periféricos')
         for s, k, v in params:
-            w(f"    constant C_{s['name'].upper()}_{k.upper()} : integer := {int(v)};")
+            w(f"    constant {'C_' + (s['name'] + '_' + k).upper():<{nw + 7}} : integer := {int(v)};")
     w('')
     w('    -- Escravo que atende um endereço')
     w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;')
@@ -187,6 +188,7 @@ def gen_vhdl(cfg):
 
 def gen_c(cfg):
     slaves = cfg['slaves']
+    cw = max(len(s['name']) for s in slaves) + 12      # largura para alinhar os valores
     L = []
     w = L.append
     w('/*')
@@ -206,27 +208,27 @@ def gen_c(cfg):
     w('')
     w('/* Endereços base */')
     for s in slaves:
-        w(f"#define SOC_{s['name'].upper() + '_BASE':<16}0x{s['base']:08X}u")
+        w(f"#define SOC_{s['name'].upper() + '_BASE':<{cw}}0x{s['base']:08X}u")
     w('')
     w('/* Tamanhos das memórias (bytes) */')
     for s in slaves:
         if s['size'] is not None:
-            w(f"#define SOC_{s['name'].upper() + '_SIZE':<16}{int(s['size'])}u")
+            w(f"#define SOC_{s['name'].upper() + '_SIZE':<{cw}}{int(s['size'])}u")
     w('')
     w('/* Periféricos presentes (1) ou fora da síntese (0) */')
     for s in slaves:
-        w(f"#define SOC_HAS_{s['name'].upper():<12}{1 if s['enabled'] else 0}")
+        w(f"#define SOC_HAS_{s['name'].upper():<{cw - 4}}{1 if s['enabled'] else 0}")
     w('')
     w('/* Fontes de interrupção da PLIC */')
     for s in slaves:
         if s['irq'] is not None:
-            w(f"#define SOC_{s['name'].upper() + '_IRQ':<16}{s['irq']}")
+            w(f"#define SOC_{s['name'].upper() + '_IRQ':<{cw}}{s['irq']}")
     params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
     if params:
         w('')
         w('/* Parâmetros dos periféricos */')
         for s, k, v in params:
-            w(f"#define SOC_{(s['name'] + '_' + k).upper():<16}{int(v)}u")
+            w(f"#define SOC_{(s['name'] + '_' + k).upper():<{cw}}{int(v)}u")
     w('')
     w('#endif /* SOC_CONFIG_H */')
     return '\n'.join(L) + '\n'
@@ -248,11 +250,11 @@ def gen_py(cfg):
     w(f"CLK_HZ = {cfg['clock_hz']}")
     w('')
     for s in slaves:
-        w(f"{s['name'].upper() + '_BASE':<16}= 0x{s['base']:08X}")
+        w(f"{s['name'].upper() + '_BASE':<{len(max(slaves, key=lambda x: len(x['name']))['name']) + 6}}= 0x{s['base']:08X}")
     w('')
     for s in slaves:
         if s['irq'] is not None:
-            w(f"{s['name'].upper() + '_IRQ':<16}= {s['irq']}")
+            w(f"{s['name'].upper() + '_IRQ':<{len(max(slaves, key=lambda x: len(x['name']))['name']) + 6}}= {s['irq']}")
     w('')
     w('ENABLED = {')
     for s in slaves:

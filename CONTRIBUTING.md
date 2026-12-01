@@ -1,6 +1,6 @@
 # Guia de contribuição
 
-Este guia reúne as convenções do projeto e o passo a passo das tarefas mais comuns. A documentação técnica completa está em [`docs/`](docs/) (servida com `mkdocs serve`).
+Este guia reúne as convenções do projeto e o passo a passo das tarefas mais comuns. A versão detalhada, com o devcontainer, a escrita de testes, a síntese, um tutorial que cria um periférico do zero e uma lista de problemas comuns, está na documentação: [Como contribuir](docs/desenvolvimento/contribuindo.md).
 
 ## Organização do repositório
 
