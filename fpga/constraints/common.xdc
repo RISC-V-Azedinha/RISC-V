@@ -47,6 +47,11 @@ set_multicycle_path -hold  1 -from [get_cells U_CORE/U_DATAPATH/r_IR_reg[*]] -to
 ## pelo menos dois ciclos (handshake do barramento). Durante uma execução eles não mudam. O
 ## caminho que os usa como seleção (ex.: MODE.GEMV escolhendo o peso de cada PE antes da MAC)
 ## tem, portanto, 2 ciclos de clock disponíveis.
-set npu_cfg_regs [get_cells -hier -filter {NAME =~ U_NPU/u_reg_file/r_mode_reg* || NAME =~ U_NPU/u_reg_file/r_out_cfg_reg* || NAME =~ U_NPU/u_reg_file/r_tiles_cfg_reg* || NAME =~ U_NPU/u_reg_file/r_im2col_en_reg* || NAME =~ U_NPU/u_reg_file/r_im_geom_reg* || NAME =~ U_NPU/u_reg_file/r_im_nwin_reg*}]
-set_multicycle_path -setup 2 -from $npu_cfg_regs
-set_multicycle_path -hold  1 -from $npu_cfg_regs
+##
+## A NPU fica dentro do bloco GEN_NPU (habilitação em soc_config.yml), por isso o filtro começa com '*'.
+## Com a NPU fora da síntese, a lista fica vazia e a exceção não é aplicada.
+set npu_cfg_regs [get_cells -quiet -hier -filter {NAME =~ *U_NPU/u_reg_file/r_mode_reg* || NAME =~ *U_NPU/u_reg_file/r_out_cfg_reg* || NAME =~ *U_NPU/u_reg_file/r_tiles_cfg_reg* || NAME =~ *U_NPU/u_reg_file/r_im2col_en_reg* || NAME =~ *U_NPU/u_reg_file/r_im_geom_reg* || NAME =~ *U_NPU/u_reg_file/r_im_nwin_reg*}]
+if {[llength $npu_cfg_regs] > 0} {
+    set_multicycle_path -setup 2 -from $npu_cfg_regs
+    set_multicycle_path -hold  1 -from $npu_cfg_regs
+}

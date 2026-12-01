@@ -1,36 +1,11 @@
 #include "hal_uart2.h"
-#include "memory_map.h"
+#include "hal_uart.h"
 
-void hal_uart2_init(void) {
-    /* Descarta o que chegou antes e só então toma os pinos do Pmod */
-    MMIO32(UART2_CTRL_REG_ADDR) = UART_CMD_RX_FLUSH;
-    MMIO32(UART2_EN_REG_ADDR)   = UART_EN;
-}
+/* Atalhos da UART2: a implementação é a mesma das demais UARTs (hal_uart.c) */
 
-void hal_uart2_disable(void) {
-    /* Espera o último byte sair antes de devolver o pino de TX ao GPIO */
-    while (MMIO32(UART2_CTRL_REG_ADDR) & UART_STATUS_TX_BUSY);
-    MMIO32(UART2_EN_REG_ADDR) = 0;
-}
-
-void hal_uart2_putc(char c) {
-    while (MMIO32(UART2_CTRL_REG_ADDR) & UART_STATUS_TX_BUSY);
-    MMIO32(UART2_DATA_REG_ADDR) = c;
-}
-
-void hal_uart2_puts(const char *s) {
-    while (*s) {
-        hal_uart2_putc(*s++);
-    }
-}
-
-int hal_uart2_kbhit(void) {
-    return (MMIO32(UART2_CTRL_REG_ADDR) & UART_STATUS_RX_VALID) ? 1 : 0;
-}
-
-char hal_uart2_getc(void) {
-    while ((MMIO32(UART2_CTRL_REG_ADDR) & UART_STATUS_RX_VALID) == 0);
-    char c = (char)MMIO32(UART2_DATA_REG_ADDR);
-    MMIO32(UART2_CTRL_REG_ADDR) = UART_CMD_RX_POP;
-    return c;
-}
+void hal_uart2_init(void)          { hal_uart_dev_enable(&hal_uart2); }
+void hal_uart2_disable(void)       { hal_uart_dev_disable(&hal_uart2); }
+void hal_uart2_putc(char c)        { hal_uart_dev_putc(&hal_uart2, c); }
+void hal_uart2_puts(const char *s) { hal_uart_dev_puts(&hal_uart2, s); }
+int  hal_uart2_kbhit(void)         { return hal_uart_dev_kbhit(&hal_uart2); }
+char hal_uart2_getc(void)          { return hal_uart_dev_getc(&hal_uart2); }

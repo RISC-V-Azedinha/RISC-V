@@ -23,21 +23,23 @@
 
 #include <stdint.h>
 
+#include "soc_config.h"   /* Endereços, relógio e periféricos presentes (soc_config.yml) */
+
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
 
-#define UART_BASE       0x10000000 /**< Endereço base do periférico UART. */
+#define UART_BASE       SOC_UART_BASE /**< Endereço base do periférico UART. */
 #define UART_DATA_REG   (*(volatile uint32_t *)(UART_BASE + 0x00)) /**< Registrador de dados (RX/TX). */
 #define UART_CTRL_REG   (*(volatile uint32_t *)(UART_BASE + 0x04)) /**< Registrador de controle/status. */
 
 #define STATUS_RX_AVAIL (1 << 1) /**< Flag indicando que há dados na FIFO de recepção. */
 #define CMD_POP_FIFO    (1 << 0) /**< Comando para avançar a FIFO de recepção. */
 
-#define MTIME_LO        (*(volatile uint32_t *)0x50000010) /**< Contador do CLINT (1 tick por ciclo). */
-#define TICKS_MS        100000u                            /**< Ticks por milissegundo a 100 MHz. */
+#define MTIME_LO        (*(volatile uint32_t *)(SOC_CLINT_BASE + 0x10)) /**< Contador do CLINT (1 tick por ciclo). */
+#define TICKS_MS        (SOC_CLK_HZ / 1000u)                            /**< Ticks por milissegundo. */
 
-#define SD_BASE         0x70000000 /**< Mestre SPI do slot de microSD. */
+#define SD_BASE         SOC_SD_BASE /**< Mestre SPI do slot de microSD. */
 #define SD_DATA         (*(volatile uint32_t *)(SD_BASE + 0x0))
 #define SD_CTRL         (*(volatile uint32_t *)(SD_BASE + 0x4))
 #define SD_DIV          (*(volatile uint32_t *)(SD_BASE + 0x8))
@@ -59,12 +61,14 @@
  * @brief Endereço base da aplicação do usuário na memória.
  * @note O Bootloader fica em 0x0000. O App começa com 2KB de offset (0x80000800).
  */
-#define USER_APP_BASE   0x80000800
-#define USER_APP_MAX    (256 * 1024 - 0x800)
+#define USER_APP_BASE   (SOC_RAM_BASE + 0x800)
+#define USER_APP_MAX    (SOC_RAM_SIZE - 0x800)
 
+#if SOC_HAS_SD
 static uint32_t sd_block[128];     /**< Bloco de trabalho (cabeçalho e MBR), alinhado em palavras. */
 #define sd_buf ((uint8_t *)sd_block)
 static uint32_t sd_hc;             /**< 1 = cartão SDHC/SDXC (endereço em blocos). */
+#endif
 
 // ============================================================================
 // AUXILIARES
@@ -135,19 +139,21 @@ static int wait_magic(uint32_t timeout_ms) {
 /**
  * @brief Checksum do programa: soma com rotação, palavra a palavra (o tamanho é arredondado para 4).
  */
-static uint32_t checksum(const uint32_t *p, uint32_t size) {
+static inline uint32_t checksum(const uint32_t *p, uint32_t size) {
     uint32_t sum = 0;
     for (uint32_t i = 0; i < (size + 3) / 4; i++) sum = ((sum << 1) | (sum >> 31)) + p[i];
     return sum;
 }
 
-static uint32_t get_le32(const uint8_t *p) {
+static inline uint32_t get_le32(const uint8_t *p) {
     return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
 // ============================================================================
 // CARTÃO MICROSD (MODO SPI)
 // ============================================================================
+
+#if SOC_HAS_SD
 
 static uint8_t spi(uint8_t b) {
     SD_DATA = b;
@@ -346,6 +352,13 @@ static int sd_load(void) {
     uart_puts("carregado\r\n");
     return 1;
 }
+
+#else  /* !SOC_HAS_SD: SoC sem o controlador do cartão; o boot é sempre pela UART */
+
+static void sd_save(uint32_t size) { (void)size; uart_puts("sem cartao\r\n"); }
+static int  sd_load(void)          { return 0; }
+
+#endif /* SOC_HAS_SD */
 
 // ============================================================================
 // BOOTLOADER PRINCIPAL

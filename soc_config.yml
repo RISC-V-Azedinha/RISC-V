@@ -1,0 +1,92 @@
+# ==================================================================================================
+#  Configuração do SoC: fonte única do mapa de memória, das interrupções e dos periféricos
+# ==================================================================================================
+#
+# Depois de editar, regenere os arquivos derivados:
+#
+#     make soc-config
+#
+# Arquivos gerados (não edite à mão; a CI confere se estão em dia):
+#   rtl/soc/soc_map_pkg.vhd                 constantes e decodificação para o RTL
+#   fpga/sw/platform/bsp/soc_config.h       endereços, IRQs e SOC_HAS_* para o software
+#   sim/soc/soc_map.py                      constantes para os testes Cocotb
+#   docs/soc/memoria-dma.md                 tabela do mapa de memória (entre os marcadores)
+#
+# Regras:
+#   - Cada escravo ocupa uma região de 256 MB: a base precisa ter os 28 bits inferiores em zero.
+#   - Endereços e IRQs são fixos, mesmo com o periférico desabilitado: um binário compilado para
+#     uma configuração continua com os mesmos endereços em outra.
+#   - "enabled: false" tira o periférico da síntese. Um acesso a ele responde na hora, lendo zero,
+#     e as suas saídas ficam em repouso. Os pinos da entidade de topo continuam existindo.
+#   - "required: true" marca os blocos sem os quais o SoC não inicializa; não podem ser desabilitados.
+#   - A ordem da lista é a ordem do tipo slave_t no VHDL.
+# ==================================================================================================
+
+clock_hz: 100000000
+
+slaves:
+  - name: rom
+    description: Boot ROM (bootloader)
+    base: 0x00000000
+    size: 4096
+    required: true
+
+  - name: ram
+    description: RAM principal
+    base: 0x80000000
+    size: 262144
+    required: true
+
+  - name: uart
+    description: UART do console (USB)
+    base: 0x10000000
+    irq: 1
+    required: true
+    params:
+      baud: 921600
+
+  - name: gpio
+    description: GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB)
+    base: 0x20000000
+    irq: 4
+    enabled: true
+
+  - name: vga
+    description: Controlador VGA 320x240
+    base: 0x30000000
+    enabled: true
+
+  - name: npu
+    description: Unidade de Processamento Neural
+    base: 0x90000000
+    irq: 3
+    enabled: true
+
+  - name: dma
+    description: Controlador de DMA (configuração)
+    base: 0x40000000
+    irq: 2
+    enabled: true
+
+  - name: clint
+    description: CLINT (temporizador e interrupção de software)
+    base: 0x50000000
+    required: true
+
+  - name: plic
+    description: PLIC (interrupções externas)
+    base: 0x60000000
+    enabled: true
+
+  - name: sd
+    description: Cartão microSD (mestre SPI)
+    base: 0x70000000
+    enabled: true
+
+  - name: uart2
+    description: UART2 no Pmod JA
+    base: 0xA0000000
+    irq: 5
+    enabled: true
+    params:
+      baud: 115200

@@ -25,9 +25,10 @@ use work.bus_pkg.all;
 entity soc_top is
     generic (
         INIT_FILE : string  := "build/fpga/boot/bootloader.hex";
-        CLK_FREQ  : integer := 100_000_000;  
-        BAUD_RATE : integer := 921_600;
-        BAUD_RATE_UART2 : integer := 115_200     -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
+        -- Padrões vindos de soc_config.yml (soc_map_pkg); os generics só existem para testes e sínteses avulsas
+        CLK_FREQ  : integer := C_CLK_FREQ;
+        BAUD_RATE : integer := C_UART_BAUD;
+        BAUD_RATE_UART2 : integer := C_UART2_BAUD   -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
     );
     port (
         CLK_i       : in  std_logic;         
@@ -167,14 +168,16 @@ begin
     -- ============================================================================================================
     s_sys_rst <= Reset_i OR s_debug_rst;
 
-    s_plic_sources <= (
-        1 => s_uart_irq, 
-        2 => s_dma_irq,
-        3 => s_npu_irq,
-        4 => s_gpio_irq,
-        5 => s_uart2_irq,
-        others => '0'
-    );
+    -- Fontes da PLIC: os números vêm de soc_config.yml (C_IRQ_*); um periférico fora da síntese fica em '0'
+    process(all)
+    begin
+        s_plic_sources               <= (others => '0');
+        s_plic_sources(C_IRQ_UART)   <= s_uart_irq;
+        s_plic_sources(C_IRQ_DMA)    <= s_dma_irq;
+        s_plic_sources(C_IRQ_NPU)    <= s_npu_irq;
+        s_plic_sources(C_IRQ_GPIO)   <= s_gpio_irq;
+        s_plic_sources(C_IRQ_UART2)  <= s_uart2_irq;
+    end process;
 
     -- ============================================================================================================
     -- MULTIPLEXAÇÃO FÍSICA DE DEBUG VIA RTS
@@ -240,35 +243,47 @@ begin
     -- ============================================================================================================
     -- DMA CONTROLLER (Dual-Master)
     -- ============================================================================================================
-    U_DMA: entity work.dma_controller
-        port map (
-            clk_i       => CLK_i,
-            rst_i       => s_sys_rst,
-            soc_en_i    => s_soc_en_sys, -- PIPELINE: Resolve a Violação de Timing de -4.271ns
+    GEN_DMA: if C_EN_DMA generate
+        U_DMA: entity work.dma_controller
+            port map (
+                clk_i       => CLK_i,
+                rst_i       => s_sys_rst,
+                soc_en_i    => s_soc_en_sys, -- PIPELINE: Resolve a Violação de Timing de -4.271ns
             
-            -- Slave (Config)
-            cfg_addr_i  => s_slv_req(SLV_DMA).addr(3 downto 0),
-            cfg_data_i  => s_slv_req(SLV_DMA).data,
-            cfg_data_o  => s_slv_rsp(SLV_DMA).data,
-            cfg_we_i    => s_slv_we(SLV_DMA),
-            cfg_vld_i   => s_slv_req(SLV_DMA).vld,
-            cfg_rdy_o   => s_slv_rsp(SLV_DMA).rdy,
+                -- Slave (Config)
+                cfg_addr_i  => s_slv_req(SLV_DMA).addr(3 downto 0),
+                cfg_data_i  => s_slv_req(SLV_DMA).data,
+                cfg_data_o  => s_slv_rsp(SLV_DMA).data,
+                cfg_we_i    => s_slv_we(SLV_DMA),
+                cfg_vld_i   => s_slv_req(SLV_DMA).vld,
+                cfg_rdy_o   => s_slv_rsp(SLV_DMA).rdy,
             
-            -- Master Read (Source)
-            m_rd_addr_o => s_dma_m_rd_addr,
-            m_rd_vld_o  => s_dma_m_rd_vld,
-            m_rd_data_i => s_dma_m_rd_data,
-            m_rd_rdy_i  => s_dma_m_rd_rdy,
+                -- Master Read (Source)
+                m_rd_addr_o => s_dma_m_rd_addr,
+                m_rd_vld_o  => s_dma_m_rd_vld,
+                m_rd_data_i => s_dma_m_rd_data,
+                m_rd_rdy_i  => s_dma_m_rd_rdy,
 
-            -- Master Write (Destino)
-            m_wr_addr_o => s_dma_m_wr_addr,
-            m_wr_data_o => s_dma_m_wr_data,
-            m_wr_we_o   => s_dma_m_wr_we,
-            m_wr_vld_o  => s_dma_m_wr_vld,
-            m_wr_rdy_i  => s_dma_m_wr_rdy,
+                -- Master Write (Destino)
+                m_wr_addr_o => s_dma_m_wr_addr,
+                m_wr_data_o => s_dma_m_wr_data,
+                m_wr_we_o   => s_dma_m_wr_we,
+                m_wr_vld_o  => s_dma_m_wr_vld,
+                m_wr_rdy_i  => s_dma_m_wr_rdy,
             
-            irq_done_o  => s_dma_irq
-        );
+                irq_done_o  => s_dma_irq
+            );
+    end generate;
+    GEN_DMA_OFF: if not C_EN_DMA generate
+        s_slv_rsp(SLV_DMA) <= C_BUS_RSP_NONE;
+        s_dma_m_rd_addr    <= (others => '0');
+        s_dma_m_rd_vld     <= '0';
+        s_dma_m_wr_addr    <= (others => '0');
+        s_dma_m_wr_data    <= (others => '0');
+        s_dma_m_wr_we      <= '0';
+        s_dma_m_wr_vld     <= '0';
+        s_dma_irq          <= '0';
+    end generate;
 
     -- ============================================================================================================
     -- HUB DE INTERCONEXÃO (CROSSBAR INTERCONNECT)
@@ -352,22 +367,44 @@ begin
             clk => CLK_i, rst => s_sys_rst, addr_i => s_slv_req(SLV_UART).addr(3 downto 0), data_i => s_slv_req(SLV_UART).data, data_o => s_slv_rsp(SLV_UART).data, rdy_o => s_slv_rsp(SLV_UART).rdy, we_i => s_slv_we(SLV_UART), vld_i => s_slv_req(SLV_UART).vld, uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
         );
 
-    U_UART2 : entity work.uart_controller
-        generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
-        port map (
-            clk => CLK_i, rst => s_sys_rst, addr_i => s_slv_req(SLV_UART2).addr(3 downto 0), data_i => s_slv_req(SLV_UART2).data, data_o => s_slv_rsp(SLV_UART2).data, rdy_o => s_slv_rsp(SLV_UART2).rdy, we_i => s_slv_we(SLV_UART2), vld_i => s_slv_req(SLV_UART2).vld, uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
-        );
+    GEN_UART2: if C_EN_UART2 generate
+        U_UART2 : entity work.uart_controller
+            generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
+            port map (
+                clk => CLK_i, rst => s_sys_rst, addr_i => s_slv_req(SLV_UART2).addr(3 downto 0), data_i => s_slv_req(SLV_UART2).data, data_o => s_slv_rsp(SLV_UART2).data, rdy_o => s_slv_rsp(SLV_UART2).rdy, we_i => s_slv_we(SLV_UART2), vld_i => s_slv_req(SLV_UART2).vld, uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
+            );
+    end generate;
+    GEN_UART2_OFF: if not C_EN_UART2 generate
+        s_slv_rsp(SLV_UART2) <= C_BUS_RSP_NONE;
+        s_uart2_tx  <= '1';
+        s_uart2_irq <= '0';
+        s_uart2_en  <= '0';                              -- Pinos do Pmod JA ficam com o GPIO
+    end generate;
 
-    U_GPIO: entity work.gpio_controller
-        port map (
-            clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_GPIO).vld, we_i => s_slv_we(SLV_GPIO), addr_i => s_slv_req(SLV_GPIO).addr(9 downto 0), data_i => s_slv_req(SLV_GPIO).data, data_o => s_slv_rsp(SLV_GPIO).data, rdy_o => s_slv_rsp(SLV_GPIO).rdy, irq_o => s_gpio_irq,
-            ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
-            ja_o => s_ja_o, jb_o => s_jb_o, jc_o => s_jc_o, jd_o => s_jd_o,
-            ja_oe_o => s_ja_oe, jb_oe_o => s_jb_oe, jc_oe_o => s_jc_oe, jd_oe_o => s_jd_oe,
-            gpio_leds => GPIO_LEDS_o, gpio_sw => GPIO_SW_i, gpio_btn => GPIO_BTN_i,
-            seg_n_o => SEG_CAT_o, dp_n_o => SEG_DP_o, an_n_o => SEG_AN_o,
-            rgb0_o => RGB0_o, rgb1_o => RGB1_o
-        );
+    GEN_GPIO: if C_EN_GPIO generate
+        U_GPIO: entity work.gpio_controller
+            port map (
+                clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_GPIO).vld, we_i => s_slv_we(SLV_GPIO), addr_i => s_slv_req(SLV_GPIO).addr(9 downto 0), data_i => s_slv_req(SLV_GPIO).data, data_o => s_slv_rsp(SLV_GPIO).data, rdy_o => s_slv_rsp(SLV_GPIO).rdy, irq_o => s_gpio_irq,
+                ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
+                ja_o => s_ja_o, jb_o => s_jb_o, jc_o => s_jc_o, jd_o => s_jd_o,
+                ja_oe_o => s_ja_oe, jb_oe_o => s_jb_oe, jc_oe_o => s_jc_oe, jd_oe_o => s_jd_oe,
+                gpio_leds => GPIO_LEDS_o, gpio_sw => GPIO_SW_i, gpio_btn => GPIO_BTN_i,
+                seg_n_o => SEG_CAT_o, dp_n_o => SEG_DP_o, an_n_o => SEG_AN_o,
+                rgb0_o => RGB0_o, rgb1_o => RGB1_o
+            );
+    end generate;
+    GEN_GPIO_OFF: if not C_EN_GPIO generate
+        s_slv_rsp(SLV_GPIO) <= C_BUS_RSP_NONE;
+        s_gpio_irq  <= '0';
+        s_ja_o  <= (others => '0'); s_jb_o  <= (others => '0'); s_jc_o  <= (others => '0'); s_jd_o  <= (others => '0');
+        s_ja_oe <= (others => '0'); s_jb_oe <= (others => '0'); s_jc_oe <= (others => '0'); s_jd_oe <= (others => '0');
+        GPIO_LEDS_o <= (others => '0');
+        SEG_CAT_o   <= (others => '1');                  -- Displays ativos em nível baixo: apagados
+        SEG_DP_o    <= '1';
+        SEG_AN_o    <= (others => '1');
+        RGB0_o      <= (others => '0');
+        RGB1_o      <= (others => '0');
+    end generate;
 
     -- Multiplexação do Pmod JA: com a UART2 habilitada, o pino 2 (bit 1) é o TX e o pino 3 (bit 2) é o RX,
     -- como na interface UART do padrão Pmod (Tipo 3). Os demais pinos, e todos com a UART2 desabilitada,
@@ -393,37 +430,65 @@ begin
         PMOD_JD_io(i) <= s_jd_o(i) when s_jd_oe(i) = '1' else 'Z';
     end generate;
 
-    U_VGA: entity work.vga_peripheral
-        port map (
-            clk => CLK_i, rst => s_sys_rst, we_i => s_slv_we(SLV_VGA), addr_i => s_slv_req(SLV_VGA).addr(16 downto 0), data_i => s_slv_req(SLV_VGA).data, data_o => s_slv_rsp(SLV_VGA).data, rdy_o => s_slv_rsp(SLV_VGA).rdy, vld_i => s_slv_req(SLV_VGA).vld, vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
-        );
+    GEN_VGA: if C_EN_VGA generate
+        U_VGA: entity work.vga_peripheral
+            port map (
+                clk => CLK_i, rst => s_sys_rst, we_i => s_slv_we(SLV_VGA), addr_i => s_slv_req(SLV_VGA).addr(16 downto 0), data_i => s_slv_req(SLV_VGA).data, data_o => s_slv_rsp(SLV_VGA).data, rdy_o => s_slv_rsp(SLV_VGA).rdy, vld_i => s_slv_req(SLV_VGA).vld, vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
+            );
+    end generate;
+    GEN_VGA_OFF: if not C_EN_VGA generate
+        s_slv_rsp(SLV_VGA) <= C_BUS_RSP_NONE;
+        VGA_HS_o <= '1'; VGA_VS_o <= '1';
+        VGA_R_o  <= (others => '0'); VGA_G_o <= (others => '0'); VGA_B_o <= (others => '0');
+    end generate;
 
     U_CLINT: entity work.clint
         port map (
             clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys, addr_i => s_slv_req(SLV_CLINT).addr(4 downto 0), data_i => s_slv_req(SLV_CLINT).data, data_o => s_slv_rsp(SLV_CLINT).data, we_i => s_slv_we(SLV_CLINT), vld_i => s_slv_req(SLV_CLINT).vld, rdy_o => s_slv_rsp(SLV_CLINT).rdy, irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft
         );
 
-    U_PLIC: entity work.plic
-        port map (
-            Clk_i => CLK_i, Reset_i => s_sys_rst, Addr_i => s_slv_req(SLV_PLIC).addr(23 downto 0), Data_i => s_slv_req(SLV_PLIC).data, Data_o => s_slv_rsp(SLV_PLIC).data, We_i => s_slv_we(SLV_PLIC), Vld_i => s_slv_req(SLV_PLIC).vld, Rdy_o => s_slv_rsp(SLV_PLIC).rdy, Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
-        );
+    GEN_PLIC: if C_EN_PLIC generate
+        U_PLIC: entity work.plic
+            port map (
+                Clk_i => CLK_i, Reset_i => s_sys_rst, Addr_i => s_slv_req(SLV_PLIC).addr(23 downto 0), Data_i => s_slv_req(SLV_PLIC).data, Data_o => s_slv_rsp(SLV_PLIC).data, We_i => s_slv_we(SLV_PLIC), Vld_i => s_slv_req(SLV_PLIC).vld, Rdy_o => s_slv_rsp(SLV_PLIC).rdy, Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
+            );
+    end generate;
+    GEN_PLIC_OFF: if not C_EN_PLIC generate
+        s_slv_rsp(SLV_PLIC) <= C_BUS_RSP_NONE;
+        s_irq_external <= '0';
+    end generate;
 
-    U_SD: entity work.sd_spi
-        port map (
-            clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_SD).vld, we_i => s_slv_we(SLV_SD), addr_i => s_slv_req(SLV_SD).addr(3 downto 0), data_i => s_slv_req(SLV_SD).data, data_o => s_slv_rsp(SLV_SD).data, rdy_o => s_slv_rsp(SLV_SD).rdy,
-            sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
-        );
+    GEN_SD: if C_EN_SD generate
+        U_SD: entity work.sd_spi
+            port map (
+                clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_SD).vld, we_i => s_slv_we(SLV_SD), addr_i => s_slv_req(SLV_SD).addr(3 downto 0), data_i => s_slv_req(SLV_SD).data, data_o => s_slv_rsp(SLV_SD).data, rdy_o => s_slv_rsp(SLV_SD).rdy,
+                sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
+            );
+    end generate;
+    GEN_SD_OFF: if not C_EN_SD generate
+        s_slv_rsp(SLV_SD) <= C_BUS_RSP_NONE;
+        SD_SCK_o    <= '0';
+        SD_CMD_o    <= '1';
+        SD_DAT_o(3) <= '1';                              -- CS inativo
+        SD_RESET_o  <= '1';                              -- Cartão sem alimentação
+    end generate;
 
     SD_DAT_o(2 downto 1) <= "11";                       -- Sem uso no modo SPI
 
     s_npu_rst_n <= not s_sys_rst;
 
-    U_NPU: entity work.npu_top
-        generic map (
-            DOUBLE_BUFFER => true
-        )
-        port map (
-            clk => CLK_i, rst_n => s_npu_rst_n, soc_en_i => s_soc_en_sys, vld_i => s_slv_req(SLV_NPU).vld, we_i => s_slv_we(SLV_NPU), addr_i => s_slv_req(SLV_NPU).addr, data_i => s_slv_req(SLV_NPU).data, data_o => s_slv_rsp(SLV_NPU).data, rdy_o => s_slv_rsp(SLV_NPU).rdy, irq_done_o => s_npu_irq
-        );
+    GEN_NPU: if C_EN_NPU generate
+        U_NPU: entity work.npu_top
+            generic map (
+                DOUBLE_BUFFER => true
+            )
+            port map (
+                clk => CLK_i, rst_n => s_npu_rst_n, soc_en_i => s_soc_en_sys, vld_i => s_slv_req(SLV_NPU).vld, we_i => s_slv_we(SLV_NPU), addr_i => s_slv_req(SLV_NPU).addr, data_i => s_slv_req(SLV_NPU).data, data_o => s_slv_rsp(SLV_NPU).data, rdy_o => s_slv_rsp(SLV_NPU).rdy, irq_done_o => s_npu_irq
+            );
+    end generate;
+    GEN_NPU_OFF: if not C_EN_NPU generate
+        s_slv_rsp(SLV_NPU) <= C_BUS_RSP_NONE;
+        s_npu_irq <= '0';
+    end generate;
 
 end architecture;

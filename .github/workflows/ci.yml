@@ -34,6 +34,7 @@ jobs:
               - 'sim/**'
               - 'scripts/**'
               - 'soc_deps.yml'
+              - 'soc_config.yml'
               - 'makefile'
               - '.github/workflows/ci.yml'
             single_cycle:
@@ -46,6 +47,11 @@ jobs:
               - 'makefile'
             software:
               - 'fpga/sw/**'
+              - 'soc_config.yml'
+              - 'scripts/gen_soc_config.py'
+              - 'rtl/soc/soc_map_pkg.vhd'
+              - 'sim/soc/soc_map.py'
+              - 'docs/soc/memoria-dma.md'
               - 'makefile'
               - '.github/workflows/ci.yml'
             docs:
@@ -138,6 +144,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+
+      - name: Conferir os arquivos gerados a partir de soc_config.yml
+        run: |
+          pip install pyyaml
+          make soc-config-check
 
       - name: Compilar todos os programas da FPGA
         run: make sw-all

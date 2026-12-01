@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""
+Gera, a partir de soc_config.yml, os arquivos que dependem do mapa de memória do SoC:
+
+    rtl/soc/soc_map_pkg.vhd                 package VHDL (escravos, decodificação, bases, IRQs, C_EN_*)
+    fpga/sw/platform/bsp/soc_config.h       cabeçalho C (SOC_*_BASE, SOC_*_IRQ, SOC_HAS_*)
+    sim/soc/soc_map.py                      constantes Python para os testes Cocotb
+    docs/soc/memoria-dma.md                 tabela do mapa de memória, entre os marcadores
+
+Uso:
+    python3 scripts/gen_soc_config.py           # gera os arquivos
+    python3 scripts/gen_soc_config.py --check   # só confere se estão em dia (CI); sai com 1 se não
+
+Ver as regras no cabeçalho de soc_config.yml.
+"""
+
+import argparse
+import os
+import re
+import sys
+
+import yaml
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+CONFIG = os.path.join(ROOT, 'soc_config.yml')
+
+OUT_VHDL = 'rtl/soc/soc_map_pkg.vhd'
+OUT_C = 'fpga/sw/platform/bsp/soc_config.h'
+OUT_PY = 'sim/soc/soc_map.py'
+OUT_DOC = 'docs/soc/memoria-dma.md'
+
+DOC_BEGIN = '<!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->'
+DOC_END = '<!-- END soc_config -->'
+
+REGION_BITS = 28            # cada escravo ocupa 2^28 bytes (256 MB), escolhido pelo nibble superior
+PLIC_SOURCES = 32           # fontes da PLIC (0 = nenhuma)
+
+
+class ConfigError(Exception):
+    pass
+
+
+# =================================================================================================
+# Leitura e validação
+# =================================================================================================
+
+def load_config(path):
+    with open(path, encoding='utf-8') as f:
+        cfg = yaml.safe_load(f)
+
+    if not isinstance(cfg, dict) or 'slaves' not in cfg or 'clock_hz' not in cfg:
+        raise ConfigError("soc_config.yml precisa das chaves 'clock_hz' e 'slaves'")
+
+    clock = cfg['clock_hz']
+    if not isinstance(clock, int) or clock <= 0:
+        raise ConfigError("clock_hz precisa ser um inteiro positivo")
+
+    slaves = []
+    names, bases, irqs = set(), {}, {}
+    for s in cfg['slaves']:
+        name = s.get('name')
+        if not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', name):
+            raise ConfigError(f"nome inválido: {name!r} (use minúsculas, dígitos e _)")
+        if name in names:
+            raise ConfigError(f"escravo repetido: {name}")
+        names.add(name)
+
+        base = s.get('base')
+        if not isinstance(base, int) or not 0 <= base < 2**32:
+            raise ConfigError(f"{name}: base inválida")
+        if base & ((1 << REGION_BITS) - 1):
+            raise ConfigError(f"{name}: a base 0x{base:08X} precisa ser múltipla de 256 MB (0x10000000)")
+        region = base >> REGION_BITS
+        if region in bases:
+            raise ConfigError(f"{name}: a região 0x{base:08X} já pertence a {bases[region]}")
+        bases[region] = name
+
+        required = bool(s.get('required', False))
+        enabled = bool(s.get('enabled', True))
+        if required and not enabled:
+            raise ConfigError(f"{name} é obrigatório e não pode ser desabilitado")
+
+        irq = s.get('irq')
+        if irq is not None:
+            if not isinstance(irq, int) or not 1 <= irq < PLIC_SOURCES:
+                raise ConfigError(f"{name}: irq precisa estar entre 1 e {PLIC_SOURCES - 1}")
+            if irq in irqs:
+                raise ConfigError(f"{name}: a IRQ {irq} já pertence a {irqs[irq]}")
+            irqs[irq] = name
+
+        slaves.append({
+            'name': name,
+            'description': s.get('description', ''),
+            'base': base,
+            'size': s.get('size'),
+            'irq': irq,
+            'enabled': enabled,
+            'required': required,
+            'params': s.get('params', {}) or {},
+        })
+
+    for must in ('rom', 'ram', 'uart', 'clint'):
+        if must not in names:
+            raise ConfigError(f"o escravo '{must}' é obrigatório na lista")
+
+    return {'clock_hz': clock, 'slaves': slaves}
+
+
+# =================================================================================================
+# Geradores
+# =================================================================================================
+
+def vhdl_name(s):
+    return 'SLV_' + s['name'].upper()
+
+
+def gen_vhdl(cfg):
+    slaves = cfg['slaves']
+    enum = ', '.join(['SLV_NONE'] + [vhdl_name(s) for s in slaves])
+    L = []
+    w = L.append
+    w('-' * 114)
+    w('--')
+    w('-- File: soc_map_pkg.vhd')
+    w('--')
+    w('-- ARQUIVO GERADO por scripts/gen_soc_config.py a partir de soc_config.yml. NÃO EDITE: mude o YAML e rode')
+    w('-- "make soc-config".')
+    w('--')
+    w('-- Descrição : Mapa de memória do SoC: escravos da interconexão, decodificação de endereços, endereços base,')
+    w('--             fontes de interrupção da PLIC, habilitação de cada periférico e parâmetros.')
+    w('--             Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.')
+    w('--')
+    w('-' * 114)
+    w('')
+    w('library ieee;')
+    w('use ieee.std_logic_1164.all;')
+    w('')
+    w('package soc_map_pkg is')
+    w('')
+    w('    -- Frequência do relógio do sistema (Hz)')
+    w(f"    constant C_CLK_FREQ : integer := {cfg['clock_hz']};")
+    w('')
+    w('    -- Escravos da interconexão (SLV_NONE = endereço não mapeado)')
+    w(f'    type slave_t is ({enum});')
+    w('')
+    w('    -- Subtipo usado como índice dos arrays do barramento')
+    w(f'    subtype valid_slave_t is slave_t range {vhdl_name(slaves[0])} to {vhdl_name(slaves[-1])};')
+    w('')
+    w('    -- Endereços base')
+    for s in slaves:
+        w(f"    constant C_BASE_{s['name'].upper():<8}: std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
+    w('')
+    w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde zero na hora)')
+    for s in slaves:
+        w(f"    constant C_EN_{s['name'].upper():<10}: boolean := {'true' if s['enabled'] else 'false'};")
+    w('')
+    w('    -- Fontes de interrupção da PLIC (0 = sem interrupção)')
+    for s in slaves:
+        if s['irq'] is not None:
+            w(f"    constant C_IRQ_{s['name'].upper():<9}: natural := {s['irq']};")
+    params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
+    if params:
+        w('')
+        w('    -- Parâmetros dos periféricos')
+        for s, k, v in params:
+            w(f"    constant C_{s['name'].upper()}_{k.upper()} : integer := {int(v)};")
+    w('')
+    w('    -- Escravo que atende um endereço')
+    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;')
+    w('')
+    w('end package;')
+    w('')
+    w('package body soc_map_pkg is')
+    w('')
+    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t is')
+    w('    begin')
+    w('        case addr(31 downto 28) is')
+    for s in sorted(slaves, key=lambda s: s['base']):
+        w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return {vhdl_name(s)};")
+    w('            when others => return SLV_NONE;')
+    w('        end case;')
+    w('    end function;')
+    w('')
+    w('end package body;')
+    return '\n'.join(L) + '\n'
+
+
+def gen_c(cfg):
+    slaves = cfg['slaves']
+    L = []
+    w = L.append
+    w('/*')
+    w(' * soc_config.h')
+    w(' *')
+    w(' * ARQUIVO GERADO por scripts/gen_soc_config.py a partir de soc_config.yml. NÃO EDITE: mude o YAML e rode')
+    w(' * "make soc-config".')
+    w(' *')
+    w(' * Mapa de memória, fontes de interrupção da PLIC e periféricos presentes no bitstream.')
+    w(' * SOC_HAS_<X> = 0 indica um periférico fora da síntese: o endereço continua reservado, mas lê zero.')
+    w(' */')
+    w('')
+    w('#ifndef SOC_CONFIG_H')
+    w('#define SOC_CONFIG_H')
+    w('')
+    w(f"#define SOC_CLK_HZ          {cfg['clock_hz']}u")
+    w('')
+    w('/* Endereços base */')
+    for s in slaves:
+        w(f"#define SOC_{s['name'].upper() + '_BASE':<16}0x{s['base']:08X}u")
+    w('')
+    w('/* Tamanhos das memórias (bytes) */')
+    for s in slaves:
+        if s['size'] is not None:
+            w(f"#define SOC_{s['name'].upper() + '_SIZE':<16}{int(s['size'])}u")
+    w('')
+    w('/* Periféricos presentes (1) ou fora da síntese (0) */')
+    for s in slaves:
+        w(f"#define SOC_HAS_{s['name'].upper():<12}{1 if s['enabled'] else 0}")
+    w('')
+    w('/* Fontes de interrupção da PLIC */')
+    for s in slaves:
+        if s['irq'] is not None:
+            w(f"#define SOC_{s['name'].upper() + '_IRQ':<16}{s['irq']}")
+    params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
+    if params:
+        w('')
+        w('/* Parâmetros dos periféricos */')
+        for s, k, v in params:
+            w(f"#define SOC_{(s['name'] + '_' + k).upper():<16}{int(v)}u")
+    w('')
+    w('#endif /* SOC_CONFIG_H */')
+    return '\n'.join(L) + '\n'
+
+
+def gen_py(cfg):
+    slaves = cfg['slaves']
+    L = []
+    w = L.append
+    w('"""')
+    w('soc_map.py')
+    w('')
+    w('ARQUIVO GERADO por scripts/gen_soc_config.py a partir de soc_config.yml. NÃO EDITE: mude o YAML e rode')
+    w('"make soc-config".')
+    w('')
+    w('Mapa de memória e interrupções do SoC para os testes Cocotb.')
+    w('"""')
+    w('')
+    w(f"CLK_HZ = {cfg['clock_hz']}")
+    w('')
+    for s in slaves:
+        w(f"{s['name'].upper() + '_BASE':<16}= 0x{s['base']:08X}")
+    w('')
+    for s in slaves:
+        if s['irq'] is not None:
+            w(f"{s['name'].upper() + '_IRQ':<16}= {s['irq']}")
+    w('')
+    w('ENABLED = {')
+    for s in slaves:
+        w(f"    {s['name']!r}: {s['enabled']},")
+    w('}')
+    return '\n'.join(L) + '\n'
+
+
+def gen_doc_table(cfg):
+    L = ['| Base | Escravo | Descrição | IRQ da PLIC | Na síntese |', '| :--- | :--- | :--- | :---: | :---: |']
+    for s in sorted(cfg['slaves'], key=lambda s: s['base']):
+        base = f"`0x{s['base'] >> 16:04X}_{s['base'] & 0xFFFF:04X}`"
+        irq = str(s['irq']) if s['irq'] is not None else '—'
+        if s['required']:
+            en = 'sempre'
+        else:
+            en = 'sim' if s['enabled'] else 'não'
+        L.append(f"| {base} | `{s['name']}` | {s['description']} | {irq} | {en} |")
+    return '\n'.join(L)
+
+
+def render_doc(cfg, current):
+    if DOC_BEGIN not in current or DOC_END not in current:
+        raise ConfigError(f"{OUT_DOC}: marcadores da tabela não encontrados")
+    head, rest = current.split(DOC_BEGIN, 1)
+    _, tail = rest.split(DOC_END, 1)
+    return head + DOC_BEGIN + '\n' + gen_doc_table(cfg) + '\n' + DOC_END + tail
+
+
+# =================================================================================================
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--check', action='store_true', help='não escreve; falha se algum arquivo estiver desatualizado')
+    args = ap.parse_args()
+
+    try:
+        cfg = load_config(CONFIG)
+        with open(os.path.join(ROOT, OUT_DOC), encoding='utf-8') as f:
+            doc = f.read()
+        outputs = {
+            OUT_VHDL: gen_vhdl(cfg),
+            OUT_C: gen_c(cfg),
+            OUT_PY: gen_py(cfg),
+            OUT_DOC: render_doc(cfg, doc),
+        }
+    except ConfigError as e:
+        print(f"soc_config.yml: {e}", file=sys.stderr)
+        return 2
+
+    stale = []
+    for rel, content in outputs.items():
+        path = os.path.join(ROOT, rel)
+        old = open(path, encoding='utf-8').read() if os.path.exists(path) else None
+        if old == content:
+            continue
+        stale.append(rel)
+        if not args.check:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(content)
+
+    if args.check:
+        if stale:
+            print("Arquivos desatualizados em relação a soc_config.yml (rode 'make soc-config'):", file=sys.stderr)
+            for rel in stale:
+                print(f"  {rel}", file=sys.stderr)
+            return 1
+        print("soc_config: arquivos gerados em dia.")
+    else:
+        for rel in stale:
+            print(f"  gerado: {rel}")
+        if not stale:
+            print("soc_config: nada a fazer.")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

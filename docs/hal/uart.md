@@ -15,6 +15,23 @@ O SoC tem duas UARTs: a do **USB**, a 921.600 bit/s, usada pelo bootloader, pelo
 | `hal_uart2_disable()` | Desabilita a UART2 e devolve os pinos ao GPIO |
 | `hal_uart2_putc`, `hal_uart2_puts`, `hal_uart2_kbhit`, `hal_uart2_getc` | O mesmo que as funções da UART do USB |
 
+### API por instância
+
+As duas UARTs usam o mesmo controlador, e a HAL tem uma única implementação, com a instância como parâmetro. As funções acima são atalhos para ela.
+
+| Função | Uso |
+|---|---|
+| `hal_uart_dev_init(u)` | Descarta a FIFO de recepção |
+| `hal_uart_dev_enable(u)`, `hal_uart_dev_disable(u)` | Liga/desliga a saída nos pinos (bit `EN`; só a UART2 compartilha pinos com o GPIO) |
+| `hal_uart_dev_putc(u, c)`, `hal_uart_dev_puts(u, s)` | Envia um caractere ou uma *string* |
+| `hal_uart_dev_kbhit(u)`, `hal_uart_dev_getc(u)` | Recepção, como acima |
+
+As instâncias são `&hal_uart0` (USB) e `&hal_uart2` (Pmod JA), com os endereços de `soc_config.yml`. Uma UART nova no SoC ganha só uma instância, sem código novo na HAL:
+
+```c
+hal_uart_dev_puts(&hal_uart2, "ola pelo Pmod JA\r\n");
+```
+
 !!! tip "Leitura sem bloquear"
     `hal_uart_getc()` só retorna quando chega um caractere. Para um programa que faz outras coisas enquanto espera (um jogo, por exemplo), teste antes com `hal_uart_kbhit()`, ou use a [interrupção da UART](interrupcoes.md#exemplo-recepcao-por-interrupcao).
 

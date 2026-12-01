@@ -104,13 +104,15 @@ help:
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
 	@echo "   make sw-all                Compila o bootloader e todos os programas da FPGA (verificação)"
+	@echo "   make soc-config            Regenera os arquivos derivados de soc_config.yml"
+	@echo "   make soc-config-check      Confere se os arquivos gerados estão em dia (CI)"
 	@echo " "
 	@echo " 🧹 UTILITÁRIOS"
 	@echo " ────────────────────────────────────────────────────────────────────"
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all
+.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -256,6 +258,15 @@ sw-fpga:
 	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
+
+# Configuração do SoC: soc_config.yml é a fonte única do mapa de memória, das IRQs e dos periféricos
+# presentes. Gera rtl/soc/soc_map_pkg.vhd, fpga/sw/platform/bsp/soc_config.h, sim/soc/soc_map.py e a
+# tabela de docs/soc/memoria-dma.md.
+soc-config:
+	@$(PYTHON_BIN) scripts/gen_soc_config.py
+
+soc-config-check:
+	@$(PYTHON_BIN) scripts/gen_soc_config.py --check
 
 # Compila o bootloader e todos os programas de fpga/sw (apps, testes e servidores).
 # Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
