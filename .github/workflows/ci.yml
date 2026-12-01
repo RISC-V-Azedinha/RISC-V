@@ -84,11 +84,21 @@ jobs:
           fetch-depth: 0 
           submodules: recursive
 
-      - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sim-v1
+
+      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
         timeout-minutes: 10
         run: |
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
@@ -116,11 +126,21 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sim-v1
+
+      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
         timeout-minutes: 10
         run: |
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
@@ -149,11 +169,21 @@ jobs:
       - name: Checkout do código
         uses: actions/checkout@v4
 
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sw-v1
+
       - name: Instalar o RISC-V GCC e a picolibc
         timeout-minutes: 10
         run: |
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
           sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
 
       - name: Conferir os arquivos gerados a partir de soc_config.yml
         run: |
