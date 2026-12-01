@@ -14,6 +14,7 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     outputs:
       hardware: ${{ steps.filter.outputs.hardware }}
       single_cycle: ${{ steps.filter.outputs.single_cycle }}
@@ -65,6 +66,7 @@ jobs:
   rtl-simulation:
     name: Cocotb Smart Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: changes
 
     # Cancela o Job inteiro se nenhum arquivo rastreado mudou
@@ -79,9 +81,10 @@ jobs:
           submodules: recursive
 
       - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
@@ -98,6 +101,7 @@ jobs:
   compliance-verification:
     name: RV32I Compliance Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: [changes, rtl-simulation]
     
     # Roda se um núcleo ou a própria suíte (sim/compliance) mudou
@@ -110,9 +114,10 @@ jobs:
           submodules: recursive
 
       - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
@@ -133,6 +138,7 @@ jobs:
   software-build:
     name: FPGA Software Build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: changes
     if: ${{ needs.changes.outputs.software == 'true' }}
 
@@ -141,9 +147,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Instalar o RISC-V GCC e a picolibc
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
 
       - name: Conferir os arquivos gerados a partir de soc_config.yml
         run: |
@@ -159,6 +166,7 @@ jobs:
   docs-build:
     name: Documentation Build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     needs: changes
     if: ${{ needs.changes.outputs.docs == 'true' }}
 
@@ -170,6 +178,7 @@ jobs:
           fetch-depth: 0
 
       - name: Instalar o MkDocs
+        timeout-minutes: 10
         run: |
           python3 -m pip install --upgrade pip
           pip install mkdocs-material mkdocs-git-revision-date-localized-plugin
