@@ -130,4 +130,4 @@ A CPU acessa a VRAM escrevendo bytes diretamente neste intervalo de endereços. 
 
 ---
 
-*Documento simplificado. Para detalhes de implementação RTL, consulte o código fonte em `fpga/hw/peripherals/vga/`.*
+*Documento simplificado. Para detalhes de implementação RTL, consulte o código fonte em `rtl/perips/vga/`.*

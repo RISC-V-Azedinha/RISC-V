@@ -1,0 +1,88 @@
+# =========================================================
+# 🏆 RISC-V COMPLIANCE TEST SUITE (riscv-arch-test)
+# =========================================================
+# Suíte única, compartilhada por todos os núcleos. Os testes descrevem a
+# especificação, não a microarquitetura: o núcleo é escolhido por CORE_ARCH.
+#
+# Uso (a partir da raiz):  make test-compliance CORE_ARCH=multi_cycle [EXT=I]
+#
+# Variáveis:
+#   CORE_ARCH   núcleo simulado (single_cycle | multi_cycle | ...)
+#   EXT         subconjunto de rv32i_m/ a executar (padrão: I)
+#   TARGET_DIR  ambiente do alvo (linker e model_test.h); um núcleo que precise
+#               de um ambiente próprio pode apontar para outro diretório
+# =========================================================
+
+# Cores
+GREEN  = \033[0;32m
+RED    = \033[0;31m
+YELLOW = \033[0;33m
+NC     = \033[0m
+
+CORE_ARCH  ?= multi_cycle
+EXT        ?= I
+TARGET_DIR ?= target
+
+RISCV_GCC     = riscv64-unknown-elf-gcc
+RISCV_OBJCOPY = riscv64-unknown-elf-objcopy
+RISCV_NM      = riscv64-unknown-elf-nm
+
+SW_COMPLIANCE_FLAGS = -march=rv32i -mabi=ilp32 -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
+                      -Ienv -I$(TARGET_DIR) -T$(TARGET_DIR)/compliance.ld -DXLEN=32 -DTEST_CASE_1=1
+
+SRC_DIR   = rv32i_m/$(EXT)/src
+REF_DIR   = references
+BUILD_DIR = build/$(CORE_ARCH)
+
+COMPLIANCE_SRCS  := $(wildcard $(SRC_DIR)/*.S)
+COMPLIANCE_TESTS := $(patsubst $(SRC_DIR)/%.S, %, $(COMPLIANCE_SRCS))
+
+# Raiz do projeto (sim/compliance -> ../..)
+ROOT_DIR = $(abspath ../..)
+
+.PHONY: all prepare test-compliance-all clean
+
+all: test-compliance-all
+
+prepare:
+	@mkdir -p $(BUILD_DIR)
+
+# 1. Compila o Assembly para ELF e HEX
+$(BUILD_DIR)/%.elf: $(SRC_DIR)/%.S | prepare
+	@$(RISCV_GCC) $(SW_COMPLIANCE_FLAGS) $< -o $@
+	@$(RISCV_OBJCOPY) -O verilog $@ $(BUILD_DIR)/$*.hex
+
+# 2. Roda um teste específico e compara a assinatura com a referência
+test-compliance-%: $(BUILD_DIR)/%.elf
+	@printf "  %-40s" "TESTING $*..."
+	@SIG_START=$$( $(RISCV_NM) $< | grep begin_signature | awk '{print $$1}' ); \
+	SIG_END=$$( $(RISCV_NM) $< | grep end_signature | awk '{print $$1}' ); \
+	$(MAKE) -C $(ROOT_DIR) -s test-e2e-processor_top \
+		CORE_ARCH=$(CORE_ARCH) \
+		SKIP_C_BUILD=1 \
+		PROGRAM_PATH=$(abspath $(BUILD_DIR)/$*.hex) \
+		SIM_BOOT_ADDR=-2147483648 \
+		TARGET_BUILD_DIR=$(ROOT_DIR)/build/$(CORE_ARCH)/comp_$* \
+		SIG_START=$$SIG_START \
+		SIG_END=$$SIG_END \
+		SIG_OUT=$(abspath $(BUILD_DIR)/$*.signature) \
+		> $(BUILD_DIR)/$*.run.log 2>&1 || \
+		(printf "[ $(RED)FAIL$(NC) ] (Simulation Error)\n" && exit 1)
+	@diff -q $(BUILD_DIR)/$*.signature $(REF_DIR)/$*.reference_output > /dev/null \
+		&& printf "[ $(GREEN)PASS$(NC) ]\n" \
+		|| (printf "[ $(RED)FAIL$(NC) ] (Signature Mismatch)\n" && diff -y $(BUILD_DIR)/$*.signature $(REF_DIR)/$*.reference_output | head -n 20 && exit 1)
+
+# 3. Orquestrador final
+test-compliance-all: $(addprefix test-compliance-, $(COMPLIANCE_TESTS))
+	@printf "\n"
+	@printf "$(GREEN)========================================================$(NC)\n"
+	@printf "$(GREEN)              RISC-V COMPLIANCE TEST SUITE              $(NC)\n"
+	@printf "$(GREEN)========================================================$(NC)\n"
+	@printf "  CORE                : $(YELLOW)$(CORE_ARCH)$(NC)\n"
+	@printf "  TEST SET            : $(YELLOW)rv32i_m/$(EXT)$(NC)\n"
+	@printf "  VERIFICATION STATUS : $(GREEN)100%% PASSED$(NC)\n"
+	@printf "  TOTAL TESTS RUN     : $(YELLOW)$(words $(COMPLIANCE_TESTS)) / $(words $(COMPLIANCE_TESTS))$(NC)\n"
+	@printf "$(GREEN)========================================================$(NC)\n\n"
+
+clean:
+	rm -rf build

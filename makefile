@@ -103,13 +103,14 @@ help:
 	@echo "   make upload SW=<app> SAVE=1  Envia e grava também no cartão microSD (boot sem PC)"
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
+	@echo "   make sw-all                Compila o bootloader e todos os programas da FPGA (verificação)"
 	@echo " "
 	@echo " 🧹 UTILITÁRIOS"
 	@echo " ────────────────────────────────────────────────────────────────────"
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash
+.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -256,6 +257,14 @@ sw-fpga:
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
 
+# Compila o bootloader e todos os programas de fpga/sw (apps, testes e servidores).
+# Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
+sw-all: boot-fpga
+	@progs=$$(find $(FPGA_SW_DIR)/apps $(FPGA_SW_DIR)/tests $(FPGA_SW_DIR)/server -type f \( -name "*.c" -o -name "*.s" \) \
+		| awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort -u); \
+	for p in $$progs; do $(MAKE) --no-print-directory sw-fpga SW=$$p || exit 1; done; \
+	echo ">>> ✅ Todos os programas compilaram: $$(echo $$progs | wc -w)"
+
 check-board:
 	@if [ -z "$(filter $(BOARD),$(FPGA_BOARDS))" ] || [ "$(words $(BOARD))" != "1" ]; then \
 		echo "❌ Placa inválida: BOARD=$(BOARD). Opções: $(FPGA_BOARDS)"; exit 1; fi
@@ -294,12 +303,13 @@ sd-erase:
 .PHONY: test-compliance test-compliance-clean
 
 # Chama o orquestrador do compliance passando o paralelismo automaticamente
+# A suíte é única (sim/compliance) e compartilhada pelos núcleos; EXT escolhe o conjunto (padrão: I)
 test-compliance:
-	@echo ">>> TESTING [$(CORE_ARCH)] RV32I COMPLIANCE"
-	@$(MAKE) -C sim/core/$(CORE_ARCH)/e2e/sw/compliance --no-print-directory
+	@echo ">>> TESTING [$(CORE_ARCH)] RV32 COMPLIANCE ($(or $(EXT),I))"
+	@$(MAKE) -C sim/compliance --no-print-directory CORE_ARCH=$(CORE_ARCH)
 
 test-compliance-clean:
-	@$(MAKE) -C sim/core/$(CORE_ARCH)/e2e/sw/compliance clean
+	@$(MAKE) -C sim/compliance clean
 
 clean:
 	@echo ">>> 🧹 Limpando..."
