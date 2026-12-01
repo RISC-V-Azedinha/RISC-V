@@ -15,7 +15,8 @@ Este guia reúne as convenções do projeto e o passo a passo das tarefas mais c
 | `fpga/constraints/`, `fpga/scripts/` | XDC das placas e scripts do Vivado |
 | `fpga/sw/` | Bootloader, BSP/HAL, aplicações, testes e servidores que rodam na placa |
 | `tools/` | Clientes, benchmarks e depurador (Python, rodam no computador) |
-| `scripts/` | Geração do grafo de dependências e seleção de testes da CI |
+| `scripts/` | Geração de arquivos (configuração do SoC, grafo de dependências) e seleção de testes da CI |
+| `soc_config.yml` | **Fonte única** do mapa de memória, das IRQs, dos parâmetros e dos periféricos presentes na síntese |
 | `docs/` | Documentação (MkDocs) |
 
 Saídas de ferramentas (`build/`, relatórios do Vivado, VCDs, binários) não são versionadas; veja o `.gitignore`.
@@ -51,17 +52,36 @@ make sw-all                                       # compila todo o software da F
 - Depois de criar ou mover arquivos VHDL, regenere o grafo de dependências usado pela CI: `python3 scripts/gera_deps.py` (atualiza `soc_deps.yml`).
 - A CI (`.github/workflows/ci.yml`) roda os testes afetados, a conformidade, a compilação do software e a documentação em modo estrito.
 
-## Como adicionar um periférico (processo atual)
+## Configuração do SoC e arquivos gerados
 
-Enquanto o mapa de memória não tem uma fonte única (ver "Próximas etapas" na documentação), um escravo novo exige mudanças em vários lugares:
+`soc_config.yml` descreve o relógio, a base de cada escravo, a fonte de interrupção na PLIC, os parâmetros e se cada periférico entra na síntese (`enabled`). Os arquivos abaixo são **gerados** a partir dele e não devem ser editados à mão:
 
-1. **RTL** em `rtl/perips/<nome>/`, com a interface de escravo usada pelos demais (`vld_i`, `we_i`, `addr_i`, `data_i`, `data_o`, `rdy_o`) e, se houver, `irq_o`.
-2. **Interconexão** (`rtl/soc/bus_interconnect.vhd`): novo valor no tipo de escravos, entrada na função `decodifica`, portas e mapeamento das respostas e requisições.
-3. **Topo** (`rtl/soc/soc_top.vhd`): sinais, instância e, se houver interrupção, a ligação a uma fonte da PLIC.
-4. **Pinos** (`fpga/constraints/*.xdc`) para as duas placas.
-5. **Software**: endereço base e registradores em `fpga/sw/platform/bsp/memory_map.h` e uma HAL em `fpga/sw/platform/bsp/hal/`.
-6. **Testes**: teste unitário do periférico e, se fizer sentido, um programa em `fpga/sw/tests/`.
-7. **Documentação**: página em `docs/perifericos/`, tabela do mapa de memória em `docs/soc/memoria-dma.md` e entrada no `mkdocs.yml`.
+| Arquivo | Conteúdo |
+|---|---|
+| `rtl/soc/soc_map_pkg.vhd` | `slave_t`, `decodifica`, `C_BASE_*`, `C_IRQ_*`, `C_EN_*`, `C_CLK_FREQ` e parâmetros |
+| `fpga/sw/platform/bsp/soc_config.h` | `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
+| `sim/soc/soc_map.py` | Constantes para os testes |
+| `docs/soc/memoria-dma.md` | Tabela do mapa de memória (entre os marcadores) |
+
+```bash
+make soc-config         # regenera depois de editar soc_config.yml
+make soc-config-check   # o que a CI roda: falha se algo estiver desatualizado
+```
+
+Regras: endereços e IRQs nunca mudam conforme a habilitação; um periférico desabilitado continua com o endereço reservado e responde zero na hora. ROM, RAM, UART e CLINT são obrigatórios.
+
+## Como adicionar um periférico
+
+1. **RTL** em `rtl/perips/<nome>/`, com a interface de escravo dos demais: `vld_i`, `we_i` (um bit), `addr_i` (só os bits de offset), `data_i`, `data_o`, `rdy_o` e, se houver, `irq_o`. O protocolo está em `rtl/soc/bus_pkg.vhd`: `rdy_o` sobe por um ciclo quando o pedido termina, e só se aceita um pedido novo com `vld_i = '1'` e `rdy` ainda não dado.
+2. **Teste unitário** Cocotb em `sim/perips/unit/test_<nome>.py`. Se a entidade tiver portas que o Cocotb não acessa (records), crie um wrapper com portas planas em `sim/perips/wrappers/<nome>_wrapper.vhd`; o `gera_deps.py` o encontra sozinho.
+3. **Configuração**: uma entrada em `soc_config.yml` (nome, base livre múltipla de `0x1000_0000`, `irq` se houver, `enabled`) e `make soc-config`. O escravo `SLV_<NOME>` passa a existir em `slave_t` e na decodificação.
+4. **Topo** (`rtl/soc/soc_top.vhd`): a instância dentro de `GEN_<NOME>: if C_EN_<NOME> generate`, ligada a `s_slv_req(SLV_<NOME>)`, `s_slv_we(SLV_<NOME>)` e `s_slv_rsp(SLV_<NOME>)`, e o bloco complementar `GEN_<NOME>_OFF: if not C_EN_<NOME> generate` com `s_slv_rsp(SLV_<NOME>) <= C_BUS_RSP_NONE` e as saídas em repouso. Se houver interrupção, uma linha `s_plic_sources(C_IRQ_<NOME>) <= ...` no processo das fontes da PLIC.
+5. **Pinos** em `fpga/constraints/*.xdc`, para as duas placas.
+6. **Software**: registradores em `fpga/sw/platform/bsp/memory_map.h` (a base vem de `soc_config.h`) e uma HAL em `fpga/sw/platform/bsp/hal/`; se o periférico puder ter várias instâncias, siga o modelo da UART (`hal_uart_t` com o endereço base). Um programa de teste em `fpga/sw/tests/` ajuda a validar na placa.
+7. **Documentação**: página em `docs/perifericos/` e entrada no `mkdocs.yml`.
+8. `python3 scripts/gera_deps.py` para atualizar o `soc_deps.yml` e, antes do *pull request*, `make sw-all`, os testes afetados e `make test-e2e-soc_top`.
+
+> **Atenção:** use dois `if generate` complementares (`GEN_X` e `GEN_X_OFF`), e não `if ... else generate`: o GHDL 4.1 quebra (VPI) ao percorrer o ramo `else` com o Cocotb.
 
 ## Commits
 
