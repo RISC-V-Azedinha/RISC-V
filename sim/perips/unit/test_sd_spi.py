@@ -27,16 +27,16 @@ STATUS_BUSY, STATUS_CD = 1 << 0, 1 << 1
 # =====================================================================================================================
 
 async def reset_dut(dut):
-    dut.rst.value = 1
+    dut.rst_i.value = 1
     dut.vld_i.value = 0
     dut.we_i.value = 0
     dut.addr_i.value = 0
     dut.data_i.value = 0
     dut.sd_miso_i.value = 1
     dut.sd_cd_n_i.value = 1
-    await ClockCycles(dut.clk, 3)
-    dut.rst.value = 0
-    await RisingEdge(dut.clk)
+    await ClockCycles(dut.clk_i, 3)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
 
 async def bus_access(dut, address, data=0, write=False):
     dut.addr_i.value = address
@@ -44,12 +44,12 @@ async def bus_access(dut, address, data=0, write=False):
     dut.we_i.value = 1 if write else 0
     dut.vld_i.value = 1
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_o.value) == 1:
             value = int(dut.data_o.value)
             break
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     dut.vld_i.value = 0
     dut.we_i.value = 0
     return value
@@ -91,7 +91,7 @@ class SpiSlave:
 
     async def _count_cycles(self):
         while True:
-            await RisingEdge(self.dut.clk)
+            await RisingEdge(self.dut.clk_i)
             self.cycle += 1
 
     def load(self, replies):
@@ -129,7 +129,7 @@ class SpiSlave:
 async def test_reset(dut):
     """Após o reset: cartão desligado e sem seleção, SCK parado, 400 kHz."""
     log_header("RESET")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
 
     await ReadOnly()
@@ -137,7 +137,7 @@ async def test_reset(dut):
     check(int(dut.sd_cs_n_o.value) == 1, "CS deveria ficar em nível alto após o reset")
     check(int(dut.sd_sck_o.value) == 0, "SCK deveria ficar em nível baixo (SPI modo 0)")
     check(int(dut.sd_mosi_o.value) == 1, "MOSI deveria ficar em nível alto ocioso")
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
 
     check(await bus_read(dut, REG_DIV) == 124, "DIV deveria começar em 124 (400 kHz)")
     check(await bus_read(dut, REG_CTRL) == 0, "CTRL deveria começar em 0")
@@ -148,25 +148,25 @@ async def test_reset(dut):
 async def test_ctrl_and_card_detect(dut):
     """CTRL liga a alimentação e o CS; STATUS.CD segue o pino de detecção (ativo em nível baixo)."""
     log_header("CTRL E DETECÇÃO DO CARTÃO")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
 
     await bus_write(dut, REG_CTRL, CTRL_PWR)
     await ReadOnly()
     check(int(dut.sd_reset_o.value) == 0 and int(dut.sd_cs_n_o.value) == 1, "PWR deveria só alimentar o cartão")
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
 
     await bus_write(dut, REG_CTRL, CTRL_PWR | CTRL_CS)
     await ReadOnly()
     check(int(dut.sd_cs_n_o.value) == 0, "CS deveria ir a nível baixo")
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     check(await bus_read(dut, REG_CTRL) == CTRL_PWR | CTRL_CS, "CTRL deveria ler o valor escrito")
 
     dut.sd_cd_n_i.value = 0
-    await ClockCycles(dut.clk, 4)
+    await ClockCycles(dut.clk_i, 4)
     check(await bus_read(dut, REG_STATUS) & STATUS_CD, "CD deveria indicar cartão no slot")
     dut.sd_cd_n_i.value = 1
-    await ClockCycles(dut.clk, 4)
+    await ClockCycles(dut.clk_i, 4)
     check(not (await bus_read(dut, REG_STATUS) & STATUS_CD), "CD deveria indicar slot vazio")
     log_success("CTRL e detecção do cartão corretos")
 
@@ -174,7 +174,7 @@ async def test_ctrl_and_card_detect(dut):
 async def test_transfer(dut):
     """Um byte em cada sentido, com o SCK no período programado em DIV."""
     log_header("TRANSFERÊNCIA DE UM BYTE")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     card = SpiSlave(dut)
 
@@ -195,7 +195,7 @@ async def test_transfer(dut):
 async def test_write_while_busy(dut):
     """Uma escrita em DATA durante a transferência é ignorada."""
     log_header("ESCRITA COM BUSY")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     card = SpiSlave(dut)
 
@@ -205,7 +205,7 @@ async def test_write_while_busy(dut):
     await bus_write(dut, REG_DATA, 0x34)
     while await bus_read(dut, REG_STATUS) & STATUS_BUSY:
         pass
-    await ClockCycles(dut.clk, 40)
+    await ClockCycles(dut.clk_i, 40)
     check(card.received == [0x12], f"só 0x12 deveria ser enviado, foi {card.received}")
     log_success("Escrita durante a transferência ignorada")
 
@@ -213,7 +213,7 @@ async def test_write_while_busy(dut):
 async def test_random_stream(dut):
     """Sequência aleatória de bytes, com divisores diferentes (incluindo o mais rápido, DIV = 1)."""
     log_header("SEQUÊNCIA ALEATÓRIA")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     card = SpiSlave(dut)
     rng = random.Random(1234)

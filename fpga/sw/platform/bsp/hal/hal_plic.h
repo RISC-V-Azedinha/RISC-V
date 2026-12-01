@@ -2,18 +2,19 @@
 #define HAL_PLIC_H
 
 #include <stdint.h>
+#include "soc_config.h"
 
 // ============================================================================
 // DEFINIÇÕES E CONSTANTES
 // ============================================================================
 
-// IDs das Fontes de Interrupção (Mapeamento do Hardware soc_top.vhd)
+// IDs das Fontes de Interrupção (definidos em soc_config.yml)
 #define PLIC_SOURCE_NONE    0
-#define PLIC_SOURCE_UART    1
-#define PLIC_SOURCE_DMA     2  
-#define PLIC_SOURCE_NPU     3  
-#define PLIC_SOURCE_GPIO    4  
-#define PLIC_SOURCE_UART2   5
+#define PLIC_SOURCE_UART    SOC_UART_IRQ
+#define PLIC_SOURCE_DMA     SOC_DMA_IRQ
+#define PLIC_SOURCE_NPU     SOC_NPU_IRQ
+#define PLIC_SOURCE_GPIO    SOC_GPIO_IRQ
+#define PLIC_SOURCE_UART2   SOC_UART2_IRQ
 
 #define PLIC_MAX_SOURCES    32
 

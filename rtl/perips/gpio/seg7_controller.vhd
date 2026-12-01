@@ -30,8 +30,8 @@ entity seg7_controller is
         SCAN_BITS : integer := 17                             -- Cada dígito fica aceso 2^(SCAN_BITS-3) ciclos
     );
     port (
-        clk      : in  std_logic;
-        rst      : in  std_logic;
+        clk_i      : in  std_logic;
+        rst_i      : in  std_logic;
 
         we_i     : in  std_logic;
         sel_i    : in  std_logic_vector(3 downto 0);
@@ -87,10 +87,10 @@ begin
                r_dp(s_digit) & hex7(r_hex(4*s_digit+3 downto 4*s_digit));
 
     -- Saídas registradas (sem glitches nos pinos) ---------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_scan  <= (others => '0');
                 seg_n_o <= (others => '1');
                 dp_n_o  <= '1';
@@ -108,10 +108,10 @@ begin
     end process;
 
     -- Registradores ----------------------------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_ctrl <= '0';
                 r_hex  <= (others => '0');
                 r_raw  <= (others => '0');

@@ -33,7 +33,7 @@ entity boot_rom is
     );
     port (
         -- Sinal de controle de clock (sincronização da leitura)
-        clk       : in  std_logic;
+        clk_i       : in  std_logic;
         
         -- Porta A: Dedicada ao Fetch (Instruções)
         vld_a_i   : in  std_logic;
@@ -88,10 +88,10 @@ architecture rtl of boot_rom is
 begin
 
     -- Leitura Síncrona - Porta A (FETCH)
-    process(clk)
+    process(clk_i)
         variable v_addr_idx : std_logic_vector(ADDR_WIDTH-1 downto 0);
     begin
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
             if vld_a_i = '1' then
                 rdy_a_o <= '1';
             else
@@ -111,10 +111,10 @@ begin
     end process;
 
     -- Leitura Síncrona - Porta B (DADOS)
-    process(clk)
+    process(clk_i)
         variable v_addr_idx : std_logic_vector(ADDR_WIDTH-1 downto 0);
     begin
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
             -- Geração do Ready (1 ciclo de latência)
             if vld_b_i = '1' then
                 rdy_b_o <= '1';

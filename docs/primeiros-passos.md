@@ -68,6 +68,6 @@ make sd-erase                               # apaga o programa do cartão
 Com o programa gravado no cartão microSD e o SoC gravado na flash, a placa passa a executá-lo sozinha ao ser ligada, sem o computador ([Cartão microSD](perifericos/sd.md)). O protocolo de envio está em [Boot](software/boot.md).
 
 !!! tip "Próximos passos"
-    Para entender o processador, comece pela [microarquitetura multiciclo](processador/multiciclo.md); para escrever programas, veja [Compilação e build](software/build.md) e os [programas de exemplo](aplicacoes/programas.md).
+    Para mudar o projeto (ambiente, testes, periféricos e *pull requests*), veja [Como contribuir](desenvolvimento/contribuindo.md). Para entender o processador, comece pela [microarquitetura multiciclo](processador/multiciclo.md); para escrever programas, veja [Compilação e build](software/build.md) e os [programas de exemplo](aplicacoes/programas.md).
 
 Para remover os artefatos gerados, use `make clean`.

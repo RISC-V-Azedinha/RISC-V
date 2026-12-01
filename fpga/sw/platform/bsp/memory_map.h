@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "soc_config.h"     /* Gerado a partir de soc_config.yml: bases, IRQs e SOC_HAS_* */
+
 /* ============================================================================================================== */
 /* MACROS DE ACESSO (VOLATILE)                                                                                    */
 /* ============================================================================================================== */
@@ -14,14 +16,17 @@
 /* MAPA DE ENDEREÇOS BASE                                                                                         */
 /* ============================================================================================================== */
 
-#define UART_BASE_ADDR      0x10000000
-#define GPIO_BASE_ADDR      0x20000000
-#define VGA_BASE_ADDR       0x30000000
-#define CLINT_BASE_ADDR     0x50000000
-#define PLIC_BASE_ADDR      0x60000000
-#define SD_BASE_ADDR        0x70000000
-#define NPU_BASE_ADDR       0x90000000
-#define UART2_BASE_ADDR     0xA0000000
+// Os endereços vêm de soc_config.h; os nomes abaixo são os usados pela HAL e pelos programas
+#define UART_BASE_ADDR      SOC_UART_BASE
+#define GPIO_BASE_ADDR      SOC_GPIO_BASE
+#define VGA_BASE_ADDR       SOC_VGA_BASE
+#define DMA_BASE_ADDR       SOC_DMA_BASE
+#define CLINT_BASE_ADDR     SOC_CLINT_BASE
+#define PLIC_BASE_ADDR      SOC_PLIC_BASE
+#define SD_BASE_ADDR        SOC_SD_BASE
+#define RAM_BASE_ADDR       SOC_RAM_BASE
+#define NPU_BASE_ADDR       SOC_NPU_BASE
+#define UART2_BASE_ADDR     SOC_UART2_BASE
 
 /* ============================================================================================================== */
 /* UART DEFINITIONS                                                                                               */
@@ -91,7 +96,7 @@
 
 #define SD_REG_DATA         MMIO32(SD_BASE_ADDR + 0x00)        // Escrita: envia um byte; leitura: byte recebido
 #define SD_REG_CTRL         MMIO32(SD_BASE_ADDR + 0x04)        // bit 0 CS, bit 1 PWR (alimentação do cartão)
-#define SD_REG_DIV          MMIO32(SD_BASE_ADDR + 0x08)        // f_SCK = 100 MHz / (2 (DIV + 1)); mínimo 1
+#define SD_REG_DIV          MMIO32(SD_BASE_ADDR + 0x08)        // f_SCK = SOC_CLK_HZ / (2 (DIV + 1)); mínimo 1
 #define SD_REG_STATUS       MMIO32(SD_BASE_ADDR + 0x0C)        // bit 0 BUSY, bit 1 CD (cartão no slot)
 
 #define SD_CTRL_CS          (1 << 0)

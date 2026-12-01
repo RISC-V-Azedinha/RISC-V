@@ -135,6 +135,7 @@ nav:
       - Servidores da NPU: aplicacoes/servidores-npu.md
       - Ferramentas do hospedeiro: aplicacoes/ferramentas.md
   - Desenvolvimento:
+      - Como contribuir: desenvolvimento/contribuindo.md
       - Verificação: desenvolvimento/verificacao.md
       - Síntese em FPGA: desenvolvimento/sintese.md
       - Resultados da síntese: desenvolvimento/resultados-sintese.md

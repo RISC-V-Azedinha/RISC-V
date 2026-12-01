@@ -1,5 +1,9 @@
 name: SoC RISC-V Verification Pipeline
 
+# O ambiente é fixado no mesmo do devcontainer e da máquina de referência (Ubuntu 24.04: GHDL 4.1,
+# RISC-V GCC 13.2, Cocotb de requirements.txt). Com ubuntu-latest (26.04: GHDL 5, Cocotb 2.1), a
+# simulação do processor_top multiciclo não termina; migrar exige investigar essa combinação antes.
+
 on:
   push:
     branches: [ "main" ]
@@ -13,11 +17,15 @@ jobs:
   # ================================================
   changes:
     name: Detect Changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     outputs:
       hardware: ${{ steps.filter.outputs.hardware }}
       single_cycle: ${{ steps.filter.outputs.single_cycle }}
       multi_cycle: ${{ steps.filter.outputs.multi_cycle }}
+      compliance: ${{ steps.filter.outputs.compliance }}
+      software: ${{ steps.filter.outputs.software }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -30,21 +38,39 @@ jobs:
               - 'rtl/**'
               - 'sim/**'
               - 'scripts/**'
-              - 'Makefile'
+              - 'soc_deps.yml'
+              - 'soc_config.yml'
+              - 'makefile'
               - '.github/workflows/ci.yml'
             single_cycle:
               - 'rtl/core/single_cycle/**'
-              - 'rtl/core/single_cycle/pkg/**'
             multi_cycle:
               - 'rtl/core/multi_cycle/**'
-              - 'rtl/core/multi_cycle/pkg/**'
+            # Mudança na suíte ou no makefile roda a conformidade nos dois núcleos
+            compliance:
+              - 'sim/compliance/**'
+              - 'makefile'
+            software:
+              - 'fpga/sw/**'
+              - 'soc_config.yml'
+              - 'scripts/gen_soc_config.py'
+              - 'rtl/soc/soc_map_pkg.vhd'
+              - 'sim/soc/soc_map.py'
+              - 'docs/soc/memoria-dma.md'
+              - 'makefile'
+              - '.github/workflows/ci.yml'
+            docs:
+              - 'docs/**'
+              - 'mkdocs.yml'
+              - '.github/workflows/ci.yml'
 
   # ================================================
   # JOB 2: SIMULAÇÃO INTELIGENTE (Smart Test)
   # ================================================
   rtl-simulation:
     name: Cocotb Smart Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     needs: changes
 
     # Cancela o Job inteiro se nenhum arquivo rastreado mudou
@@ -58,16 +84,28 @@ jobs:
           fetch-depth: 0 
           submodules: recursive
 
-      - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sim-v1
+
+      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
           python3 -m pip install --upgrade pip
-          pip install cocotb cocotb-test pytest
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -r requirements.txt
 
       - name: Executar Testes Inteligentes
         run: python3 scripts/smart_test.py
@@ -77,11 +115,12 @@ jobs:
   # ================================================
   compliance-verification:
     name: RV32I Compliance Suite
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     needs: [changes, rtl-simulation]
     
-    # Cancela o Job inteiro se nenhum core mudou
-    if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.multi_cycle == 'true' }}
+    # Roda se um núcleo ou a própria suíte (sim/compliance) mudou
+    if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
 
     steps:
       - name: Checkout do código
@@ -89,20 +128,99 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Instalar Dependências de Sistema (GHDL e RISC-V GCC)
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sim-v1
+
+      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
 
       - name: Configurar Ambiente Python (Cocotb)
         run: |
           python3 -m pip install --upgrade pip
-          pip install cocotb cocotb-test pytest
+          pip install -r requirements.txt
 
       - name: Executar Compliance Oficial (Single Cycle)
-        if: ${{ needs.changes.outputs.single_cycle == 'true' }}
+        if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
         run: make test-compliance CORE_ARCH=single_cycle
 
       - name: Executar Compliance Oficial (Multi Cycle)
-        if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
+        if: ${{ needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
         run: make test-compliance CORE_ARCH=multi_cycle
+
+  # ================================================
+  # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)
+  # ================================================
+  software-build:
+    name: FPGA Software Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: changes
+    if: ${{ needs.changes.outputs.software == 'true' }}
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-sw-v1
+
+      - name: Instalar o RISC-V GCC e a picolibc
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
+        run: |
+          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
+          mkdir -p ~/.apt-cache/partial
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
+
+      - name: Conferir os arquivos gerados a partir de soc_config.yml
+        run: |
+          pip install pyyaml
+          make soc-config-check
+
+      - name: Compilar todos os programas da FPGA
+        run: make sw-all
+
+  # ================================================
+  # JOB 5: DOCUMENTAÇÃO (MkDocs em modo estrito)
+  # ================================================
+  docs-build:
+    name: Documentation Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: changes
+    if: ${{ needs.changes.outputs.docs == 'true' }}
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+        with:
+          # O plugin git-revision-date-localized precisa do histórico
+          fetch-depth: 0
+
+      - name: Instalar o MkDocs
+        timeout-minutes: 10
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r docs/requirements.txt
+
+      - name: Gerar a documentação (links quebrados falham o build)
+        run: mkdocs build --strict

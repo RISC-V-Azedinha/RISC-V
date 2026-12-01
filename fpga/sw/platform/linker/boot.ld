@@ -6,14 +6,20 @@ MEMORY {
   ram (rwx) : ORIGIN = 0x80000000, LENGTH = 256K 
 }
 
+/* Segmentos com permissões separadas (ver link.ld): código e constantes na ROM (RX), dados na RAM (RW) */
+PHDRS {
+  text PT_LOAD FLAGS(5);   /* R-X */
+  data PT_LOAD FLAGS(6);   /* RW- */
+}
+
 SECTIONS {
 
     .text : { 
         *(.text*)      /* Código do programa */
         *(.rodata*)    /* Strings e constantes (Read-Only Data) */
-    } > rom
+    } > rom :text
 
-    .data : { *(.data*) *(.sdata*) } > ram
+    .data : { *(.data*) *(.sdata*) } > ram :data
 
     /* Zerada pelo start.s (__bss_start..__bss_end, alinhados em palavras) */
     .bss  : {
@@ -24,7 +30,7 @@ SECTIONS {
         *(COMMON)
         . = ALIGN(4);
         __bss_end = .;
-    } > ram
+    } > ram :data
     
     /* Stack nos 2 KB abaixo do app (0x80000800): carregar um app grande não sobrescreve a pilha */
     _stack_start = ORIGIN(ram) + 0x800;

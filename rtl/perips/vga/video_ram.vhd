@@ -30,7 +30,7 @@ entity video_ram is
         DATA_WIDTH : integer := 8   -- 8 bits de cor (RRRGGGBB)
     );
     port (
-        clk      : in std_logic;
+        clk_i      : in std_logic;
         
         -- Porta A: Processador (Escrita)
         we_a     : in std_logic;
@@ -56,10 +56,10 @@ architecture rtl of video_ram is
 begin
 
     -- Processo de Leitura/Escrita da RAM
-    process(clk)
+    process(clk_i)
     begin
 
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
 
             -- Escrita do Processador (Write-First)
             if we_a = '1' then

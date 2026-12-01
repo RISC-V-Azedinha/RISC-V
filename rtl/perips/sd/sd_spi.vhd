@@ -26,11 +26,11 @@ use ieee.numeric_std.all;
 
 entity sd_spi is
     generic (
-        DIV_RESET : integer := 124                            -- 400 kHz a 100 MHz
+        CLK_FREQ  : integer := 100_000_000                    -- Relógio do sistema
     );
     port (
-        clk        : in  std_logic;
-        rst        : in  std_logic;
+        clk_i        : in  std_logic;
+        rst_i        : in  std_logic;
 
         -- Barramento
         vld_i      : in  std_logic;
@@ -51,6 +51,9 @@ entity sd_spi is
 end entity;
 
 architecture rtl of sd_spi is
+
+    -- DIV do reset: f_SCK = CLK_FREQ / (2 (DIV + 1)) = 400 kHz, a frequência de inicialização do cartão
+    constant DIV_RESET : integer := CLK_FREQ / (2 * 400_000) - 1;
 
     signal r_div     : unsigned(7 downto 0) := to_unsigned(DIV_RESET, 8);
     signal r_cs      : std_logic := '0';
@@ -77,10 +80,10 @@ begin
 
     rdy_o      <= r_rdy;
 
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_div   <= to_unsigned(DIV_RESET, 8);
                 r_cs    <= '0';
                 r_pwr   <= '0';

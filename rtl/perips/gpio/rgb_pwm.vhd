@@ -26,8 +26,8 @@ entity rgb_pwm is
         DIM      : integer := 3
     );
     port (
-        clk      : in  std_logic;
-        rst      : in  std_logic;
+        clk_i      : in  std_logic;
+        rst_i      : in  std_logic;
 
         we_i     : in  std_logic;
         sel_i    : in  std_logic_vector(3 downto 0);
@@ -49,10 +49,10 @@ begin
 
     s_phase <= r_cnt(PRESCALE+DIM+7 downto PRESCALE);
 
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_cnt  <= (others => '0');
                 r_rgb0 <= (others => '0');
                 r_rgb1 <= (others => '0');

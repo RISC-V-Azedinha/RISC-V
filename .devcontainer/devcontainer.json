@@ -1,9 +1,16 @@
 {
     "name": "RISC-V VHDL Dev Env",
     "build": {
-        "dockerfile": "Dockerfile"
+        // O contexto é a raiz do repositório, para o Dockerfile copiar os arquivos requirements
+        "dockerfile": "Dockerfile",
+        "context": ".."
     },
+    // Porta do "mkdocs serve" (documentação em http://localhost:8000)
     "forwardPorts": [8000],
+    // Ativa os git hooks do projeto e baixa o submódulo da NPU
+    "postCreateCommand": "git config core.hooksPath .githooks && git submodule update --init --recursive",
+    // Para enviar programas à placa de dentro do container, descomente e ajuste a porta serial:
+    // "runArgs": ["--device=/dev/ttyUSB1"],
     "customizations": {
         "vscode": {
             "extensions": [

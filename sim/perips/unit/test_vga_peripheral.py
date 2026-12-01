@@ -39,19 +39,19 @@ ADDR_VSYNC    = 0x1FFFF    # Endereço reservado para leitura do VSYNC
 
 async def setup_dut(dut):
     """Inicializa clock e sinais do barramento."""
-    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
     
-    dut.rst.value = 1
+    dut.rst_i.value = 1
     dut.vld_i.value = 0
     dut.we_i.value = 0
     dut.addr_i.value = 0
     dut.data_i.value = 0
     
     for _ in range(5):
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         
-    dut.rst.value = 0
-    await RisingEdge(dut.clk)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
 
 async def bus_write(dut, address, data):
     """Realiza uma escrita no barramento aguardando o handshake (rdy_o)"""
@@ -61,12 +61,12 @@ async def bus_write(dut, address, data):
     dut.we_i.value   = 1
     
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_o.value) == 1:
             break
             
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     dut.vld_i.value  = 0
     dut.we_i.value   = 0
@@ -78,13 +78,13 @@ async def bus_read(dut, address):
     dut.we_i.value   = 0
     
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_o.value) == 1:
             val = dut.data_o.value.to_unsigned()
             break
             
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     dut.vld_i.value = 0
     return val
@@ -125,7 +125,7 @@ async def test_vga_pixel_output(dut):
     
     pixel_found = False
     for _ in range(1000):
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         
         r_val = int(dut.vga_r_o.value)
@@ -142,7 +142,7 @@ async def test_vga_pixel_output(dut):
                 assert False
                 
         # Pequeno passo para sair do ciclo ReadOnly
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
                 
     if not pixel_found:
         log_error("Timeout: O controlador VGA não gerou os sinais de cor no tempo esperado!")
@@ -165,14 +165,14 @@ async def test_vga_double_write_bug(dut):
     
     # 2. Aguarda a resposta (Handshake)
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_o.value) == 1:
             break
             
     # 3. COMPORTAMENTO REAL DO MESTRE SÍNCRONO
     # O mestre abaixa os sinais na exata borda de clock em que a transação termina.
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     # Alteramos a entrada IMEDIATAMENTE (antes de ler os combinacionais)
     dut.vld_i.value = 0

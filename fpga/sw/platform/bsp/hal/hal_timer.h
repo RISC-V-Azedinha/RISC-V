@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "memory_map.h"
 
-#define SYSTEM_CLOCK_HZ 100000000       // 100 MHz
+#define SYSTEM_CLOCK_HZ SOC_CLK_HZ      // Frequência do sistema (soc_config.yml)
 
 // ============================================================================
 // API INLINE 

@@ -82,7 +82,7 @@ A gravação primeiro apaga o cabeçalho, depois grava o programa e só no fim g
 | --- | --- | --- | --- |
 | `0x00` | `DATA` | RW | Escrita: envia o byte (ignorada com `BUSY`); leitura: último byte recebido |
 | `0x04` | `CTRL` | RW | Bit 0 `CS`: 1 = cartão selecionado; bit 1 `PWR`: 1 = cartão alimentado |
-| `0x08` | `DIV` | RW | `f_SCK = 100 MHz / (2 (DIV + 1))`; 124 após o reset (400 kHz); mínimo 1 |
+| `0x08` | `DIV` | RW | `f_SCK = f_clk / (2 (DIV + 1))`, com `f_clk` = 100 MHz; após o reset, o valor que dá 400 kHz (124 a 100 MHz); mínimo 1 |
 | `0x0C` | `STATUS` | RO | Bit 0 `BUSY`: transferência em curso; bit 1 `CD`: cartão no slot |
 
 O controlador só move bytes; os comandos do cartão ficam no software. Cada transferência é full duplex: o byte escrito em `DATA` sai pelo MOSI enquanto o byte do cartão entra pelo MISO.

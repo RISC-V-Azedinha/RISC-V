@@ -17,7 +17,7 @@ def parse_vhdl_dependencies(filepath):
         depends.extend(re.findall(r'(?i):\s*entity\s+work\.(\w+)', content))
         depends.extend(re.findall(r'(?i)^\s*component\s+(\w+)\s+(?:is)?', content, re.MULTILINE))
 
-    return [p.lower() for p in provides], list(set(d.lower() for d in depends))
+    return [p.lower() for p in provides], sorted(set(d.lower() for d in depends))
 
 def scan_rtl():
     """Varre o diretório RTL e cria um banco de dados de módulos."""
@@ -37,6 +37,20 @@ def scan_rtl():
                 else:
                     arch_identifier = 'common'
                 
+                provides, depends = parse_vhdl_dependencies(filepath)
+                for p in provides:
+                    db[(arch_identifier, p)] = {'file': filepath, 'depends': depends}
+
+    # Wrappers de simulação (sim/<domínio>/wrappers/ ou sim/core/<núcleo>/wrappers/): expõem em portas
+    # planas blocos cujas portas o Cocotb não acessa (records, arrays de records)
+    for root, _, files in os.walk(SIM_DIR):
+        if os.path.basename(root) != 'wrappers':
+            continue
+        for file in files:
+            if file.endswith('.vhd'):
+                filepath = os.path.join(root, file).replace('\\', '/')
+                parts = filepath.split('/')
+                arch_identifier = parts[2] if parts[1] == 'core' else parts[1]
                 provides, depends = parse_vhdl_dependencies(filepath)
                 for p in provides:
                     db[(arch_identifier, p)] = {'file': filepath, 'depends': depends}

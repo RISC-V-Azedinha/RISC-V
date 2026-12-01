@@ -2,11 +2,11 @@
 #define HAL_DMA_H
 
 #include <stdint.h>
+#include "memory_map.h"     // DMA_BASE_ADDR (soc_config.yml)
 
 // =============================================================================
-// DEFINIÇÕES DE HARDWARE (Baseado no bus_interconnect.vhd)
+// DEFINIÇÕES DE HARDWARE
 // =============================================================================
-#define DMA_BASE_ADDR  0x40000000
 
 // Mapeamento dos Registradores
 typedef struct {

@@ -45,3 +45,8 @@ figura_benchmark_tcc.png
 .claude
 MEMORIA.md
 MEMORIAL_BENCH_V2.md
+# ==========================================
+# 📐 Relatórios avulsos do Vivado (gerados na raiz)
+# ==========================================
+clockInfo.txt
+tight_setup_hold_pins.txt

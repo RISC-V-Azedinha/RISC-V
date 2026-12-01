@@ -25,8 +25,8 @@ entity plic is
         NUM_SOURCES : integer := 4
     );
     port (
-        Clk_i         : in  std_logic;
-        Reset_i       : in  std_logic;
+        clk_i         : in  std_logic;
+        rst_i       : in  std_logic;
 
         Addr_i        : in  std_logic_vector(23 downto 0); 
         Data_i        : in  std_logic_vector(31 downto 0);
@@ -81,10 +81,10 @@ begin
     Irq_Req_o <= '1' when s_max_id /= 0 else '0';
 
     -- Lógica Síncrona
-    process(Clk_i)
+    process(clk_i)
     begin
-        if rising_edge(Clk_i) then
-            if Reset_i = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_pending         <= (others => '0');
                 r_gateway_claimed <= (others => '0');
                 r_enable          <= (others => '0');

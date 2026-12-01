@@ -50,13 +50,10 @@ proc read_dir {dir pattern} {
     }
 }
 
-# Packages Genéricos
-read_dir "./pkg" "*.vhd"
-
 # Packages e Arquivos do Core (Arquitetura Ativa)
+# Cada núcleo é autocontido: não há fontes compartilhadas entre núcleos (ver CONTRIBUTING.md).
 read_dir "./rtl/core/$coreArch/pkg" "*.vhd"
 read_dir "./rtl/core/$coreArch/core" "*.vhd"
-read_dir "./rtl/core/common" "*.vhd"
 
 # Arquivos da NPU
 set npu_root "./rtl/perips/npu"

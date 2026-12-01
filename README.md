@@ -52,7 +52,7 @@ A documentação completa do projeto — processador, SoC, periféricos, softwar
 Para visualizar localmente:
 
 ```bash
-pip install mkdocs-material mkdocs-git-revision-date-localized-plugin
+pip install -r docs/requirements.txt
 mkdocs serve
 ```
 
@@ -67,7 +67,7 @@ RISC-V/
 │   ├── core/        # Núcleos monociclo e multiciclo
 │   ├── soc/         # soc_top, interconexão, memórias, DMA, CLINT, PLIC e depuração
 │   └── perips/      # GPIO, UART, VGA, cartão SD e NPU (submódulo)
-├── sim/             # Testes Cocotb
+├── sim/             # Testes Cocotb e suíte de conformidade (sim/compliance)
 ├── fpga/
 │   ├── constraints/ # XDC das placas Nexys A7 e Nexys 4
 │   ├── scripts/     # Síntese, programação e gravação da flash (Vivado)
@@ -77,3 +77,11 @@ RISC-V/
 ├── scripts/         # Seleção de testes da integração contínua
 └── makefile         # Testes, compilação, síntese e upload
 ```
+
+## Contribuindo
+
+As convenções de código, a política dos núcleos, os testes e o passo a passo para adicionar um periférico estão em [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE). A suíte de conformidade em `sim/compliance/` vem do [riscv-arch-test](https://github.com/riscv-non-isa/riscv-arch-test) e mantém a licença original dos seus arquivos (BSD-3-Clause); a NPU (`rtl/perips/npu`) é um repositório próprio, com licença definida nele.

@@ -8,31 +8,48 @@ A organização deste espaço segue as convenções da especificação RISC-V, o
 
 ### Mapa de Endereços do SoC
 
-A tabela abaixo apresenta o mapa de endereçamento completo do SoC, detalhando cada região de memória e periférico:
+Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de `soc_config.yml` (ver [Configuração do SoC](#configuracao-do-soc)):
 
-| Nome | Endereço Base | Endereço Final | Tamanho | Descrição |
-|------|---------------|----------------|---------|-----------|
-| **Boot ROM** | `0x0000_0000` | `0x0000_0FFF` | 4 KB | Memória apenas de leitura de inicialização (bootloader) |
-| **Reservado** | `0x0000_1000` | `0x07FF_FFFF` | ~128 MB | Espaço não utilizado |
-| **UART** | `0x1000_0000` | `0x1000_FFFF` | 64 KB | Controlador UART (comunicação serial) |
-| **GPIO** | `0x2000_0000` | `0x2000_FFFF` | 64 KB | Pinos de entrada/saída geral |
-| **VGA** | `0x3000_0000` | `0x3001_FFFF` | 128 KB | Controlador de vídeo (VRAM) |
-| **DMA** | `0x4000_0000` | `0x4000_FFFF` | 64 KB | Controlador DMA |
-| **CLINT** | `0x5000_0000` | `0x5000_FFFF` | 64 KB | Core Local Interrupt Controller |
-| **PLIC** | `0x6000_0000` | `0x6003_FFFF` | 256 KB | Platform-Level Interrupt Controller |
-| **Cartão SD** | `0x7000_0000` | `0x7000_000F` | 16 B | Mestre SPI do slot de microSD ([Cartão microSD](../perifericos/sd.md)) |
-| **RAM** | `0x8000_0000` | `0x8003_FFFF` | 256 KB | Memória RAM principal |
-| **Reservado** | `0x8004_0000` | `0x8FFF_FFFF` | ~255 MB | Espaço não utilizado |
-| **NPU** | `0x9000_0000` | `0x9FFF_FFFF` | 256 MB | Neural Processing Unit |
-| **UART2** | `0xA000_0000` | `0xA000_000F` | 16 B | Segunda UART, no Pmod JA ([UART2](../perifericos/uart.md#uart2-no-pmod-ja)) |
+<!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
+| Base | Escravo | Descrição | IRQ da PLIC | Na síntese |
+| :--- | :--- | :--- | :---: | :---: |
+| `0x0000_0000` | `rom` | Boot ROM (bootloader) | — | sempre |
+| `0x1000_0000` | `uart` | UART do console (USB) | 1 | sempre |
+| `0x2000_0000` | `gpio` | GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB) | 4 | sim |
+| `0x3000_0000` | `vga` | Controlador VGA 320x240 | — | sim |
+| `0x4000_0000` | `dma` | Controlador de DMA (configuração) | 2 | sim |
+| `0x5000_0000` | `clint` | CLINT (temporizador e interrupção de software) | — | sempre |
+| `0x6000_0000` | `plic` | PLIC (interrupções externas) | — | sim |
+| `0x7000_0000` | `sd` | Cartão microSD (mestre SPI) | — | sim |
+| `0x8000_0000` | `ram` | RAM principal | — | sempre |
+| `0x9000_0000` | `npu` | Unidade de Processamento Neural | 3 | sim |
+| `0xA000_0000` | `uart2` | UART2 no Pmod JA | 5 | sim |
+<!-- END soc_config -->
 
 ### Decodificação de Endereços
 
-A decodificação de endereços é realizada no módulo `bus_interconnect.vhd`, que utiliza os **bits mais significativos (31-28)** do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.
+A decodificação de endereços é feita pela função `decodifica` de `rtl/soc/soc_map_pkg.vhd`, usada pelo `bus_interconnect.vhd`, que utiliza os **bits mais significativos (31-28)** do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.
 
 Cada valor dos 4 bits mais altos escolhe um escravo: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU e `0xA` a UART2. Um acesso a uma região sem escravo é respondido na hora, para que o mestre não fique esperando para sempre.
 
 É importante observar que as regiões `0xB` até `0xF` não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.
+
+### Configuração do SoC
+
+O arquivo `soc_config.yml`, na raiz do repositório, é a **fonte única** do mapa de memória: a frequência do relógio, a base de cada escravo, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, `make soc-config` regenera os arquivos derivados:
+
+| Arquivo gerado | Para quem |
+|---|---|
+| `rtl/soc/soc_map_pkg.vhd` | RTL: tipo `slave_t`, função `decodifica`, constantes `C_BASE_*`, `C_IRQ_*`, `C_EN_*` e parâmetros |
+| `fpga/sw/platform/bsp/soc_config.h` | Software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*` e `SOC_CLK_HZ` (usados pelo `memory_map.h`, pela HAL e pelo bootloader) |
+| `sim/soc/soc_map.py` | Testes Cocotb |
+| tabela acima | Documentação |
+
+A CI roda `make soc-config-check` e falha se algum desses arquivos estiver desatualizado.
+
+**Desabilitar um periférico** (`enabled: false`) o tira da síntese: no `soc_top`, a instância fica num bloco `if C_EN_<X> generate`, e o bloco complementar põe as saídas em repouso e responde aos acessos com `C_BUS_RSP_NONE` (conclui na hora, lendo zero), para que um programa que toque no periférico nunca trave o barramento. O endereço e a IRQ continuam reservados, e os pinos da entidade de topo continuam existindo, de modo que o XDC não muda. O software pode testar `SOC_HAS_<X>`; o bootloader, por exemplo, deixa de tentar o cartão quando `SOC_HAS_SD` é 0.
+
+A ROM, a RAM, a UART do console e o CLINT são obrigatórios (`required: true`): o bootloader e o depurador dependem deles.
 
 ---
 
@@ -123,19 +140,7 @@ São registradores **fora do núcleo**, mapeados no espaço de memória endereç
 
 No SoC, periféricos são acessados como posições de memória através de **Memory-Mapped I/O (MMIO)**:
 
-| Intervalo de Endereço | Descrição / Periférico |
-| :--- | :--- |
-| `0x0000_0000` - `0x0FFF_FFFF` | Memórias (ROM) e Reservado |
-| `0x1000_0000` | UART |
-| `0x2000_0000` | GPIO |
-| `0x3000_0000` | VGA |
-| `0x4000_0000` | DMA |
-| `0x5000_0000` | CLINT |
-| `0x6000_0000` | PLIC |
-| `0x7000_0000` | Cartão SD (SPI) |
-| `0x8000_0000` | RAM |
-| `0x9000_0000` | NPU |
-| `0xA000_0000` | UART2 (Pmod JA) |
+Os endereços base de cada periférico estão no [mapa de endereços](#mapa-de-enderecos-do-soc).
 
 A CPU configura e lê periféricos usando instruções normais de memória:
 
@@ -272,7 +277,7 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 |--------|------|--------|-----------|
 | `0x00` | `DATA` | RW | Escrita: envia um byte; leitura: byte recebido |
 | `0x04` | `CTRL` | RW | Bit 0 `CS` (cartão selecionado), bit 1 `PWR` (cartão alimentado) |
-| `0x08` | `DIV` | RW | `f_SCK = 100 MHz / (2 (DIV + 1))` |
+| `0x08` | `DIV` | RW | `f_SCK = f_clk / (2 (DIV + 1))` (`f_clk` = 100 MHz) |
 | `0x0C` | `STATUS` | RO | Bit 0 `BUSY`, bit 1 `CD` (cartão no slot) |
 
 Detalhes em [Cartão microSD](../perifericos/sd.md).
