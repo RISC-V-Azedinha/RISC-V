@@ -81,3 +81,7 @@ RISC-V/
 ## Contribuindo
 
 As convenções de código, a política dos núcleos, os testes e o passo a passo para adicionar um periférico estão em [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE). A suíte de conformidade em `sim/compliance/` vem do [riscv-arch-test](https://github.com/riscv-non-isa/riscv-arch-test) e mantém a licença original dos seus arquivos (BSD-3-Clause); a NPU (`rtl/perips/npu`) é um repositório próprio, com licença definida nele.
