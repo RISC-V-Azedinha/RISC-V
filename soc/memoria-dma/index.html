@@ -366,7 +366,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../desenvolvimento/verificacao/" class="md-tabs__link">
+        <a href="../../desenvolvimento/contribuindo/" class="md-tabs__link">
           
   
   
@@ -867,6 +867,17 @@
     <span class="md-ellipsis">
       
         Decodificação de Endereços
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-do-soc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração do SoC
       
     </span>
   </a>
@@ -2344,6 +2355,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../desenvolvimento/contribuindo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Como contribuir
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../desenvolvimento/verificacao/" class="md-nav__link">
         
   
@@ -2484,6 +2523,17 @@
     <span class="md-ellipsis">
       
         Decodificação de Endereços
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuracao-do-soc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuração do SoC
       
     </span>
   </a>
@@ -3087,115 +3137,135 @@
 <p>A arquitetura RV32I define um espaço de endereçamento linear de <strong>32 bits</strong>, resultando em <strong>4 GB (2³² bytes)</strong> de memória virtualmente endereçável. Este espaço é dividido em regiões distintas para memórias e periféricos, seguindo o modelo de <strong>Memory-Mapped I/O (MMIO)</strong> onde cada dispositivo é acessado através de endereços de memória específicos.</p>
 <p>A organização deste espaço segue as convenções da especificação RISC-V, onde as regiões de memória principal (ROM e RAM) ocupam os extremos inferiores e superiores do mapa, enquanto os periféricos de I/O são mapeados em uma região intermediária.</p>
 <h3 id="mapa-de-enderecos-do-soc">Mapa de Endereços do SoC<a class="headerlink" href="#mapa-de-enderecos-do-soc" title="Permanent link">&para;</a></h3>
-<p>A tabela abaixo apresenta o mapa de endereçamento completo do SoC, detalhando cada região de memória e periférico:</p>
+<p>Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de <code>soc_config.yml</code> (ver <a href="#configuracao-do-soc">Configuração do SoC</a>):</p>
+<!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
 <table>
 <thead>
 <tr>
-<th>Nome</th>
-<th>Endereço Base</th>
-<th>Endereço Final</th>
-<th>Tamanho</th>
-<th>Descrição</th>
+<th style="text-align: left;">Base</th>
+<th style="text-align: left;">Escravo</th>
+<th style="text-align: left;">Descrição</th>
+<th style="text-align: center;">IRQ da PLIC</th>
+<th style="text-align: center;">Na síntese</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Boot ROM</strong></td>
-<td><code>0x0000_0000</code></td>
-<td><code>0x0000_0FFF</code></td>
-<td>4 KB</td>
-<td>Memória apenas de leitura de inicialização (bootloader)</td>
+<td style="text-align: left;"><code>0x0000_0000</code></td>
+<td style="text-align: left;"><code>rom</code></td>
+<td style="text-align: left;">Boot ROM (bootloader)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sempre</td>
 </tr>
 <tr>
-<td><strong>Reservado</strong></td>
-<td><code>0x0000_1000</code></td>
-<td><code>0x07FF_FFFF</code></td>
-<td>~128 MB</td>
-<td>Espaço não utilizado</td>
+<td style="text-align: left;"><code>0x1000_0000</code></td>
+<td style="text-align: left;"><code>uart</code></td>
+<td style="text-align: left;">UART do console (USB)</td>
+<td style="text-align: center;">1</td>
+<td style="text-align: center;">sempre</td>
 </tr>
 <tr>
-<td><strong>UART</strong></td>
-<td><code>0x1000_0000</code></td>
-<td><code>0x1000_FFFF</code></td>
-<td>64 KB</td>
-<td>Controlador UART (comunicação serial)</td>
+<td style="text-align: left;"><code>0x2000_0000</code></td>
+<td style="text-align: left;"><code>gpio</code></td>
+<td style="text-align: left;">GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB)</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>GPIO</strong></td>
-<td><code>0x2000_0000</code></td>
-<td><code>0x2000_FFFF</code></td>
-<td>64 KB</td>
-<td>Pinos de entrada/saída geral</td>
+<td style="text-align: left;"><code>0x3000_0000</code></td>
+<td style="text-align: left;"><code>vga</code></td>
+<td style="text-align: left;">Controlador VGA 320x240</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>VGA</strong></td>
-<td><code>0x3000_0000</code></td>
-<td><code>0x3001_FFFF</code></td>
-<td>128 KB</td>
-<td>Controlador de vídeo (VRAM)</td>
+<td style="text-align: left;"><code>0x4000_0000</code></td>
+<td style="text-align: left;"><code>dma</code></td>
+<td style="text-align: left;">Controlador de DMA (configuração)</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>DMA</strong></td>
-<td><code>0x4000_0000</code></td>
-<td><code>0x4000_FFFF</code></td>
-<td>64 KB</td>
-<td>Controlador DMA</td>
+<td style="text-align: left;"><code>0x5000_0000</code></td>
+<td style="text-align: left;"><code>clint</code></td>
+<td style="text-align: left;">CLINT (temporizador e interrupção de software)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sempre</td>
 </tr>
 <tr>
-<td><strong>CLINT</strong></td>
-<td><code>0x5000_0000</code></td>
-<td><code>0x5000_FFFF</code></td>
-<td>64 KB</td>
-<td>Core Local Interrupt Controller</td>
+<td style="text-align: left;"><code>0x6000_0000</code></td>
+<td style="text-align: left;"><code>plic</code></td>
+<td style="text-align: left;">PLIC (interrupções externas)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>PLIC</strong></td>
-<td><code>0x6000_0000</code></td>
-<td><code>0x6003_FFFF</code></td>
-<td>256 KB</td>
-<td>Platform-Level Interrupt Controller</td>
+<td style="text-align: left;"><code>0x7000_0000</code></td>
+<td style="text-align: left;"><code>sd</code></td>
+<td style="text-align: left;">Cartão microSD (mestre SPI)</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>Cartão SD</strong></td>
-<td><code>0x7000_0000</code></td>
-<td><code>0x7000_000F</code></td>
-<td>16 B</td>
-<td>Mestre SPI do slot de microSD (<a href="../../perifericos/sd/">Cartão microSD</a>)</td>
+<td style="text-align: left;"><code>0x8000_0000</code></td>
+<td style="text-align: left;"><code>ram</code></td>
+<td style="text-align: left;">RAM principal</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">sempre</td>
 </tr>
 <tr>
-<td><strong>RAM</strong></td>
-<td><code>0x8000_0000</code></td>
-<td><code>0x8003_FFFF</code></td>
-<td>256 KB</td>
-<td>Memória RAM principal</td>
+<td style="text-align: left;"><code>0x9000_0000</code></td>
+<td style="text-align: left;"><code>npu</code></td>
+<td style="text-align: left;">Unidade de Processamento Neural</td>
+<td style="text-align: center;">3</td>
+<td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td><strong>Reservado</strong></td>
-<td><code>0x8004_0000</code></td>
-<td><code>0x8FFF_FFFF</code></td>
-<td>~255 MB</td>
-<td>Espaço não utilizado</td>
-</tr>
-<tr>
-<td><strong>NPU</strong></td>
-<td><code>0x9000_0000</code></td>
-<td><code>0x9FFF_FFFF</code></td>
-<td>256 MB</td>
-<td>Neural Processing Unit</td>
-</tr>
-<tr>
-<td><strong>UART2</strong></td>
-<td><code>0xA000_0000</code></td>
-<td><code>0xA000_000F</code></td>
-<td>16 B</td>
-<td>Segunda UART, no Pmod JA (<a href="../../perifericos/uart/#uart2-no-pmod-ja">UART2</a>)</td>
+<td style="text-align: left;"><code>0xA000_0000</code></td>
+<td style="text-align: left;"><code>uart2</code></td>
+<td style="text-align: left;">UART2 no Pmod JA</td>
+<td style="text-align: center;">5</td>
+<td style="text-align: center;">sim</td>
 </tr>
 </tbody>
 </table>
+<!-- END soc_config -->
+
 <h3 id="decodificacao-de-enderecos">Decodificação de Endereços<a class="headerlink" href="#decodificacao-de-enderecos" title="Permanent link">&para;</a></h3>
-<p>A decodificação de endereços é realizada no módulo <code>bus_interconnect.vhd</code>, que utiliza os <strong>bits mais significativos (31-28)</strong> do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.</p>
+<p>A decodificação de endereços é feita pela função <code>decodifica</code> de <code>rtl/soc/soc_map_pkg.vhd</code>, usada pelo <code>bus_interconnect.vhd</code>, que utiliza os <strong>bits mais significativos (31-28)</strong> do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.</p>
 <p>Cada valor dos 4 bits mais altos escolhe um escravo: <code>0x0</code> a Boot ROM, <code>0x1</code> a UART, <code>0x2</code> o GPIO, <code>0x3</code> a VGA, <code>0x4</code> o DMA, <code>0x5</code> o CLINT, <code>0x6</code> o PLIC, <code>0x7</code> o cartão SD, <code>0x8</code> a RAM, <code>0x9</code> a NPU e <code>0xA</code> a UART2. Um acesso a uma região sem escravo é respondido na hora, para que o mestre não fique esperando para sempre.</p>
 <p>É importante observar que as regiões <code>0xB</code> até <code>0xF</code> não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.</p>
+<h3 id="configuracao-do-soc">Configuração do SoC<a class="headerlink" href="#configuracao-do-soc" title="Permanent link">&para;</a></h3>
+<p>O arquivo <code>soc_config.yml</code>, na raiz do repositório, é a <strong>fonte única</strong> do mapa de memória: a frequência do relógio, a base de cada escravo, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, <code>make soc-config</code> regenera os arquivos derivados:</p>
+<table>
+<thead>
+<tr>
+<th>Arquivo gerado</th>
+<th>Para quem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rtl/soc/soc_map_pkg.vhd</code></td>
+<td>RTL: tipo <code>slave_t</code>, função <code>decodifica</code>, constantes <code>C_BASE_*</code>, <code>C_IRQ_*</code>, <code>C_EN_*</code> e parâmetros</td>
+</tr>
+<tr>
+<td><code>fpga/sw/platform/bsp/soc_config.h</code></td>
+<td>Software: <code>SOC_*_BASE</code>, <code>SOC_*_IRQ</code>, <code>SOC_HAS_*</code> e <code>SOC_CLK_HZ</code> (usados pelo <code>memory_map.h</code>, pela HAL e pelo bootloader)</td>
+</tr>
+<tr>
+<td><code>sim/soc/soc_map.py</code></td>
+<td>Testes Cocotb</td>
+</tr>
+<tr>
+<td>tabela acima</td>
+<td>Documentação</td>
+</tr>
+</tbody>
+</table>
+<p>A CI roda <code>make soc-config-check</code> e falha se algum desses arquivos estiver desatualizado.</p>
+<p><strong>Desabilitar um periférico</strong> (<code>enabled: false</code>) o tira da síntese: no <code>soc_top</code>, a instância fica num bloco <code>if C_EN_&lt;X&gt; generate</code>, e o bloco complementar põe as saídas em repouso e responde aos acessos com <code>C_BUS_RSP_NONE</code> (conclui na hora, lendo zero), para que um programa que toque no periférico nunca trave o barramento. O endereço e a IRQ continuam reservados, e os pinos da entidade de topo continuam existindo, de modo que o XDC não muda. O software pode testar <code>SOC_HAS_&lt;X&gt;</code>; o bootloader, por exemplo, deixa de tentar o cartão quando <code>SOC_HAS_SD</code> é 0.</p>
+<p>A ROM, a RAM, a UART do console e o CLINT são obrigatórios (<code>required: true</code>): o bootloader e o depurador dependem deles.</p>
 <hr />
 <h2 id="memorias">Memórias<a class="headerlink" href="#memorias" title="Permanent link">&para;</a></h2>
 <p>O SoC dispõe de duas memórias principais: a <strong>Boot ROM</strong>, que armazena o código de inicialização, e a <strong>RAM principal</strong>, utilizada para execução de programas e armazenamento de dados.</p>
@@ -3318,60 +3388,7 @@
 <p><strong>Esta seção documenta os registradores MMIO dos periféricos.</strong> Para o tratamento de <em>traps</em> e interrupções em Machine Mode, consulte o <a href="../../processador/interrupcoes/">Subsistema de Interrupções</a>.</p>
 <h3 id="arquitetura-de-acesso-a-perifericos">Arquitetura de Acesso a Periféricos<a class="headerlink" href="#arquitetura-de-acesso-a-perifericos" title="Permanent link">&para;</a></h3>
 <p>No SoC, periféricos são acessados como posições de memória através de <strong>Memory-Mapped I/O (MMIO)</strong>:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">Intervalo de Endereço</th>
-<th style="text-align: left;">Descrição / Periférico</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;"><code>0x0000_0000</code> - <code>0x0FFF_FFFF</code></td>
-<td style="text-align: left;">Memórias (ROM) e Reservado</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x1000_0000</code></td>
-<td style="text-align: left;">UART</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x2000_0000</code></td>
-<td style="text-align: left;">GPIO</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x3000_0000</code></td>
-<td style="text-align: left;">VGA</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x4000_0000</code></td>
-<td style="text-align: left;">DMA</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x5000_0000</code></td>
-<td style="text-align: left;">CLINT</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x6000_0000</code></td>
-<td style="text-align: left;">PLIC</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x7000_0000</code></td>
-<td style="text-align: left;">Cartão SD (SPI)</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x8000_0000</code></td>
-<td style="text-align: left;">RAM</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0x9000_0000</code></td>
-<td style="text-align: left;">NPU</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>0xA000_0000</code></td>
-<td style="text-align: left;">UART2 (Pmod JA)</td>
-</tr>
-</tbody>
-</table>
+<p>Os endereços base de cada periférico estão no <a href="#mapa-de-enderecos-do-soc">mapa de endereços</a>.</p>
 <p>A CPU configura e lê periféricos usando instruções normais de memória:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">// Escrita: configurar source address do DMA</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">DMA_SRC_ADDR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">)</span><span class="n">buffer_src</span><span class="p">;</span><span class="w">  </span><span class="c1">// sw do compilador: store</span>
@@ -3678,7 +3695,7 @@
 <td><code>0x08</code></td>
 <td><code>DIV</code></td>
 <td>RW</td>
-<td><code>f_SCK = 100 MHz / (2 (DIV + 1))</code></td>
+<td><code>f_SCK = f_clk / (2 (DIV + 1))</code> (<code>f_clk</code> = 100 MHz)</td>
 </tr>
 <tr>
 <td><code>0x0C</code></td>
@@ -4172,7 +4189,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 23:08:06 UTC">24 de novembro de 2026 23:08:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de dezembro de 2026 21:23:20 UTC">1 de dezembro de 2026 21:23:20</span>
   </span>
 
     

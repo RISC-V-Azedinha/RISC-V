@@ -2,126 +2,130 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/primeiros-passos/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/aplicacoes/ferramentas/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/aplicacoes/programas/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/aplicacoes/servidores-npu/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
+    </url>
+    <url>
+         <loc>https://RISC-V-Azedinha.github.io/RISC-V/desenvolvimento/contribuindo/</loc>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/desenvolvimento/resultados-sintese/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/desenvolvimento/sintese/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/desenvolvimento/verificacao/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/aritmetica/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/dma/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/gpio/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/interrupcoes/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/npu/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/temporizador/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/uart/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/hal/vga/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/perifericos/gpio/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/perifericos/npu/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/perifericos/sd/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/perifericos/uart/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/perifericos/vga/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/processador/interrupcoes/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/processador/monociclo/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/processador/multiciclo/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/soc/depuracao/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/soc/interconexao/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/soc/memoria-dma/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/software/boot/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/software/build/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/software/linker/</loc>
-         <lastmod>2026-11-24</lastmod>
+         <lastmod>2026-12-01</lastmod>
     </url>
 </urlset>
