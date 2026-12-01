@@ -94,6 +94,11 @@ extra_javascript:
   - https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js
 
 extra:
+  # Documentação versionada com o mike: seletor de versão no cabeçalho (ver "Publicando a documentação"
+  # em docs/desenvolvimento/contribuindo.md). Nunca use "mkdocs gh-deploy": ele apaga as versões.
+  version:
+    provider: mike
+    default: latest
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/RISC-V-Azedinha/RISC-V

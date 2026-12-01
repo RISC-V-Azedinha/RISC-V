@@ -648,6 +648,23 @@ mkdocs build --strict       # o que a CI roda: falha com link quebrado ou págin
 - A tabela do mapa de memória em `docs/soc/memoria-dma.md` é gerada: edite o `soc_config.yml`, não a tabela.
 - As figuras ficam em `docs/assets/figuras/`; as que são feitas em TikZ têm a fonte em `docs/assets/fontes-tikz/`.
 
+### Publicando a documentação
+
+O site é **versionado** com o [mike](https://github.com/jimporter/mike): cada versão fica numa pasta própria do `gh-pages` (`/RISC-V/1.5/`, `/RISC-V/dev/`...), e o seletor no cabeçalho alterna entre elas.
+
+| Versão | O que é | Como publicar |
+|---|---|---|
+| `1.5` (v1.5, TCC) | A documentação da versão final do TCC, congelada | Já publicada; não muda mais |
+| `dev` | O estado atual da `main` | `make docs-deploy-dev`, depois de um *merge* que mexa na documentação |
+| `<maior.menor>` | Uma release nova | `make docs-release VERSION=1.6`, junto com a release no GitHub |
+
+O apelido `latest` aponta para a release mais recente e é a versão que abre em `https://risc-v-azedinha.github.io/RISC-V/`; o `docs-release` o move para a versão nova. Os endereços antigos, de antes do versionamento (como `/RISC-V/processador/multiciclo/`), redirecionam para a mesma página na versão `1.5`.
+
+!!! danger "Não use `mkdocs gh-deploy`"
+    Ele substitui o conteúdo inteiro do `gh-pages` e apaga todas as versões. Para publicar, use só os alvos do `make` (ou o `mike` diretamente).
+
+Para ver as versões localmente, com o seletor funcionando: `mike serve` (usa o conteúdo atual do `gh-pages`).
+
 ---
 
 ## Commits e *pull requests*
