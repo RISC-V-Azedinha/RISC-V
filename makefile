@@ -107,12 +107,18 @@ help:
 	@echo "   make soc-config            Regenera os arquivos derivados de soc_config.yml"
 	@echo "   make soc-config-check      Confere se os arquivos gerados estão em dia (CI)"
 	@echo " "
+	@echo " 📚 DOCUMENTAÇÃO (mike: versões no site)"
+	@echo " ────────────────────────────────────────────────────────────────────"
+	@echo "   make docs-serve            Serve a documentação em http://127.0.0.1:8000"
+	@echo "   make docs-deploy-dev       Publica a main como a versão 'dev' do site"
+	@echo "   make docs-release VERSION=1.6   Publica uma release e move 'latest' para ela"
+	@echo " "
 	@echo " 🧹 UTILITÁRIOS"
 	@echo " ────────────────────────────────────────────────────────────────────"
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check
+.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -258,6 +264,21 @@ sw-fpga:
 	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
+
+# Documentação versionada (mike): cada versão fica em /<versão>/ no gh-pages, com um seletor no site.
+# "dev" acompanha a main; cada release ganha a sua versão, e o apelido "latest" (padrão do site) aponta
+# para a mais recente. Não use "mkdocs gh-deploy": ele substitui o gh-pages inteiro e apaga as versões.
+MIKE ?= mike
+
+docs-serve:
+	@mkdocs serve
+
+docs-deploy-dev:
+	@$(MIKE) deploy --push --title "dev (main)" dev
+
+docs-release:
+	@if [ -z "$(VERSION)" ]; then echo "❌ Defina VERSION=<maior.menor> (ex: make docs-release VERSION=1.6)"; exit 1; fi
+	@$(MIKE) deploy --push --update-aliases --title "v$(VERSION)" $(VERSION) latest
 
 # Configuração do SoC: soc_config.yml é a fonte única do mapa de memória, das IRQs e dos periféricos
 # presentes. Gera rtl/soc/soc_map_pkg.vhd, fpga/sw/platform/bsp/soc_config.h, sim/soc/soc_map.py e a

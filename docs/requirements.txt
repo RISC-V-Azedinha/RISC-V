@@ -1,3 +1,4 @@
 # Dependências para gerar a documentação (mkdocs serve / mkdocs build)
 mkdocs-material
 mkdocs-git-revision-date-localized-plugin
+mike
