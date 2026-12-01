@@ -40,25 +40,25 @@ targets:
       - sim/core/single_cycle/include/test_utils.py
       - sim/core/single_cycle/unit/test_branch_unit.py
       processor_top:
-      - rtl/core/single_cycle/core/reg_file.vhd
-      - rtl/core/single_cycle/pkg/riscv_uarch_pkg.vhd
       - rtl/core/single_cycle/pkg/riscv_isa_pkg.vhd
-      - rtl/core/single_cycle/core/lsu.vhd
-      - rtl/core/single_cycle/core/alu.vhd
-      - rtl/core/single_cycle/core/imm_gen.vhd
-      - rtl/core/single_cycle/core/datapath.vhd
-      - rtl/core/single_cycle/core/branch_unit.vhd
       - rtl/core/single_cycle/core/alu_control.vhd
+      - rtl/core/single_cycle/core/branch_unit.vhd
+      - rtl/core/single_cycle/pkg/riscv_uarch_pkg.vhd
       - rtl/core/single_cycle/core/decoder.vhd
       - rtl/core/single_cycle/core/control.vhd
+      - rtl/core/single_cycle/core/alu.vhd
+      - rtl/core/single_cycle/core/imm_gen.vhd
+      - rtl/core/single_cycle/core/lsu.vhd
+      - rtl/core/single_cycle/core/reg_file.vhd
+      - rtl/core/single_cycle/core/datapath.vhd
       - rtl/core/single_cycle/core/processor_top.vhd
       - sim/core/single_cycle/include/test_utils.py
       - sim/core/single_cycle/e2e/test_processor_top.py
       control:
         deps:
-        - rtl/core/single_cycle/core/branch_unit.vhd
         - rtl/core/single_cycle/pkg/riscv_isa_pkg.vhd
         - rtl/core/single_cycle/core/alu_control.vhd
+        - rtl/core/single_cycle/core/branch_unit.vhd
         - rtl/core/single_cycle/pkg/riscv_uarch_pkg.vhd
         - rtl/core/single_cycle/core/decoder.vhd
         - rtl/core/single_cycle/core/control.vhd
@@ -69,12 +69,12 @@ targets:
         wrapper_src: rtl/core/single_cycle/core/wrappers/control_wrapper.vhd
       datapath:
         deps:
-        - rtl/core/single_cycle/core/reg_file.vhd
-        - rtl/core/single_cycle/pkg/riscv_uarch_pkg.vhd
         - rtl/core/single_cycle/pkg/riscv_isa_pkg.vhd
-        - rtl/core/single_cycle/core/lsu.vhd
         - rtl/core/single_cycle/core/alu.vhd
         - rtl/core/single_cycle/core/imm_gen.vhd
+        - rtl/core/single_cycle/core/lsu.vhd
+        - rtl/core/single_cycle/core/reg_file.vhd
+        - rtl/core/single_cycle/pkg/riscv_uarch_pkg.vhd
         - rtl/core/single_cycle/core/datapath.vhd
         - rtl/core/single_cycle/core/wrappers/datapath_wrapper.vhd
         - sim/core/single_cycle/include/test_utils.py
@@ -121,28 +121,28 @@ targets:
       - sim/core/multi_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_branch_unit.py
       processor_top:
-      - rtl/core/multi_cycle/core/reg_file.vhd
-      - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
-      - rtl/core/multi_cycle/core/lsu.vhd
-      - rtl/core/multi_cycle/core/csr_file.vhd
-      - rtl/core/multi_cycle/core/alu.vhd
-      - rtl/core/multi_cycle/core/imm_gen.vhd
-      - rtl/core/multi_cycle/core/datapath.vhd
-      - rtl/core/multi_cycle/core/main_fsm.vhd
       - rtl/core/multi_cycle/core/alu_control.vhd
       - rtl/core/multi_cycle/core/branch_unit.vhd
+      - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
+      - rtl/core/multi_cycle/core/main_fsm.vhd
       - rtl/core/multi_cycle/core/control.vhd
+      - rtl/core/multi_cycle/core/alu.vhd
+      - rtl/core/multi_cycle/core/csr_file.vhd
+      - rtl/core/multi_cycle/core/imm_gen.vhd
+      - rtl/core/multi_cycle/core/lsu.vhd
+      - rtl/core/multi_cycle/core/reg_file.vhd
+      - rtl/core/multi_cycle/core/datapath.vhd
       - rtl/core/multi_cycle/core/processor_top.vhd
       - sim/core/multi_cycle/include/test_utils.py
       - sim/core/multi_cycle/e2e/test_processor_top.py
       control:
         deps:
         - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
-        - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
-        - rtl/core/multi_cycle/core/main_fsm.vhd
         - rtl/core/multi_cycle/core/alu_control.vhd
         - rtl/core/multi_cycle/core/branch_unit.vhd
+        - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
+        - rtl/core/multi_cycle/core/main_fsm.vhd
         - rtl/core/multi_cycle/core/control.vhd
         - rtl/core/multi_cycle/core/wrappers/control_wrapper.vhd
         - sim/core/multi_cycle/include/test_utils.py
@@ -151,13 +151,13 @@ targets:
         wrapper_src: rtl/core/multi_cycle/core/wrappers/control_wrapper.vhd
       datapath:
         deps:
+        - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
+        - rtl/core/multi_cycle/core/alu.vhd
+        - rtl/core/multi_cycle/core/csr_file.vhd
+        - rtl/core/multi_cycle/core/imm_gen.vhd
+        - rtl/core/multi_cycle/core/lsu.vhd
         - rtl/core/multi_cycle/core/reg_file.vhd
         - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
-        - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
-        - rtl/core/multi_cycle/core/lsu.vhd
-        - rtl/core/multi_cycle/core/csr_file.vhd
-        - rtl/core/multi_cycle/core/alu.vhd
-        - rtl/core/multi_cycle/core/imm_gen.vhd
         - rtl/core/multi_cycle/core/datapath.vhd
         - rtl/core/multi_cycle/core/wrappers/datapath_wrapper.vhd
         - sim/core/multi_cycle/include/test_utils.py
@@ -173,8 +173,8 @@ targets:
     gpio_controller:
       deps:
       - rtl/perips/gpio/gpio_port.vhd
-      - rtl/perips/gpio/seg7_controller.vhd
       - rtl/perips/gpio/rgb_pwm.vhd
+      - rtl/perips/gpio/seg7_controller.vhd
       - rtl/perips/gpio/gpio_controller.vhd
       - sim/perips/wrappers/gpio_controller_wrapper.vhd
       - sim/perips/unit/test_gpio_controller.py
@@ -200,8 +200,14 @@ targets:
     - rtl/soc/dma_controller.vhd
     - sim/soc/unit/test_dma_controller.py
     bus_interconnect:
-    - rtl/soc/bus_interconnect.vhd
-    - sim/soc/unit/test_bus_interconnect.py
+      deps:
+      - rtl/soc/soc_map_pkg.vhd
+      - rtl/soc/bus_pkg.vhd
+      - rtl/soc/bus_interconnect.vhd
+      - sim/soc/wrappers/bus_interconnect_wrapper.vhd
+      - sim/soc/unit/test_bus_interconnect.py
+      wrapper_top: bus_interconnect_wrapper
+      wrapper_src: sim/soc/wrappers/bus_interconnect_wrapper.vhd
     clint:
     - rtl/soc/clint.vhd
     - sim/soc/unit/test_clint.py
@@ -209,12 +215,14 @@ targets:
     - rtl/soc/debug_controller.vhd
     - sim/soc/unit/test_debug_controller.py
     soc_top:
-    - rtl/soc/clint.vhd
-    - rtl/soc/plic.vhd
-    - rtl/soc/dual_port_ram.vhd
-    - rtl/soc/debug_controller.vhd
-    - rtl/soc/bus_interconnect.vhd
-    - rtl/soc/dma_controller.vhd
     - rtl/soc/boot_rom.vhd
+    - rtl/soc/soc_map_pkg.vhd
+    - rtl/soc/bus_pkg.vhd
+    - rtl/soc/bus_interconnect.vhd
+    - rtl/soc/clint.vhd
+    - rtl/soc/debug_controller.vhd
+    - rtl/soc/dma_controller.vhd
+    - rtl/soc/dual_port_ram.vhd
+    - rtl/soc/plic.vhd
     - rtl/soc/soc_top.vhd
     - sim/soc/e2e/test_soc_top.py

@@ -114,8 +114,25 @@ Todas as interfaces usam o mesmo protocolo *ready/valid*:
 
 No `soc_top.vhd`, o `U_BUS` liga:
 
-* a busca de instruções da CPU (`s_cpu_imem_*`) e a sua porta de dados (`s_cpu_dmem_*`);
-* as duas portas de mestre do DMA (`s_dma_m_rd_*` e `s_dma_m_wr_*`);
-* os onze escravos: ROM e RAM (portas A e B), UART, GPIO, VGA, DMA (configuração), CLINT, PLIC, cartão SD, NPU e UART2.
+* a busca de instruções da CPU (`s_cpu_imem_*`) às portas A da ROM e da RAM;
+* a porta de dados da CPU (`s_cpu_dmem_*`) e as duas portas de mestre do DMA (`s_dma_m_rd_*` e `s_dma_m_wr_*`);
+* os onze escravos do crossbar: ROM e RAM (portas B), UART, GPIO, VGA, DMA (configuração), CLINT, PLIC, cartão SD, NPU e UART2.
 
-Adicionar um periférico novo é localizado: um valor no tipo `slave_t`, uma linha na função de decodificação, as atribuições de ida e volta do escravo e as portas no `soc_top`. A arbitragem e a trava valem automaticamente para ele, como foi feito com o cartão SD em `0x7000_0000`.
+Os escravos não têm portas próprias na interconexão. Os tipos do barramento ficam em `rtl/soc/bus_pkg.vhd`: um pedido `bus_req_t` (`addr`, `data`, `we`, `vld`) e uma resposta `bus_rsp_t` (`data`, `rdy`). A interconexão entrega os pedidos no array `s_slv_req` e recebe as respostas em `s_slv_rsp`, os dois indexados pelo tipo `slave_t` de `rtl/soc/soc_map_pkg.vhd`, que também tem a função `decodifica`. No `soc_top`, cada periférico se liga à sua posição:
+
+```vhdl
+U_UART : entity work.uart_controller
+    port map (
+        addr_i => s_slv_req(SLV_UART).addr(3 downto 0),   -- offset dentro da região
+        data_i => s_slv_req(SLV_UART).data,
+        we_i   => s_slv_we(SLV_UART),                     -- '1' se algum byte é escrito
+        vld_i  => s_slv_req(SLV_UART).vld,
+        data_o => s_slv_rsp(SLV_UART).data,
+        rdy_o  => s_slv_rsp(SLV_UART).rdy,
+        ...
+```
+
+Adicionar um periférico novo é localizado: um valor no tipo `slave_t` e uma linha em `decodifica` (`soc_map_pkg.vhd`) e a instância no `soc_top` ligada a `s_slv_req`/`s_slv_rsp`. A arbitragem e a trava valem automaticamente para ele.
+
+!!! note "Teste unitário"
+    O Cocotb não acessa portas do tipo record pela VPI do GHDL; por isso o teste da interconexão usa `sim/soc/wrappers/bus_interconnect_wrapper.vhd`, que expõe cada escravo em portas planas.
