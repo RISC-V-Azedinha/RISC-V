@@ -33,8 +33,8 @@ entity gpio_port is
         DEBOUNCE : integer := 0                               -- Ciclos entre amostras do filtro (0 = sem filtro)
     );
     port (
-        clk      : in  std_logic;
-        rst      : in  std_logic;
+        clk_i      : in  std_logic;
+        rst_i      : in  std_logic;
 
         -- Acesso aos registradores (decodificado pelo gpio_controller)
         we_i     : in  std_logic;
@@ -78,10 +78,10 @@ begin
     irq_o    <= '1' when (r_ifg and r_ie) /= C_ZEROS else '0';
 
     -- Sincronização e filtro dos pinos ---------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_sync1    <= (others => '0');
                 r_sync2    <= (others => '0');
                 r_sample   <= (others => '0');
@@ -109,11 +109,11 @@ begin
     end process;
 
     -- Registradores ----------------------------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
         variable v_clr : std_logic_vector(WIDTH-1 downto 0);
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_out     <= (others => '0');
                 r_dir     <= (others => '0');
                 r_ie      <= (others => '0');

@@ -12,8 +12,8 @@ use ieee.std_logic_1164.all;
 
 entity gpio_controller_wrapper is
     port (
-        clk         : in  std_logic;
-        rst         : in  std_logic;
+        clk_i         : in  std_logic;
+        rst_i         : in  std_logic;
         vld_i       : in  std_logic;
         we_i        : in  std_logic;
         addr_i      : in  std_logic_vector( 9 downto 0);
@@ -49,7 +49,7 @@ begin
     U_DUT: entity work.gpio_controller
         generic map (DEBOUNCE_CYCLES => 4, SEG_SCAN_BITS => 6, PWM_PRESCALE => 0)
         port map (
-            clk => clk, rst => rst, vld_i => vld_i, we_i => we_i, addr_i => addr_i, data_i => data_i,
+            clk_i => clk_i, rst_i => rst_i, vld_i => vld_i, we_i => we_i, addr_i => addr_i, data_i => data_i,
             data_o => data_o, rdy_o => rdy_o, irq_o => irq_o,
             ja_i => ja_i, jb_i => jb_i, jc_i => jc_i, jd_i => jd_i,
             ja_o => ja_o, jb_o => jb_o, jc_o => jc_o, jd_o => jd_o,

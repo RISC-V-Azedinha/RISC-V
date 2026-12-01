@@ -58,7 +58,7 @@ async def verify_rom_dual_ports(dut, addr_a_word, expected_a, addr_b_word, expec
     dut.vld_b_i.value = 1
 
     # Aguarda ciclo de leitura síncrona
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
 
     # Lê saídas apenas se o valor estiver bem definido (para debug mais claro)
     try:
@@ -93,12 +93,12 @@ async def test_boot_rom(dut):
     log_header("Teste da Boot ROM Dual-Port")
 
     # Inicia Clock
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
 
     # Startup
     log_info("Aguardando inicialização da ROM...")
     for _ in range(5):
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
 
     # Localiza arquivo HEX
     hex_path = os.environ.get("HEX_PATH_FOR_TEST", "sim/soc/sw/build/bootloader.hex")
@@ -121,7 +121,7 @@ async def test_boot_rom(dut):
     dut.addr_b_i.value = 0
     dut.vld_a_i.value = 1  
     dut.vld_b_i.value = 1  
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
 
     # Verificação exaustiva: 
     # Enquanto a Porta A lê sequencialmente (0, 1, 2...), 
@@ -147,6 +147,6 @@ async def test_boot_rom(dut):
             dut.addr_b_i.value = idx_b * 4
             dut.vld_a_i.value = 1  
             dut.vld_b_i.value = 1  
-            await RisingEdge(dut.clk)
+            await RisingEdge(dut.clk_i)
 
     log_success("Boot ROM Dual-Port validada com sucesso em ambas as portas!")

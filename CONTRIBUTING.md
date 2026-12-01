@@ -33,8 +33,8 @@ Cada núcleo em `rtl/core/` é uma cópia independente, mesmo que arquivos como 
 
 - VHDL-2008.
 - Prefixos de nomes: `r_` para registradores, `s_` para sinais combinacionais, `c_` para constantes.
-- Portas: sufixos `_i` (entrada) e `_o` (saída). **Código novo** usa `clk_i` e `rst_i` (reset síncrono, ativo em nível alto); há blocos antigos com `clk`/`rst` e a NPU usa `rst_n`, que serão uniformizados aos poucos.
-- Frequência de relógio: receba-a como *generic* `CLK_FREQ` vindo do topo, nunca como valor fixo dentro do bloco.
+- Portas: sufixos `_i` (entrada) e `_o` (saída). Relógio e reset são sempre `clk_i` e `rst_i`, com **reset síncrono** ativo em nível alto. Exceções conhecidas: a NPU (repositório próprio) usa `clk`/`rst_n`, e o núcleo e o `soc_top` mantêm `CLK_i`/`Reset_i` (no topo, são os nomes dos pinos no XDC). A trava de arbitragem do `bus_interconnect` usa reset assíncrono de propósito, por temporização (ver o comentário no arquivo).
+- Frequência de relógio: receba-a como *generic* `CLK_FREQ` vindo do topo (que a recebe de `soc_config.yml`), nunca como valor fixo dentro do bloco. Se o bloco só funcionar em certas frequências, verifique com um `assert ... severity failure`, como faz o `vga_sync`.
 - Cabeçalho de arquivo com nome e descrição, e comentários em português.
 
 ## Testes

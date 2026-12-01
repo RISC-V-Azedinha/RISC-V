@@ -32,14 +32,14 @@ async def bus_write(dut, addr, data):
     dut.Vld_i.value = 1
     
     # Borda 1: O PLIC enxerga Vld_i=1 e processa a escrita internamente
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
     
     # Abaixa Vld_i IMEDIATAMENTE para não disparar a escrita 2 vezes!
     dut.Vld_i.value = 0
     dut.We_i.value = 0
     
     # Borda 2: Sincroniza e libera o simulador para o próximo comando
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
 
 async def bus_read(dut, addr):
     """Realiza uma leitura de 1 ciclo exato no barramento."""
@@ -48,7 +48,7 @@ async def bus_read(dut, addr):
     dut.Vld_i.value = 1
     
     # Borda 1: O PLIC enxerga Vld_i=1 e processa o Claim
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
     
     # Abaixa Vld_i IMEDIATAMENTE para não dar um "Double Claim" nas interrupções!
     dut.Vld_i.value = 0
@@ -58,7 +58,7 @@ async def bus_read(dut, addr):
     data = int(dut.Data_o.value)
     
     # Borda 2: Avança o clock para sair do modo ReadOnly (evita crash do Python)
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
     
     return data
 
@@ -67,9 +67,9 @@ async def bus_read(dut, addr):
 # -----------------------------------------------------------------------------
 async def setup_dut(dut):
     """Inicializa clock e aplica reset."""
-    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     
-    dut.Reset_i.value = 1
+    dut.rst_i.value = 1
     dut.Addr_i.value = 0
     dut.Data_i.value = 0
     dut.We_i.value = 0
@@ -77,10 +77,10 @@ async def setup_dut(dut):
     dut.Irq_Sources_i.value = 0
     
     for _ in range(3):
-        await RisingEdge(dut.Clk_i)
+        await RisingEdge(dut.clk_i)
         
-    dut.Reset_i.value = 0
-    await RisingEdge(dut.Clk_i)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
 
 # -----------------------------------------------------------------------------
 # Testes Unitários
@@ -105,8 +105,8 @@ async def test_plic_basic_flow(dut):
     
     log_info("Disparando IRQ_Sources_i[1]...")
     dut.Irq_Sources_i.value = (1 << IRQ_ID)
-    await RisingEdge(dut.Clk_i)
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
+    await RisingEdge(dut.clk_i)
     
     assert dut.Irq_Req_o.value == 1, "❌ PLIC falhou em levantar Irq_Req_o para o Core!"
     log_success("Irq_Req_o levantado corretamente.")
@@ -120,7 +120,7 @@ async def test_plic_basic_flow(dut):
     
     log_info("Simulando ISR apagando a flag de interrupção do periférico...")
     dut.Irq_Sources_i.value = 0
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
 
     log_info("Simulando Core realizando o Complete...")
     await bus_write(dut, 0x200004, claimed_id)
@@ -143,8 +143,8 @@ async def test_plic_arbitration(dut):
     
     log_info("Disparando Sources 2 e 3 simultaneamente...")
     dut.Irq_Sources_i.value = 0x0C 
-    await RisingEdge(dut.Clk_i)
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
+    await RisingEdge(dut.clk_i)
     
     claimed_1 = await bus_read(dut, 0x200004)
     assert claimed_1 == 3, f"❌ PLIC arbitrou errado! Esperado ID 3 (Prio 7), mas veio ID {claimed_1}"
@@ -152,7 +152,7 @@ async def test_plic_arbitration(dut):
     
     log_info("ISR limpando a flag do periférico 3...")
     dut.Irq_Sources_i.value = 0x04 
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
     
     # Complete do ID 3 (O PLIC vai baixar o Gateway Mask e a linha de IRQ do Core vai subir pro ID 2)
     await bus_write(dut, 0x200004, claimed_1)
@@ -165,7 +165,7 @@ async def test_plic_arbitration(dut):
     
     log_info("ISR limpando a flag do periférico 2...")
     dut.Irq_Sources_i.value = 0
-    await RisingEdge(dut.Clk_i)
+    await RisingEdge(dut.clk_i)
 
     # Complete do ID 2
     await bus_write(dut, 0x200004, claimed_2)

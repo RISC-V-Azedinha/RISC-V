@@ -43,7 +43,7 @@ async def reset_dut(dut):
     dut.data_b_i.value = 0
     dut.vld_b_i.value = 0
     
-    for _ in range(5): await RisingEdge(dut.clk)
+    for _ in range(5): await RisingEdge(dut.clk_i)
 
 # ==============================================================================
 # Função Universal de Handshake para a RAM
@@ -57,19 +57,19 @@ async def ram_transaction(dut, port, addr, we_mask, data=0):
         dut.vld_a_i.value = 1
         
         while True:
-            await RisingEdge(dut.clk)
+            await RisingEdge(dut.clk_i)
             await ReadOnly()
             if int(dut.rdy_a_o.value) == 1:
                 val = dut.data_a_o.value
                 break
                 
         # Simula o Mestre consumindo o ACK e abaixando o pedido na mesma borda
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         dut.vld_a_i.value = 0
         dut.we_a.value = 0
         
         # Insere 1 ciclo de "descanso" no barramento para separar transações back-to-back
-        await RisingEdge(dut.clk) 
+        await RisingEdge(dut.clk_i) 
         return val
         
     else:
@@ -79,17 +79,17 @@ async def ram_transaction(dut, port, addr, we_mask, data=0):
         dut.vld_b_i.value = 1
         
         while True:
-            await RisingEdge(dut.clk)
+            await RisingEdge(dut.clk_i)
             await ReadOnly()
             if int(dut.rdy_b_o.value) == 1:
                 val = dut.data_b_o.value
                 break
                 
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         dut.vld_b_i.value = 0
         dut.we_b.value = 0
         
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         return val
 
 # ==============================================================================
@@ -100,7 +100,7 @@ async def ram_transaction(dut, port, addr, we_mask, data=0):
 async def test_basic_rw_port_a(dut):
     log_header("Teste sequencial: escreve, depois lê (Porta A)")
 
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     
     addr = 0x100
@@ -125,7 +125,7 @@ async def test_basic_rw_port_a(dut):
 async def test_random_stress(dut):
     log_header("Teste Randômico com Política READ-FIRST e Handshake.")
 
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     
     golden_mem = {}
@@ -171,7 +171,7 @@ async def test_ram_double_write_bug(dut):
     """
     log_header("Teste de Integração: Double Write na RAM (Porta A)")
     
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     
     # 1. Mestre inicia a transação de escrita na Porta A
@@ -182,14 +182,14 @@ async def test_ram_double_write_bug(dut):
     
     # 2. Aguarda a resposta
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_a_o.value) == 1:
             break
             
     # 3. CICLO CEGO DO MESTRE
     # O mestre abaixa os sinais exatamente na borda de clock que consome o ACK
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     # Modificamos antes de checar os sinais (simulando mestre síncrono real)
     dut.vld_a_i.value = 0
@@ -215,7 +215,7 @@ async def stream_read_b(dut, base, n, inject_write=None):
     dut.addr_b.value = addr
     dut.vld_b_i.value = 1
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         cycles += 1
         if int(dut.rdy_b_o.value) == 1:
             if int(dut.we_b.value) != 0:
@@ -234,7 +234,7 @@ async def stream_read_b(dut, base, n, inject_write=None):
                 dut.we_b.value = 0xF
             else:
                 dut.addr_b.value = addr
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     return data, cycles
 
 @cocotb.test()
@@ -242,7 +242,7 @@ async def test_port_b_sequential_prefetch(dut):
     """ Leituras sequenciais na porta B saem a 1 palavra/ciclo (pré-busca) e uma escrita no meio
     do fluxo invalida a pré-busca (nada de dado velho). """
     log_header("TESTE: Porta B - leitura sequencial com pré-busca")
-    cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
 
     vals = [random.randint(0, MAX_DATA) for _ in range(64)]

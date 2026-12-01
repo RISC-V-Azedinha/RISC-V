@@ -36,8 +36,8 @@ entity uart_controller is
 
         -- Sinais de controle (sincronismo)
 
-        clk         : in  std_logic;
-        rst         : in  std_logic;
+        clk_i         : in  std_logic;
+        rst_i         : in  std_logic;
 
         -- Interface de Barramento
 
@@ -125,18 +125,18 @@ begin
 
     -- Sincronizador RX -------------------------------------------------------------------------------------------
     rx_bit_val <= rx_pin_sync(1);
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
             rx_pin_sync <= rx_pin_sync(0) & uart_rx_pin;
         end if;
     end process;
 
     -- Gerenciamento da FIFO --------------------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' or w_flush_cmd = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' or w_flush_cmd = '1' then
                 r_head  <= 0;
                 r_tail  <= 0;
                 r_count <= 0;
@@ -171,10 +171,10 @@ begin
     end process;
 
     -- 1. TX STATE MACHINE ----------------------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 tx_state <= TX_IDLE;
                 uart_tx_pin <= '1';
                 tx_busy_flag <= '0';
@@ -231,10 +231,10 @@ begin
     end process;
 
     -- 2. RX STATE MACHINE ----------------------------------------------------------------------------------------
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 rx_state <= RX_IDLE;
                 rx_timer <= 0;
                 rx_bit_idx <= 0;
@@ -286,10 +286,10 @@ begin
     rdy_o <= r_rdy;
     en_o  <= r_en;
 
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
-            if rst = '1' then
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
                 r_rdy           <= '0';
                 data_o          <= (others => '0');
                 tx_start_pulse  <= '0';

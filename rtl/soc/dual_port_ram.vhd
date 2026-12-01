@@ -32,7 +32,7 @@ entity dual_port_ram is
         DATA_WIDTH : integer := 32
     );
     port (
-        clk        : in  std_logic;
+        clk_i        : in  std_logic;
         
         -- Porta A
         vld_a_i    : in  std_logic; 
@@ -116,10 +116,10 @@ begin
     -- ============================================================================================================
     -- PORTA A
     -- ============================================================================================================
-    process(clk)
+    process(clk_i)
     begin
 
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
 
             -- Default: Remove o ACK para garantir que dure apenas 1 ciclo
             r_rdy_a <= '0';
@@ -148,9 +148,9 @@ begin
     -- ============================================================================================================
     -- PORTA B
     -- ============================================================================================================
-    process(clk)
+    process(clk_i)
     begin
-        if rising_edge(clk) then
+        if rising_edge(clk_i) then
             -- Default: Remove o ACK para garantir que dure apenas 1 ciclo
             r_rdy_b <= '0';
 

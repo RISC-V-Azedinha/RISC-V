@@ -48,8 +48,8 @@
 #define SD_PWR          (1 << 1)
 #define SD_BUSY         (1 << 0)
 
-#define SD_DIV_INIT     124        /**< 400 kHz na inicialização. */
-#define SD_DIV_FAST     3          /**< 12,5 MHz depois dela. */
+#define SD_DIV_INIT     (SOC_CLK_HZ / (2u * 400000u) - 1u)    /**< 400 kHz na inicialização. */
+#define SD_DIV_FAST     (SOC_CLK_HZ / (2u * 12500000u) - 1u)  /**< 12,5 MHz depois dela. */
 
 #define SD_MAGIC        0x44535652 /**< "RVSD" em little endian. */
 #define SD_HDR_BLOCK    1          /**< Bloco do cabeçalho; o programa vem logo depois. */

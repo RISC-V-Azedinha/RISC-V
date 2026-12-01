@@ -96,7 +96,7 @@
 
 #define SD_REG_DATA         MMIO32(SD_BASE_ADDR + 0x00)        // Escrita: envia um byte; leitura: byte recebido
 #define SD_REG_CTRL         MMIO32(SD_BASE_ADDR + 0x04)        // bit 0 CS, bit 1 PWR (alimentação do cartão)
-#define SD_REG_DIV          MMIO32(SD_BASE_ADDR + 0x08)        // f_SCK = 100 MHz / (2 (DIV + 1)); mínimo 1
+#define SD_REG_DIV          MMIO32(SD_BASE_ADDR + 0x08)        // f_SCK = SOC_CLK_HZ / (2 (DIV + 1)); mínimo 1
 #define SD_REG_STATUS       MMIO32(SD_BASE_ADDR + 0x0C)        // bit 0 BUSY, bit 1 CD (cartão no slot)
 
 #define SD_CTRL_CS          (1 << 0)

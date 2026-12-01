@@ -346,7 +346,7 @@ begin
     U_ROM: entity work.boot_rom
         generic map ( INIT_FILE => INIT_FILE )
         port map (
-            clk      => CLK_i,
+            clk_i      => CLK_i,
             vld_a_i  => s_rom_vld_a, rdy_a_o  => s_rom_rdy_a, addr_a_i => s_rom_addr_a, data_a_o => s_rom_data_a,
             vld_b_i  => s_slv_req(SLV_ROM).vld, addr_b_i => s_slv_req(SLV_ROM).addr,
             data_b_o => s_slv_rsp(SLV_ROM).data, rdy_b_o  => s_slv_rsp(SLV_ROM).rdy
@@ -355,7 +355,7 @@ begin
     U_RAM: entity work.dual_port_ram
         generic map (ADDR_WIDTH => 16)  
         port map (
-            clk      => CLK_i,
+            clk_i      => CLK_i,
             vld_a_i  => s_ram_vld_a, rdy_a_o => s_ram_rdy_a, we_a => (others => '0'), addr_a => s_ram_addr_a(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_data_a,
             vld_b_i  => s_slv_req(SLV_RAM).vld, we_b => s_slv_req(SLV_RAM).we, addr_b => s_slv_req(SLV_RAM).addr(17 downto 2),
             data_b_i => s_slv_req(SLV_RAM).data, data_b_o => s_slv_rsp(SLV_RAM).data, rdy_b_o => s_slv_rsp(SLV_RAM).rdy
@@ -364,14 +364,14 @@ begin
     U_UART : entity work.uart_controller
         generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE )
         port map (
-            clk => CLK_i, rst => s_sys_rst, addr_i => s_slv_req(SLV_UART).addr(3 downto 0), data_i => s_slv_req(SLV_UART).data, data_o => s_slv_rsp(SLV_UART).data, rdy_o => s_slv_rsp(SLV_UART).rdy, we_i => s_slv_we(SLV_UART), vld_i => s_slv_req(SLV_UART).vld, uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
+            clk_i => CLK_i, rst_i => s_sys_rst, addr_i => s_slv_req(SLV_UART).addr(3 downto 0), data_i => s_slv_req(SLV_UART).data, data_o => s_slv_rsp(SLV_UART).data, rdy_o => s_slv_rsp(SLV_UART).rdy, we_i => s_slv_we(SLV_UART), vld_i => s_slv_req(SLV_UART).vld, uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
         );
 
     GEN_UART2: if C_EN_UART2 generate
         U_UART2 : entity work.uart_controller
             generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
             port map (
-                clk => CLK_i, rst => s_sys_rst, addr_i => s_slv_req(SLV_UART2).addr(3 downto 0), data_i => s_slv_req(SLV_UART2).data, data_o => s_slv_rsp(SLV_UART2).data, rdy_o => s_slv_rsp(SLV_UART2).rdy, we_i => s_slv_we(SLV_UART2), vld_i => s_slv_req(SLV_UART2).vld, uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
+                clk_i => CLK_i, rst_i => s_sys_rst, addr_i => s_slv_req(SLV_UART2).addr(3 downto 0), data_i => s_slv_req(SLV_UART2).data, data_o => s_slv_rsp(SLV_UART2).data, rdy_o => s_slv_rsp(SLV_UART2).rdy, we_i => s_slv_we(SLV_UART2), vld_i => s_slv_req(SLV_UART2).vld, uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
             );
     end generate;
     GEN_UART2_OFF: if not C_EN_UART2 generate
@@ -384,7 +384,7 @@ begin
     GEN_GPIO: if C_EN_GPIO generate
         U_GPIO: entity work.gpio_controller
             port map (
-                clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_GPIO).vld, we_i => s_slv_we(SLV_GPIO), addr_i => s_slv_req(SLV_GPIO).addr(9 downto 0), data_i => s_slv_req(SLV_GPIO).data, data_o => s_slv_rsp(SLV_GPIO).data, rdy_o => s_slv_rsp(SLV_GPIO).rdy, irq_o => s_gpio_irq,
+                clk_i => CLK_i, rst_i => s_sys_rst, vld_i => s_slv_req(SLV_GPIO).vld, we_i => s_slv_we(SLV_GPIO), addr_i => s_slv_req(SLV_GPIO).addr(9 downto 0), data_i => s_slv_req(SLV_GPIO).data, data_o => s_slv_rsp(SLV_GPIO).data, rdy_o => s_slv_rsp(SLV_GPIO).rdy, irq_o => s_gpio_irq,
                 ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
                 ja_o => s_ja_o, jb_o => s_jb_o, jc_o => s_jc_o, jd_o => s_jd_o,
                 ja_oe_o => s_ja_oe, jb_oe_o => s_jb_oe, jc_oe_o => s_jc_oe, jd_oe_o => s_jd_oe,
@@ -432,8 +432,9 @@ begin
 
     GEN_VGA: if C_EN_VGA generate
         U_VGA: entity work.vga_peripheral
+            generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk => CLK_i, rst => s_sys_rst, we_i => s_slv_we(SLV_VGA), addr_i => s_slv_req(SLV_VGA).addr(16 downto 0), data_i => s_slv_req(SLV_VGA).data, data_o => s_slv_rsp(SLV_VGA).data, rdy_o => s_slv_rsp(SLV_VGA).rdy, vld_i => s_slv_req(SLV_VGA).vld, vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
+                clk_i => CLK_i, rst_i => s_sys_rst, we_i => s_slv_we(SLV_VGA), addr_i => s_slv_req(SLV_VGA).addr(16 downto 0), data_i => s_slv_req(SLV_VGA).data, data_o => s_slv_rsp(SLV_VGA).data, rdy_o => s_slv_rsp(SLV_VGA).rdy, vld_i => s_slv_req(SLV_VGA).vld, vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
             );
     end generate;
     GEN_VGA_OFF: if not C_EN_VGA generate
@@ -450,7 +451,7 @@ begin
     GEN_PLIC: if C_EN_PLIC generate
         U_PLIC: entity work.plic
             port map (
-                Clk_i => CLK_i, Reset_i => s_sys_rst, Addr_i => s_slv_req(SLV_PLIC).addr(23 downto 0), Data_i => s_slv_req(SLV_PLIC).data, Data_o => s_slv_rsp(SLV_PLIC).data, We_i => s_slv_we(SLV_PLIC), Vld_i => s_slv_req(SLV_PLIC).vld, Rdy_o => s_slv_rsp(SLV_PLIC).rdy, Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
+                clk_i => CLK_i, rst_i => s_sys_rst, Addr_i => s_slv_req(SLV_PLIC).addr(23 downto 0), Data_i => s_slv_req(SLV_PLIC).data, Data_o => s_slv_rsp(SLV_PLIC).data, We_i => s_slv_we(SLV_PLIC), Vld_i => s_slv_req(SLV_PLIC).vld, Rdy_o => s_slv_rsp(SLV_PLIC).rdy, Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
             );
     end generate;
     GEN_PLIC_OFF: if not C_EN_PLIC generate
@@ -460,8 +461,9 @@ begin
 
     GEN_SD: if C_EN_SD generate
         U_SD: entity work.sd_spi
+            generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk => CLK_i, rst => s_sys_rst, vld_i => s_slv_req(SLV_SD).vld, we_i => s_slv_we(SLV_SD), addr_i => s_slv_req(SLV_SD).addr(3 downto 0), data_i => s_slv_req(SLV_SD).data, data_o => s_slv_rsp(SLV_SD).data, rdy_o => s_slv_rsp(SLV_SD).rdy,
+                clk_i => CLK_i, rst_i => s_sys_rst, vld_i => s_slv_req(SLV_SD).vld, we_i => s_slv_we(SLV_SD), addr_i => s_slv_req(SLV_SD).addr(3 downto 0), data_i => s_slv_req(SLV_SD).data, data_o => s_slv_rsp(SLV_SD).data, rdy_o => s_slv_rsp(SLV_SD).rdy,
                 sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
             );
     end generate;

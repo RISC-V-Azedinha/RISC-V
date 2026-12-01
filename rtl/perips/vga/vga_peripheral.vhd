@@ -25,12 +25,15 @@ use ieee.numeric_std.all;
 -------------------------------------------------------------------------------------------------------------------
 
 entity vga_peripheral is
+    generic (
+        CLK_FREQ : integer := 100_000_000                    -- Relógio do sistema (ver vga_sync)
+    );
     port (
 
         -- === Sinais de Controle === -----------------------------------------------------------------------------
 
-        clk         : in  std_logic;                       -- Clock de entrada (100MHz)
-        rst         : in  std_logic;                       -- Sinal de reset
+        clk_i         : in  std_logic;                       -- Clock de entrada (100MHz)
+        rst_i         : in  std_logic;                       -- Sinal de reset
         
         -- === Interface com o Processador (CPU) === --------------------------------------------------------------
         
@@ -107,10 +110,10 @@ begin
     -- (mesma condição de aceite do Edge Guard original; só passou a alimentar registradores
     -- em vez de ir direto para a VRAM)
 
-        process(clk)
+        process(clk_i)
         begin
-            if rising_edge(clk) then
-                if rst = '1' then
+            if rising_edge(clk_i) then
+                if rst_i = '1' then
                     r_we_a   <= '0';
                     r_addr_a <= (others => '0');
                     r_data_a <= (others => '0');
@@ -143,7 +146,7 @@ begin
 
         U_VRAM: entity work.video_ram
             port map (
-                clk     => clk,
+                clk_i     => clk_i,
                 we_a    => s_vram_we,
                 addr_a  => r_addr_a,
                 data_a  => s_data_aligned,
@@ -154,9 +157,10 @@ begin
     -- Instância do Sync Generator --------------------------------------------------------------------------------
 
         U_SYNC: entity work.vga_sync
+            generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk      => clk,
-                rst      => rst,
+                clk_i      => clk_i,
+                rst_i      => rst_i,
                 h_count  => pixel_x,
                 v_count  => pixel_y,
                 h_sync   => vga_hs_o,
@@ -183,9 +187,9 @@ begin
 
     -- Lógica de Saída de Cor para o Monitor VGA
 
-        process(clk)
+        process(clk_i)
         begin
-            if rising_edge(clk) then
+            if rising_edge(clk_i) then
                 if video_on = '1' then
                     vga_r_o <= vram_data(7 downto 5) & "0";
                     vga_g_o <= vram_data(4 downto 2) & "0";
@@ -200,10 +204,10 @@ begin
 
     -- Interface de Leitura e Handshake (RDY/VLD) -----------------------------------------------------------------
 
-        process(clk)
+        process(clk_i)
         begin
-            if rising_edge(clk) then
-                if rst = '1' then
+            if rising_edge(clk_i) then
+                if rst_i = '1' then
                     r_rdy  <= '0';
                     data_o <= (others => '0');
                 else

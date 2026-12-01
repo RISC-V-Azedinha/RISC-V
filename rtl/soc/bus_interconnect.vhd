@@ -242,6 +242,9 @@ begin
     -- ========================================================================================
     -- 5. TRAVA SEQUENCIAL (STICKY LOCK)
     -- ========================================================================================
+    -- Exceção à convenção de reset síncrono (CONTRIBUTING.md): aqui o reset é assíncrono de propósito.
+    -- A trava fica no cone crítico DMA <-> crossbar; com reset síncrono, o rst_i entra na lógica de dados
+    -- de owner_reg e a síntese deixa de fechar 100 MHz (medido: WNS -0,068 ns contra +0,018 ns assim).
     process(clk_i, rst_i)
     begin
         if rst_i = '1' then

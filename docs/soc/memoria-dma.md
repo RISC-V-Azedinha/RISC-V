@@ -277,7 +277,7 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 |--------|------|--------|-----------|
 | `0x00` | `DATA` | RW | Escrita: envia um byte; leitura: byte recebido |
 | `0x04` | `CTRL` | RW | Bit 0 `CS` (cartão selecionado), bit 1 `PWR` (cartão alimentado) |
-| `0x08` | `DIV` | RW | `f_SCK = 100 MHz / (2 (DIV + 1))` |
+| `0x08` | `DIV` | RW | `f_SCK = f_clk / (2 (DIV + 1))` (`f_clk` = 100 MHz) |
 | `0x0C` | `STATUS` | RO | Bit 0 `BUSY`, bit 1 `CD` (cartão no slot) |
 
 Detalhes em [Cartão microSD](../perifericos/sd.md).

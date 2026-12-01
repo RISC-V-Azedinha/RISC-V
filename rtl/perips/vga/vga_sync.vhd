@@ -25,9 +25,12 @@ use ieee.numeric_std.all;
 -------------------------------------------------------------------------------------------------------------------
 
 entity vga_sync is
+    generic (
+        CLK_FREQ : integer := 100_000_000           -- Relógio do sistema; precisa ser múltiplo de 25 MHz, >= 100 MHz
+    );
     port (
-        clk      : in  std_logic;                -- Clock de entrada (100MHz)
-        rst      : in  std_logic;                -- Sinal de reset
+        clk_i      : in  std_logic;                -- Clock de entrada (100MHz)
+        rst_i      : in  std_logic;                -- Sinal de reset
         h_count  : out integer range 0 to 799;   -- Contador horizontal
         v_count  : out integer range 0 to 524;   -- Contador vertical
         h_sync   : out std_logic;                -- Sinal de sincronismo horizontal
@@ -48,7 +51,8 @@ architecture rtl of vga_sync is
     -- -- sendo pixel_en ativo a cada 4 ciclos de clock (25MHz efetivos).
         
         signal pixel_en : std_logic;
-        signal count_div : integer range 0 to 3 := 0;
+        constant c_PIX_DIV : integer := CLK_FREQ / 25_000_000;   -- Ciclos do sistema por pixel (4 a 100 MHz)
+        signal count_div : integer range 0 to c_PIX_DIV - 1 := 0;
 
     -- Contadores internos 
 
@@ -65,19 +69,24 @@ architecture rtl of vga_sync is
 begin
 
     ---------------------------------------------------------------------------------------------------------
-    -- Divisor de Frequência (100MHz -> 25MHz)
+    -- Divisor de Frequência (CLK_FREQ -> 25MHz)
     ---------------------------------------------------------------------------------------------------------
 
-        process(clk)
+        -- O pixel clock sai de um divisor inteiro, e o leitor da VRAM conta com pelo menos 4 ciclos por pixel
+        assert (CLK_FREQ mod 25_000_000 = 0) and (c_PIX_DIV >= 4)
+            report "vga_sync: CLK_FREQ precisa ser multiplo de 25 MHz e pelo menos 100 MHz"
+            severity failure;
+
+        process(clk_i)
         begin
-            if rising_edge(clk) then
-                if rst = '1' then
+            if rising_edge(clk_i) then
+                if rst_i = '1' then
                     count_div <= 0;
                     pixel_en <= '0';
                 else
-                    if count_div = 3 then
+                    if count_div = c_PIX_DIV - 1 then
                         count_div <= 0;
-                        pixel_en <= '1'; -- Pulso a cada 4 ciclos (25MHz efetivos)
+                        pixel_en <= '1'; -- Pulso a cada c_PIX_DIV ciclos (25MHz efetivos)
                     else
                         count_div <= count_div + 1;
                         pixel_en <= '0';
@@ -93,10 +102,10 @@ begin
     -- Esses contadores avançam somente quando pixel_en está ativo. Esses contadores são responsáveis
     -- por determinar a posição exata sendo renderizada na tela. Ou seja, a coordenada (pixel_x, pixel_y).
 
-        process(clk)
+        process(clk_i)
         begin
-            if rising_edge(clk) then
-                if rst = '1' then
+            if rising_edge(clk_i) then
+                if rst_i = '1' then
                     h_cnt_reg <= 0;
                     v_cnt_reg <= 0;
                 elsif pixel_en = '1' then

@@ -52,10 +52,10 @@ async def setup_dut(dut):
     """Inicializa clock e sinais para evitar Warnings de Metavalue"""
 
     # Inicializa o Clock
-    cocotb.start_soon(Clock(dut.clk, CLK_PERIOD_NS, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
     
     # Inicializa entradas ANTES de qualquer borda de clock
-    dut.rst.value = 1
+    dut.rst_i.value = 1
     dut.vld_i.value = 0
     dut.we_i.value = 0
     dut.addr_i.value = 0
@@ -63,9 +63,9 @@ async def setup_dut(dut):
     dut.uart_rx_pin.value = 1 # Idle High
     
     # Espera Reset
-    for _ in range(5): await RisingEdge(dut.clk)
-    dut.rst.value = 0
-    await RisingEdge(dut.clk)
+    for _ in range(5): await RisingEdge(dut.clk_i)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
 
 async def cpu_write(dut, addr, data):
     """Simula escrita no barramento aguardando o handshake (rdy_o)"""
@@ -76,14 +76,14 @@ async def cpu_write(dut, addr, data):
     
     # Aguarda a borda de clock até que o VHDL sinalize rdy_o = 1
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly() # Entra na fase de leitura segura (sinais estabilizados)
         if int(dut.rdy_o.value) == 1:
             break
             
     # Precisamos sair da fase ReadOnly aguardando o próximo clock 
     # ou usando um trigger como 'NextTimeStep' (vamos usar o clock para manter o ciclo)
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     # Agora é seguro alterar os sinais
     dut.vld_i.value  = 0
@@ -97,7 +97,7 @@ async def cpu_read(dut, addr):
     
     # Aguarda a borda de clock até que o VHDL sinalize rdy_o = 1
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly() # Entra na fase de leitura segura
         if int(dut.rdy_o.value) == 1:
             # Capturamos o dado ENQUANTO estamos na fase ReadOnly (seguro)
@@ -105,7 +105,7 @@ async def cpu_read(dut, addr):
             break
             
     # Saímos da fase ReadOnly
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     
     # Agora é seguro alterar os sinais de controle
     dut.vld_i.value = 0
@@ -114,7 +114,7 @@ async def cpu_read(dut, addr):
 
 async def sniff_tx_pin(dut):
     """Monitora passivamente o pino TX físico e decodifica os bits"""
-    while dut.uart_tx_pin.value == 1: await RisingEdge(dut.clk)
+    while dut.uart_tx_pin.value == 1: await RisingEdge(dut.clk_i)
     
     # Pula para o meio do primeiro bit de dados (Start + 0.5 Data)
     # Start (1 bit) + 0.5 bit = 1.5 bits
@@ -158,7 +158,7 @@ async def test_uart_tx_path(dut):
         await cpu_write(dut, ADDR_DATA, char_tx)
         
         # 3. Verifica Flag Busy (Imediato)
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         status = await cpu_read(dut, ADDR_STAT)
         if not (status & 1):
             log_error("Flag BUSY não subiu!")
@@ -252,19 +252,19 @@ async def test_uart_double_write_bug(dut):
     
     # 2. CPU aguarda a UART responder
     while True:
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         await ReadOnly()
         if int(dut.rdy_o.value) == 1:
             break
             
     # 3. CICLO CEGO: CPU viu RDY=1 nesta borda, mas só vai baixar o VLD no próximo ciclo.
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     await ReadOnly()
     
     # Verifica o tempo que o rdy_o ficou em alto no ciclo "fantasma"
     rdy_no_ciclo_cego = int(dut.rdy_o.value)
     
-    await FallingEdge(dut.clk)
+    await FallingEdge(dut.clk_i)
     
     # CPU finalmente abaixa o VLD
     dut.vld_i.value = 0
@@ -272,7 +272,7 @@ async def test_uart_double_write_bug(dut):
     
     # Espera alguns ciclos para a lógica interna acomodar
     for _ in range(3):
-        await RisingEdge(dut.clk)
+        await RisingEdge(dut.clk_i)
         
     # 4. VERIFICAÇÃO DO BUG
     if rdy_no_ciclo_cego == 1:
@@ -292,14 +292,14 @@ async def test_uart_ctrl_enable(dut):
 
     await ReadOnly()
     assert int(dut.en_o.value) == 0, "EN deveria começar desabilitado após o reset"
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
 
     assert (await cpu_read(dut, ADDR_EN)) & 1 == 0, "EN deveria ler EN = 0 após o reset"
 
     await cpu_write(dut, ADDR_EN, 0x1)
     await ReadOnly()
     assert int(dut.en_o.value) == 1, "en_o não subiu após escrever EN = 1"
-    await RisingEdge(dut.clk)
+    await RisingEdge(dut.clk_i)
     assert (await cpu_read(dut, ADDR_EN)) & 1 == 1, "EN deveria ler EN = 1"
 
     # Escrever no STATUS (pop/flush) não pode mexer no EN
