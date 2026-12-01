@@ -91,7 +91,9 @@ jobs:
           key: apt-ubuntu-24.04-sim-v1
 
       - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
-        timeout-minutes: 10
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
         run: |
           # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
           mkdir -p ~/.apt-cache/partial
@@ -133,7 +135,9 @@ jobs:
           key: apt-ubuntu-24.04-sim-v1
 
       - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
-        timeout-minutes: 10
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
         run: |
           # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
           mkdir -p ~/.apt-cache/partial
@@ -176,7 +180,9 @@ jobs:
           key: apt-ubuntu-24.04-sw-v1
 
       - name: Instalar o RISC-V GCC e a picolibc
-        timeout-minutes: 10
+        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
+        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
+        timeout-minutes: 25
         run: |
           # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
           mkdir -p ~/.apt-cache/partial
