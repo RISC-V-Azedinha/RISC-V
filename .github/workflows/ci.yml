@@ -1,5 +1,9 @@
 name: SoC RISC-V Verification Pipeline
 
+# O ambiente é fixado no mesmo do devcontainer e da máquina de referência (Ubuntu 24.04: GHDL 4.1,
+# RISC-V GCC 13.2, Cocotb de requirements.txt). Com ubuntu-latest (26.04: GHDL 5, Cocotb 2.1), a
+# simulação do processor_top multiciclo não termina; migrar exige investigar essa combinação antes.
+
 on:
   push:
     branches: [ "main" ]
@@ -13,7 +17,7 @@ jobs:
   # ================================================
   changes:
     name: Detect Changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     outputs:
       hardware: ${{ steps.filter.outputs.hardware }}
@@ -65,7 +69,7 @@ jobs:
   # ================================================
   rtl-simulation:
     name: Cocotb Smart Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: changes
 
@@ -89,8 +93,7 @@ jobs:
       - name: Configurar Ambiente Python (Cocotb)
         run: |
           python3 -m pip install --upgrade pip
-          pip install cocotb cocotb-test pytest
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -r requirements.txt
 
       - name: Executar Testes Inteligentes
         run: python3 scripts/smart_test.py
@@ -100,7 +103,7 @@ jobs:
   # ================================================
   compliance-verification:
     name: RV32I Compliance Suite
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: [changes, rtl-simulation]
     
@@ -122,7 +125,7 @@ jobs:
       - name: Configurar Ambiente Python (Cocotb)
         run: |
           python3 -m pip install --upgrade pip
-          pip install cocotb cocotb-test pytest
+          pip install -r requirements.txt
 
       - name: Executar Compliance Oficial (Single Cycle)
         if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
@@ -137,7 +140,7 @@ jobs:
   # ================================================
   software-build:
     name: FPGA Software Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: changes
     if: ${{ needs.changes.outputs.software == 'true' }}
@@ -165,7 +168,7 @@ jobs:
   # ================================================
   docs-build:
     name: Documentation Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: changes
     if: ${{ needs.changes.outputs.docs == 'true' }}
@@ -181,7 +184,7 @@ jobs:
         timeout-minutes: 10
         run: |
           python3 -m pip install --upgrade pip
-          pip install mkdocs-material mkdocs-git-revision-date-localized-plugin
+          pip install -r docs/requirements.txt
 
       - name: Gerar a documentação (links quebrados falham o build)
         run: mkdocs build --strict

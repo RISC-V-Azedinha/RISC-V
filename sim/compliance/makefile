@@ -11,6 +11,8 @@
 #   EXT         subconjunto de rv32i_m/ a executar (padrão: I)
 #   TARGET_DIR  ambiente do alvo (linker e model_test.h); um núcleo que precise
 #               de um ambiente próprio pode apontar para outro diretório
+#   TEST_TIMEOUT tempo máximo de cada teste, em segundos (padrão: 300); um teste
+#               que passa do limite falha e mostra o fim do seu log
 # =========================================================
 
 # Cores
@@ -22,6 +24,7 @@ NC     = \033[0m
 CORE_ARCH  ?= multi_cycle
 EXT        ?= I
 TARGET_DIR ?= target
+TEST_TIMEOUT ?= 300
 
 RISCV_GCC     = riscv64-unknown-elf-gcc
 RISCV_OBJCOPY = riscv64-unknown-elf-objcopy
@@ -57,7 +60,7 @@ test-compliance-%: $(BUILD_DIR)/%.elf
 	@printf "  %-40s" "TESTING $*..."
 	@SIG_START=$$( $(RISCV_NM) $< | grep begin_signature | awk '{print $$1}' ); \
 	SIG_END=$$( $(RISCV_NM) $< | grep end_signature | awk '{print $$1}' ); \
-	$(MAKE) -C $(ROOT_DIR) -s test-e2e-processor_top \
+	timeout $(TEST_TIMEOUT) $(MAKE) -C $(ROOT_DIR) -s test-e2e-processor_top \
 		CORE_ARCH=$(CORE_ARCH) \
 		SKIP_C_BUILD=1 \
 		PROGRAM_PATH=$(abspath $(BUILD_DIR)/$*.hex) \
@@ -66,8 +69,14 @@ test-compliance-%: $(BUILD_DIR)/%.elf
 		SIG_START=$$SIG_START \
 		SIG_END=$$SIG_END \
 		SIG_OUT=$(abspath $(BUILD_DIR)/$*.signature) \
-		> $(BUILD_DIR)/$*.run.log 2>&1 || \
-		(printf "[ $(RED)FAIL$(NC) ] (Simulation Error)\n" && exit 1)
+		> $(BUILD_DIR)/$*.run.log 2>&1; \
+	rc=$$?; \
+	if [ $$rc -ne 0 ]; then \
+		if [ $$rc -eq 124 ]; then printf "[ $(RED)FAIL$(NC) ] (Timeout: mais de $(TEST_TIMEOUT) s)\n"; \
+		else printf "[ $(RED)FAIL$(NC) ] (Simulation Error)\n"; fi; \
+		echo "--- fim de $(BUILD_DIR)/$*.run.log ---"; tail -n 30 $(BUILD_DIR)/$*.run.log; \
+		exit 1; \
+	fi
 	@diff -q $(BUILD_DIR)/$*.signature $(REF_DIR)/$*.reference_output > /dev/null \
 		&& printf "[ $(GREEN)PASS$(NC) ]\n" \
 		|| (printf "[ $(RED)FAIL$(NC) ] (Signature Mismatch)\n" && diff -y $(BUILD_DIR)/$*.signature $(REF_DIR)/$*.reference_output | head -n 20 && exit 1)

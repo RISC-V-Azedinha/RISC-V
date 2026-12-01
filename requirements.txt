@@ -1,0 +1,5 @@
+# Dependências Python da simulação e dos scripts (CI e devcontainer)
+cocotb==2.0.1          # fixado: com o Cocotb 2.1 + GHDL 5 a simulação do multiciclo não termina
+pytest
+pyyaml
+pyserial
