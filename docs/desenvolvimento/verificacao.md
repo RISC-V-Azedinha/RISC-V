@@ -47,6 +47,116 @@ make test-unit-alu
 gtkwave build/multi_cycle/alu/wave.vcd
 ```
 
+## Técnicas de teste
+
+Os níveis acima dizem **o que** é testado; esta seção diz **como**. Cada teste combina uma ou mais das técnicas abaixo, escolhidas pelo tipo de erro que cada uma costuma revelar.
+
+| Técnica | Em uma frase | Que erro revela | Onde é usada |
+|---|---|---|---|
+| Modelo de referência (*golden model*) | O resultado esperado é calculado por um modelo independente em Python | Erros de lógica e de especificação | ULA, gerador de imediatos, banco de registradores, RAM, DMA, GPIO, NPU |
+| Estímulos aleatórios (*fuzzing*) | Milhares de entradas sorteadas, comparadas com o modelo | Casos que ninguém pensou em testar | ULA, barramento, DMA, RAM, GPIO, cartão SD, NPU |
+| Casos de borda | Valores extremos escolhidos a dedo | Erros de "um a mais", estouros, saturação | ULA (deslocamentos, comparações), DMA (`COUNT` 0 e 1), NPU |
+| Concorrência e arbitragem | Vários mestres disputando o mesmo recurso no mesmo ciclo | Erros de arbitragem, travas e prioridade | Barramento, PLIC |
+| Robustez a uso indevido (*chaos monkey*) | Ações proibidas no meio de uma operação | Corrupção de estado por software mal-comportado | DMA, cartão SD, NPU |
+| Contrapressão (*backpressure*) | O outro lado do *handshake* demora de propósito | Dados perdidos ou duplicados quando o fluxo para | FSM do núcleo, DMA, NPU |
+| Modelos de dispositivos externos | O periférico conversa com uma imitação do dispositivo real | Erros de protocolo com o mundo externo | Cartão SD, memória do processador, escravos do DMA |
+| Teste de regressão de bug | Cada bug corrigido vira um teste que o reproduz | O mesmo bug voltando | RAM (escrita dupla), barramento |
+| Ponta a ponta com *software* real | Programas em C compilados executam no RTL | Erros de integração entre *hardware* e *software* | `processor_top`, `soc_top` |
+| Conformidade com a especificação | A suíte oficial compara a memória com assinaturas de referência | Desvios da ISA RV32I | Os dois núcleos |
+| Teste diferencial em *hardware* | Dois executores calculam a mesma coisa e os resultados são comparados | Erros que só aparecem na placa | NPU contra CPU (`bench_v2`) |
+| *Hardware-in-the-loop* | Programas autoverificados rodam na FPGA | Erros de síntese, temporização e pinagem | `fpga/sw/tests/` |
+
+### Modelo de referência (*golden model*)
+
+O teste não traz respostas prontas: um modelo em Python, escrito a partir da especificação e sem olhar o VHDL, calcula o resultado esperado para cada estímulo, e o teste compara com a saída do RTL.
+
+- `test_alu.py` implementa a ULA em Python (soma, deslocamentos, comparações com e sem sinal) e confere cada operação.
+- `test_dual_port_ram.py` mantém uma memória espelho (`golden_mem`), atualizada a cada escrita, para conferir cada leitura.
+- `test_dma_controller.py` simula a RAM num dicionário e confere o conteúdo depois de cada cópia.
+- `test_gpio_controller.py` compara leituras e escritas aleatórias com um modelo das portas.
+
+A independência é o que dá valor à técnica: se o modelo fosse uma tradução do VHDL, os dois errariam juntos.
+
+### Estímulos aleatórios (*fuzzing*)
+
+Em vez de poucos casos escolhidos, o teste sorteia muitos e confere todos com o modelo:
+
+- `test_alu.py::test_randomized`: 1.000 operações com operandos aleatórios de 32 bits;
+- `test_bus_interconnect.py::test_fuzzing_map`: 1.000 endereços sorteados em todo o espaço de 32 bits, conferindo se cada um chega ao escravo certo (ou a nenhum);
+- `test_dma_controller.py::test_fuzzing`: 50 cópias com origem, destino e tamanho aleatórios;
+- `test_dual_port_ram.py::test_random_stress`, `test_gpio_controller.py::test_random_stress` e `test_sd_spi.py::test_random_stream` (bytes aleatórios com vários divisores de relógio).
+
+Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (`Seeding Python random module with ...`) e no `results.xml`. Para reproduzir exatamente uma execução que falhou:
+
+```bash
+COCOTB_RANDOM_SEED=1796163403 make test-unit-alu
+```
+
+### Casos de borda
+
+Complementam o *fuzzing* nos pontos onde a chance de erro é maior e a chance de um sorteio acertá-los é pequena:
+
+- `test_alu.py::test_shifts` e `test_slt_logic`: deslocamento de um número negativo nas três variantes (SLL, SRL e SRA), onde a extensão de sinal faz diferença, e comparações entre os mesmos valores com e sem sinal (SLT e SLTU);
+- `test_dma_controller.py::test_edge_cases`: uma cópia com `COUNT = 0` não pode escrever nada, e com `COUNT = 1` escreve exatamente uma palavra.
+
+### Concorrência e arbitragem
+
+Testam o que acontece quando vários mestres agem ao mesmo tempo, onde estão os erros mais difíceis de achar à mão:
+
+- `test_bus_interconnect.py`: CPU e DMA em escravos diferentes no mesmo ciclo (`test_crossbar_parallelism`, `test_harvard_concurrency`), os três mestres no mesmo escravo (`test_three_way_collision`) e a trava que mantém o escravo com um mestre até o fim da transação (`test_sticky_arbitration_and_handoff`);
+- `test_plic.py::test_plic_arbitration`: interrupções simultâneas resolvidas pela prioridade.
+
+### Robustez a uso indevido (*chaos monkey*)
+
+Simulam um *software* mal-comportado: durante uma operação, o teste faz exatamente o que não deveria, e verifica que o *hardware* se protege.
+
+- `test_dma_controller.py::test_busy_protection`: com uma cópia em andamento, o teste reescreve o endereço de destino; o DMA precisa ignorar a escrita e terminar no destino original;
+- `test_sd_spi.py::test_write_while_busy`: uma escrita no registrador de dados durante uma transferência é ignorada;
+- na NPU, `test_chaos_monkey_mmio` escreve lixo em registradores críticos enquanto ela calcula (ver a [documentação da NPU](https://risc-v-azedinha.github.io/NPU/)).
+
+### Contrapressão (*backpressure*)
+
+Num *handshake* `vld`/`rdy`, o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:
+
+- `test_main_fsm.py::test_load_stall_flow`: a memória segura o `rdy` e a FSM do núcleo precisa esperar sem avançar;
+- os escravos simulados do DMA respondem com latência configurável (`latency_cycles`);
+- na NPU, `test_backpressure_torture` lê os resultados com atrasos aleatórios e longos, forçando a fila de saída a encher.
+
+### Modelos de dispositivos externos
+
+Quando o periférico conversa com algo de fora do chip, o teste imita esse algo:
+
+- `test_sd_spi.py` traz um modelo de cartão microSD em modo SPI;
+- o teste do `processor_top` tem um controlador de memória em Python que atende o núcleo e implementa endereços especiais de console (imprimir caractere e número) e de encerramento da simulação;
+- o DMA é testado contra escravos de barramento simulados.
+
+### Teste de regressão de bug
+
+Quando um bug é encontrado, primeiro escreve-se um teste que o reproduz (e falha), depois corrige-se o RTL até o teste passar; o teste fica no repositório para o bug não voltar. Exemplo: `test_dual_port_ram.py::test_ram_double_write_bug`, que reproduz uma escrita duplicada na porta A da RAM causada pela falta de proteção de borda no `rdy`.
+
+### Ponta a ponta com *software* real
+
+Os testes `processor_top` e `soc_top` (ver [Testes *end-to-end*](#testes-end-to-end)) executam programas compilados com o GCC no RTL. O do `soc_top` parte do *reset*, executa o bootloader real na Boot ROM e acompanha as escritas do programa na memória, conferindo os 18 primeiros termos da sequência de Fibonacci.
+
+### Conformidade com a especificação
+
+A [suíte oficial](#suite-de-conformidade) é um oráculo externo: as assinaturas de referência foram geradas por um modelo de referência da ISA, e não pelo projeto. Ela cobre cada instrução do RV32I, incluindo os casos de desalinhamento.
+
+### Teste diferencial em *hardware*
+
+Na placa, o `bench_v2` (`fpga/sw/server/bench_server.c` com `tools/bench_v2.py`) executa cada camada na NPU e recalcula o mesmo resultado na CPU, comparando byte a byte. Como os dois executores são independentes, uma divergência aponta um erro em um deles. Em todas as configurações medidas não houve divergência, e a NPU levou exatamente o mesmo número de ciclos em todas as repetições, o que também confirma o determinismo do acelerador. No estudo de caso da CNN, os resultados da FPGA também são comparados, bit a bit, com uma emulação da aritmética da NPU em Python.
+
+### *Hardware-in-the-loop*
+
+Os programas de [Testes na placa](#testes-na-placa) se autoverificam e imprimem `[ OK ]` ou `[FAIL]`, verificando o que a simulação não alcança: a síntese, a temporização a 100 MHz, a pinagem e a interação com dispositivos reais (cartão, Pmods, UART). Eles são rodados antes de cada versão publicada, com o *bitstream* que vai na *release*.
+
+### O que não é feito
+
+Para registro, duas técnicas comuns na indústria **não** são usadas:
+
+- **Cobertura de código** (linhas, desvios, transições das FSMs): o GHDL usado no projeto (versão *mcode*) não a mede. O simulador NVC mede e é suportado pelo Cocotb; adotá-lo é o caminho para quantificar o quanto do RTL os testes exercitam.
+- **Verificação formal** (provar propriedades para todas as entradas, por exemplo com SymbiYosys): nenhum bloco tem propriedades formais escritas.
+
 ## Testes na placa
 
 Além da simulação, `fpga/sw/tests/` reúne programas que verificam cada periférico no hardware real, com autoverificação pela UART: `gpio_test`, `uart2_test`, `vga_test`, `timer_test`, `clint_test`, `plic_test`, `dma_test`, `dma_irq_test`, `npu_test`, `npu_irq_test` e `debug_test`. Eles são enviados como qualquer programa:
