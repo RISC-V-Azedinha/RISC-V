@@ -5,7 +5,7 @@
 
 <figure class="ax-figura" markdown>
   ![Arquitetura-alvo do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
-  <figcaption>Arquitetura-alvo da versão 2.0. A CPU busca instruções e acessa a RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. O que está tracejado não existe ainda, mas a arquitetura já reserva o lugar: <em>caches</em> e MMU entre a CPU e o resto do sistema, a DDR2 da placa e os periféricos novos do roteiro.</figcaption>
+  <figcaption>Arquitetura-alvo da versão 2.0. A CPU busca instruções e acessa a RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. O que está tracejado não existe ainda, mas a arquitetura já reserva o lugar: as <em>caches</em> L1 com as TLBs ao lado (consultadas em paralelo) e o percorredor de tabelas (PTW), a DDR2 da placa e os periféricos novos do roteiro.</figcaption>
 </figure>
 
 ## Por que mudar
@@ -110,10 +110,15 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 *Caches* e MMU não entram na v2.0, mas a arquitetura reserva o lugar delas. O que precisa estar certo desde já:
 
 **Onde ficam:** entre o núcleo e o roteador da decisão 4.
-- **L1 I\$:** na porta de instruções.
-- **L1 D\$:** na porta de dados.
-- **MMU (Sv32, com TLB):** antes delas, traduzindo endereços virtuais em físicos. As *caches* trabalham com endereços físicos.
-- **RAM local:** continua fora das *caches*, como TCM.
+- **L1 I\$ e I-TLB:** na porta de instruções.
+- **L1 D\$ e D-TLB:** na porta de dados.
+- **Percorredor de tabelas (PTW, Sv32):** um só, compartilhado. Quando uma TLB não tem a tradução, ele lê a tabela de páginas na memória pela D\$ e preenche a TLB. É, na prática, mais um mestre de memória.
+- **Proteção (PMP) e atributos (PMA):** conferidos depois da tradução, sobre o endereço físico.
+- **RAM local:** continua fora das *caches*, como TCM. Também é acessada pelo endereço físico, depois da TLB.
+
+A MMU não é um bloco antes das *caches*: a TLB é consultada **em paralelo** com a *cache*. Os 12 bits de baixo do endereço (o deslocamento dentro da página de 4 KB) não mudam com a tradução, então a *cache* começa a busca com eles enquanto a TLB traduz o resto. A comparação da *tag* usa o endereço físico (*virtually indexed, physically tagged*). Assim a tradução não acrescenta um ciclo a cada acesso. O preço é uma regra de tamanho: cada via da *cache* tem no máximo 4 KB (por exemplo, 8 KB com 2 vias ou 16 KB com 4 vias).
+
+No modo de máquina não há tradução (`satp` em modo *Bare*): o *bootloader*, os programas atuais e o FreeRTOS continuam iguais. Só o código em modo supervisor ou usuário passa pela MMU.
 
 A interface de memória do núcleo já leva os atributos que a MMU e a proteção de memória precisam: busca ou dado, leitura ou escrita e privilégio.
 
@@ -124,7 +129,7 @@ A interface de memória do núcleo já leva os atributos que a MMU e a proteçã
 
 O gerador leva esses atributos para o `soc_map_pkg.vhd` e o `soc_config.h`. Na v2.0 eles já são usados: uma busca numa região não executável gera *instruction access fault* (decisão 7). Depois, decidem o que a *cache* guarda e o que a MMU permite. É o mecanismo de PMA (*physical memory attributes*) da especificação privilegiada do RISC-V.
 
-**Memória externa:** a região `0xC` (256 MB, `0xC000_0000`–`0xCFFF_FFFF`) fica reservada para a DDR2 de 128 MB da Nexys A7, atrás do controlador MIG da Xilinx, que é um escravo AXI4. Na Nexys 4, a memória externa é uma PSRAM de 16 MB. A memória externa é lenta, e as *caches* existem por causa dela; a RAM local continua sendo a memória rápida.
+**Memória externa:** a região `0xC` (256 MB, `0xC000_0000`–`0xCFFF_FFFF`) fica reservada para a DDR2 de 128 MB da Nexys A7 (veja [DDR2](#ddr2) abaixo). Na Nexys 4, a memória externa é uma PSRAM de 16 MB. A memória externa é lenta, e as *caches* existem por causa dela; a RAM local continua sendo a memória rápida.
 
 **Rajadas no futuro:** o reabastecimento de uma linha de *cache* (*refill*) é o caso típico de rajada AXI4. Quando as *caches* e a DDR2 entrarem, o caminho *cache* ↔ DDR2 passa a ser AXI4 completo, com rajadas `INCR`. Os tipos do barramento em `bus_pkg.vhd` seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.
 
@@ -133,6 +138,29 @@ O gerador leva esses atributos para o `soc_map_pkg.vhd` e o `soc_config.h`. Na v
 - **Dados e DMA:** o DMA não enxerga a D\$. As funções de DMA da HAL ganham ganchos de manutenção de *cache* (`hal_cache_clean` e `hal_cache_invalidate`), vazios hoje. Com a D\$, eles usam as instruções da extensão Zicbom (`cbo.clean`, `cbo.inval`, `cbo.flush`).
 
 **MMU:** além da tradução, a MMU exige os modos supervisor e usuário, o CSR `satp`, a instrução `sfence.vma` e um percorredor de tabelas de página (*page table walker*) que lê a memória pela D\$. São mudanças no núcleo, fora da v2.0; elas ficam registradas aqui para que a interface de memória da decisão 4 não precise mudar.
+
+#### DDR2
+
+**O controlador.** O Artix-7 não tem controlador de DDR pronto no silício. O IP MIG (*Memory Interface Generator*) da Xilinx gera o controlador e a interface física e oferece uma porta **AXI4 escrava**. Na configuração de referência da Digilent para a Nexys A7:
+- a memória (um chip de 16 bits, 128 MB) roda a 325 MHz;
+- o lado do usuário roda a 81,25 MHz (razão 4:1), com 128 bits por ciclo;
+- o MIG pede um relógio de referência de 200 MHz, gerado pelo MMCM.
+
+Na energização, o controlador calibra a interface. O *bootloader* espera o sinal de fim da calibração antes de usar a DDR2.
+
+**O problema é a latência, não a banda.** O pico, perto de 1,3 GB/s, é mais do que três palavras de 32 bits por ciclo do SoC: muito além do que uma porta de 32 bits consome. Em compensação, uma leitura avulsa leva da ordem de 20 a 30 ciclos do SoC, contra 1 ou 2 da RAM local.
+
+**Como usar bem:**
+1. ***Caches* escondem a latência:** cada falta traz uma linha inteira (por exemplo, 32 bytes, ou duas transferências de 128 bits) numa única rajada AXI4 `INCR`. A I\$ pode já pedir a linha seguinte (pré-busca), porque o código costuma ser sequencial.
+2. **128 bits do lado da memória:** a linha é escrita na BRAM da *cache* com a largura do MIG, e a conversão para 32 bits fica do lado do núcleo.
+3. ***Write-back* com *buffer* de escrita na D\$:** as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da *cache*. Sem isso, cada *store* seria um acesso à DDR2.
+4. **Dois relógios:** o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
+5. **DMA:** rajadas e várias transações pendentes. Os *buffers* ficam numa região sem *cache* ou usam os ganchos de manutenção de *cache* da HAL.
+6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2.
+
+**Dois cuidados:**
+- **Simulação:** o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do `cocotbext-axi` (`AxiRam`) com latência configurável, e o MIG real só roda na placa.
+- **BRAM:** as *caches* precisam de BRAM, que já está em ~80% de uso. Liberar a memória de vídeo (#68) é pré-requisito.
 
 ### 6. DMA: AXI4-Lite com transações pendentes, não rajadas
 

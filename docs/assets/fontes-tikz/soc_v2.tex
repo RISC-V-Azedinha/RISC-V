@@ -92,12 +92,15 @@
 
 \draw[plane] (10.25,-3.30) rectangle (13.30,-8.55);
 \node[planelbl,anchor=north,align=center,font=\footnotesize\bfseries] at (11.775,-8.60)
-      {Hierarquia de\\ memória (futura)};
+      {MMU e \emph{caches}\\ (futuras)};
 
-\node[fut,minimum width=0.85cm,minimum height=4.70cm] (mmu) at (10.85,-5.90) {};
-\node[rotate=90,text=gray!55!black,font=\footnotesize] at (10.85,-5.90) {\textbf{MMU} (Sv32, TLB)};
-\node[fut,minimum width=1.55cm,minimum height=1.10cm] (icache) at (12.40,-4.60) {\textbf{L1 I\$}};
-\node[fut,minimum width=1.55cm,minimum height=1.10cm] (dcache) at (12.40,-7.20) {\textbf{L1 D\$}};
+% TLBs ao lado das caches (consulta em paralelo com o índice da cache, que usa os 12 bits da página)
+% e o percorredor de tabelas (PTW), que preenche as TLBs lendo a tabela de páginas pela D$
+\node[fut,minimum width=2.60cm,minimum height=0.70cm] (icache) at (11.80,-4.60) {\textbf{L1 I\$}};
+\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (itlb) at (11.80,-5.33) {I-TLB};
+\node[fut,minimum width=2.60cm,minimum height=0.46cm,font=\footnotesize] (ptw) at (11.80,-5.92) {\textbf{PTW} (Sv32)};
+\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (dtlb) at (11.80,-6.51) {D-TLB};
+\node[fut,minimum width=2.60cm,minimum height=0.70cm] (dcache) at (11.80,-7.20) {\textbf{L1 D\$}};
 
 % ==================================================================== %
 %  MEMÓRIA LOCAL (TCM)
