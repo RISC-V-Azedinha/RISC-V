@@ -179,5 +179,5 @@ O *workflow* do GitHub Actions (`.github/workflows/ci.yml`) roda a cada *push* e
 
 1. **Detecção de mudanças:** um filtro de caminhos verifica se o RTL, os testes ou os *scripts* mudaram; se não, a simulação não roda.
 2. **Testes seletivos:** o `scripts/smart_test.py` compara os arquivos alterados com o grafo de dependências de `soc_deps.yml` (gerado por `scripts/gera_deps.py`) e executa apenas os testes afetados.
-3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E `test_muldiv` e `test_csrs_maquina` rodam no multiciclo.
+3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` rodam no multiciclo.
 4. **Software:** o bootloader e todos os programas da FPGA (`fpga/sw/`) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.

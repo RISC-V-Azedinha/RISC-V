@@ -40,6 +40,27 @@ A instrução **MRET** (*Machine Return*) é usada para sair da rotina de tratam
 2.  Copia o conteúdo de **MEPC** para o PC, retornando para a instrução seguinte à interrupção.
 3.  Restaura o nível de privilégio anterior do processador.
 
+### Espera por interrupção (WFI)
+
+A instrução **WFI** (*Wait For Interrupt*, `0x10500073`) para o núcleo até chegar uma interrupção. O núcleo multiciclo implementa a versão completa:
+
+1.  No estado `S_EX_SYSTEM`, o `wfi` não escreve nada: o PC já aponta para a instrução seguinte (foi incrementado na busca). A FSM vai para o estado `S_WFI`.
+2.  Em `S_WFI`, o núcleo não busca instruções nem acessa a memória, o que deixa o barramento livre para o DMA. O `mcycle` continua contando.
+3.  O núcleo acorda quando alguma interrupção está **pendente e habilitada em `mie`** (`mip & mie ≠ 0`), **mesmo com `mstatus.MIE = 0`**, como manda a especificação. A instrução seguinte é buscada normalmente:
+    - com `mstatus.MIE = 1`, a interrupção é tomada no decode dessa instrução e o `mepc` aponta para ela, porque o `wfi` já terminou;
+    - com `mstatus.MIE = 0`, a execução só continua, sem trap. É o jeito de esperar um evento sem condição de corrida: desligar as interrupções, conferir a condição e só então executar o `wfi`.
+4.  O `wfi` conta uma vez no `minstret`. Se já houver interrupção pendente, ele não espera e se comporta como um NOP.
+
+O depurador também acorda o núcleo: a pausa e o passo a passo esperam pelo estágio de busca, que um `wfi` em espera nunca alcançaria (ver [Depuração](../soc/depuracao.md#espera-por-interrupcao-wfi)). A especificação permite acordar sem motivo, por isso o software sempre chama o `wfi` dentro de um laço que confere a condição esperada:
+
+```c
+while (!g_dado_pronto) {
+    asm volatile ("wfi");      // dorme até a próxima interrupção
+}
+```
+
+Como o núcleo só tem o modo M, o bit `mstatus.TW` não existe e o `wfi` é sempre permitido.
+
 ---
 
 ## O Controlador Local (CLINT)
@@ -151,7 +172,7 @@ O `csr_file.vhd` do núcleo multiciclo implementa os CSRs de modo máquina abaix
 | `instret`, `instreth` | `0xC02`, `0xC82` | RO | Cópia de `minstret` |
 | `mvendorid`, `marchid`, `mimpid`, `mhartid` | `0xF11` a `0xF14` | RO | Zero (um único núcleo, o *hart* 0) |
 
-O `minstret` conta uma instrução quando ela termina: `ecall`, `ebreak` e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do `mret`). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o `mcycle` continua contando (é um relógio), mas o `minstret` não avança.
+O `minstret` conta uma instrução quando ela termina (o `wfi` conta uma vez, ao acordar): `ecall`, `ebreak` e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do `mret`). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o `mcycle` continua contando (é um relógio), mas o `minstret` não avança.
 
 ```c
 uint32_t inicio, fim;

@@ -82,6 +82,10 @@ Parar o núcleo no meio de uma instrução deixaria o estado difícil de interpr
 
 O passo a passo usa o mesmo sinal: o controlador libera a CPU (`soc_en_o = 1`), espera o núcleo **sair** da busca (estado `STEP_EXEC`) e, em seguida, espera que ele **volte** a uma busca (`STEP_FETCH`), quando pausa de novo. Entre as duas buscas, o núcleo executou exatamente uma instrução, qualquer que seja o número de ciclos que ela leve.
 
+### Espera por interrupção (WFI)
+
+Um núcleo parado num [`wfi`](../processador/interrupcoes.md#espera-por-interrupcao-wfi) não volta à busca até chegar uma interrupção, então a pausa e o passo a passo esperariam para sempre. Por isso, nos estados `ARMED_WAIT_FETCH`, `STEP_EXEC` e `STEP_FETCH`, o controlador ativa a saída `dbg_wake_o`, ligada à entrada `Dbg_Wake_i` da FSM do núcleo, que conta como motivo para acordar. Na prática, o `wfi` termina como um NOP: a pausa para o núcleo na instrução seguinte, e um passo sobre um `wfi` avança uma instrução, como manda a especificação de depuração do RISC-V.
+
 ### Hardware Breakpoint com Latência Zero
 
 O Debug Controller implementa um hardware breakpoint que detecta o endereço do PC de forma combinacional (mesmo ciclo de clock):
