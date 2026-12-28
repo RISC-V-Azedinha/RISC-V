@@ -23,7 +23,7 @@ O *port* para RISC-V depende de poucos recursos do núcleo, todos presentes no m
 - **Temporizador do CLINT:** o `mtime` conta os ciclos de *clock* (100 MHz) e a interrupção do temporizador dispara quando ele alcança o `mtimecmp`. A cada *tick*, o *port* soma 100.000 ao `mtimecmp` para marcar o próximo.
 - **Interrupção precisa:** uma interrupção só é aceita entre instruções (no estado ID da FSM), e o `mepc` aponta a instrução que ainda não executou. O *port* volta para ela com `mret`, sem perder nem repetir nada.
 
-O leiaute do CLINT do SoC é compacto (`mtimecmp` em `+0x08` e `mtime` em `+0x10`), diferente do CLINT da SiFive, mas o *port* recebe os dois endereços separadamente (`configMTIMECMP_BASE_ADDRESS` e `configMTIME_BASE_ADDRESS`), então funciona sem adaptação. Os CSRs estão descritos em [Exceções e interrupções](../processador/interrupcoes.md#csrs-implementados).
+O leiaute do CLINT do SoC é compacto (`mtimecmp` em `+0x08` e `mtime` em `+0x10`), diferente do CLINT da SiFive, mas o *port* recebe os dois endereços separadamente (`configMTIMECMP_BASE_ADDRESS` e `configMTIME_BASE_ADDRESS`), então funciona sem adaptação. Os CSRs estão descritos em [Registradores de controle e status](../processador/csrs.md).
 
 ## Organização
 

@@ -4,8 +4,8 @@
     Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). Enquanto elas não forem concluídas, o SoC usa o barramento descrito em [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura-alvo do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
-  <figcaption>Arquitetura-alvo da versão 2.0. A CPU busca instruções e acessa a RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. O que está tracejado não existe ainda, mas a arquitetura já reserva o lugar: as <em>caches</em> L1 com as TLBs ao lado (consultadas em paralelo) e o percorredor de tabelas (PTW), a DDR2 da placa e os periféricos novos do roteiro.</figcaption>
+  ![Arquitetura do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>O SoC na versão 2.0. O roteador leva as buscas de instrução e os acessos de dados à RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 
 ## Por que mudar
@@ -37,6 +37,57 @@ A migração tem três objetivos:
 6. **Servir aos dois núcleos:** o multiciclo de hoje e o *pipeline* do roteiro (#58–#60), que busca instruções e acessa dados ao mesmo tempo.
 7. **Não fechar a porta para a hierarquia de memória:** *caches*, MMU e DDR2 entram depois sem refazer a interconexão.
 
+## Por que dividir os barramentos
+
+Um SoC tem dois tipos de tráfego muito diferentes:
+
+- **Dados:** a CPU e o DMA movendo blocos entre a RAM, a NPU e a memória de vídeo. Importam a vazão, a latência e a concorrência: o DMA quer uma palavra por ciclo enquanto a CPU acessa outra coisa.
+- **Controle:** a CPU lendo o estado da UART, configurando um temporizador, ligando um LED. São poucos acessos, espaçados, a registradores; alguns ciclos a mais em cada um não mudam nada.
+
+Pôr os dois no mesmo barramento obriga a escolher um protocolo que sirva a ambos, e qualquer escolha custa caro de um lado:
+
+| Um barramento só, para tudo | Consequência |
+|---|---|
+| Simples, como o `vld`/`rdy` de hoje | O caminho de dados herda a lógica combinacional de todos os escravos: é o caminho crítico do SoC hoje |
+| Completo (AXI) em todos os escravos | Cada periférico de controle implementa cinco canais e *handshakes* independentes para receber meia dúzia de escritas |
+
+<figure class="ax-figura" markdown>
+  ![Um barramento só contra a hierarquia AXI4-Lite e APB](../assets/figuras/barramentos_divisao.svg){ width="100%" }
+  <figcaption>(a) Com um barramento só, o <em>crossbar</em> tem uma chave para cada par mestre × escravo e um árbitro por escravo, e todos os escravos ficam no mesmo caminho combinacional. (b) Na hierarquia, só quem move dados fica no <em>crossbar</em>; os periféricos de controle ficam num barramento simples, atrás de uma ponte, que conta como um escravo só.</figcaption>
+</figure>
+
+A divisão resolve os dois lados:
+
+1. **Temporização.** O *crossbar* encolhe de 11 escravos para 5: cada mestre passa a ter um multiplexador de resposta de 5 entradas em vez de 11, e a decodificação tem 5 destinos. Além disso, os periféricos de controle ficam espalhados pela FPGA, perto dos pinos que usam (os Pmods, a UART, os LEDs), e os fios até eles são longos. Com a ponte, esses fios começam num registrador e não entram mais no caminho crítico. No relatório de síntese, 79% do atraso do pior caminho de hoje é roteamento.
+2. **Área.** Um escravo APB tem uma máquina de duas fases e poucos sinais; um escravo AXI4-Lite tem cinco canais com *handshake* próprio. Multiplicado pelos 7 periféricos de controle de hoje e pelos 4 do roteiro (SPI, I²C, *timers*, ID do SoC), a diferença em LUTs e registradores é grande.
+3. **Crescimento sem risco.** Um periférico novo no APB não muda o *crossbar*, não acrescenta árbitro e não toca o caminho da CPU e do DMA. Hoje cada periférico novo é um destino a mais no caminho crítico.
+4. **Simplicidade.** O escravo APB é quase o barramento atual (`PSEL`/`PENABLE` fazem o papel do `vld`, e `PREADY` o do `rdy`). Converter um periférico é uma mudança pequena, e o tutorial do guia "Como contribuir" continua acessível para quem está começando.
+5. **Isolamento.** Um periférico lento segura o `PREADY` em 0 e ocupa só a ponte. O DMA continua movendo dados entre a RAM e a NPU, e a CPU continua acessando a RAM pelo caminho direto.
+6. **Espaço para depois.** Com o APB isolado atrás da ponte, é possível rodá-lo num relógio menor, como os STM32 fazem com o APB1, ou desligar o relógio dos periféricos parados para economizar energia. A v2.0 não faz isso, mas a divisão permite.
+
+**O que custa:**
+- **Latência nos acessos de controle:** cerca de 3 ciclos a mais por acesso (veja [Impacto esperado](#impacto-esperado)).
+- **Um acesso por vez no APB:** o DMA para um periférico de controle, como uma transmissão longa pela UART, fica limitado pela ponte. A própria UART é milhares de vezes mais lenta, então isso não aparece.
+- **Um bloco a mais:** a ponte, que é pequena.
+
+**Quando não dividir:** num SoC mínimo, com uma CPU sem DMA e poucos periféricos (como o PicoRV32 ligado direto à memória), um barramento simples só basta. Foi o caso deste SoC até a v1.x; o DMA, a NPU e o crescimento do roteiro é que tornaram a divisão vantajosa. É a mesma organização dos STM32 (matriz AHB e pontes APB), do Zynq, do PULPino e do OpenTitan.
+
+## Os dois protocolos
+
+O **AXI4-Lite** separa uma transação em canais independentes, cada um com o seu par `VALID`/`READY`. Endereço e dado viajam em canais diferentes, e leitura e escrita não se misturam. É isso que permite registrar cada canal sem perder vazão e ter várias transações em andamento.
+
+<figure class="ax-figura" markdown>
+  ![Os cinco canais do AXI4-Lite](../assets/figuras/axi_canais.svg){ width="100%" }
+  <figcaption>Os cinco canais do AXI4-Lite: três para a escrita (endereço, dado e resposta) e dois para a leitura (endereço e dado com resposta). A transferência acontece na borda do relógio em que <code>VALID</code> e <code>READY</code> valem 1.</figcaption>
+</figure>
+
+O **APB** é um barramento de um acesso por vez, em duas fases: a de preparação, em que o mestre seleciona o periférico (`PSEL`) e apresenta o endereço, e a de acesso (`PENABLE`), que dura até o periférico responder `PREADY`.
+
+<figure class="ax-figura" markdown>
+  ![Leitura no AXI4-Lite e no APB](../assets/figuras/axi_apb_tempo.svg){ width="100%" }
+  <figcaption>(a) Uma leitura no AXI4-Lite: o endereço é transferido no canal AR e, ciclos depois, o dado volta no canal R. (b) Uma leitura no APB, com um estado de espera: o periférico segura <code>PREADY</code> em 0 por um ciclo antes de entregar o dado.</figcaption>
+</figure>
+
 ## Decisões
 
 ### 1. Hierarquia de barramentos: AXI4-Lite para banda, APB para controle
@@ -48,11 +99,7 @@ A migração tem três objetivos:
 | **AXI4-Lite** (*crossbar*) | Boot ROM (dados), RAM (porta do DMA), NPU, VGA e a ponte para o APB. No futuro, a DDR2 | Recebem dados em volume, quase sempre pelo DMA |
 | **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC. No futuro, SPI, I²C, timers e o ID do SoC (#53–#56) | Só registradores de controle: um acesso por vez basta |
 
-As vantagens em relação a pôr todos os escravos no *crossbar*:
-
-- **O *crossbar* encolhe de 11 escravos para 5:** menos árbitros, menos multiplexadores e caminhos mais curtos.
-- **O escravo APB é quase o barramento de hoje.** `PSEL`/`PENABLE` fazem o papel do `vld` e `PREADY` o do `rdy`, então converter um periférico é uma mudança pequena. O tutorial do guia "Como contribuir" continua acessível para quem está começando.
-- **O custo fica só nos acessos de controle:** um acesso a periférico passa a levar uns 3 ciclos a mais. As interrupções continuam por fios diretos, fora dos dois barramentos.
+Os motivos estão em [Por que dividir os barramentos](#por-que-dividir-os-barramentos). As interrupções continuam por fios diretos, fora dos dois barramentos.
 
 O APB fica no mesmo relógio de 100 MHz. Pôr o APB num relógio menor, como nos STM32, exigiria cruzamento de domínio de relógio e fica fora do escopo.
 
@@ -73,6 +120,11 @@ Um escravo nativo atende leitura e escrita de mestres diferentes no mesmo ciclo.
 ### 3. Registradores entre mestre e escravo (*register slices*)
 
 Um *register slice* é um registrador com *skid buffer* em um canal: corta o caminho combinacional e mantém a vazão de uma transferência por ciclo, ao custo de **1 ciclo de latência** por canal registrado.
+
+<figure class="ax-figura" markdown>
+  ![Register slice com skid buffer](../assets/figuras/register_slice.svg){ width="680" }
+  <figcaption>Um <em>register slice</em>. O registro principal guarda o <code>VALID</code> e o dado; o <code>READY</code> de volta também é registrado. O registro de reserva (<em>skid</em>) guarda o dado que chega no ciclo em que o <code>READY</code> registrado ainda não caiu.</figcaption>
+</figure>
 
 **Onde:** na saída de cada mestre (pedidos: AR, AW, W) e na entrada de cada mestre (respostas: R, B). Com isso, o caminho de hoje se divide em três trechos, cada um começando num registrador:
 
@@ -107,7 +159,14 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 ### 5. Preparação para a hierarquia de memória
 
-*Caches* e MMU não entram na v2.0, mas a arquitetura reserva o lugar delas. O que precisa estar certo desde já:
+*Caches* e MMU não entram na v2.0, mas a arquitetura reserva o lugar delas. A figura mostra a versão seguinte (v3) planejada, com o que ainda não existe tracejado.
+
+<figure class="ax-figura" markdown>
+  ![Arquitetura planejada do SoC na versão 3](../assets/figuras/soc_v3.svg){ width="100%" }
+  <figcaption>A v3 planejada: a v2.0 mais as <em>caches</em> L1 com as TLBs ao lado (consultadas em paralelo) e o percorredor de tabelas (PTW), a DDR2 da placa e os periféricos novos do roteiro, tracejados.</figcaption>
+</figure>
+
+O que precisa estar certo desde já:
 
 **Onde ficam:** entre o núcleo e o roteador da decisão 4.
 - **L1 I\$ e I-TLB:** na porta de instruções.
@@ -229,6 +288,11 @@ Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/c
 | SoC | `soc_top`, conformidade, `make test-rtos-all` e os testes de placa de DMA, NPU e PLIC |
 
 ## Impacto esperado
+
+<figure class="ax-figura" markdown>
+  ![Caminho de um acesso na versão 2.0](../assets/figuras/caminho_acesso.svg){ width="100%" }
+  <figcaption>O caminho de um acesso na v2.0. (a) Um <em>load</em> na RAM local leva 2 ciclos, como hoje. (b) Um <em>load</em> num periférico APB passa pelo <em>register slice</em>, pelo <em>crossbar</em>, pela ponte e pelas duas fases do APB: cerca de 5 ciclos. (c) O DMA pede um endereço por ciclo sem esperar o dado, e a latência dos registradores fica escondida.</figcaption>
+</figure>
 
 | Acesso | Hoje | v2.0 | Motivo |
 |---|---:|---:|---|

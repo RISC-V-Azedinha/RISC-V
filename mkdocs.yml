@@ -110,6 +110,8 @@ nav:
   - Processador:
       - Microarquitetura monociclo: processador/monociclo.md
       - Microarquitetura multiciclo: processador/multiciclo.md
+      - Extensão M: processador/extensao-m.md
+      - CSRs (Zicsr): processador/csrs.md
       - Exceções e interrupções: processador/interrupcoes.md
   - SoC:
       - Interconexão: soc/interconexao.md

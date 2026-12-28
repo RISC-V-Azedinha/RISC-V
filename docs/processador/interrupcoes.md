@@ -152,34 +152,7 @@ A ponte entre os sinais físicos de silício e o código em C é feita pelos reg
 
 ### CSRs implementados
 
-O `csr_file.vhd` do núcleo multiciclo implementa os CSRs de modo máquina abaixo. Qualquer outro endereço gera instrução ilegal (`mcause = 2`), assim como uma escrita em CSR somente leitura (endereços `0xC00` a `0xFFF`). `csrr` (que é `csrrs rd, csr, x0`) e as variantes `csrrs`/`csrrc` com `x0` ou `uimm = 0` só leem, então são permitidas nesses CSRs. `csrrw` sempre conta como escrita, mesmo com `x0`.
-
-| CSR | Endereço | Acesso | Conteúdo |
-|---|---|---|---|
-| `mstatus` | `0x300` | RW | `MIE` (bit 3) e `MPIE` (bit 7) graváveis; `MPP` fixo em `11` (só modo máquina) |
-| `misa` | `0x301` | RW, escrita ignorada | `0x40001100`: 32 bits, extensões I e M |
-| `mie` | `0x304` | RW | Habilitação individual das interrupções |
-| `mtvec` | `0x305` | RW | Endereço do tratador; só o modo direto (bits 1:0 fixos em `00`) |
-| `mscratch` | `0x340` | RW | Livre para o software (os sistemas operacionais o usam na troca de pilha) |
-| `mepc` | `0x341` | RW | PC de retorno do trap |
-| `mcause` | `0x342` | RW | Causa do trap |
-| `mtval` | `0x343` | RW | Instrução que gerou a instrução ilegal; zero nos demais traps |
-| `mip` | `0x344` | RO (escrita ignorada) | Interrupções pendentes (ver abaixo) |
-| `mcycle`, `mcycleh` | `0xB00`, `0xB80` | RW | Ciclos de *clock* desde o *reset* (64 bits) |
-| `minstret`, `minstreth` | `0xB02`, `0xB82` | RW | Instruções concluídas (64 bits) |
-| `cycle`, `cycleh` | `0xC00`, `0xC80` | RO | Cópia de `mcycle` |
-| `time`, `timeh` | `0xC01`, `0xC81` | RO | Cópia do `mtime` do CLINT |
-| `instret`, `instreth` | `0xC02`, `0xC82` | RO | Cópia de `minstret` |
-| `mvendorid`, `marchid`, `mimpid`, `mhartid` | `0xF11` a `0xF14` | RO | Zero (um único núcleo, o *hart* 0) |
-
-O `minstret` conta uma instrução quando ela termina (o `wfi` conta uma vez, ao acordar): `ecall`, `ebreak` e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do `mret`). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o `mcycle` continua contando (é um relógio), mas o `minstret` não avança.
-
-```c
-uint32_t inicio, fim;
-asm volatile ("csrr %0, minstret" : "=r"(inicio));
-trecho_medido();
-asm volatile ("csrr %0, minstret" : "=r"(fim));     // instruções executadas: fim - inicio
-```
+Os CSRs de modo máquina do núcleo (os de traps e interrupções, os contadores e os de identificação), as instruções Zicsr que os acessam e a estrutura do `csr_file.vhd` estão em [Registradores de controle e status (CSRs)](csrs.md). Os que importam para as interrupções são `mstatus` (o `MIE` global), `mie`, `mip`, `mtvec`, `mepc`, `mcause` e `mtval`.
 
 ### Construção Dinâmica do Vetor MIP
 

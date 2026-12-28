@@ -111,7 +111,7 @@ type t_state is (
 3. **S_EX_\* (Execution):**
     - A ALU executa a operação conforme o tipo de instrução
     - Cada variante (ALU, ADDR, BR, JAL, etc.) configura a ALU de forma diferente
-    - `S_EX_MULDIV` não usa a ALU: espera a [unidade de multiplicação e divisão](#extensao-m-multiplicacao-e-divisao) terminar
+    - `S_EX_MULDIV` não usa a ALU: espera a [unidade de multiplicação e divisão](extensao-m.md) terminar
     - `S_WFI` segura o núcleo, sem buscar instruções, até chegar uma interrupção (ver [WFI](interrupcoes.md#espera-por-interrupcao-wfi))
 
 4. **S_MEM_RD / S_MEM_WR (Memory Access):**
@@ -244,51 +244,7 @@ when S_MEM_RD =>
 
 ## Extensão M (multiplicação e divisão)
 
-O núcleo multiciclo implementa a extensão M do RISC-V: as oito instruções de multiplicação e divisão inteiras, todas no *opcode* `OP` (o mesmo das operações entre registradores), com `funct7 = 0000001` e a operação escolhida pelo `funct3`.
-
-| `funct3` | Instrução | Resultado em `rd` |
-| :-: | :-- | :-- |
-| `000` | `mul` | 32 bits baixos de `rs1 × rs2` |
-| `001` | `mulh` | 32 bits altos, `rs1` e `rs2` com sinal |
-| `010` | `mulhsu` | 32 bits altos, `rs1` com sinal e `rs2` sem sinal |
-| `011` | `mulhu` | 32 bits altos, `rs1` e `rs2` sem sinal |
-| `100` | `div` | Quociente com sinal (truncado em direção a zero) |
-| `101` | `divu` | Quociente sem sinal |
-| `110` | `rem` | Resto com sinal (mesmo sinal do dividendo) |
-| `111` | `remu` | Resto sem sinal |
-
-### Unidade de multiplicação e divisão
-
-As operações ficam numa unidade separada, `muldiv_unit.vhd`, ligada ao caminho de dados ao lado da ALU. Ela recebe os operandos já registrados (`r_RS1` e `r_RS2`) e o `funct3`, e devolve o resultado num registrador próprio, que entra no *write-back* por um multiplexador depois do `WBSel`. Assim, o caminho da ALU não ganha lógica nova.
-
-- **Multiplicação:** os operandos são estendidos para 33 bits (com ou sem sinal, conforme a instrução), e o produto de 66 bits passa por registradores antes e depois do multiplicador, que o Vivado absorve nos blocos DSP48 do FPGA. O resultado sai em 4 ciclos.
-- **Divisão:** algoritmo restaurador sobre os módulos dos operandos, um bit do quociente por ciclo, com o sinal corrigido no fim. O resultado sai em 34 ciclos, qualquer que seja o valor dos operandos.
-- **Casos especiais:** a especificação não gera exceções na divisão. Na divisão por zero, o quociente é `-1` (todos os bits em 1) e o resto é o dividendo, em 1 ciclo; no estouro (`-2³¹ / -1`), o quociente é `-2³¹` e o resto é 0, o que sai naturalmente do algoritmo.
-
-### Handshake com a FSM
-
-A FSM e a unidade conversam por um *handshake* `start`/`done`. Em `S_EX_MULDIV`, a FSM mantém `MulDivStart` ativo; a unidade captura os operandos no primeiro ciclo, calcula e ativa `done`, e a FSM segue para `S_WB_REG`, onde `MulDivSel` leva o resultado ao registrador `rd`.
-
-O `done` é um **nível**, não um pulso: ele só cai depois que `start` cai. Se o depurador congelar a CPU (`soc_en_i = 0`) no meio de uma divisão, a unidade termina sozinha e segura o resultado até a FSM voltar a andar.
-
-### Ciclos por instrução
-
-Contando busca, decodificação e *write-back* (sem esperas de memória), uma instrução da extensão M leva:
-
-| Instrução | Ciclos | Comparação |
-| :-- | :-: | :-- |
-| `mul`, `mulh`, `mulhsu`, `mulhu` | 8 | Uma soma (`add`) leva 4 |
-| `div`, `divu`, `rem`, `remu` | 38 | |
-| Divisão por zero | 5 | |
-
-Sem a extensão M, o GCC troca cada multiplicação por uma chamada a `__mulsi3`, que soma e desloca bit a bit e custa de dezenas a centenas de ciclos, conforme os operandos (veja [Aritmética em software](../hal/aritmetica.md)).
-
-### Verificação
-
-- **Unidade** (`test_muldiv_unit.py`): *golden model* da especificação; produto cruzado de valores críticos nas oito operações (incluindo divisão por zero e estouro), 2000 casos aleatórios, latência exata, *handshake* com a CPU congelada e *reset* no meio da divisão.
-- **FSM, controle e caminho de dados**: o fluxo `S_EX_MULDIV` → `S_WB_REG`, o congelamento pelo depurador e o resultado chegando ao banco de registradores.
-- **Ponta a ponta** (`test_muldiv.c`): 576 casos gerados pelo *golden model*, executados com *assembly* inline, e código C comum compilado com `-march=rv32im`.
-- **Conformidade**: os oito testes do conjunto M da `riscv-arch-test` (`make test-compliance CORE_ARCH=multi_cycle EXT=M`).
+O núcleo multiciclo implementa a extensão M: as oito instruções de multiplicação e divisão ficam numa unidade separada (`muldiv_unit.vhd`), ao lado da ULA, e a FSM espera por ela no estado `S_EX_MULDIV`. Uma multiplicação leva 8 ciclos e uma divisão, 38. A integração, os algoritmos, o custo na síntese e o impacto no desempenho estão em [Extensão M](extensao-m.md).
 
 ---
 
