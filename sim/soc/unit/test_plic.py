@@ -107,6 +107,7 @@ async def test_plic_basic_flow(dut):
     dut.Irq_Sources_i.value = (1 << IRQ_ID)
     await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
+    await RisingEdge(dut.clk_i)     # Irq_Req_o é registrado: chega 1 ciclo depois da arbitragem
     
     assert dut.Irq_Req_o.value == 1, "❌ PLIC falhou em levantar Irq_Req_o para o Core!"
     log_success("Irq_Req_o levantado corretamente.")
@@ -116,6 +117,7 @@ async def test_plic_basic_flow(dut):
     assert claimed_id == IRQ_ID, f"❌ Claim retornou ID incorreto. Exp={IRQ_ID}, Got={claimed_id}"
     log_success(f"Claim bem sucedido (ID {claimed_id}).")
     
+    await RisingEdge(dut.clk_i)     # Irq_Req_o registrado: cai 1 ciclo depois do claim
     assert dut.Irq_Req_o.value == 0, "❌ Irq_Req_o não caiu após o Claim!"
     
     log_info("Simulando ISR apagando a flag de interrupção do periférico...")
