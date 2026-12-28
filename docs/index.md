@@ -39,6 +39,7 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 | Periféricos | GPIO (LEDs, chaves, botões, *displays* de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD |
 | NPU | Arranjo sistólico 4×4 INT8 para inferência de redes neurais ([documentação própria](https://risc-v-azedinha.github.io/NPU/)) |
 | Depuração | Controlador pela UART: pausa, passo a passo, *breakpoint* em hardware e leitura dos registradores |
+| Sistema operacional | [FreeRTOS](software/freertos.md) com o *port* oficial para RISC-V: tarefas preemptivas, *tick* no CLINT e interrupções da PLIC |
 
 ### Mapa de memória
 
@@ -81,7 +82,7 @@ RISC-V/
 ├── fpga/
 │   ├── constraints/   # XDC comum e das placas Nexys 4 e Nexys A7
 │   ├── scripts/       # Síntese, programação e gravação da flash (Vivado em modo batch)
-│   ├── sw/            # Bootloader, BSP/HAL, linker scripts, apps, testes e servidores
+│   ├── sw/            # Bootloader, BSP/HAL, linker scripts, apps, testes, servidores e FreeRTOS (submódulo)
 │   ├── upload.py      # Envio de programas pela UART (e gravação no cartão SD)
 │   └── sd_image.py    # Gravação do cartão SD pelo computador
 ├── tools/             # Clientes da NPU, benchmarks e depurador

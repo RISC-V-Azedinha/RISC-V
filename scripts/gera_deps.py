@@ -6,6 +6,10 @@ RTL_DIR = 'rtl'
 SIM_DIR = 'sim'
 OUTPUT_YAML = 'soc_deps.yml'
 
+# Testes com alvo e job de CI próprios, fora da seleção automática (test-unit/int/e2e-<nome>):
+# o FreeRTOS no SoC roda com "make test-rtos" (cerca de 11 minutos de simulação)
+TESTES_DEDICADOS = {'sim/soc/e2e/test_freertos.py'}
+
 def parse_vhdl_dependencies(filepath):
     """Extrai entidades/pacotes providos e dependências de um arquivo VHDL."""
     with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
@@ -90,6 +94,8 @@ def main():
                     continue
 
                 filepath = os.path.join(root, file).replace('\\', '/')
+                if filepath in TESTES_DEDICADOS:
+                    continue
                 parts = filepath.split('/')
                 if len(parts) < 3: continue
                 

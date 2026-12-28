@@ -47,6 +47,19 @@ BOARD       ?= nexys4
 FPGA_BOARDS := nexys4 nexys_a7
 
 FPGA_SW_DIR     := $(PWD)/fpga/sw
+
+# Diretórios com programas da FPGA (cada .c é um programa). Os de rtos/ são ligados ao FreeRTOS.
+FPGA_APP_DIRS   := $(addprefix $(FPGA_SW_DIR)/,apps tests server rtos)
+
+# FreeRTOS (submódulo em fpga/sw/third_party/FreeRTOS-Kernel): kernel, port RISC-V oficial com o CLINT do
+# SoC (mtime/mtimecmp), heap_4 e a integração com a PLIC em fpga/sw/platform/freertos/
+FREERTOS_DIR    := $(FPGA_SW_DIR)/third_party/FreeRTOS-Kernel
+FREERTOS_PORT   := $(FREERTOS_DIR)/portable/GCC/RISC-V
+FREERTOS_INC    := -I$(FPGA_SW_DIR)/platform/freertos -I$(FREERTOS_DIR)/include -I$(FREERTOS_PORT) \
+                   -I$(FREERTOS_PORT)/chip_specific_extensions/RISCV_MTIME_CLINT_no_extensions
+FREERTOS_SRCS   := $(addprefix $(FREERTOS_DIR)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
+                   portable/MemMang/heap_4.c) $(FREERTOS_PORT)/port.c $(FREERTOS_PORT)/portASM.S \
+                   $(wildcard $(FPGA_SW_DIR)/platform/freertos/*.c)
 BUILD_FPGA      := $(PWD)/build/fpga
 BUILD_FPGA_BIN  := $(BUILD_FPGA)/bin
 BUILD_FPGA_BOOT := $(BUILD_FPGA)/boot
@@ -143,7 +156,7 @@ list-apps:
 	@echo "📦 APLICAÇÕES DISPONÍVEIS:"
 	@echo "────────────────────────────────────────────────"
 	@echo "🔌 FPGA (Apps, Tests e Servers):"
-	@find $(FPGA_SW_DIR) -type f \( -name "*.c" -o -name "*.s" \) ! -name "boot.c" ! -name "start.s" 2>/dev/null | awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort | uniq | sed 's/^/  • /' || echo "  (Vazio)"
+	@find $(FPGA_APP_DIRS) -type f \( -name "*.c" -o -name "*.s" \) 2>/dev/null | awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort | uniq | sed 's/^/  • /' || echo "  (Vazio)"
 	@echo " "
 	@echo "🧪 Simulação (E2E Apps):"
 	@find $(PWD)/sim/core/$(PKG_ARCH)/e2e/sw/apps -type f \( -name "*.c" -o -name "*.s" \) 2>/dev/null | awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort | uniq | sed 's/^/  • /' || echo "  (Vazio)"
@@ -245,6 +258,36 @@ test-e2e-%:
 		SIM_ARGS="$$sim_args"
 
 # ---------------------------------------------------------
+# 🕒 FreeRTOS na simulação do SoC ("make test-rtos")
+# ---------------------------------------------------------
+# Roda o soc_top completo com o bootloader real; o testbench envia o fpga/sw/rtos/rtos_teste.c pela UART
+# (acelerada para 8 ciclos por bit) e espera "RTOS PASS". O tick vai a 10 kHz (10 mil ciclos) para o
+# teste caber em poucos milhões de ciclos, e o programa é compilado com -Os (menos bytes para enviar pela
+# UART). Usa o núcleo multiciclo (o do SoC).
+RTOS_SIM_TICK_HZ ?= 10000
+RTOS_SIM_BIT_NS  ?= 80
+RTOS_SIM_DIR     := $(PWD)/build/multi_cycle/freertos
+
+test-rtos: boot-fpga
+	@mkdir -p $(RTOS_SIM_DIR)
+	@$(MAKE) --no-print-directory sw-fpga SW=rtos_teste BUILD_FPGA_BIN=$(RTOS_SIM_DIR) \
+		APP_OPT="-Os -fno-tree-loop-distribute-patterns -DconfigTICK_RATE_HZ=$(RTOS_SIM_TICK_HZ)"
+	@echo "================================================="
+	@echo "🕒 FreeRTOS no SoC (simulação, tick de $(RTOS_SIM_TICK_HZ) Hz)"
+	@echo "================================================="
+	@RTOS_BIN=$(RTOS_SIM_DIR)/rtos_teste.bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) \
+	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
+		SIM=ghdl \
+		TOPLEVEL_LANG=vhdl \
+		EXTRA_ARGS="--std=08 -frelaxed" \
+		VHDL_SOURCES="$(PKG) $(RTL_SOURCES)" \
+		TOPLEVEL=soc_top \
+		COCOTB_TEST_MODULES=test_freertos \
+		COCOTB_RESULTS_FILE=$(RTOS_SIM_DIR)/results.xml \
+		SIM_BUILD=$(RTOS_SIM_DIR) \
+		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
+
+# ---------------------------------------------------------
 # 🔌 Regra 5: FPGA (Síntese, Implementação e Upload)
 # ---------------------------------------------------------
 boot-fpga:
@@ -260,12 +303,18 @@ boot-fpga:
 sw-fpga:
 	@if [ -z "$(SW)" ]; then echo "❌ Defina SW=... (ex: make sw-fpga SW=hello)"; exit 1; fi
 	@echo ">>> 🏗️  Compilando $(SW) para FPGA..."
-	@src_file=$$(find $(FPGA_SW_DIR)/apps $(FPGA_SW_DIR)/tests $(FPGA_SW_DIR)/server -name "$(SW).c" -o -name "$(SW).s" 2>/dev/null | head -n 1); \
+	@src_file=$$(find $(FPGA_APP_DIRS) -name "$(SW).c" -o -name "$(SW).s" 2>/dev/null | head -n 1); \
 	if [ -z "$$src_file" ]; then echo "❌ Erro: $(SW) não encontrado"; exit 1; fi; \
+	rtos=""; \
+	case "$$src_file" in $(FPGA_SW_DIR)/rtos/*) \
+		if [ ! -f $(FREERTOS_DIR)/tasks.c ]; then \
+			echo "❌ FreeRTOS ausente: rode 'git submodule update --init fpga/sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
+		rtos="$(FREERTOS_INC) $(FREERTOS_SRCS)";; \
+	esac; \
 	mkdir -p $(BUILD_FPGA_BIN); \
 	$(CC) $(BASE_CFLAGS) $(APP_OPT) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/link.ld \
 		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
-		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$src_file; \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$src_file || exit 1; \
 	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
@@ -297,7 +346,7 @@ soc-config-check:
 # Compila o bootloader e todos os programas de fpga/sw (apps, testes e servidores).
 # Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
 sw-all: boot-fpga
-	@progs=$$(find $(FPGA_SW_DIR)/apps $(FPGA_SW_DIR)/tests $(FPGA_SW_DIR)/server -type f \( -name "*.c" -o -name "*.s" \) \
+	@progs=$$(find $(FPGA_APP_DIRS) -type f \( -name "*.c" -o -name "*.s" \) \
 		| awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort -u); \
 	for p in $$progs; do $(MAKE) --no-print-directory sw-fpga SW=$$p || exit 1; done; \
 	echo ">>> ✅ Todos os programas compilaram: $$(echo $$progs | wc -w)"

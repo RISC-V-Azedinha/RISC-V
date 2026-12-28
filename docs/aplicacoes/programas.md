@@ -54,6 +54,15 @@ Cada teste exercita um bloco do SoC no hardware real e informa o resultado pela 
 | `debug_test` | O controlador de depuração |
 | `muldiv_test` | As 8 instruções da extensão M contra referências em software (21.568 casos) e os ciclos de cada uma |
 
+## Programas com FreeRTOS (`fpga/sw/rtos/`)
+
+Compilados junto com o *kernel* do FreeRTOS; veja [FreeRTOS](../software/freertos.md).
+
+| Programa | O que faz |
+|---|---|
+| `rtos_demo` | Cinco tarefas: LED piscando com período medido, duas cargas dividindo a CPU, relatório por segundo na UART e eco das teclas pela ISR da UART |
+| `rtos_teste` | Teste autoverificável do *port*: preempção, contexto, precisão do *tick*, filas, mutex e interrupção externa; termina com `RTOS PASS` |
+
 ## Servidores da NPU (`fpga/sw/server/`)
 
 Os servidores mantêm o SoC atendendo um cliente no computador: recebem modelos e dados pela UART, executam na NPU e devolvem os resultados. Eles estão descritos em [Servidores da NPU](servidores-npu.md).

@@ -59,7 +59,7 @@ O `makefile` é um único arquivo na raiz do repositório, com quatro grupos de 
 | Alvo | O que faz |
 |---|---|
 | `make boot-fpga` | Compila o bootloader (`fpga/sw/platform/bootloader/boot.c`) com `boot.ld` e gera `build/fpga/boot/bootloader.hex`, embutido na Boot ROM durante a síntese |
-| `make sw-fpga SW=<programa>` | Compila um programa de `fpga/sw/apps/`, `tests/` ou `server/` com `link.ld` e gera `build/fpga/bin/<programa>.{elf,bin,hex}` |
+| `make sw-fpga SW=<programa>` | Compila um programa de `fpga/sw/apps/`, `tests/`, `server/` ou `rtos/` com `link.ld` e gera `build/fpga/bin/<programa>.{elf,bin,hex}`; os de `rtos/` são ligados ao [FreeRTOS](freertos.md) |
 | `make upload SW=<programa>` | Compila e envia o programa pela UART com o `fpga/upload.py`; `SAVE=1` também o grava no cartão microSD |
 | `make sd-erase` | Apaga o programa gravado no cartão |
 | `make list-apps` | Lista os programas disponíveis |
@@ -76,7 +76,8 @@ Cada programa é ligado com o código de inicialização (`fpga/sw/platform/star
 | `make test-unit-<bloco>` | Simula um bloco isolado |
 | `make test-int-<bloco>` | Simula vários blocos do núcleo juntos |
 | `make test-e2e-<topo>` | Compila um programa e simula o processador ou o SoC executando-o |
-| `make test-compliance` | Roda a suíte oficial de conformidade RV32I |
+| `make test-compliance` | Roda a suíte oficial de conformidade (`EXT=I` ou `EXT=M`) |
+| `make test-rtos` | Simula o SoC rodando o `rtos_teste` com o [FreeRTOS](freertos.md#simulacao) |
 | `make list-tests` | Lista os testes |
 
 O núcleo simulado é escolhido por `CORE_ARCH` (`multi_cycle`, o padrão, ou `single_cycle`). As regras montam a lista de fontes VHDL a partir dos pacotes da ISA do núcleo, do RTL do núcleo, dos periféricos, do SoC e da NPU, e chamam o *makefile* do Cocotb com o GHDL em VHDL-2008. A descrição dos testes está em [Verificação](../desenvolvimento/verificacao.md).

@@ -9,6 +9,7 @@ A verificação do SoC usa testes **Cocotb**, escritos em Python, sobre o simula
 | Unitário | `make test-unit-<bloco>` | Um bloco isolado, contra um modelo de referência | `alu`, `reg_file`, `imm_gen`, `lsu`, `main_fsm`, `csr_file`, `clint`, `plic`, `dma_controller`, `uart_controller`, `sd_spi` |
 | Integração | `make test-int-<bloco>` | Vários blocos do núcleo juntos | `datapath`, `control` |
 | *End-to-end* | `make test-e2e-<topo>` | Um programa em C compilado e executado | `processor_top` (núcleo + memória), `soc_top` (SoC com o bootloader) |
+| Sistema operacional | `make test-rtos` | O FreeRTOS no SoC completo, carregado pelo bootloader pela UART | `rtos_teste` (preempção, contexto, *tick*, filas, mutex, interrupção externa) |
 | Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura (conjuntos I e M) | todas as instruções da ISA base e da extensão M |
 
 Os testes do núcleo existem para as duas microarquiteturas, escolhidas por `CORE_ARCH=multi_cycle` (padrão) ou `CORE_ARCH=single_cycle`. Os testes de periféricos ficam em `sim/perips/`, e os do SoC, em `sim/soc/`. Para listar todos:
@@ -25,7 +26,7 @@ No teste `processor_top`, um programa de `sim/core/<núcleo>/e2e/sw/apps/` é co
 make test-e2e-processor_top APP=fibonacci
 ```
 
-No teste `soc_top`, o bootloader real é compilado e embutido na Boot ROM, e o SoC inteiro é simulado a partir do *reset*.
+No teste `soc_top`, o bootloader real é compilado e embutido na Boot ROM, e o SoC inteiro é simulado a partir do *reset*. O `make test-rtos` vai além: o testbench envia o `rtos_teste` pela UART ao bootloader, como o `upload.py` faz na placa, e o FreeRTOS roda no SoC simulado (veja [FreeRTOS](../software/freertos.md#simulacao)).
 
 ### Suíte de conformidade
 

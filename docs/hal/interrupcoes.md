@@ -15,6 +15,7 @@ As interrupções passam por dois níveis: o **PLIC** reúne as interrupções d
 | `hal_plic_enable(fonte)`, `hal_plic_disable(fonte)` | Habilita ou desabilita a fonte no PLIC |
 | `hal_plic_set_threshold(t)` | Só interrompe com prioridade maior que `t` |
 | `hal_plic_claim()`, `hal_plic_complete(fonte)` | Usados pelo tratador central; só são chamados diretamente num tratador próprio |
+| `hal_irq_dispatch_external()` | Atende uma interrupção externa (*claim*, função registrada, *complete*); usada pelo tratador central e pelo do [FreeRTOS](../software/freertos.md) |
 
 As fontes são `PLIC_SOURCE_UART` (1), `PLIC_SOURCE_DMA` (2), `PLIC_SOURCE_NPU` (3), `PLIC_SOURCE_GPIO` (4) e `PLIC_SOURCE_UART2` (5).
 

@@ -1,0 +1,121 @@
+# ============================================================================================================
+# File: sim/soc/e2e/test_freertos.py
+# ============================================================================================================
+#
+# >>> Descrição: FreeRTOS no SoC completo (núcleo multiciclo, CLINT, PLIC, UART, RAM), como na placa:
+#
+#     1. O bootloader real da FPGA (build/fpga/boot/bootloader.hex) roda da ROM e imprime "BOOT".
+#     2. O testbench faz o papel do fpga/upload.py pela UART: magic word, tamanho e o binário do
+#        fpga/sw/rtos/rtos_teste.c (compilado com um tick mais rápido, ver o alvo test-rtos do makefile).
+#     3. O programa sobe o escalonador e roda os testes de preempção, tick, filas, mutex e contexto.
+#     4. Quando ele imprime "PRONTO", o testbench digita "ok": a interrupção da UART passa pela PLIC e pelo
+#        tratador de traps do FreeRTOS com as tarefas rodando.
+#     5. O teste passa com "RTOS PASS" e falha com "RTOS FAIL", erro fatal do port ou tempo esgotado.
+#
+#     A UART roda acelerada (generic BAUD_RATE do soc_top), com 8 ciclos por bit.
+#
+# ============================================================================================================
+
+import os
+
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout, SimTimeoutError
+
+import sim.core.single_cycle.include.test_utils as tu
+
+CLK_NS       = 10                                       # 100 MHz
+BIT_NS       = int(os.environ.get("UART_BIT_NS", "80"))  # 8 ciclos por bit (BAUD_RATE = 12,5 Mbaud)
+PROGRAMA     = os.environ["RTOS_BIN"]
+TEMPO_MAX_MS = int(os.environ.get("RTOS_TIMEOUT_MS", "200"))
+
+
+class Uart:
+    """Lado do computador: recebe o TX do SoC e envia bytes no RX."""
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.texto = ""
+        self.linha = ""
+        dut.UART_RX_i.value = 1
+
+    async def monitor(self):
+        tx = self.dut.UART_TX_o
+        while True:
+            await FallingEdge(tx)                           # bit de início
+            await Timer(BIT_NS * 3 // 2, unit="ns")         # meio do primeiro bit de dados
+            byte = 0
+            for i in range(8):
+                byte |= int(tx.value) << i
+                await Timer(BIT_NS, unit="ns")
+            c = chr(byte)
+            self.texto += c
+            if c == "\n":
+                if self.linha.strip():
+                    tu.log_info(f"UART: {self.linha.strip()}")
+                self.linha = ""
+            elif c != "\r":
+                self.linha += c
+
+    async def envia(self, dados: bytes, folga_bits: int = 4):
+        rx = self.dut.UART_RX_i
+        for b in dados:
+            rx.value = 0
+            await Timer(BIT_NS, unit="ns")
+            for i in range(8):
+                rx.value = (b >> i) & 1
+                await Timer(BIT_NS, unit="ns")
+            rx.value = 1
+            await Timer(BIT_NS * (1 + folga_bits), unit="ns")
+
+    async def espera(self, *alvos, inicio=0):
+        """Espera um dos textos aparecer a partir da posição 'inicio'; devolve (alvo, posição final)."""
+        while True:
+            for alvo in alvos:
+                pos = self.texto.find(alvo, inicio)
+                if pos >= 0:
+                    return alvo, pos + len(alvo)
+            await Timer(2, unit="us")
+
+
+@cocotb.test()
+async def test_freertos(dut):
+    tu.log_header("FreeRTOS no SoC: bootloader, upload pela UART e rtos_teste")
+
+    binario = open(PROGRAMA, "rb").read()
+    tu.log_info(f"Programa: {PROGRAMA} ({len(binario)} bytes)")
+
+    cocotb.start_soon(Clock(dut.CLK_i, CLK_NS, unit="ns").start())
+    uart = Uart(dut)
+    dut.UART_RTS_i.value = 0                                 # UART ligada ao SoC (não ao depurador)
+    dut.GPIO_SW_i.value = 0
+    dut.Reset_i.value = 1
+    for _ in range(10):
+        await RisingEdge(dut.CLK_i)
+    dut.Reset_i.value = 0
+    cocotb.start_soon(uart.monitor())
+
+    async def fluxo():
+        _, fim = await uart.espera("BOOT")
+        tu.log_success("Bootloader no ar")
+        await uart.envia(b"\xCA\xFE\xBA\xBE")
+        _, fim = await uart.espera("!", inicio=fim)
+        await uart.envia(len(binario).to_bytes(4, "little"))
+        await uart.envia(binario)
+        _, fim = await uart.espera(">", inicio=fim)
+        tu.log_success("Upload confirmado pelo bootloader; executando o programa")
+
+        alvo, fim = await uart.espera("PRONTO", "RTOS FAIL", "*** FreeRTOS", inicio=fim)
+        if alvo == "PRONTO":
+            await uart.envia(b"ok", folga_bits=40)
+            alvo, fim = await uart.espera("RTOS PASS", "RTOS FAIL", "*** FreeRTOS", inicio=fim)
+        await Timer(20, unit="us")                           # deixa a linha da falha (se houver) terminar
+        return alvo
+
+    try:
+        alvo = await with_timeout(fluxo(), TEMPO_MAX_MS, "ms")
+    except SimTimeoutError:
+        assert False, f"Tempo esgotado ({TEMPO_MAX_MS} ms simulados). Saída até aqui:\n{uart.texto}"
+
+    assert alvo == "RTOS PASS", f"O programa não passou ({alvo}). Saída:\n{uart.texto}"
+    tu.log_success("RTOS PASS: FreeRTOS rodando no SoC")
