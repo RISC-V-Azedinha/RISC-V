@@ -664,7 +664,7 @@ mkdocs build --strict       # o que a CI roda: falha com link quebrado ou págin
 - Uma página nova precisa entrar no `nav` do `mkdocs.yml`.
 - Os recursos do tema disponíveis são os de `markdown_extensions` no `mkdocs.yml`: blocos `!!! note`, `!!! warning` e `!!! tip`, tabelas, fórmulas em `$...$` e realce de código.
 - A tabela do mapa de memória em `docs/soc/memoria-dma.md` é gerada: edite o `soc_config.yml`, não a tabela.
-- As figuras ficam em `docs/assets/figuras/`; as que são feitas em TikZ têm a fonte em `docs/assets/fontes-tikz/`.
+- As figuras ficam em `docs/assets/figuras/`; as que são feitas em TikZ têm a fonte em `docs/assets/fontes-tikz/`. Para gerar o SVG a partir da fonte, use `scripts/tikz_svg.sh <nome>` (precisa de `pdflatex` e `dvisvgm`). Os diagramas do SoC seguem o estilo do artigo: blocos com as cores do `fig_soc.tex`, planos tracejados para agrupar e texto com a fonte Times (`mathptmx`).
 
 ### Publicando a documentação
 

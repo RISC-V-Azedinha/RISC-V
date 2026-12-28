@@ -1,5 +1,5 @@
-% Arquitetura-alvo do SoC na v2.0 (docs/soc/axi4-lite.md), no estilo do diagrama do SoC do artigo
-% (fig_soc.tex). Tracejado: o que fica preparado para o futuro (caches, MMU, DDR2, periféricos novos).
+% Arquitetura do SoC na v2.0: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md), só com o que a versão terá.
+% A v3 planejada, com caches, MMU e DDR2, está em soc_v3.tex. Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
   font=\small,
@@ -43,7 +43,7 @@
 \node[anchor=north,align=center] at (6.60,-4.05)
       {\textbf{CPU}\\ (\texttt{processor\_top})};
 \node[anchor=north,align=center] at (6.60,-5.25)
-      {RV32IM + Zicsr\\ multiciclo (\emph{pipeline}\\ no roteiro)};
+      {RV32IM + Zicsr\\ multiciclo};
 \node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
       {portas de instrução e de\\ dados independentes};
 
@@ -82,25 +82,19 @@
       {leitura e escrita em paralelo,\\ até 4 transações pendentes};
 
 % ==================================================================== %
-%  HIERARQUIA DE MEMÓRIA (FUTURA)
+%  ROTEADOR DAS PORTAS DO NÚCLEO
 % ==================================================================== %
-% caminhos de hoje (as caixas tracejadas ficam por cima: hoje a ligação é direta)
-\draw[thick] (9.10,-4.60) -- (13.60,-4.60);           % instruções
-\draw[thick] (9.10,-7.20) -- (13.60,-7.20);           % dados
-\node[lbl,above] at (9.85,-4.55) {instr.};
-\node[lbl,above] at (9.85,-7.15) {dados};
+\draw[thick] (9.10,-4.60) -- (10.45,-4.60);           % instruções
+\draw[thick] (9.10,-7.20) -- (10.45,-7.20);           % dados
+\draw[thick] (13.15,-4.60) -- (13.60,-4.60);
+\draw[thick] (13.15,-7.20) -- (13.60,-7.20);
+\node[lbl,above] at (9.78,-4.55) {instr.};
+\node[lbl,above] at (9.78,-7.15) {dados};
 
-\draw[plane] (10.25,-3.30) rectangle (13.30,-8.55);
-\node[planelbl,anchor=north,align=center,font=\footnotesize\bfseries] at (11.775,-8.60)
-      {MMU e \emph{caches}\\ (futuras)};
-
-% TLBs ao lado das caches (consulta em paralelo com o índice da cache, que usa os 12 bits da página)
-% e o percorredor de tabelas (PTW), que preenche as TLBs lendo a tabela de páginas pela D$
-\node[fut,minimum width=2.60cm,minimum height=0.70cm] (icache) at (11.80,-4.60) {\textbf{L1 I\$}};
-\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (itlb) at (11.80,-5.33) {I-TLB};
-\node[fut,minimum width=2.60cm,minimum height=0.46cm,font=\footnotesize] (ptw) at (11.80,-5.92) {\textbf{PTW} (Sv32)};
-\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (dtlb) at (11.80,-6.51) {D-TLB};
-\node[fut,minimum width=2.60cm,minimum height=0.70cm] (dcache) at (11.80,-7.20) {\textbf{L1 D\$}};
+\node[cmd,minimum width=2.70cm,minimum height=4.10cm] (rot) at (11.80,-5.90) {};
+\node[anchor=north,align=center] at (11.80,-3.95) {\textbf{Roteador}};
+\node[align=center,font=\footnotesize] at (11.80,-5.90)
+      {instruções:\\ ROM ou RAM\\[3pt] dados: RAM\\ direta ou AXI\\[3pt] erro: busca fora\\ de região\\ executável};
 
 % ==================================================================== %
 %  MEMÓRIA LOCAL (TCM)
@@ -133,7 +127,7 @@
 
 % mestres AXI, com register slices
 \draw[sig] (13.60,-9.60) -- (19.40,-9.60);
-\node[lbl,above,align=center] at (16.00,-9.55) {mestre AXI da CPU: dados fora\\ da RAM e \emph{refill} das \emph{caches}};
+\node[lbl,above] at (16.00,-9.55) {mestre AXI da CPU: dados fora da RAM};
 \draw[bus] (9.10,-11.00) -- (19.40,-11.00);
 \node[lbl,above] at (14.00,-10.95) {leitura (AR, R)};
 \draw[sig] (9.10,-12.20) -- (19.40,-12.20);
@@ -160,10 +154,6 @@
 \node[ppu,aslv] (vga) at (23.60,-3.10) {\textbf{VGA}\\ \footnotesize memória de vídeo};
 \draw[bus] (20.65,-3.10) -- (vga.west);
 \node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x3}};
-
-\node[fut,aslv] (ddr) at (23.60,-4.80) {\textbf{DDR2} (128 MB)\\ \footnotesize controlador MIG, AXI4};
-\draw[futbus] (20.65,-4.80) -- (ddr.west);
-\node[font=\footnotesize,above,text=gray!55!black] at (21.20,-4.75) {\texttt{0xC}};
 
 \node[cmd,aslv,minimum height=1.60cm] (ponte) at (23.60,-7.50)
       {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
@@ -194,26 +184,11 @@
   \node[font=\footnotesize,above] at (27.80,\y+0.05) {\texttt{\addr}};
   \node[anchor=west,align=left,font=\footnotesize] at (32.00,\y) {\ext};
 }
-\foreach \i/\name/\ext in {
-    7/{\textbf{SPI} mestre}/{\#53},
-    8/{\textbf{I\textsuperscript{2}C} mestre}/{\#54},
-    9/{\textbf{Timers}, PWM, \emph{watchdog}}/{\#55},
-    10/{\textbf{ID do SoC}}/{\#56}} {
-  \pgfmathsetmacro{\y}{-0.85-1.25*\i}
-  \node[fut,slv] at (30.10,\y) {\name};
-  \draw[futbus] (27.35,\y) -- (28.30,\y);
-  \node[anchor=west,align=left,font=\footnotesize,text=gray!55!black] at (32.00,\y) {\ext};
-}
-
 % ==================================================================== %
 %  LEGENDA
 % ==================================================================== %
-\node[sub,minimum width=1.00cm,minimum height=0.50cm] at (0.00,-15.30) {};
-\node[anchor=west,font=\footnotesize] at (0.65,-15.30) {existe hoje};
-\node[fut,minimum width=1.00cm,minimum height=0.50cm] at (3.60,-15.30) {};
-\node[anchor=west,font=\footnotesize] at (4.25,-15.30) {preparado para o futuro};
-\node[slice] at (8.60,-15.30) {};
-\node[anchor=west,font=\footnotesize] at (8.90,-15.30) {registrador entre mestre e interconexão (\emph{register slice})};
+\node[slice] at (0.00,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (0.30,-15.30) {registrador entre mestre e interconexão (\emph{register slice})};
 \node[anchor=west,font=\footnotesize] at (19.40,-15.30)
       {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
 

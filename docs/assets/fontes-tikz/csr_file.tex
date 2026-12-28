@@ -1,0 +1,77 @@
+% Banco de CSRs do núcleo multiciclo (csr_file.vhd): grupos de registradores, leitura, operação, prioridade
+% de escrita e ligações com a FSM, o caminho de dados, o CLINT e o PLIC. Estilo do diagrama do SoC do artigo.
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  grp/.style    = {draw,align=left,font=\footnotesize,anchor=north west,text width=3.35cm,
+                   minimum height=1.80cm,inner sep=4pt},
+  op/.style     = {draw,fill=red!16,align=center,font=\footnotesize,minimum width=7.80cm,minimum height=0.70cm},
+  sig/.style    = {->,thick},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt},
+  plane/.style  = {draw,dashed,thick,gray!70!black}
+]
+
+% ==================================================================== %
+%  FONTES EXTERNAS (EM CIMA)
+% ==================================================================== %
+\node[draw,fill=green!16,minimum width=2.60cm,minimum height=0.80cm,align=center] (cl) at (5.70,2.30)
+     {\textbf{CLINT}};
+\node[draw,fill=green!16,minimum width=2.00cm,minimum height=0.80cm,align=center] (pl) at (10.50,2.30)
+     {\textbf{PLIC}};
+
+% ==================================================================== %
+%  BANCO DE CSRs
+% ==================================================================== %
+\draw[plane] (3.60,1.10) rectangle (12.00,-7.20);
+\node[font=\bfseries,gray!60!black,anchor=north east] at (11.95,-6.70) {\texttt{csr\_file.vhd}};
+
+\node[grp,fill=violet!14] (gc) at (3.90,0.80)
+  {\textbf{Contadores} (64 bits)\\ \texttt{mcycle} \texttt{minstret}\\ cópias só de leitura:\\ \texttt{cycle} \texttt{instret} \texttt{time}};
+\node[grp,fill=green!16] (gs) at (8.30,0.80)
+  {\textbf{Estado e interrupções}\\ \texttt{mstatus} (\texttt{MIE}, \texttt{MPIE})\\ \texttt{mie}\\ \texttt{mip}: só fios, sem registro};
+\node[grp,fill=blue!5] (gi) at (3.90,-1.30)
+  {\textbf{Identificação}\\ \texttt{misa} (RV32IM)\\ \texttt{mvendorid} \dots\ \texttt{mhartid}\\ (só leitura)};
+\node[grp,fill=yellow!22] (gt) at (8.30,-1.30)
+  {\textbf{Traps}\\ \texttt{mtvec} \texttt{mepc}\\ \texttt{mcause} \texttt{mtval}\\ \texttt{mscratch}};
+
+\draw[sig] (cl.south) -- node[right,lbl,font=\scriptsize] {\texttt{mtime}} (cl.south |- gc.north);
+\draw[sig] (cl.east) -| node[pos=0.25,above,lbl,font=\scriptsize] {MTIP, MSIP} (8.90,0.80);
+\draw[sig] (pl.south) -- node[right,lbl,font=\scriptsize] {MEIP} (pl.south |- gs.north);
+
+\node[op] (rd) at (7.80,-4.10)
+  {\textbf{leitura}: multiplexador pelo endereço $\rightarrow$ valor antigo};
+\node[op] (opw) at (7.80,-5.15)
+  {\textbf{operação}: RW (novo), RS (antigo \texttt{or} novo), RC (antigo \texttt{and not} novo)};
+\node[op,fill=yellow!22,minimum height=0.95cm,align=center] (pri) at (7.80,-6.30)
+  {\textbf{escrita} no \emph{write-back}, por prioridade:\\ trap $>$ \texttt{mret} $>$ instrução CSR};
+\draw[sig] (7.80,-3.40) -- node[right,lbl,font=\scriptsize] {registradores} (rd.north);
+\draw[sig] (rd) -- (opw);
+\draw[sig] (opw) -- (pri);
+
+% ==================================================================== %
+%  ENTRADAS (ESQUERDA)
+% ==================================================================== %
+\node[blk,minimum width=2.90cm,minimum height=0.70cm,font=\footnotesize] (f1) at (0.80,-4.10) {FSM: endereço, op};
+\node[blk,minimum width=2.90cm,minimum height=0.70cm,font=\footnotesize] (dp) at (0.80,-5.15) {datapath: \texttt{rs1} ou \texttt{uimm}};
+\node[blk,minimum width=2.90cm,minimum height=0.95cm,font=\footnotesize,align=center] (f2) at (0.80,-6.30) {FSM: trap (PC, causa,\\ instrução) e \texttt{mret}};
+\draw[sig] (f1) -- (rd);
+\draw[sig] (dp) -- (opw);
+\draw[sig] (f2) -- (pri);
+
+% ==================================================================== %
+%  SAÍDAS (DIREITA)
+% ==================================================================== %
+\node[blk,minimum width=3.00cm,minimum height=0.95cm,font=\footnotesize] (irq) at (14.30,0.00) {FSM: atende? \\ \texttt{MIE} e (\texttt{mie} \& \texttt{mip})};
+\node[blk,minimum width=3.00cm,minimum height=0.95cm,font=\footnotesize] (pc) at (14.30,-2.20) {lógica do PC\\ \texttt{mtvec}, \texttt{mepc}};
+\node[blk,minimum width=3.00cm,minimum height=0.95cm,font=\footnotesize] (wb) at (14.30,-4.10) {\emph{write-back}:\\ \texttt{rd} $\leftarrow$ valor antigo};
+\node[draw,fill=red!16,minimum width=3.00cm,minimum height=0.95cm,align=center,font=\footnotesize] (ill) at (14.30,-5.60)
+     {instrução ilegal\\ (\texttt{mcause} = 2)};
+\draw[sig] (11.65,0.00) -- (irq.west);
+\draw[sig] (11.65,-2.20) -- (pc.west);
+\draw[sig] (rd.east) -- (wb.west);
+\draw[sig,dashed] ($(rd.east)+(0.40,0)$) |- (ill.west);
+\node[lbl,anchor=north,font=\scriptsize,align=center] at (14.30,-6.12) {CSR inexistente ou escrita\\ em CSR só de leitura};
+
+\end{tikzpicture}

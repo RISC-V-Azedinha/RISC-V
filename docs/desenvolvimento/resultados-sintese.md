@@ -96,7 +96,7 @@ O endereço do DMA passa pela decodificação e pela arbitragem do *crossbar*, q
 
 ## Extensão M
 
-Os números acima são da síntese de 01/12/2026, com o núcleo RV32I. A [extensão M](../processador/multiciclo.md#extensao-m-multiplicacao-e-divisao) foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:
+Os números acima são da síntese de 01/12/2026, com o núcleo RV32I. A [extensão M](../processador/extensao-m.md) foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:
 
 | Item | Sem a extensão M | Com a extensão M | Diferença |
 |---|---:|---:|---:|
