@@ -1,6 +1,6 @@
 # Compilação e build
 
-Os programas do SoC são escritos em C e Assembly e compilados no computador hospedeiro para o RV32I (**compilação cruzada**). O `makefile` da raiz orquestra a compilação, os testes, a síntese e o envio dos programas à placa.
+Os programas do SoC são escritos em C e Assembly e compilados no computador hospedeiro para o RV32IM (**compilação cruzada**). O `makefile` da raiz orquestra a compilação, os testes, a síntese e o envio dos programas à placa.
 
 ## Compilação cruzada
 
@@ -14,16 +14,23 @@ riscv64-unknown-elf-objcopy   # conversão do executável em binário ou HEX
 Apesar do "64" no nome, o mesmo *toolchain* gera código de 32 bits quando recebe as *flags* de arquitetura:
 
 ```bash
--march=rv32i_zicsr -mabi=ilp32 -nostdlib -nostartfiles --specs=picolibc.specs
+-march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles --specs=picolibc.specs
 ```
 
-- `-march=rv32i_zicsr`: só as instruções inteiras de 32 bits e as de CSR; o `makefile` detecta se o compilador instalado exige a extensão `_zicsr` explícita.
+- `-march=rv32im_zicsr`: as instruções inteiras de 32 bits, as de multiplicação e divisão (extensão M) e as de CSR; o `makefile` detecta se o compilador instalado exige a extensão `_zicsr` explícita.
 - `-mabi=ilp32`: inteiros, `long` e ponteiros de 32 bits, sem registradores de ponto flutuante.
 - `-nostdlib -nostartfiles`: sem a biblioteca e o código de inicialização padrão; o SoC usa o próprio `start.s` e a sua HAL.
 - `--specs=picolibc.specs`: os cabeçalhos da *picolibc*, uma libc pequena para sistemas embarcados.
 
-!!! note "Sem multiplicação em hardware"
-    Como o núcleo implementa só o RV32I, sem a extensão M, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (`__mulsi3`, `__divsi3`), que somam e deslocam bit a bit. Por isso uma MAC custa dezenas de ciclos na CPU, e o ganho da NPU é tão grande.
+!!! note "Multiplicação em hardware ou em software"
+    O núcleo multiciclo implementa a extensão M, e por padrão o GCC emite `mul`, `div` e `rem` diretamente. A variável `ISA` troca o conjunto de instruções de todo o software da FPGA:
+
+    ```bash
+    make upload SW=bench_server              # padrão: ISA=rv32im
+    make upload SW=bench_server ISA=rv32i    # só RV32I: multiplicação e divisão por software
+    ```
+
+    Com `ISA=rv32i`, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (`__mulsi3`, `__divsi3`), que somam e deslocam bit a bit; é a configuração das medições do artigo do TCC, em que uma MAC custava dezenas de ciclos na CPU (veja [Aritmética em software](../hal/aritmetica.md)).
 
 ### Etapas
 

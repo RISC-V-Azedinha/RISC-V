@@ -56,7 +56,12 @@ FPGA_SCRIPTS    := $(PWD)/fpga/scripts
 # Auto-detecta se o compilador atual suporta/exige a extensão _zicsr
 ZICSR_EXT   := $(shell $(CC) -march=rv32i_zicsr -mabi=ilp32 -E - < /dev/null > /dev/null 2>&1 && echo "_zicsr" || echo "")
 
-BASE_CFLAGS := -march=rv32i$(ZICSR_EXT) -mabi=ilp32 -nostdlib -nostartfiles -g --specs=picolibc.specs
+# Conjunto de instruções do software da FPGA. O núcleo multiciclo implementa a extensão M, então o padrão
+# é rv32im (mul/div em hardware). ISA=rv32i gera código só com RV32I (multiplicação por software, __mulsi3),
+# como nas medições do artigo do TCC: ex. make upload SW=bench_server ISA=rv32i
+ISA         ?= rv32im
+
+BASE_CFLAGS := -march=$(ISA)$(ZICSR_EXT) -mabi=ilp32 -nostdlib -nostartfiles -g --specs=picolibc.specs
 
 # Otimização do bootloader: tamanho (a ROM tem 4 KB) e sem as funções do BSP que ele não usa
 BOOT_OPT    := -Os -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Wl,--gc-sections

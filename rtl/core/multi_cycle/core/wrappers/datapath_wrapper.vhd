@@ -39,6 +39,11 @@ entity datapath_wrapper is
         ALUWrite_i          : in  std_logic;
         MDRWrite_i          : in  std_logic;
 
+        -- Extensão M
+        muldiv_start_i      : in  std_logic;
+        muldiv_sel_i        : in  std_logic;
+        MulDiv_Done_o       : out std_logic;
+
         -- Saídas de Status
         Instruction_o       : out std_logic_vector(31 downto 0);
         ALU_Zero_o          : out std_logic;
@@ -94,6 +99,8 @@ begin
     s_control.trap_enter  <= '0';
     s_control.trap_return <= '0';
     s_control.trap_cause  <= (others => '0');
+    s_control.muldiv_start<= muldiv_start_i;
+    s_control.muldiv_sel  <= muldiv_sel_i;
 
     -- Instância do Datapath
     DUT: entity work.datapath
@@ -130,6 +137,7 @@ begin
             Control_i           => s_control,
             Instruction_o       => Instruction_o,
             ALU_Zero_o          => ALU_Zero_o,
+            MulDiv_Done_o       => MulDiv_Done_o,
 
             -- Sinais de Debug para o Testbench
             DBG_pc_next_o       => DBG_pc_next_o,

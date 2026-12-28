@@ -79,6 +79,20 @@ package riscv_isa_pkg is
     constant c_FUNCT12_EBREAK : std_logic_vector(11 downto 0) := "000000000001"; -- 0x001
     constant c_FUNCT12_MRET   : std_logic_vector(11 downto 0) := "001100000010"; -- 0x302
 
+    -- === Extensão M (RV32M) ===
+    -- Mesmo opcode das operações entre registradores (OP), com funct7 = 0000001; a operação vem do funct3.
+
+    constant c_FUNCT7_MULDIV : std_logic_vector(6 downto 0) := "0000001";
+
+    constant c_FUNCT3_MUL    : std_logic_vector(2 downto 0) := "000";
+    constant c_FUNCT3_MULH   : std_logic_vector(2 downto 0) := "001";
+    constant c_FUNCT3_MULHSU : std_logic_vector(2 downto 0) := "010";
+    constant c_FUNCT3_MULHU  : std_logic_vector(2 downto 0) := "011";
+    constant c_FUNCT3_DIV    : std_logic_vector(2 downto 0) := "100";
+    constant c_FUNCT3_DIVU   : std_logic_vector(2 downto 0) := "101";
+    constant c_FUNCT3_REM    : std_logic_vector(2 downto 0) := "110";
+    constant c_FUNCT3_REMU   : std_logic_vector(2 downto 0) := "111";
+
     -- === ALU Operations (Interno) ===
     -- Constantes para os códigos de operação da ALU (4 bits)
 

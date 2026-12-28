@@ -9,6 +9,8 @@
 #      3. Fluxo de uma instrução LOAD com Handshake (IF -> ID -> EX_ADDR -> MEM_RD (Stall) -> WB_REG -> IF).
 #      4. Fluxo de Branch com o microestado de "Wait".
 #      5. Interrupções (Preempção no Decode).
+#      6. Extensão M: espera em S_EX_MULDIV pelo Done da unidade, write-back com MulDivSel e
+#         congelamento pelo debugger (soc_en_i = 0) no meio da operação.
 #
 # ============================================================================================================================================================
 
@@ -24,6 +26,7 @@ from sim.core.single_cycle.include.test_utils import log_header, log_info, log_s
 OPCODE_R_TYPE = 0x33 # 0110011
 OPCODE_LOAD   = 0x03 # 0000011
 OPCODE_BRANCH = 0x63 # 1100011
+FUNCT7_MULDIV = 0x01 # 0000001 (extensão M)
 
 # =====================================================================================================================
 # FUNÇÕES AUXILIARES
@@ -35,6 +38,8 @@ def init_signals(dut):
     dut.soc_en_i.value       = 1  # CPU Habilitada
     dut.Opcode_i.value       = 0
     dut.Funct3_i.value       = 0
+    dut.Funct7_i.value       = 0
+    dut.MulDiv_Done_i.value  = 0
     dut.Funct12_i.value      = 0
     dut.imem_rdy_i.value     = 0
     dut.dmem_rdy_i.value     = 0
@@ -229,3 +234,96 @@ async def test_interrupt_preemption(dut):
     await assert_state_outputs(dut, {'is_fetch_stage_o': 1}, "Abortou para S_IF")
     
     log_success("Preempção de Interrupção tratada com sucesso.")
+
+@cocotb.test()
+async def test_muldiv_flow(dut):
+    """Extensão M: IF -> ID -> EX_MULDIV (espera Done) -> WB_REG (MulDivSel) -> IF"""
+    log_header("FSM: Fluxo da extensão M (MUL/DIV)")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    # S_IF: chega uma instrução OP com funct7 = 0000001
+    dut.imem_rdy_i.value = 1
+    dut.Opcode_i.value   = OPCODE_R_TYPE
+    dut.Funct7_i.value   = FUNCT7_MULDIV
+    await RisingEdge(dut.Clk_i)
+
+    # S_ID
+    dut.imem_rdy_i.value = 0
+    await settle()
+    await assert_state_outputs(dut, {'RS1Write_o': 1, 'RS2Write_o': 1, 'MulDivStart_o': 0}, "S_ID")
+    await RisingEdge(dut.Clk_i)
+
+    # S_EX_MULDIV: a FSM mantém o start e não escreve nada enquanto a unidade trabalha
+    for ciclo in range(5):
+        await assert_state_outputs(dut, {
+            'MulDivStart_o': 1, 'ALUrWrite_o': 0, 'RegWrite_o': 0, 'PCWrite_o': 0, 'is_fetch_stage_o': 0
+        }, f"S_EX_MULDIV (espera {ciclo})")
+        await RisingEdge(dut.Clk_i)
+
+    # A unidade termina
+    dut.MulDiv_Done_i.value = 1
+    await settle()
+    await assert_state_outputs(dut, {'MulDivStart_o': 1, 'RegWrite_o': 0}, "S_EX_MULDIV (Done)")
+    await RisingEdge(dut.Clk_i)
+
+    # S_WB_REG: escreve rd com o resultado da unidade e solta o start
+    await assert_state_outputs(dut, {'RegWrite_o': 1, 'MulDivSel_o': 1, 'MulDivStart_o': 0}, "S_WB_REG (MulDiv)")
+    await RisingEdge(dut.Clk_i)
+    dut.MulDiv_Done_i.value = 0
+
+    await assert_state_outputs(dut, {'is_fetch_stage_o': 1, 'MulDivSel_o': 0}, "Back to S_IF")
+    log_success("Fluxo MulDiv completo.")
+
+
+@cocotb.test()
+async def test_rtype_nao_usa_muldiv(dut):
+    """Uma instrução OP comum (funct7 = 0) continua no caminho da ALU, sem tocar na unidade MulDiv."""
+    log_header("FSM: R-Type comum não aciona a unidade MulDiv")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    dut.imem_rdy_i.value = 1
+    dut.Opcode_i.value   = OPCODE_R_TYPE
+    dut.Funct7_i.value   = 0x20  # SUB
+    await RisingEdge(dut.Clk_i)
+    dut.imem_rdy_i.value = 0
+    await RisingEdge(dut.Clk_i)
+    await assert_state_outputs(dut, {'ALUrWrite_o': 1, 'MulDivStart_o': 0}, "S_EX_ALU")
+    await RisingEdge(dut.Clk_i)
+    await assert_state_outputs(dut, {'RegWrite_o': 1, 'WBSel_o': 0, 'MulDivSel_o': 0}, "S_WB_REG")
+    log_success("SUB segue pela ALU.")
+
+
+@cocotb.test()
+async def test_muldiv_halt(dut):
+    """Debugger congela a CPU (soc_en_i = 0) durante a espera: a FSM não avança nem escreve."""
+    log_header("FSM: MulDiv com CPU congelada pelo debugger")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    dut.imem_rdy_i.value = 1
+    dut.Opcode_i.value   = OPCODE_R_TYPE
+    dut.Funct7_i.value   = FUNCT7_MULDIV
+    await RisingEdge(dut.Clk_i)
+    dut.imem_rdy_i.value = 0
+    await RisingEdge(dut.Clk_i)                     # -> S_EX_MULDIV
+
+    # Congela; a unidade termina enquanto a CPU está parada
+    dut.soc_en_i.value      = 0
+    dut.MulDiv_Done_i.value = 1
+    for ciclo in range(4):
+        await RisingEdge(dut.Clk_i)
+        await assert_state_outputs(dut, {'RegWrite_o': 0, 'is_fetch_stage_o': 0}, f"Congelado ({ciclo})")
+
+    # Descongela: Done continua alto (a unidade segura o nível), a FSM segue para o write-back
+    await RisingEdge(dut.Clk_i)
+    dut.soc_en_i.value = 1
+    await settle()
+    await assert_state_outputs(dut, {'MulDivStart_o': 1}, "S_EX_MULDIV (retomado)")
+    await RisingEdge(dut.Clk_i)
+    await assert_state_outputs(dut, {'RegWrite_o': 1, 'MulDivSel_o': 1}, "S_WB_REG (MulDiv)")
+    log_success("Resultado não se perde com a CPU congelada.")

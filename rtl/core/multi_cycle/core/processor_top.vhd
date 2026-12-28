@@ -117,6 +117,7 @@ architecture rtl of processor_top is
         -- 2. Feedback do Datapath para o Control
 
             signal s_alu_zero     : std_logic := '0';
+            signal s_muldiv_done  : std_logic := '0';   -- Extensão M: unidade MulDiv terminou
             signal s_instruction  : std_logic_vector(31 downto 0) := (others => '0');
 
         -- 3. Sinais de Status de Interrupção (Datapath -> Control)
@@ -161,6 +162,7 @@ begin
                     -- Interface de dados
                     Instruction_i      => s_instruction,  -- Instrução buscada na memória
                     ALU_Zero_i         => s_alu_zero,     -- Flag zero da ALU
+                    MulDiv_Done_i      => s_muldiv_done,  -- Extensão M: unidade MulDiv terminou
                     Control_o          => s_ctrl          -- Todos os sinais de controle embalados
                 );
 
@@ -192,6 +194,7 @@ begin
                     Control_i          => s_ctrl,
                     Instruction_o      => s_instruction,
                     ALU_Zero_o         => s_alu_zero,
+                    MulDiv_Done_o      => s_muldiv_done,
                     CSR_Mstatus_MIE_o  => s_csr_mstatus_mie,
                     CSR_Mie_o          => s_csr_mie,
                     CSR_Mip_o          => s_csr_mip,

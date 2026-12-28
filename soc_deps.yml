@@ -101,6 +101,10 @@ targets:
       - rtl/core/multi_cycle/core/lsu.vhd
       - sim/core/multi_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_lsu.py
+      muldiv_unit:
+      - rtl/core/multi_cycle/core/muldiv_unit.vhd
+      - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/multi_cycle/unit/test_muldiv_unit.py
       alu:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
       - rtl/core/multi_cycle/core/alu.vhd
@@ -131,6 +135,7 @@ targets:
       - rtl/core/multi_cycle/core/csr_file.vhd
       - rtl/core/multi_cycle/core/imm_gen.vhd
       - rtl/core/multi_cycle/core/lsu.vhd
+      - rtl/core/multi_cycle/core/muldiv_unit.vhd
       - rtl/core/multi_cycle/core/reg_file.vhd
       - rtl/core/multi_cycle/core/datapath.vhd
       - rtl/core/multi_cycle/core/processor_top.vhd
@@ -156,6 +161,7 @@ targets:
         - rtl/core/multi_cycle/core/csr_file.vhd
         - rtl/core/multi_cycle/core/imm_gen.vhd
         - rtl/core/multi_cycle/core/lsu.vhd
+        - rtl/core/multi_cycle/core/muldiv_unit.vhd
         - rtl/core/multi_cycle/core/reg_file.vhd
         - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
         - rtl/core/multi_cycle/core/datapath.vhd

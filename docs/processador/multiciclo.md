@@ -82,14 +82,14 @@ Na arquitetura multiciclo, a Unidade de Controle é implementada como uma **FSM 
 
 #### Estados da FSM
 
-A FSM é definida pelo tipo `t_state` em `main_fsm.vhd:127-134`:
+A FSM é definida pelo tipo `t_state` em `main_fsm.vhd`:
 
 ```vhdl
 type t_state is (
     S_IF,                                                                        -- IF  (Instruction Fetch)
     S_ID,                                                                        -- ID  (Instruction Decode)
     S_EX_ALU, S_EX_ADDR, S_EX_BR, S_EX_JAL, S_EX_JALR, S_EX_LUI, S_EX_AUIPC,   -- EX  (Execution)
-    S_EX_FENCE, S_EX_SYSTEM,
+    S_EX_FENCE, S_EX_SYSTEM, S_EX_MULDIV,
     S_MEM_RD, S_MEM_WR,                                                          -- MEM (Memory Access)
     S_WB_REG, S_WB_JAL, S_WB_JALR                                                -- WB  (Write-Back)
 );
@@ -110,6 +110,7 @@ type t_state is (
 3. **S_EX_\* (Execution):**
     - A ALU executa a operação conforme o tipo de instrução
     - Cada variante (ALU, ADDR, BR, JAL, etc.) configura a ALU de forma diferente
+    - `S_EX_MULDIV` não usa a ALU: espera a [unidade de multiplicação e divisão](#extensao-m-multiplicacao-e-divisao) terminar
 
 4. **S_MEM_RD / S_MEM_WR (Memory Access):**
     - Acesso à memória de dados para loads e stores
@@ -125,6 +126,7 @@ Em uma **FSM do tipo Moore**, os sinais de saída dependem exclusivamente do **e
 | :----------: | :--------: | :------------: | :----------------------------------------------------: | 
 | IF           | -          | ID             | Busca instrução e incrementa PC (PC+4)                 | 
 | ID           | Tipo-R/I   | EX_ALU         | Decodifica instruções aritméticas/lógicas              | 
+| ID           | Tipo-R com `funct7 = 0000001` | EX_MULDIV | Multiplicação ou divisão (extensão M)  | 
 | ID           | Load/Store | EX_ADDR        | Decodifica acesso à memória                            | 
 | ID           | Branch     | EX_BR          | Decodifica desvio condicional                          | 
 | ID           | JAL        | EX_JAL         | Decodifica salto incondicional imediato                | 
@@ -143,6 +145,8 @@ Em uma **FSM do tipo Moore**, os sinais de saída dependem exclusivamente do **e
 | EX_LUI       | -          | WB_REG         | Soma `0+IMM`. Vai para write-back                      | 
 | EX_AUIPC     | -          | WB_REG         | Soma `PC+IMM`. Vai para write-back                     | 
 | EX_FENCE     | -          | IF             | Segue para a próxima instrução                         | 
+| EX_MULDIV    | `done` = 0 | EX_MULDIV      | Espera a unidade MulDiv                                | 
+| EX_MULDIV    | `done` = 1 | WB_REG         | Resultado pronto. Vai para write-back                  | 
 | EX_SYSTEM    | CSR válido | WB_REG         | Escreve o valor antigo do CSR em `rd`                  | 
 | EX_SYSTEM    | `ecall`, `mret` ou CSR inválido | IF | Desvia para `mtvec` ou retorna para `mepc`   | 
 | MEM_RD       | -          | WB_REG         | Lê `DMem[ALUResult]` e atualiza MDR                    | 
@@ -169,6 +173,8 @@ Em uma **FSM do tipo Moore**, os sinais de saída dependem exclusivamente do **e
 | `RS2Write` | Habilita a atualização do regisitrador de RS2. Controla a capatura do valor lido de `rs2` do banco de registradores |
 | `ALUrWrite` | Habilita a atualização do ALUResult. Controla a captura do resultado da ALU |
 | `MDRWrite` | Habilita a escrita no MDR. Captura o dado carregado da memória | 
+| `MulDivStart` | Mantém a unidade de multiplicação e divisão executando (ativo em EX_MULDIV) |
+| `MulDivSel` | Faz o write-back receber o resultado da unidade MulDiv, sobrepondo o `WBSel` (ativo em WB_REG para instruções da extensão M) |
 
 **Tabela Completa de Sinais por Estado**
 
@@ -197,6 +203,8 @@ Em uma **FSM do tipo Moore**, os sinais de saída dependem exclusivamente do **e
 | **WB_REG** | 0 | 0 | X | 0 | 0 | X | X | X | 1 | **00/01** | 0 | 0 | 0 | 0 |
 | **WB_JAL** | 1 | 0 | 01 | 0 | 0 | X | X | X | 1 | 10 | 0 | 0 | 0 | 0 |
 | **WB_JALR**| 1 | 0 | 10 | 0 | 0 | X | X | X | 1 | 10 | 0 | 0 | 0 | 0 |
+
+No estado **EX_MULDIV** todos os sinais da tabela ficam em 0 e só `MulDivStart` fica ativo; no **WB_REG** de uma instrução da extensão M, `MulDivSel` vale 1.
 
 ### Protocolo de Sincronização (Handshake Ready/Valid)
 
@@ -229,6 +237,56 @@ when S_MEM_RD =>
 
 ---
 
+## Extensão M (multiplicação e divisão)
+
+O núcleo multiciclo implementa a extensão M do RISC-V: as oito instruções de multiplicação e divisão inteiras, todas no *opcode* `OP` (o mesmo das operações entre registradores), com `funct7 = 0000001` e a operação escolhida pelo `funct3`.
+
+| `funct3` | Instrução | Resultado em `rd` |
+| :-: | :-- | :-- |
+| `000` | `mul` | 32 bits baixos de `rs1 × rs2` |
+| `001` | `mulh` | 32 bits altos, `rs1` e `rs2` com sinal |
+| `010` | `mulhsu` | 32 bits altos, `rs1` com sinal e `rs2` sem sinal |
+| `011` | `mulhu` | 32 bits altos, `rs1` e `rs2` sem sinal |
+| `100` | `div` | Quociente com sinal (truncado em direção a zero) |
+| `101` | `divu` | Quociente sem sinal |
+| `110` | `rem` | Resto com sinal (mesmo sinal do dividendo) |
+| `111` | `remu` | Resto sem sinal |
+
+### Unidade de multiplicação e divisão
+
+As operações ficam numa unidade separada, `muldiv_unit.vhd`, ligada ao caminho de dados ao lado da ALU. Ela recebe os operandos já registrados (`r_RS1` e `r_RS2`) e o `funct3`, e devolve o resultado num registrador próprio, que entra no *write-back* por um multiplexador depois do `WBSel`. Assim, o caminho da ALU não ganha lógica nova.
+
+- **Multiplicação:** os operandos são estendidos para 33 bits (com ou sem sinal, conforme a instrução), e o produto de 66 bits passa por registradores antes e depois do multiplicador, que o Vivado absorve nos blocos DSP48 do FPGA. O resultado sai em 4 ciclos.
+- **Divisão:** algoritmo restaurador sobre os módulos dos operandos, um bit do quociente por ciclo, com o sinal corrigido no fim. O resultado sai em 34 ciclos, qualquer que seja o valor dos operandos.
+- **Casos especiais:** a especificação não gera exceções na divisão. Na divisão por zero, o quociente é `-1` (todos os bits em 1) e o resto é o dividendo, em 1 ciclo; no estouro (`-2³¹ / -1`), o quociente é `-2³¹` e o resto é 0, o que sai naturalmente do algoritmo.
+
+### Handshake com a FSM
+
+A FSM e a unidade conversam por um *handshake* `start`/`done`. Em `S_EX_MULDIV`, a FSM mantém `MulDivStart` ativo; a unidade captura os operandos no primeiro ciclo, calcula e ativa `done`, e a FSM segue para `S_WB_REG`, onde `MulDivSel` leva o resultado ao registrador `rd`.
+
+O `done` é um **nível**, não um pulso: ele só cai depois que `start` cai. Se o depurador congelar a CPU (`soc_en_i = 0`) no meio de uma divisão, a unidade termina sozinha e segura o resultado até a FSM voltar a andar.
+
+### Ciclos por instrução
+
+Contando busca, decodificação e *write-back* (sem esperas de memória), uma instrução da extensão M leva:
+
+| Instrução | Ciclos | Comparação |
+| :-- | :-: | :-- |
+| `mul`, `mulh`, `mulhsu`, `mulhu` | 8 | Uma soma (`add`) leva 4 |
+| `div`, `divu`, `rem`, `remu` | 38 | |
+| Divisão por zero | 5 | |
+
+Sem a extensão M, o GCC troca cada multiplicação por uma chamada a `__mulsi3`, que soma e desloca bit a bit e custa de dezenas a centenas de ciclos, conforme os operandos (veja [Aritmética em software](../hal/aritmetica.md)).
+
+### Verificação
+
+- **Unidade** (`test_muldiv_unit.py`): *golden model* da especificação; produto cruzado de valores críticos nas oito operações (incluindo divisão por zero e estouro), 2000 casos aleatórios, latência exata, *handshake* com a CPU congelada e *reset* no meio da divisão.
+- **FSM, controle e caminho de dados**: o fluxo `S_EX_MULDIV` → `S_WB_REG`, o congelamento pelo depurador e o resultado chegando ao banco de registradores.
+- **Ponta a ponta** (`test_muldiv.c`): 576 casos gerados pelo *golden model*, executados com *assembly* inline, e código C comum compilado com `-march=rv32im`.
+- **Conformidade**: os oito testes do conjunto M da `riscv-arch-test` (`make test-compliance CORE_ARCH=multi_cycle EXT=M`).
+
+---
+
 ## Integração no Top-Level
 
 O `processor_top.vhd` do multiciclo apresenta a mesma estrutura de integração que o monociclo, porém com a diferença fundamental de que o Control Path agora é uma FSM em vez de lógica puramente combinacional.
@@ -239,7 +297,7 @@ A arquitetura de Harvard Modificada é mantida, com barramentos separados para I
 
 | Aspecto | Single-Cycle | Multi-Cycle |
 |---------|--------------|-------------|
-| **Ciclos por instrução** | 1 | 3 a 5, mais as esperas de memória |
+| **Ciclos por instrução** | 1 | 3 a 5, mais as esperas de memória (extensão M: 8 a 38) |
 | **Frequência máxima** | Limitada pelo caminho crítico completo | Maior (caminho crítico por estágio) |
 | **Unidade de Controle** | Lógica combinacional | FSM sequencial |
 | **Recursos de hardware** | Duplicados para paralelismo | Compartilhados no tempo |

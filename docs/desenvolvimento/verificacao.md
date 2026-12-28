@@ -9,7 +9,7 @@ A verificação do SoC usa testes **Cocotb**, escritos em Python, sobre o simula
 | Unitário | `make test-unit-<bloco>` | Um bloco isolado, contra um modelo de referência | `alu`, `reg_file`, `imm_gen`, `lsu`, `main_fsm`, `csr_file`, `clint`, `plic`, `dma_controller`, `uart_controller`, `sd_spi` |
 | Integração | `make test-int-<bloco>` | Vários blocos do núcleo juntos | `datapath`, `control` |
 | *End-to-end* | `make test-e2e-<topo>` | Um programa em C compilado e executado | `processor_top` (núcleo + memória), `soc_top` (SoC com o bootloader) |
-| Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura RV32I | todas as instruções da ISA base |
+| Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura (conjuntos I e M) | todas as instruções da ISA base e da extensão M |
 
 Os testes do núcleo existem para as duas microarquiteturas, escolhidas por `CORE_ARCH=multi_cycle` (padrão) ou `CORE_ARCH=single_cycle`. Os testes de periféricos ficam em `sim/perips/`, e os do SoC, em `sim/soc/`. Para listar todos:
 
@@ -36,7 +36,14 @@ make test-compliance CORE_ARCH=multi_cycle            # conjunto I (padrão)
 make test-compliance CORE_ARCH=multi_cycle EXT=M      # outro conjunto de rv32i_m/
 ```
 
-Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (`I`, `M`, `A`, `C`, `Zifencei` e `privilege`); só o `I` tem, por enquanto, as assinaturas de referência. Para um novo conjunto, as referências precisam ser geradas num modelo de referência (Sail ou Spike) antes de entrar na CI.
+Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (`I`, `M`, `A`, `C`, `Zifencei` e `privilege`). Os conjuntos `I` e `M` têm as assinaturas de referência: as do `I` vêm da própria `riscv-arch-test`, e as do `M` foram geradas executando cada teste no QEMU, um modelo da ISA independente do RTL:
+
+```bash
+python3 scripts/gera_referencias_qemu.py M            # gera references/ do conjunto M
+python3 scripts/gera_referencias_qemu.py I --check    # confere o método contra as referências oficiais do I
+```
+
+O método foi validado antes de ser usado: o QEMU reproduz, bit a bit, as 39 referências oficiais do conjunto `I`. Para um conjunto novo, gere as referências da mesma forma e confira o `I` com `--check`.
 
 ### Formas de onda
 
@@ -62,7 +69,7 @@ Os níveis acima dizem **o que** é testado; esta seção diz **como**. Cada tes
 | Modelos de dispositivos externos | O periférico conversa com uma imitação do dispositivo real | Erros de protocolo com o mundo externo | Cartão SD, memória do processador, escravos do DMA |
 | Teste de regressão de bug | Cada bug corrigido vira um teste que o reproduz | O mesmo bug voltando | RAM (escrita dupla), barramento |
 | Ponta a ponta com *software* real | Programas em C compilados executam no RTL | Erros de integração entre *hardware* e *software* | `processor_top`, `soc_top` |
-| Conformidade com a especificação | A suíte oficial compara a memória com assinaturas de referência | Desvios da ISA RV32I | Os dois núcleos |
+| Conformidade com a especificação | A suíte oficial compara a memória com assinaturas de referência | Desvios da ISA RV32I e da extensão M | Os dois núcleos (o M só no multiciclo) |
 | Teste diferencial em *hardware* | Dois executores calculam a mesma coisa e os resultados são comparados | Erros que só aparecem na placa | NPU contra CPU (`bench_v2`) |
 | *Hardware-in-the-loop* | Programas autoverificados rodam na FPGA | Erros de síntese, temporização e pinagem | `fpga/sw/tests/` |
 
@@ -140,7 +147,7 @@ Os testes `processor_top` e `soc_top` (ver [Testes *end-to-end*](#testes-end-to-
 
 ### Conformidade com a especificação
 
-A [suíte oficial](#suite-de-conformidade) é um oráculo externo: as assinaturas de referência foram geradas por um modelo de referência da ISA, e não pelo projeto. Ela cobre cada instrução do RV32I, incluindo os casos de desalinhamento.
+A [suíte oficial](#suite-de-conformidade) é um oráculo externo: as assinaturas de referência foram geradas por um modelo da ISA (o da própria `riscv-arch-test`, no conjunto I, e o QEMU, no M), e não pelo RTL do projeto. Ela cobre cada instrução do RV32I, incluindo os casos de desalinhamento, e cada instrução da extensão M, incluindo divisão por zero e estouro.
 
 ### Teste diferencial em *hardware*
 
@@ -171,5 +178,5 @@ O *workflow* do GitHub Actions (`.github/workflows/ci.yml`) roda a cada *push* e
 
 1. **Detecção de mudanças:** um filtro de caminhos verifica se o RTL, os testes ou os *scripts* mudaram; se não, a simulação não roda.
 2. **Testes seletivos:** o `scripts/smart_test.py` compara os arquivos alterados com o grafo de dependências de `soc_deps.yml` (gerado por `scripts/gera_deps.py`) e executa apenas os testes afetados.
-3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo.
+3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e o programa E2E `test_muldiv` rodam no multiciclo.
 4. **Software:** o bootloader e todos os programas da FPGA (`fpga/sw/`) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.

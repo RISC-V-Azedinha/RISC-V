@@ -52,6 +52,7 @@ Cada teste exercita um bloco do SoC no hardware real e informa o resultado pela 
 | `dma_test`, `dma_irq_test` | Cópias por DMA e a interrupção de fim de transferência |
 | `npu_test`, `npu_irq_test` | Operações da NPU, conferidas contra a CPU, e a sua interrupção |
 | `debug_test` | O controlador de depuração |
+| `muldiv_test` | As 8 instruções da extensão M contra referências em software (21.568 casos) e os ciclos de cada uma |
 
 ## Servidores da NPU (`fpga/sw/server/`)
 

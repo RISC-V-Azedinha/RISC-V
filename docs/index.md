@@ -1,6 +1,6 @@
 # SoC RISC-V
 
-Este repositório contém um **sistema-em-chip (SoC) RISC-V didático**, escrito em **VHDL-2008** e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA `RV32I_Zicsr` em uma microarquitetura multiciclo, ligada por uma interconexão *crossbar* a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma [Unidade de Processamento Neural (NPU)](perifericos/npu.md) própria.
+Este repositório contém um **sistema-em-chip (SoC) RISC-V didático**, escrito em **VHDL-2008** e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA `RV32IM_Zicsr` em uma microarquitetura multiciclo, ligada por uma interconexão *crossbar* a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma [Unidade de Processamento Neural (NPU)](perifericos/npu.md) própria.
 
 <figure class="ax-figura" markdown>
   ![Diagrama de blocos do SoC](assets/figuras/soc.svg){ width="720" }
@@ -17,8 +17,8 @@ Este projeto propõe uma plataforma que expõe, em hardware real, as decisões d
 
 A **arquitetura do conjunto de instruções** (ISA) define a interface entre o software e o hardware. O RISC-V é uma ISA aberta, livre de *royalties* e modular: um conjunto base obrigatório de instruções inteiras (como o RV32I) pode ser estendido por extensões padronizadas, como multiplicação (M) e ponto flutuante (F), ou por extensões próprias. Como toda arquitetura RISC, segue o modelo ***load/store***: só as instruções de carga e armazenamento acessam a memória, e as operações lógicas e aritméticas ocorrem entre registradores.
 
-!!! note "RV32I_Zicsr"
-    O `RV32I` é o conjunto base de instruções inteiras de 32 bits. A extensão `Zicsr` acrescenta as instruções que leem e escrevem os registradores de controle e estado (CSRs), necessárias para tratar [exceções e interrupções](processador/interrupcoes.md).
+!!! note "RV32IM_Zicsr"
+    O `RV32I` é o conjunto base de instruções inteiras de 32 bits. A extensão `M` acrescenta multiplicação e divisão inteiras (`mul`, `mulh`, `div`, `rem` e variantes), e a extensão `Zicsr` acrescenta as instruções que leem e escrevem os registradores de controle e estado (CSRs), necessárias para tratar [exceções e interrupções](processador/interrupcoes.md).
 
 A **microarquitetura** é a forma como a ISA é implementada em hardware, e cada escolha é um compromisso. O tempo de execução de um programa é
 
@@ -32,7 +32,7 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 
 | Bloco | Descrição |
 |---|---|
-| Núcleo | RV32I_Zicsr multiciclo, modo de máquina, com exceções e interrupções (CLINT e PLIC) |
+| Núcleo | RV32IM_Zicsr multiciclo, modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC) |
 | Interconexão | *Crossbar* com arbitragem por escravo: mestres que acessam escravos diferentes são atendidos no mesmo ciclo |
 | Memórias | Boot ROM de 4 KB (bootloader) e RAM de 256 KB de porta dupla |
 | DMA | Controlador de acesso direto à memória, mestre do barramento ao lado da CPU |

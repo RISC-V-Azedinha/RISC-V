@@ -111,10 +111,10 @@ jobs:
         run: python3 scripts/smart_test.py
 
   # ================================================
-  # JOB 3: COMPLIANCE (RV32I E2E)
+  # JOB 3: COMPLIANCE (RV32I e RV32M, E2E)
   # ================================================
   compliance-verification:
-    name: RV32I Compliance Suite
+    name: RV32I/RV32M Compliance Suite
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     needs: [changes, rtl-simulation]
@@ -158,6 +158,15 @@ jobs:
       - name: Executar Compliance Oficial (Multi Cycle)
         if: ${{ needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
         run: make test-compliance CORE_ARCH=multi_cycle
+
+      # Só o multiciclo implementa a extensão M (referências geradas no QEMU: scripts/gera_referencias_qemu.py)
+      - name: Executar Compliance Oficial da Extensão M (Multi Cycle)
+        if: ${{ needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
+        run: make test-compliance CORE_ARCH=multi_cycle EXT=M
+
+      - name: Programa de teste da Extensão M (Multi Cycle, E2E)
+        if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
+        run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_muldiv
 
   # ================================================
   # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)

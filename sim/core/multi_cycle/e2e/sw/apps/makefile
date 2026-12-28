@@ -9,7 +9,8 @@ OBJDUMP = riscv64-unknown-elf-objdump
 # Auto-detecta suporte/exigência da extensão _zicsr
 ZICSR_EXT := $(shell $(CC) -march=rv32i_zicsr -mabi=ilp32 -E - < /dev/null > /dev/null 2>&1 && echo "_zicsr" || echo "")
 
-ARCH_FLAGS = -march=rv32i$(ZICSR_EXT) -mabi=ilp32
+# O núcleo multiciclo implementa a extensão M: os apps de teste usam mul/div em hardware
+ARCH_FLAGS = -march=rv32im$(ZICSR_EXT) -mabi=ilp32
 CFLAGS = -O2 -ffreestanding -nostdlib -nostartfiles $(ARCH_FLAGS) -Wall
 
 PLATFORM_DIR = ../boot

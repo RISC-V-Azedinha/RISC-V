@@ -68,7 +68,14 @@ package riscv_uarch_pkg is
         trap_enter  : std_logic;                     -- 1 = Entra em Trap (Salva PC, Pula p/ MTVEC)
         trap_return : std_logic;                     -- 1 = Retorna de Trap (Pula p/ MEPC)
         trap_cause  : std_logic_vector(31 downto 0); -- Código da causa (ex: 11 p/ ECALL)
-        
+
+        ----------------------------------------------------------------------
+        -- 5. Extensão M (multiplicação e divisão)
+        ----------------------------------------------------------------------
+
+        muldiv_start: std_logic;                     -- Mantém a unidade MulDiv executando (handshake start/done)
+        muldiv_sel  : std_logic;                     -- 1 = Write-back recebe o resultado da unidade MulDiv
+
     end record;
 
     -- === CONSTANTE NOP (RESET) ==================================================================================
@@ -92,7 +99,9 @@ package riscv_uarch_pkg is
         csr_write   => '0',
         trap_enter  => '0',
         trap_return => '0',
-        trap_cause  => (others => '0')
+        trap_cause  => (others => '0'),
+        muldiv_start=> '0',
+        muldiv_sel  => '0'
     );
 
 end package riscv_uarch_pkg;

@@ -40,6 +40,7 @@ entity main_fsm is
             Reset_i        : in  std_logic;
             Opcode_i       : in  std_logic_vector(6 downto 0);
             Funct3_i       : in  std_logic_vector(2 downto 0);
+            Funct7_i       : in  std_logic_vector(6 downto 0);       -- Distingue a extensão M (0000001)
             Funct12_i      : in  std_logic_vector(11 downto 0);
 
         ----------------------------------------------------------------------------------------------------------
@@ -109,7 +110,13 @@ entity main_fsm is
             Csr_Valid_i    : in  std_logic;                          -- Validade do Endereço de CSR
             TrapEnter_o    : out std_logic;                          -- Pula para MTVEC e salva MEPC
             TrapReturn_o   : out std_logic;                          -- Pula para MEPC (MRET)
-            TrapCause_o    : out std_logic_vector(31 downto 0)       -- Código da exceção
+            TrapCause_o    : out std_logic_vector(31 downto 0);      -- Código da exceção
+        ----------------------------------------------------------------------------------------------------------
+        -- Extensão M (unidade de multiplicação/divisão)
+        ----------------------------------------------------------------------------------------------------------
+            MulDiv_Done_i  : in  std_logic;                          -- Resultado da unidade MulDiv pronto
+            MulDivStart_o  : out std_logic;                          -- Mantém a unidade executando
+            MulDivSel_o    : out std_logic                           -- Write-back recebe o resultado MulDiv
         
         ----------------------------------------------------------------------------------------------------------
 
@@ -128,7 +135,7 @@ architecture rtl of main_fsm is
         S_IF,                                                                        -- IF  (Instruction Fetch)
         S_ID,                                                                        -- ID  (Instruction Decode)
         S_EX_ALU, S_EX_ADDR, S_EX_BR, S_EX_JAL, S_EX_JALR, S_EX_LUI, S_EX_AUIPC,     -- EX  (Execution)
-        S_EX_FENCE, S_EX_SYSTEM,
+        S_EX_FENCE, S_EX_SYSTEM, S_EX_MULDIV,
         S_MEM_RD, S_MEM_WR,                                                          -- MEM (Memory Access)
         S_WB_REG, S_WB_JAL, S_WB_JALR                                                -- WB  (Write-Back)
     );
@@ -150,6 +157,9 @@ architecture rtl of main_fsm is
     signal s_irq_soft_pending  : std_logic;
     signal s_take_irq          : std_logic;
 
+    -- Instrução da extensão M (OP com funct7 = 0000001)
+    signal s_is_muldiv         : std_logic;
+
     ---------------------------------------------------------------------------------------------------------------
 
 begin
@@ -168,6 +178,8 @@ begin
 
     -- Sinal mestre de "Devemos interromper agora?"
     s_take_irq <= Irq_MIE_i AND (s_irq_timer_pending OR s_irq_ext_pending OR s_irq_soft_pending);
+
+    s_is_muldiv <= '1' when Opcode_i = c_OPCODE_R_TYPE and Funct7_i = c_FUNCT7_MULDIV else '0';
 
     ---------------------------------------------------------------------------------------------------------------
     -- Registrador de Estado (Processo Síncrono) 
@@ -204,7 +216,8 @@ begin
     -- Lógica de Próximo Estado (Combinacional) 
     ---------------------------------------------------------------------------------------------------------------
 
-    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, s_take_irq)
+    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, s_take_irq,
+            s_is_muldiv, MulDiv_Done_i, Csr_Valid_i)
     begin
 
         -- Default: manter estado 
@@ -233,7 +246,13 @@ begin
                 else
 
                     case Opcode_i is
-                        when c_OPCODE_R_TYPE | c_OPCODE_I_TYPE => next_state <= S_EX_ALU    ;
+                        when c_OPCODE_R_TYPE                   =>
+                            if s_is_muldiv = '1' then
+                                next_state <= S_EX_MULDIV;                                  -- Extensão M
+                            else
+                                next_state <= S_EX_ALU;
+                            end if;
+                        when c_OPCODE_I_TYPE                   => next_state <= S_EX_ALU    ;
                         when c_OPCODE_LOAD   | c_OPCODE_STORE  => next_state <= S_EX_ADDR   ;
                         when c_OPCODE_BRANCH                   => next_state <= S_EX_BR     ;
                         when c_OPCODE_JAL                      => next_state <= S_EX_JAL    ;
@@ -269,6 +288,14 @@ begin
             when S_EX_LUI    => next_state <= S_WB_REG;
             when S_EX_AUIPC  => next_state <= S_WB_REG;
             when S_EX_FENCE  => next_state <= S_IF; 
+
+            -- MULDIV: espera a unidade terminar (multiplicação ~4 ciclos, divisão ~34)
+            when S_EX_MULDIV =>
+                if MulDiv_Done_i = '1' then
+                    next_state <= S_WB_REG;
+                else
+                    next_state <= S_EX_MULDIV;
+                end if;
             
             when S_EX_SYSTEM => 
                 if Funct3_i = "000" then -- Privileged (ECALL / MRET)
@@ -322,7 +349,8 @@ begin
     -- 3. Lógica de Saída (Combinacional - Moore) -----------------------------------------------------------------
 
     process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, 
-            s_take_irq, s_irq_timer_pending, s_irq_ext_pending, s_irq_soft_pending, soc_en_i)
+            s_take_irq, s_irq_timer_pending, s_irq_ext_pending, s_irq_soft_pending, soc_en_i,
+            s_is_muldiv, Csr_Valid_i)
     begin
         
         -- Default Outputs (por segurança)
@@ -352,6 +380,10 @@ begin
         TrapEnter_o   <= '0'; 
         TrapReturn_o  <= '0';
         TrapCause_o   <= (others => '0');
+
+        -- Default Extensão M
+        MulDivStart_o <= '0';
+        MulDivSel_o   <= '0';
 
         case current_state is
             
@@ -481,6 +513,10 @@ begin
                 -- NOP: nenhuma escrita.
                 null;
 
+            when S_EX_MULDIV =>
+                -- Operandos já estão em r_RS1/r_RS2; a unidade captura tudo no primeiro ciclo
+                MulDivStart_o <= '1';
+
             when S_EX_SYSTEM => 
 
                 if Funct3_i = "000" then -- Privileged
@@ -553,6 +589,8 @@ begin
                 elsif Opcode_i = c_OPCODE_SYSTEM then
                     WBSel_o    <= "11"; -- CSR Data
                     CSRWrite_o <= '1';  -- Efetiva a escrita no CSR (Atomic Swap)
+                elsif s_is_muldiv = '1' then
+                    MulDivSel_o <= '1'; -- Resultado da unidade MulDiv (sobrepõe o WBSel)
                 else
                     WBSel_o <= "00"; -- ALUResult
                 end if;
