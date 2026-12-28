@@ -81,7 +81,10 @@ entity control is
             CSR_Mstatus_MIE_i : in std_logic;
             CSR_Mie_i         : in std_logic_vector(31 downto 0);
             CSR_Mip_i         : in std_logic_vector(31 downto 0);
-            Csr_Valid_i       : in  std_logic
+            Csr_Valid_i       : in  std_logic;
+
+            -- Extensão M: resultado da unidade MulDiv pronto (vem do Datapath)
+            MulDiv_Done_i     : in  std_logic
 
     );
 
@@ -156,6 +159,7 @@ begin
         Reset_i          => Reset_i,
         Opcode_i         => s_opcode,
         Funct3_i         => s_funct3,  
+        Funct7_i         => s_funct7,
         Funct12_i        => s_funct12, 
 
         -- Sinais de DEBUG
@@ -191,6 +195,11 @@ begin
         TrapEnter_o      => Control_o.trap_enter,
         TrapReturn_o     => Control_o.trap_return,
         TrapCause_o      => Control_o.trap_cause,
+
+        -- Extensão M
+        MulDiv_Done_i    => MulDiv_Done_i,
+        MulDivStart_o    => Control_o.muldiv_start,
+        MulDivSel_o      => Control_o.muldiv_sel,
 
         -- Saídas de Seleção (Muxes)
         PCSrc_o          => Control_o.pc_src,

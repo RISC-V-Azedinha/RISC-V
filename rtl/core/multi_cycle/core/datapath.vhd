@@ -104,6 +104,7 @@ entity datapath is
 
         Instruction_o      : out std_logic_vector(31 downto 0);       -- Envia a instrução para o controle
         ALU_Zero_o         : out std_logic;                           -- Envia a flag Zero para o controle
+        MulDiv_Done_o      : out std_logic;                           -- Extensão M: resultado da unidade MulDiv pronto
 
         ----------------------------------------------------------------------------------------------------------
         -- Interface de DEBUG ATIVO (Hardware Interlock)
@@ -180,6 +181,10 @@ architecture rtl of datapath is
     signal s_csr_mtvec     : std_logic_vector(31 downto 0);                               -- Endereço do tratador de trap
     signal s_csr_mepc      : std_logic_vector(31 downto 0);                               -- Endereço de retorno
     signal s_csr_wdata_mux : std_logic_vector(31 downto 0);
+
+    -- Extensão M
+    signal s_muldiv_result : std_logic_vector(31 downto 0);                               -- Resultado (registrado na unidade)
+    signal s_wb_base       : std_logic_vector(31 downto 0);                               -- Saída do mux WBSel
 
 begin
 
@@ -353,6 +358,20 @@ begin
                     Zero_o => s_alu_zero
                 );
 
+        -- Unidade de multiplicação/divisão (extensão M): multiciclo, com handshake start/done com a FSM.
+        -- Recebe os operandos já registrados (r_RS1/r_RS2) e devolve o resultado registrado.
+            U_MULDIV: entity work.muldiv_unit
+                port map (
+                    Clk_i    => CLK_i,
+                    Reset_i  => Reset_i,
+                    Start_i  => Control_i.muldiv_start,
+                    Funct3_i => r_IR(14 downto 12),
+                    A_i      => r_RS1,
+                    B_i      => r_RS2,
+                    Result_o => s_muldiv_result,
+                    Done_o   => MulDiv_Done_o
+                );
+
     -- ============== Estágio de Acesso à Memória (MEMORY) ==================================
 
         -- Aqui ocorre o acesso à memória de dados (DMEM).
@@ -384,11 +403,14 @@ begin
         -- Mux WRITE-BACK DATA: decide o que será escrito de volta no registrador
 
             with Control_i.wb_sel select
-                s_write_back_data <= r_ALUResult       when "00",     -- Tipo-R, Tipo-I (Aritmética)
-                                     r_MDR             when "01",     -- Loads
-                                     r_PC              when "10",     -- JAL / JALR
-                                     s_csr_rdata       when "11",     -- Dado do CSR
-                                     (others => '0')   when others;
+                s_wb_base <= r_ALUResult       when "00",     -- Tipo-R, Tipo-I (Aritmética)
+                             r_MDR             when "01",     -- Loads
+                             r_PC              when "10",     -- JAL / JALR
+                             s_csr_rdata       when "11",     -- Dado do CSR
+                             (others => '0')   when others;
+
+        -- Extensão M: o resultado da unidade MulDiv sobrepõe o mux acima
+            s_write_back_data <= s_muldiv_result when Control_i.muldiv_sel = '1' else s_wb_base;
 
     -- ============== Lógica de Cálculo do Próximo PC ======================================
     

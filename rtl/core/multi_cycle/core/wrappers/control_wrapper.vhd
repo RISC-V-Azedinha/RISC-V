@@ -26,6 +26,7 @@ entity control_wrapper is
         CSR_Mie_i         : in std_logic_vector(31 downto 0);
         CSR_Mip_i         : in std_logic_vector(31 downto 0);
         Csr_Valid_i       : in  std_logic;
+        MulDiv_Done_i     : in  std_logic;
 
         -- Sinais de Controle Desempacotados (Saídas planas para o Testbench)
         Ctrl_pc_write_o   : out std_logic;
@@ -45,7 +46,9 @@ entity control_wrapper is
         Ctrl_alu_src_a_o  : out std_logic_vector(1 downto 0);
         Ctrl_alu_src_b_o  : out std_logic;
         Ctrl_wb_sel_o     : out std_logic_vector(1 downto 0);
-        Ctrl_alu_control_o: out std_logic_vector(3 downto 0)
+        Ctrl_alu_control_o: out std_logic_vector(3 downto 0);
+        Ctrl_muldiv_start_o: out std_logic;
+        Ctrl_muldiv_sel_o : out std_logic
     );
 end entity;
 
@@ -70,7 +73,8 @@ begin
         CSR_Mstatus_MIE_i => CSR_Mstatus_MIE_i,
         CSR_Mie_i         => CSR_Mie_i,
         CSR_Mip_i         => CSR_Mip_i,
-        Csr_Valid_i       => Csr_Valid_i
+        Csr_Valid_i       => Csr_Valid_i,
+        MulDiv_Done_i     => MulDiv_Done_i
     );
 
     -- Desempacota o record de saída para os pinos do Wrapper
@@ -92,5 +96,7 @@ begin
     Ctrl_alu_src_b_o  <= s_control.alu_src_b;
     Ctrl_wb_sel_o     <= s_control.wb_sel;
     Ctrl_alu_control_o<= s_control.alu_control;
+    Ctrl_muldiv_start_o <= s_control.muldiv_start;
+    Ctrl_muldiv_sel_o <= s_control.muldiv_sel;
 
 end architecture;
