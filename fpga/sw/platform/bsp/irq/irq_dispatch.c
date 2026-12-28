@@ -16,22 +16,31 @@ void __attribute__((interrupt("machine"))) irq_dispatch_handler(void) {
 
     // Verifica se é Interrupção Externa de Máquina (PLIC) -> Código 11 (0xB)
     // O bit mais significativo é 1 (interrupt), então MCAUSE = 0x8000000B
-    if (mcause == 0x8000000B) { 
-        
-        // 1. CLAIM: Pergunta ao PLIC quem chamou
-        uint32_t source = hal_plic_claim();
-
-        // 2. DISPATCH: Chama a função registrada para esse ID
-        if (source > 0 && source < PLIC_MAX_SOURCES) {
-            if (g_isr_table[source] != NULL) {
-                g_isr_table[source](); // Executa o Callback da Aplicação
-            }
-        }
-
-        // 3. COMPLETE: Avisa o PLIC que terminamos
-        hal_plic_complete(source);
+    if (mcause == 0x8000000B) {
+        hal_irq_dispatch_external();
     }
     // Aqui poderíamos tratar Timer (0x80000007) ou Software (0x80000003) no futuro
+}
+
+// ----------------------------------------------------------------------------
+// ATENDIMENTO DA PLIC (usado também pelo FreeRTOS)
+// ----------------------------------------------------------------------------
+// Claim -> callback registrado -> complete. Chamada com a interrupção externa já identificada.
+
+void hal_irq_dispatch_external(void) {
+
+    // 1. CLAIM: Pergunta ao PLIC quem chamou
+    uint32_t source = hal_plic_claim();
+
+    // 2. DISPATCH: Chama a função registrada para esse ID
+    if (source > 0 && source < PLIC_MAX_SOURCES) {
+        if (g_isr_table[source] != NULL) {
+            g_isr_table[source](); // Executa o Callback da Aplicação
+        }
+    }
+
+    // 3. COMPLETE: Avisa o PLIC que terminamos
+    hal_plic_complete(source);
 }
 
 // ----------------------------------------------------------------------------

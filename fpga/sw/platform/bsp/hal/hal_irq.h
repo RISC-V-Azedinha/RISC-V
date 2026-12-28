@@ -30,6 +30,12 @@ void hal_irq_init(void);
  */
 void hal_irq_register(uint32_t source_id, irq_handler_t handler);
 
+/**
+ * @brief Atende uma interrupção externa: claim na PLIC, chama o callback registrado e faz o complete.
+ * Usada pelo despachante do BSP e pelo tratador de traps do FreeRTOS (fpga/sw/platform/freertos/).
+ */
+void hal_irq_dispatch_external(void);
+
 
 // ============================================================================
 // API DE CONTROLE DE INTERRUPÇÕES (INLINE)
