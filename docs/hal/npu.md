@@ -14,6 +14,10 @@ A HAL da NPU cobre o **uso básico** do acelerador: um produto de matrizes $4\ti
 | `hal_npu_start()` | Dispara o cálculo, zerando os acumuladores |
 | `hal_npu_is_busy()`, `hal_npu_wait_done()` | Consulta ou espera o fim |
 | `hal_npu_read_output(palavras, n)` | Lê os resultados: uma palavra por linha do arranjo, um byte por coluna |
+| `hal_npu_irq_enable()` | `hal_npu_wait_done()` passa a esperar a interrupção de fim (bloqueada no FreeRTOS, com `wfi` em *bare-metal*) |
+| `hal_npu_lock()`, `hal_npu_unlock()` | Reserva a NPU para um *job* inteiro, da configuração à leitura (com o FreeRTOS; recursivo) |
+
+Sob o FreeRTOS, um *job* da NPU é uma sequência de chamadas que não pode ser intercalada com a de outra tarefa. Por isso ele fica entre `hal_npu_lock()` e `hal_npu_unlock()` (ver [Sincronização e RTOS](sincronizacao.md)).
 
 ## Formato dos dados
 

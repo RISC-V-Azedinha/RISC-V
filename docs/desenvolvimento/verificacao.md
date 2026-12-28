@@ -9,7 +9,7 @@ A verificação do SoC usa testes **Cocotb**, escritos em Python, sobre o simula
 | Unitário | `make test-unit-<bloco>` | Um bloco isolado, contra um modelo de referência | `alu`, `reg_file`, `imm_gen`, `lsu`, `main_fsm`, `csr_file`, `clint`, `plic`, `dma_controller`, `uart_controller`, `sd_spi` |
 | Integração | `make test-int-<bloco>` | Vários blocos do núcleo juntos | `datapath`, `control` |
 | *End-to-end* | `make test-e2e-<topo>` | Um programa em C compilado e executado | `processor_top` (núcleo + memória), `soc_top` (SoC com o bootloader) |
-| Sistema operacional | `make test-rtos` | O FreeRTOS no SoC completo, carregado pelo bootloader pela UART | `rtos_teste` (preempção, contexto, *tick*, filas, mutex, interrupção externa) |
+| Sistema operacional | `make test-rtos` | O FreeRTOS no SoC completo, carregado pelo bootloader pela UART | `rtos_teste` (preempção, contexto, *tick*, filas, mutex, interrupção externa) e `rtos_hal` (UART e DMA compartilhados por tarefas, com as linhas conferidas pelo testbench) |
 | Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura (conjuntos I e M) | todas as instruções da ISA base e da extensão M |
 
 Os testes do núcleo existem para as duas microarquiteturas, escolhidas por `CORE_ARCH=multi_cycle` (padrão) ou `CORE_ARCH=single_cycle`. Os testes de periféricos ficam em `sim/perips/`, e os do SoC, em `sim/soc/`. Para listar todos:

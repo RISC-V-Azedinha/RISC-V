@@ -135,6 +135,7 @@ nav:
       - DMA: hal/dma.md
       - VGA: hal/vga.md
       - NPU: hal/npu.md
+      - Sincronização e RTOS: hal/sincronizacao.md
       - Aritmética em software: hal/aritmetica.md
   - Aplicações:
       - Programas e testes: aplicacoes/programas.md

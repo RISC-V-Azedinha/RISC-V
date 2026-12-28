@@ -138,8 +138,28 @@ O `FreeRTOSConfig.h` fica em `fpga/sw/platform/freertos/`. Os pontos mais prová
 | `configMINIMAL_STACK_SIZE` | 256 palavras (1 KB) | Tamanho de pilha da tarefa ociosa e referência para as demais |
 | `configISR_STACK_SIZE_WORDS` | 512 palavras (2 KB) | Pilha usada durante as interrupções |
 | `configMAX_PRIORITIES` | 5 | Prioridades de 0 (ociosa) a 4 |
+| `configSUPPORT_STATIC_ALLOCATION` | 1 | Os mutexes e semáforos da [HAL](../hal/sincronizacao.md) ficam dentro das estruturas dos drivers, sem usar o *heap*. Com `configKERNEL_PROVIDED_STATIC_MEMORY`, o *kernel* aloca as pilhas das tarefas ociosa e de *timers* |
+| `configUSE_IDLE_HOOK` | 1 | A tarefa ociosa executa `wfi`: o núcleo dorme até o próximo *tick* ou interrupção, sem buscar instruções, e o barramento fica livre para o DMA |
 
-O programa e os dados ocupam a RAM a partir de `0x80000800`; o *heap* é um vetor na `.bss`. Com 96 KB de *heap*, o `rtos_demo` ocupa cerca de 31 KB de código e 99 KB de `.bss`, de 254 KB disponíveis.
+### Consumo de memória
+
+Medido com o GCC 13.2, `-O2` e `rv32im`:
+
+| Parte | Código | Dados |
+|---|---|---|
+| *Kernel*: `tasks.c` | 15,6 KB | 3,5 KB (inclui as pilhas estáticas da tarefa ociosa, 1 KB, e de *timers*, 2 KB) |
+| *Kernel*: `queue.c` (filas, semáforos e mutexes) | 8,0 KB | — |
+| *Kernel*: `timers.c`, `list.c` | 3,8 KB | 0,3 KB |
+| *Port*: `port.c` e `portASM.S` (troca de contexto e traps) | 2,5 KB | 2 KB (pilha das interrupções) |
+| `heap_4.c` | 1,9 KB | 96 KB (o *heap*) |
+| `event_groups.c`, `stream_buffer.c` | 8,2 KB | — |
+| Integração (`freertos_port.c`, `freertos_libc.c`) e `hal_os.c` | 2,0 KB | — |
+
+O *kernel* básico ocupa cerca de **32 KB de código**. Os grupos de eventos e os *stream buffers* somam mais 8 KB, que entram no binário mesmo sem uso, porque o *link* não descarta funções não chamadas.
+
+Cada tarefa consome do *heap* a pilha pedida em `xTaskCreate` (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O `rtos_demo` (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de `.bss`, de 254 KB de RAM do programa, e deixa 89 KB do *heap* livres (90.816 bytes, medidos na placa). O `xPortGetFreeHeapSize()` e o `uxTaskGetStackHighWaterMark()` mostram as folgas em tempo de execução, como faz o relatório do `rtos_demo`.
+
+O programa e os dados ocupam a RAM a partir de `0x80000800`; o *heap* é um vetor na `.bss`.
 
 ## Programas
 
@@ -157,10 +177,12 @@ Cinco tarefas que mostram o escalonador funcionando:
 A cada segundo, uma linha na UART:
 
 ```text
-[t=12s] A=1834221 B=1834198 pisca=48 erro_max=3us heap=87304 pilha_min=180
+[t=12s] A=17387612 B=17393144 pisca=48 erro_max=996us heap=90816 pilha_min=181
 ```
 
 `A` e `B` crescem juntos (divisão de tempo entre tarefas de mesma prioridade), `erro_max` é o maior desvio do período de 250 ms e `pilha_min` é a menor folga de pilha entre as tarefas, em palavras. Qualquer tecla digitada volta como `tecla: x`, atendida pela ISR da UART com as tarefas rodando.
+
+O `erro_max` perto de 1 ms não é erro do *tick*, que o `rtos_teste` mede em dezenas de microssegundos. A cada segundo, o `pisca` (prioridade 2) e o relatório acordam no mesmo *tick*, e o `console` (prioridade 3) passa na frente para transmitir a linha, cerca de 0,9 ms de envio por *polling*. O desvio mede essa latência imposta por uma tarefa de prioridade maior, que é o comportamento esperado de um escalonador por prioridades.
 
 ### `rtos_teste`
 
@@ -185,13 +207,37 @@ As prioridades organizam o teste: o verificador (4) espera as tarefas de fila e 
 | 6 | Violação do mutex ou contagem errada |
 | 7 | Os caracteres da UART não chegaram à tarefa |
 
+### `rtos_hal`
+
+Teste autoverificável da [HAL sob o RTOS](../hal/sincronizacao.md): periféricos compartilhados por várias tarefas.
+
+| Tarefa | Prioridade | O que faz |
+|---|---|---|
+| `verif` | 4 | Imprime `PRONTO`, espera as demais e o `ok`, e confere |
+| `eco` | 3 | Lê a UART com `hal_uart_dev_read` (recepção por interrupção, bloqueada até chegar algo) e ecoa cada caractere como `eco x` |
+| `trabA`, `trabB`, `trabC` | 2 | Copiam um *buffer* de 256 palavras com o DMA (espera pela interrupção de fim), conferem a cópia e escrevem uma linha longa por lote na UART |
+
+As três trabalhadoras têm a mesma prioridade e se alternam pelo *tick*, inclusive no meio de uma transferência ou de uma linha. Sem os mutexes da HAL, uma reprogramaria o DMA no meio da cópia da outra, e as linhas sairiam misturadas na UART. O `ok` é digitado enquanto a UART está inundada pelas linhas, o que testa a recepção por interrupção sob carga.
+
+O programa confere as cópias e a recepção. A integridade das linhas é conferida do outro lado da UART: na simulação, pelo testbench; na placa, por quem lê o terminal. Termina com `RTOS PASS` ou `RTOS FAIL <n>`:
+
+| `n` | Falha |
+|---|---|
+| 1 | Uma cópia do DMA veio errada |
+| 2 | As trabalhadoras não terminaram em 30 s |
+| 3 | O `ok` não chegou pela recepção por interrupção |
+| 4 | Bytes perdidos porque o *buffer* de recepção encheu |
+
 ## Simulação
 
-`make test-rtos` roda o `rtos_teste` no SoC completo em simulação, do mesmo jeito que na placa:
+`make test-rtos` roda um programa de `fpga/sw/rtos/` no SoC completo em simulação, do mesmo jeito que na placa. Por padrão, roda o `rtos_teste`; `RTOS_APP` escolhe outro:
 
 ```bash
-make test-rtos
+make test-rtos                       # rtos_teste
+make test-rtos RTOS_APP=rtos_hal     # UART e DMA compartilhados por tarefas
 ```
+
+O programa é compilado com `-DRTOS_SIM`, que o `rtos_hal` usa para reduzir o número de cópias. Para o `rtos_hal`, o testbench também confere o formato de cada linha impressa: uma linha misturada com a de outra tarefa reprova o teste.
 
 1. O *bootloader* real da FPGA roda na Boot ROM e imprime `BOOT`.
 2. O testbench (`sim/soc/e2e/test_freertos.py`) faz o papel do `upload.py`: envia a palavra mágica, o tamanho e o binário pela UART.

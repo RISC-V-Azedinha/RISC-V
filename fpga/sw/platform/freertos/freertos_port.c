@@ -60,6 +60,12 @@ void vApplicationStackOverflowHook(TaskHandle_t tarefa, char *nome) {
     freertos_erro_fatal("estouro de pilha na tarefa", nome, 0);
 }
 
+/* Tarefa ociosa: nada a fazer até a próxima interrupção (tick ou periférico). O WFI tira o núcleo do barramento,
+ * que fica livre para o DMA, em vez de girar no laço da tarefa ociosa. */
+void vApplicationIdleHook(void) {
+    asm volatile ("wfi");
+}
+
 void vApplicationMallocFailedHook(void) {
     freertos_erro_fatal("heap do FreeRTOS esgotado", "livre", (uint32_t)xPortGetFreeHeapSize());
 }

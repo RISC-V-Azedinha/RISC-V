@@ -43,7 +43,8 @@
  * Memória (heap_4: alocação e liberação com junção de blocos livres)
  * ---------------------------------------------------------------------------------------------------------- */
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
-#define configSUPPORT_STATIC_ALLOCATION         0
+#define configSUPPORT_STATIC_ALLOCATION         1        /* objetos da HAL (hal_os.h) sem usar o heap */
+#define configKERNEL_PROVIDED_STATIC_MEMORY     1        /* pilhas das tarefas ociosa e de timers: o kernel aloca */
 #define configTOTAL_HEAP_SIZE                   ( 96 * 1024 )        /* de 254 KB de RAM do programa */
 #define configAPPLICATION_ALLOCATED_HEAP        0
 
@@ -67,7 +68,7 @@
 /* ------------------------------------------------------------------------------------------------------------
  * Ganchos e verificações (implementados em freertos_port.c)
  * ---------------------------------------------------------------------------------------------------------- */
-#define configUSE_IDLE_HOOK                     0
+#define configUSE_IDLE_HOOK                     1        /* a tarefa ociosa dorme com WFI até a próxima IRQ */
 #define configUSE_TICK_HOOK                     0
 #define configUSE_MALLOC_FAILED_HOOK            1
 #define configCHECK_FOR_STACK_OVERFLOW          2
@@ -95,6 +96,7 @@ void freertos_assert_falhou(const char *arquivo, int linha);
 #define INCLUDE_vTaskDelay                      1
 #define INCLUDE_xTaskGetSchedulerState          1
 #define INCLUDE_xTaskGetCurrentTaskHandle       1
+#define INCLUDE_xSemaphoreGetMutexHolder        1        /* hal_os_mutex_unlock confere o dono */
 #define INCLUDE_uxTaskGetStackHighWaterMark     1
 #define INCLUDE_xTaskGetIdleTaskHandle          1
 #define INCLUDE_eTaskGetState                   1

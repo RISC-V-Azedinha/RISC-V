@@ -344,6 +344,7 @@ Ele roda com `make upload SW=<nome> COM=/dev/ttyUSB1`. O `make sw-all` (e a CI) 
 | `fpga/sw/apps/` | Aplicações e demonstrações |
 | `fpga/sw/tests/` | Testes do hardware que se autoverificam |
 | `fpga/sw/server/` | Servidores da NPU, que conversam com os clientes de `tools/` |
+| `fpga/sw/rtos/` | Programas com o [FreeRTOS](../software/freertos.md), ligados ao *kernel* do submódulo `fpga/sw/third_party/FreeRTOS-Kernel` |
 | `fpga/sw/platform/bsp/hal/` | A HAL: uma API por periférico ([HAL](../hal/index.md)) |
 | `fpga/sw/platform/bsp/memory_map.h` | Endereços dos registradores (as bases vêm do `soc_config.h`) |
 
@@ -357,6 +358,23 @@ make upload SW=meu_programa COM=/dev/ttyUSB1   # compila, envia e abre o monitor
 O `upload` reinicia o SoC pelo controlador de depuração, envia o binário ao bootloader e abre um monitor serial (`Esc` sai). Detalhes em [Compilação e build](../software/build.md) e [Boot](../software/boot.md).
 
 Use sempre os nomes de `memory_map.h` e da HAL em vez de endereços fixos: assim o programa acompanha mudanças no `soc_config.yml`. Para um periférico com várias instâncias, siga o modelo da UART: uma estrutura com o endereço base (`hal_uart_t`) e funções que a recebem (`hal_uart_dev_putc(&hal_uart2, c)`).
+
+### Programas com FreeRTOS
+
+Um arquivo em `fpga/sw/rtos/` é compilado com o *kernel* e com `-DHAL_OS_FREERTOS`, que liga a [sincronização da HAL](../hal/sincronizacao.md) ao FreeRTOS. O esqueleto, com o tratador de traps, o *tick* e as interrupções da PLIC já resolvidos, está em [FreeRTOS](../software/freertos.md#um-programa-com-freertos). Antes de compilar, o submódulo precisa estar presente:
+
+```bash
+git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel
+make upload SW=rtos_demo COM=/dev/ttyUSB1
+```
+
+Ao escrever um driver da HAL que **espera** o hardware (o fim de uma transferência, a chegada de um dado), use a camada `hal/hal_os.h` em vez de um laço de *polling*:
+
+1. Um `hal_os_sem_t` liberado pela ISR com `hal_os_sem_give_isr()`, e `hal_os_sem_take()` na espera. Faça a espera só quando `hal_os_irq_ligadas()` valer 1; senão, nenhuma ISR rodaria para liberar o semáforo, e o driver deve fazer *polling*.
+2. Um `hal_os_mutex_t` em volta do acesso aos registradores, se duas tarefas puderem usar o periférico ao mesmo tempo.
+3. Uma função `hal_<periferico>_irq_enable()` que registra a ISR e liga a fonte na PLIC. Sem ela, o driver continua no *polling*, e os programas antigos não mudam.
+
+O DMA (`hal_dma.c`) é o exemplo mais curto do padrão. O teste de aceitação é um programa em `rtos/` que use o periférico em várias tarefas, como o `rtos_hal.c`, rodado na placa e com `make test-rtos RTOS_APP=<programa>`.
 
 ---
 
@@ -707,6 +725,7 @@ A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`,
 | Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
 | RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` no multiciclo) |
 | FPGA Software Build | `fpga/sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
+| FreeRTOS no SoC (simulação) | `fpga/sw/`, o núcleo multiciclo, `rtl/soc/`, a UART ou o `test_freertos.py` | `make test-rtos` com o `rtos_teste` e o `rtos_hal` no SoC simulado |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 
 A síntese não roda na CI (o Vivado não está disponível lá); por isso a conferência da temporização fica na lista acima. Se um job falhar por um problema da infraestrutura (um download que trava ou um *runner* sem rede), rode-o de novo pela página do *pull request*; os passos de instalação têm limite de tempo para falhar rápido nesses casos.
@@ -729,3 +748,5 @@ A síntese não roda na CI (o Vivado não está disponível lá); por isso a con
 | A placa inicia um programa antigo | O bootloader carregou o programa gravado no cartão microSD; `make sd-erase` o apaga. |
 | A síntese termina com WNS negativo | A lógica nova está num caminho crítico; veja o caminho no `timing_summary.rpt` e registre um ciclo nele. |
 | O submódulo `rtl/perips/npu` está vazio | `git submodule update --init --recursive`. |
+| `❌ FreeRTOS ausente` ao compilar um programa de `rtos/` | Falta o submódulo do *kernel*: `git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel`. |
+| `make fpga-prog` diz `nenhum cabo JTAG encontrado` com a placa ligada | O chip USB da placa travou (acontece depois de encerrar o `hw_server` à força). Desconecte e reconecte o cabo USB, ou desligue e ligue a placa. Depois disso, a UART pode voltar como `/dev/ttyUSB0`. |

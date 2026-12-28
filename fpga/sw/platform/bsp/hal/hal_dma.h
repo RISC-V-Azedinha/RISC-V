@@ -52,4 +52,21 @@ void hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_d
  */
 void hal_dma_drain(uint32_t src, uint32_t dst, uint32_t size_words);
 
+/**
+ * @brief Liga a interrupção de fim de transferência (PLIC). A partir daí, quem chama hal_dma_memcpy/drain
+ *        espera o fim bloqueado (FreeRTOS) ou dormindo com WFI (bare-metal), em vez de fazer polling.
+ *        Requer hal_irq_init() antes (ou freertos_plataforma_init(), com o FreeRTOS).
+ *
+ * Com o FreeRTOS, as transferências são exclusivas: duas tarefas que usam o DMA ao mesmo tempo esperam a vez
+ * (um mutex por periférico), em vez de reprogramar o controlador no meio da transferência da outra.
+ */
+void hal_dma_irq_enable(void);
+
+/**
+ * @brief Reserva o DMA para uma sequência de transferências que não pode ser intercalada com as de outra
+ *        tarefa (ex.: carregar a NPU). hal_dma_memcpy/drain já reservam sozinhos; o lock é recursivo.
+ */
+void hal_dma_lock(void);
+void hal_dma_unlock(void);
+
 #endif // HAL_DMA_H

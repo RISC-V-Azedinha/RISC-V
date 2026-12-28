@@ -41,9 +41,23 @@ int hal_npu_is_busy(void);
 
 /*
  * Aguarda a conclusão do processamento atual (Blocking).
- * Faz polling no bit DONE.
+ * Com hal_npu_irq_enable(), espera pela interrupção de fim (bloqueado no FreeRTOS, com WFI em bare-metal);
+ * senão, faz polling no bit DONE.
  */
 void hal_npu_wait_done(void);
+
+/*
+ * Liga a interrupção de fim de processamento (PLIC). Requer hal_irq_init() (ou freertos_plataforma_init()).
+ */
+void hal_npu_irq_enable(void);
+
+/*
+ * Reserva a NPU para um job inteiro (configurar, carregar, iniciar, esperar e ler), que não pode ser intercalado
+ * com o de outra tarefa. Com o FreeRTOS, outra tarefa que chamar hal_npu_lock() espera a vez; sem RTOS, não
+ * faz nada. Recursivo.
+ */
+void hal_npu_lock(void);
+void hal_npu_unlock(void);
 
 // ============================================================================
 // CONFIGURAÇÃO

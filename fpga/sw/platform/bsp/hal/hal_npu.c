@@ -14,6 +14,9 @@
 #include "hal_npu.h"
 #include "hal_dma.h"
 #include "memory_map.h"
+#include "hal_os.h"
+#include "hal_irq.h"
+#include "hal_plic.h"
 
 // ============================================================================
 // DEFINIÇÕES PRIVADAS E ENDEREÇAMENTO
@@ -65,7 +68,40 @@ int hal_npu_is_busy(void) {
  * @brief Bloqueia a execução (Polling) até que a NPU termine o processamento.
  * @note Em um sistema com OS, isso deveria ser substituído por uma interrupção.
  */
+static hal_os_mutex_t   s_mutex;
+static hal_os_sem_t     s_fim;              // a ISR avisa o fim do processamento
+static uint8_t          s_criado;
+static volatile uint8_t s_irq_ligada;
+
+static void cria(void) {
+    if (!s_criado) {
+        hal_os_mutex_init(&s_mutex);
+        hal_os_sem_init(&s_fim);
+        s_criado = 1;
+    }
+}
+
+static void isr_npu(void) {
+    hal_os_sem_give_isr(&s_fim);
+}
+
+void hal_npu_irq_enable(void) {
+    cria();
+    s_irq_ligada = 1;
+    hal_irq_register(PLIC_SOURCE_NPU, isr_npu);
+    hal_plic_set_priority(PLIC_SOURCE_NPU, 1);
+    hal_plic_enable(PLIC_SOURCE_NPU);
+}
+
+void hal_npu_lock(void)   { cria(); hal_os_mutex_lock(&s_mutex); }
+void hal_npu_unlock(void) { hal_os_mutex_unlock(&s_mutex); }
+
 void hal_npu_wait_done(void) {
+    if (s_irq_ligada && hal_os_irq_ligadas()) {
+        // O aviso antigo foi descartado no start; um aviso que chegue antes do take não se perde
+        while (!(NPU_REG_STATUS & NPU_STATUS_DONE)) hal_os_sem_take(&s_fim, HAL_OS_FOREVER);
+        return;
+    }
     // Bit 0 do STATUS indica DONE
     while (!(NPU_REG_STATUS & NPU_STATUS_DONE));
 }
@@ -196,6 +232,8 @@ void hal_npu_read_output(uint32_t *buffer, uint32_t num_words) {
  * Reseta ponteiros de leitura (para reusar dados se necessário) e limpa acumuladores.
  */
 void hal_npu_start(void) {
+
+    if (s_irq_ligada) hal_os_sem_clear(&s_fim);     // descarta o aviso do job anterior
 
     // CMD_START: Inicia a máquina de estados
     // RST_W/I_RD: Reinicia a leitura dos buffers internos do início (Reuso)
