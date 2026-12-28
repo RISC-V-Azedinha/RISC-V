@@ -200,6 +200,7 @@ begin
         MulDiv_Done_i    => MulDiv_Done_i,
         MulDivStart_o    => Control_o.muldiv_start,
         MulDivSel_o      => Control_o.muldiv_sel,
+        Instret_o        => Control_o.instret,
 
         -- Saídas de Seleção (Muxes)
         PCSrc_o          => Control_o.pc_src,

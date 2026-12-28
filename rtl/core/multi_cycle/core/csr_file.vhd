@@ -28,6 +28,16 @@
 --  - mie      (0x304): Máscara de habilitação de interrupções individuais.
 --  - mtvec    (0x305): Endereço base para onde o processador salta em caso de Trap.
 --  - mscratch (0x340): Registrador auxiliar para o kernel (uso livre do SO).
+--  - mtval    (0x343): Informação extra do trap: a própria instrução, na instrução ilegal; zero nos demais.
+--  - misa     (0x301): ISA implementada (RV32IM), somente leitura (escritas são ignoradas: WARL).
+--  - mvendorid, marchid, mimpid (0xF11-0xF13) e mhartid (0xF14): somente leitura, zero.
+--  - mcycle/mcycleh (0xB00/0xB80) e minstret/minstreth (0xB02/0xB82): contadores de 64 bits de ciclos e
+--    de instruções concluídas, graváveis.
+--  - cycle, time, instret e as metades "h" (0xC00-0xC02, 0xC80-0xC82): cópias somente leitura de mcycle,
+--    do mtime do CLINT e de minstret.
+--
+-- Endereços com bits [11:10] = "11" são somente leitura: escrever neles (CSRRW, ou CSRRS/CSRRC com rs1
+-- diferente de x0) gera instrução ilegal, como manda a especificação. Endereços inexistentes também.
 --  - mepc     (0x341): Machine Exception Program Counter (salva o endereço de retorno).
 --  - mcause   (0x342): Código numérico indicando a causa da exceção/interrupção.
 --  - mip      (0x344): Machine Interrupt Pending (quais interrupções estão esperando).
@@ -69,7 +79,8 @@ entity csr_file is
         
         Csr_WData_i     : in  std_logic_vector(31 downto 0); -- Dado de entrada (rs1 ou uimm)
         Csr_RData_o     : out std_logic_vector(31 downto 0); -- Dado de saída (valor antigo do CSR)
-        Csr_Valid_o     : out std_logic;                     -- '1' se o endereço do CSR existe
+        Csr_Valid_o     : out std_logic;                     -- '1' se o acesso é válido (CSR existe e pode ser escrito)
+        Csr_Src_Zero_i  : in  std_logic := '0';              -- '1' se o campo rs1/uimm da instrução é zero (só leitura)
 
         -- =======================================================================================================
         -- Interface de Trap (Hardware) - Prioridade Máxima
@@ -79,6 +90,12 @@ entity csr_file is
         Trap_Return_i   : in  std_logic;                     -- Sinal de retorno (instrução MRET)
         Trap_PC_i       : in  std_logic_vector(31 downto 0); -- PC atual (para salvar no MEPC)
         Trap_Cause_i    : in  std_logic_vector(31 downto 0); -- Causa do Trap (para salvar no MCAUSE)
+        Trap_Instr_i    : in  std_logic_vector(31 downto 0) := (others => '0'); -- Instrução (vai para o MTVAL)
+        -- =======================================================================================================
+        -- Contadores
+        -- =======================================================================================================
+        Instret_i       : in  std_logic := '0';              -- Uma instrução foi concluída neste ciclo
+        Mtime_i         : in  std_logic_vector(63 downto 0) := (others => '0'); -- mtime do CLINT (CSR time)
 
         -- =======================================================================================================
         -- Sinais de Interrupção Externa (Entradas Assíncronas)
@@ -118,6 +135,29 @@ architecture rtl of csr_file is
     constant c_ADDR_MEPC    : std_logic_vector(11 downto 0) := x"341";
     constant c_ADDR_MCAUSE  : std_logic_vector(11 downto 0) := x"342";
     constant c_ADDR_MIP     : std_logic_vector(11 downto 0) := x"344";
+    constant c_ADDR_MISA     : std_logic_vector(11 downto 0) := x"301";
+    constant c_ADDR_MSCRATCH : std_logic_vector(11 downto 0) := x"340";
+    constant c_ADDR_MTVAL    : std_logic_vector(11 downto 0) := x"343";
+    constant c_ADDR_MVENDOR  : std_logic_vector(11 downto 0) := x"F11";
+    constant c_ADDR_MARCHID  : std_logic_vector(11 downto 0) := x"F12";
+    constant c_ADDR_MIMPID   : std_logic_vector(11 downto 0) := x"F13";
+    constant c_ADDR_MHARTID  : std_logic_vector(11 downto 0) := x"F14";
+    constant c_ADDR_MCYCLE   : std_logic_vector(11 downto 0) := x"B00";
+    constant c_ADDR_MINSTRET : std_logic_vector(11 downto 0) := x"B02";
+    constant c_ADDR_MCYCLEH  : std_logic_vector(11 downto 0) := x"B80";
+    constant c_ADDR_MINSTRETH: std_logic_vector(11 downto 0) := x"B82";
+    constant c_ADDR_CYCLE    : std_logic_vector(11 downto 0) := x"C00";
+    constant c_ADDR_TIME     : std_logic_vector(11 downto 0) := x"C01";
+    constant c_ADDR_INSTRET  : std_logic_vector(11 downto 0) := x"C02";
+    constant c_ADDR_CYCLEH   : std_logic_vector(11 downto 0) := x"C80";
+    constant c_ADDR_TIMEH    : std_logic_vector(11 downto 0) := x"C81";
+    constant c_ADDR_INSTRETH : std_logic_vector(11 downto 0) := x"C82";
+
+    -- misa: MXL = 1 (32 bits), extensões I (bit 8) e M (bit 12)
+    constant c_MISA : std_logic_vector(31 downto 0) := x"40001100";
+
+    -- Causa da instrução ilegal (o MTVAL recebe a instrução)
+    constant c_CAUSE_ILLEGAL : std_logic_vector(31 downto 0) := x"00000002";
 
     -- Índices de Bits importantes no mstatus --------------------------------------------------------------------
 
@@ -131,6 +171,12 @@ architecture rtl of csr_file is
     signal r_mcause  : std_logic_vector(31 downto 0);
     signal r_mie     : std_logic_vector(31 downto 0);
     signal r_mstatus : std_logic_vector(31 downto 0);
+    signal r_mscratch  : std_logic_vector(31 downto 0);
+    signal r_mtval     : std_logic_vector(31 downto 0);
+    signal r_mcycle    : unsigned(63 downto 0);
+    signal r_minstret  : unsigned(63 downto 0);
+    signal s_exists    : std_logic;                       -- O endereço corresponde a um CSR implementado
+    signal s_wr_intent : std_logic;                       -- A instrução pretende escrever no CSR
 
     -- Sinais combinacionais -------------------------------------------------------------------------------------
 
@@ -169,11 +215,10 @@ begin
     -- O valor lido (s_curr_val) é usado tanto para a saída (Csr_RData_o) quanto para
     -- calcular o novo valor nas operações de bitwise (Set/Clear).
 
-    process(Csr_Addr_i, r_mtvec, r_mepc, r_mcause, r_mie, r_mstatus, s_mip_comb)
+    process(Csr_Addr_i, r_mtvec, r_mepc, r_mcause, r_mie, r_mstatus, s_mip_comb, r_mscratch, r_mtval,
+            r_mcycle, r_minstret, Mtime_i)
     begin
-
-        Csr_Valid_o <= '1'; -- Default: Válido
-        
+        s_exists <= '1'; -- Default: existe
         case Csr_Addr_i is
             when c_ADDR_MTVEC   => s_curr_val <= r_mtvec;
             when c_ADDR_MEPC    => s_curr_val <= r_mepc;
@@ -181,13 +226,29 @@ begin
             when c_ADDR_MIE     => s_curr_val <= r_mie;
             when c_ADDR_MSTATUS => s_curr_val <= r_mstatus;
             when c_ADDR_MIP     => s_curr_val <= s_mip_comb; -- MIP é Read-Only (Hardware driven)
-            
-            when others => 
-                s_curr_val  <= (others => '0'); 
-                Csr_Valid_o <= '0'; -- Endereço inválido gera exceção na FSM
-
+            when c_ADDR_MSCRATCH=> s_curr_val <= r_mscratch;
+            when c_ADDR_MTVAL   => s_curr_val <= r_mtval;
+            when c_ADDR_MISA    => s_curr_val <= c_MISA;
+            when c_ADDR_MVENDOR | c_ADDR_MARCHID | c_ADDR_MIMPID | c_ADDR_MHARTID =>
+                                   s_curr_val <= (others => '0');   -- Um núcleo (hart 0), sem identificação
+            when c_ADDR_MCYCLE   | c_ADDR_CYCLE    => s_curr_val <= std_logic_vector(r_mcycle(31 downto 0));
+            when c_ADDR_MCYCLEH  | c_ADDR_CYCLEH   => s_curr_val <= std_logic_vector(r_mcycle(63 downto 32));
+            when c_ADDR_MINSTRET | c_ADDR_INSTRET  => s_curr_val <= std_logic_vector(r_minstret(31 downto 0));
+            when c_ADDR_MINSTRETH| c_ADDR_INSTRETH => s_curr_val <= std_logic_vector(r_minstret(63 downto 32));
+            when c_ADDR_TIME    => s_curr_val <= Mtime_i(31 downto 0);
+            when c_ADDR_TIMEH   => s_curr_val <= Mtime_i(63 downto 32);
+            when others =>
+                s_curr_val <= (others => '0');
+                s_exists   <= '0'; -- Endereço inválido gera exceção na FSM
         end case;
     end process;
+
+    -- Intenção de escrita (pela codificação, não pelo valor): CSRRW/CSRRWI sempre escrevem; CSRRS/CSRRC e as
+    -- versões imediatas só escrevem quando o campo rs1/uimm não é zero.
+    s_wr_intent <= '1' when Csr_Op_i = "01" or (Csr_Op_i(1) = '1' and Csr_Src_Zero_i = '0') else '0';
+
+    -- Acesso válido: o CSR existe e, se for somente leitura (bits [11:10] = "11"), não há tentativa de escrita
+    Csr_Valid_o <= '0' when s_exists = '0' or (Csr_Addr_i(11 downto 10) = "11" and s_wr_intent = '1') else '1';
     
     Csr_RData_o <= s_curr_val;
 
@@ -259,9 +320,20 @@ begin
                 -- MIE=0 (Interrupções desabilitadas), MPIE=1, MPP=11 (Machine Mode)
                 r_mstatus <= (others => '0'); 
                 r_mstatus(c_MPIE_BIT) <= '1'; 
-                r_mstatus(12 downto 11) <= "11"; 
-
+                r_mstatus(12 downto 11) <= "11";
+                r_mscratch <= (others => '0');
+                r_mtval    <= (others => '0');
+                r_mcycle   <= (others => '0');
+                r_minstret <= (others => '0');
             else
+                -- -----------------------------------------------------------
+                -- Contadores (uma escrita de software no mesmo ciclo prevalece: ver o case de escrita)
+                -- -----------------------------------------------------------
+                r_mcycle <= r_mcycle + 1;
+                if Instret_i = '1' then
+                    r_minstret <= r_minstret + 1;
+                end if;
+
                 
                 -- -----------------------------------------------------------
                 -- A. TRAP ENTRY (Entrada em Exceção/Interrupção)
@@ -269,6 +341,12 @@ begin
                 if Trap_Enter_i = '1' then
                     r_mepc   <= Trap_PC_i;    -- Salva PC atual
                     r_mcause <= Trap_Cause_i; -- Salva o motivo do erro
+                    -- MTVAL: a instrução que causou a exceção de instrução ilegal; zero nos demais traps
+                    if Trap_Cause_i = c_CAUSE_ILLEGAL then
+                        r_mtval <= Trap_Instr_i;
+                    else
+                        r_mtval <= (others => '0');
+                    end if;
                     
                     -- Manipulação de Contexto (mstatus):
                     r_mstatus(c_MPIE_BIT) <= r_mstatus(c_MIE_BIT); -- Backup do Enable atual
@@ -300,7 +378,13 @@ begin
                             r_mstatus(c_MIE_BIT)  <= s_write_val(c_MIE_BIT);
                             r_mstatus(c_MPIE_BIT) <= s_write_val(c_MPIE_BIT);
                             -- MPP é mantido em "11" (Machine Mode Only)
-                        
+                        when c_ADDR_MSCRATCH  => r_mscratch <= s_write_val;
+                        when c_ADDR_MTVAL     => r_mtval    <= s_write_val;
+                        when c_ADDR_MCYCLE    => r_mcycle(31 downto 0)    <= unsigned(s_write_val);
+                        when c_ADDR_MCYCLEH   => r_mcycle(63 downto 32)   <= unsigned(s_write_val);
+                        when c_ADDR_MINSTRET  => r_minstret(31 downto 0)  <= unsigned(s_write_val);
+                        when c_ADDR_MINSTRETH => r_minstret(63 downto 32) <= unsigned(s_write_val);
+                        -- misa (WARL) e os somente leitura: escrita ignorada
                         when others => null;
                     end case;
                 end if;

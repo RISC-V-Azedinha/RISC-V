@@ -37,7 +37,9 @@ entity clint is
         rdy_o       : out std_logic;
 
         irq_timer_o : out std_logic;
-        irq_soft_o  : out std_logic
+        irq_soft_o  : out std_logic;
+
+        mtime_o     : out std_logic_vector(63 downto 0)   -- Para o CSR time do núcleo
     );
 end entity;
 
@@ -57,6 +59,7 @@ begin
 
     irq_timer_o <= '1' when (r_mtime >= r_mtimecmp) else '0';
     irq_soft_o  <= r_msip;
+    mtime_o     <= std_logic_vector(r_mtime);
     
     rdy_o       <= r_rdy;
 

@@ -85,6 +85,7 @@ entity processor_top is
     Irq_External_i      : in  std_logic;                          -- Interrupção Externa (ex: Botão)
     Irq_Timer_i         : in  std_logic;                          -- Interrupção de Timer
     Irq_Software_i      : in  std_logic;                          -- Interrupção de Software (ex: IPI)
+    Mtime_i             : in  std_logic_vector(63 downto 0) := (others => '0'); -- mtime do CLINT (CSR time)
 
     -- Interface de Debug (Hardware Interlock)
 
@@ -191,6 +192,7 @@ begin
                     Irq_External_i     => Irq_External_i,
                     Irq_Timer_i        => Irq_Timer_i,
                     Irq_Software_i     => Irq_Software_i,
+                    Mtime_i            => Mtime_i,
                     Control_i          => s_ctrl,
                     Instruction_o      => s_instruction,
                     ALU_Zero_o         => s_alu_zero,

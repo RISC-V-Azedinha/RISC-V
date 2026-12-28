@@ -116,7 +116,10 @@ entity main_fsm is
         ----------------------------------------------------------------------------------------------------------
             MulDiv_Done_i  : in  std_logic;                          -- Resultado da unidade MulDiv pronto
             MulDivStart_o  : out std_logic;                          -- Mantém a unidade executando
-            MulDivSel_o    : out std_logic                           -- Write-back recebe o resultado MulDiv
+            MulDivSel_o    : out std_logic;                          -- Write-back recebe o resultado MulDiv
+
+            -- Contador de instruções
+            Instret_o      : out std_logic                           -- Instrução concluída neste ciclo (minstret)
         
         ----------------------------------------------------------------------------------------------------------
 
@@ -160,6 +163,9 @@ architecture rtl of main_fsm is
     -- Instrução da extensão M (OP com funct7 = 0000001)
     signal s_is_muldiv         : std_logic;
 
+    -- Instrução de sistema que termina em trap (ECALL, EBREAK, SYSTEM desconhecida, CSR inválido)
+    signal s_sys_trap          : std_logic;
+
     ---------------------------------------------------------------------------------------------------------------
 
 begin
@@ -180,6 +186,21 @@ begin
     s_take_irq <= Irq_MIE_i AND (s_irq_timer_pending OR s_irq_ext_pending OR s_irq_soft_pending);
 
     s_is_muldiv <= '1' when Opcode_i = c_OPCODE_R_TYPE and Funct7_i = c_FUNCT7_MULDIV else '0';
+
+    -- ------------------------------------------------------------------------------------------------------------
+    -- Conclusão de instrução (minstret)
+    -- ------------------------------------------------------------------------------------------------------------
+    -- Uma instrução é concluída no ciclo em que a FSM volta ao Fetch a partir de um estado de execução, memória
+    -- ou write-back. Não contam: a saída de S_ID (interrupção aceita ou opcode ilegal, a instrução não executa)
+    -- nem as instruções de sistema que geram trap (ECALL e EBREAK não se consideram concluídas). MRET conta.
+
+    s_sys_trap <= '1' when current_state = S_EX_SYSTEM and
+                           ((Funct3_i = "000" and Funct12_i /= x"302") or (Funct3_i /= "000" and Csr_Valid_i = '0'))
+                  else '0';
+
+    Instret_o <= '1' when soc_en_i = '1' and next_state = S_IF and current_state /= S_IF and
+                          current_state /= S_ID and s_sys_trap = '0'
+                 else '0';
 
     ---------------------------------------------------------------------------------------------------------------
     -- Registrador de Estado (Processo Síncrono) 
@@ -623,6 +644,10 @@ begin
             ALUrWrite_o   <= '0';
             MDRWrite_o    <= '0';
             CSRWrite_o    <= '0';
+            -- Entrada e retorno de trap também congelam: sem isso, um trap mantido por vários ciclos de
+            -- congelamento copiaria o MIE já zerado para o MPIE
+            TrapEnter_o   <= '0';
+            TrapReturn_o  <= '0';
         end if;
 
     end process;

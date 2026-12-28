@@ -117,6 +117,7 @@ architecture rtl of soc_top is
     signal s_irq_external             : std_logic;
     signal s_irq_timer                : std_logic;
     signal s_irq_soft                 : std_logic;
+    signal s_mtime                    : std_logic_vector(63 downto 0);
 
     signal s_uart_irq                 : std_logic;
     signal s_dma_irq                  : std_logic;
@@ -237,7 +238,8 @@ begin
             DMem_vld_o          => s_cpu_dmem_vld,
             Irq_External_i      => s_irq_external,
             Irq_Timer_i         => s_irq_timer,
-            Irq_Software_i      => s_irq_soft
+            Irq_Software_i      => s_irq_soft,
+            Mtime_i             => s_mtime
         );
 
     -- ============================================================================================================
@@ -445,7 +447,7 @@ begin
 
     U_CLINT: entity work.clint
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys, addr_i => s_slv_req(SLV_CLINT).addr(4 downto 0), data_i => s_slv_req(SLV_CLINT).data, data_o => s_slv_rsp(SLV_CLINT).data, we_i => s_slv_we(SLV_CLINT), vld_i => s_slv_req(SLV_CLINT).vld, rdy_o => s_slv_rsp(SLV_CLINT).rdy, irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft
+            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys, addr_i => s_slv_req(SLV_CLINT).addr(4 downto 0), data_i => s_slv_req(SLV_CLINT).data, data_o => s_slv_rsp(SLV_CLINT).data, we_i => s_slv_we(SLV_CLINT), vld_i => s_slv_req(SLV_CLINT).vld, rdy_o => s_slv_rsp(SLV_CLINT).rdy,irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft, mtime_o => s_mtime
         );
 
     GEN_PLIC: if C_EN_PLIC generate

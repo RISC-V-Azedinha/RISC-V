@@ -48,7 +48,8 @@ entity control_wrapper is
         Ctrl_wb_sel_o     : out std_logic_vector(1 downto 0);
         Ctrl_alu_control_o: out std_logic_vector(3 downto 0);
         Ctrl_muldiv_start_o: out std_logic;
-        Ctrl_muldiv_sel_o : out std_logic
+        Ctrl_muldiv_sel_o : out std_logic;
+        Ctrl_instret_o    : out std_logic
     );
 end entity;
 
@@ -98,5 +99,6 @@ begin
     Ctrl_alu_control_o<= s_control.alu_control;
     Ctrl_muldiv_start_o <= s_control.muldiv_start;
     Ctrl_muldiv_sel_o <= s_control.muldiv_sel;
+    Ctrl_instret_o    <= s_control.instret;
 
 end architecture;

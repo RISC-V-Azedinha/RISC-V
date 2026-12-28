@@ -327,3 +327,122 @@ async def test_muldiv_halt(dut):
     await RisingEdge(dut.Clk_i)
     await assert_state_outputs(dut, {'RegWrite_o': 1, 'MulDivSel_o': 1}, "S_WB_REG (MulDiv)")
     log_success("Resultado não se perde com a CPU congelada.")
+
+
+# =====================================================================================================================
+# minstret: quais instruções contam como concluídas
+# =====================================================================================================================
+
+OPCODE_I_TYPE = 0x13
+OPCODE_STORE  = 0x23
+OPCODE_JAL    = 0x6F
+OPCODE_JALR   = 0x67
+OPCODE_LUI    = 0x37
+OPCODE_AUIPC  = 0x17
+OPCODE_FENCE  = 0x0F
+OPCODE_SYSTEM = 0x73
+
+
+async def executa_contando(dut, opcode, funct3=0, funct7=0, funct12=0, csr_valido=1, irq=False, max_ciclos=60):
+    """
+    Leva uma instrução do Fetch até o próximo Fetch, com as memórias respondendo com 1 ciclo de atraso e a
+    unidade MulDiv terminando após 3 ciclos. Devolve quantos pulsos de Instret_o houve.
+    """
+    dut.Opcode_i.value, dut.Funct3_i.value, dut.Funct7_i.value = opcode, funct3, funct7
+    dut.Funct12_i.value, dut.Csr_Valid_i.value = funct12, csr_valido
+    if irq:
+        dut.Irq_MIE_i.value, dut.Irq_Mie_Reg_i.value, dut.Irq_Mip_Reg_i.value = 1, 1 << 7, 1 << 7
+
+    pulsos, saiu_do_if, espera = 0, False, 0
+    for _ in range(max_ciclos):
+        await ReadOnly()
+        em_if = int(dut.is_fetch_stage_o.value) == 1
+        if em_if and saiu_do_if:
+            break                                   # chegou ao Fetch da próxima instrução
+        saiu_do_if |= not em_if
+        pulsos += int(dut.Instret_o.value)
+        vld = int(dut.imem_vld_o.value) or int(dut.dmem_vld_o.value)
+        start = int(dut.MulDivStart_o.value)
+        await RisingEdge(dut.Clk_i)
+        # Memória: pronto um ciclo depois do pedido; MulDiv: pronto após 3 ciclos de start
+        espera = espera + 1 if (vld or start) else 0
+        dut.imem_rdy_i.value = 1 if (vld and espera >= 1) else 0
+        dut.dmem_rdy_i.value = 1 if (vld and espera >= 1) else 0
+        dut.MulDiv_Done_i.value = 1 if (start and espera >= 3) else 0
+    else:
+        assert False, f"opcode {opcode:#x} não voltou ao Fetch em {max_ciclos} ciclos"
+
+    await settle()                                  # sai da fase ReadOnly antes de mexer nas entradas
+    dut.Irq_MIE_i.value = dut.Irq_Mie_Reg_i.value = dut.Irq_Mip_Reg_i.value = 0
+    dut.imem_rdy_i.value = dut.dmem_rdy_i.value = dut.MulDiv_Done_i.value = 0
+    return pulsos
+
+
+@cocotb.test()
+async def test_instret(dut):
+    """Instret_o pulsa uma vez por instrução concluída; traps, opcodes ilegais e interrupções não contam."""
+    log_header("FSM: contagem de instruções concluídas (minstret)")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    casos = [
+        # (descrição, argumentos, pulsos esperados)
+        ("ADD (R-type)",          dict(opcode=OPCODE_R_TYPE),                                  1),
+        ("ADDI (I-type)",         dict(opcode=OPCODE_I_TYPE),                                  1),
+        ("MUL (extensão M)",      dict(opcode=OPCODE_R_TYPE, funct7=FUNCT7_MULDIV),            1),
+        ("LW (load)",             dict(opcode=OPCODE_LOAD, funct3=2),                          1),
+        ("SW (store)",            dict(opcode=OPCODE_STORE, funct3=2),                         1),
+        ("BEQ (branch)",          dict(opcode=OPCODE_BRANCH),                                  1),
+        ("JAL",                   dict(opcode=OPCODE_JAL),                                     1),
+        ("JALR",                  dict(opcode=OPCODE_JALR),                                    1),
+        ("LUI",                   dict(opcode=OPCODE_LUI),                                     1),
+        ("AUIPC",                 dict(opcode=OPCODE_AUIPC),                                   1),
+        ("FENCE",                 dict(opcode=OPCODE_FENCE),                                   1),
+        ("CSRRW válido",          dict(opcode=OPCODE_SYSTEM, funct3=1, funct12=0x340),         1),
+        ("MRET",                  dict(opcode=OPCODE_SYSTEM, funct12=0x302),                   1),
+        ("ECALL (trap)",          dict(opcode=OPCODE_SYSTEM, funct12=0x000),                   0),
+        ("EBREAK (trap)",         dict(opcode=OPCODE_SYSTEM, funct12=0x001),                   0),
+        ("WFI (ainda ilegal)",    dict(opcode=OPCODE_SYSTEM, funct12=0x105),                   0),
+        ("CSR inválido (trap)",   dict(opcode=OPCODE_SYSTEM, funct3=1, csr_valido=0),          0),
+        ("Opcode ilegal",         dict(opcode=0x7F),                                           0),
+        ("ADD preemptado por IRQ", dict(opcode=OPCODE_R_TYPE, irq=True),                       0),
+    ]
+    for nome, args, esperado in casos:
+        pulsos = await executa_contando(dut, **args)
+        assert pulsos == esperado, f"{nome}: {pulsos} pulsos de Instret_o, esperado {esperado}"
+        log_info(f"{nome:<24} -> {pulsos}")
+    log_success("Instret_o conta só instruções concluídas.")
+
+
+@cocotb.test()
+async def test_trap_congelado(dut):
+    """Com a CPU congelada pelo debugger, TrapEnter/TrapReturn e Instret ficam em zero."""
+    log_header("FSM: trap e minstret com a CPU congelada")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    # ECALL: S_IF -> S_ID -> S_EX_SYSTEM
+    dut.imem_rdy_i.value = 1
+    dut.Opcode_i.value   = OPCODE_SYSTEM
+    dut.Funct12_i.value  = 0x000
+    await RisingEdge(dut.Clk_i)                     # -> S_ID
+    dut.imem_rdy_i.value = 0
+    await RisingEdge(dut.Clk_i)                     # -> S_EX_SYSTEM
+
+    # Congela logo ao entrar: nada pode sair (senão o MPIE receberia o MIE já zerado a cada ciclo)
+    dut.soc_en_i.value = 0
+    for ciclo in range(3):
+        await settle()
+        await assert_state_outputs(dut, {'TrapEnter_o': 0, 'TrapReturn_o': 0, 'PCWrite_o': 0, 'Instret_o': 0,
+                                         'is_fetch_stage_o': 0}, f"S_EX_SYSTEM congelado {ciclo}")
+        await RisingEdge(dut.Clk_i)
+
+    # Descongela: o trap sai uma única vez e a FSM volta ao Fetch
+    dut.soc_en_i.value = 1
+    await settle()
+    await assert_state_outputs(dut, {'TrapEnter_o': 1, 'PCWrite_o': 1, 'Instret_o': 0}, "S_EX_SYSTEM liberado")
+    await RisingEdge(dut.Clk_i)
+    await assert_state_outputs(dut, {'TrapEnter_o': 0, 'is_fetch_stage_o': 1}, "S_IF")
+    log_success("Trap não se repete com a CPU congelada.")
