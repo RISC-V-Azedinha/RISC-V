@@ -62,6 +62,7 @@ Compilados junto com o *kernel* do FreeRTOS; veja [FreeRTOS](../software/freerto
 |---|---|
 | `rtos_demo` | Cinco tarefas: LED piscando com período medido, duas cargas dividindo a CPU, relatório por segundo na UART e eco das teclas pela ISR da UART |
 | `rtos_teste` | Teste autoverificável do *port*: preempção, contexto, precisão do *tick*, filas, mutex e interrupção externa; termina com `RTOS PASS` |
+| `rtos_hal` | Teste autoverificável da HAL sob o RTOS: três tarefas dividindo o DMA e a UART, com recepção e fim do DMA por interrupção; termina com `RTOS PASS` |
 
 ## Servidores da NPU (`fpga/sw/server/`)
 

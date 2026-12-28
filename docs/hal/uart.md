@@ -25,12 +25,26 @@ As duas UARTs usam o mesmo controlador, e a HAL tem uma única implementação, 
 | `hal_uart_dev_enable(u)`, `hal_uart_dev_disable(u)` | Liga/desliga a saída nos pinos (bit `EN`; só a UART2 compartilha pinos com o GPIO) |
 | `hal_uart_dev_putc(u, c)`, `hal_uart_dev_puts(u, s)` | Envia um caractere ou uma *string* |
 | `hal_uart_dev_kbhit(u)`, `hal_uart_dev_getc(u)` | Recepção, como acima |
+| `hal_uart_dev_irq_enable(u)` | Liga a recepção por interrupção (ver abaixo) |
+| `hal_uart_dev_read(u, buf, n, timeout_ms)` | Lê até `n` bytes: espera o primeiro por até `timeout_ms` (`HAL_OS_FOREVER`: sem limite) e devolve o que já houver; retorna quantos leu (0 no *timeout*) |
+| `hal_uart_dev_write(u, buf, n)` | Envia `n` bytes de uma vez |
+| `hal_uart_dev_rx_perdidos(u)` | Bytes descartados porque o *buffer* de recepção encheu |
 
 As instâncias são `&hal_uart0` (USB) e `&hal_uart2` (Pmod JA), com os endereços de `soc_config.yml`. Uma UART nova no SoC ganha só uma instância, sem código novo na HAL:
 
 ```c
 hal_uart_dev_puts(&hal_uart2, "ola pelo Pmod JA\r\n");
 ```
+
+### Recepção por interrupção
+
+Depois de `hal_irq_init()` (ou `freertos_plataforma_init()`, com o FreeRTOS), `hal_uart_dev_irq_enable(u)` liga a interrupção da UART na PLIC. A ISR esvazia a FIFO do hardware num *buffer* circular de 256 bytes (`HAL_UART_RX_BUF`). A partir daí:
+
+- `getc`, `kbhit` e `hal_uart_dev_read` leem do *buffer*, e o código que já usava `getc` continua funcionando;
+- quem espera dados **não gira num laço**: sob o FreeRTOS, a tarefa fica bloqueada até a ISR avisar; em *bare-metal*, o núcleo dorme com `wfi`;
+- rajadas maiores que a FIFO de 64 bytes do hardware não se perdem enquanto o programa está ocupado.
+
+Com o FreeRTOS, a transmissão de cada UART é exclusiva: uma *string* inteira sai antes da de outra tarefa. Os detalhes estão em [Sincronização e RTOS](sincronizacao.md).
 
 !!! tip "Leitura sem bloquear"
     `hal_uart_getc()` só retorna quando chega um caractere. Para um programa que faz outras coisas enquanto espera (um jogo, por exemplo), teste antes com `hal_uart_kbhit()`, ou use a [interrupção da UART](interrupcoes.md#exemplo-recepcao-por-interrupcao).

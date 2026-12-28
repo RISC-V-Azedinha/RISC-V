@@ -9,6 +9,10 @@ O DMA copia blocos de palavras de 32 bits sem a CPU, a perto de uma palavra por 
 | `hal_dma_memcpy(origem, destino, palavras, destino_fixo)` | Copia e **espera o fim**; com `destino_fixo = 1`, escreve sempre no mesmo endereço (uma porta FIFO, como as da NPU) |
 | `hal_dma_drain(origem, destino, palavras)` | Lê sempre do mesmo endereço (por exemplo, a saída da NPU) e grava em posições consecutivas |
 | `hal_dma_is_busy()` | 1 enquanto há uma transferência em andamento |
+| `hal_dma_irq_enable()` | Espera o fim das transferências pela interrupção do DMA, em vez de *polling* |
+| `hal_dma_lock()`, `hal_dma_unlock()` | Reserva o DMA para uma sequência de transferências (com o FreeRTOS; recursivo) |
+
+Com `hal_dma_irq_enable()` (depois de `hal_irq_init()` ou `freertos_plataforma_init()`), quem chama `hal_dma_memcpy` espera o fim **bloqueado** sob o FreeRTOS, liberando a CPU para as outras tarefas, ou dormindo com `wfi` em *bare-metal*. Sob o FreeRTOS, cada transferência é exclusiva: duas tarefas que usam o DMA esperam a vez em vez de reprogramar o controlador no meio da transferência da outra (ver [Sincronização e RTOS](sincronizacao.md)).
 
 Os endereços são físicos, em bytes, e a quantidade é em **palavras**. Para disparar uma transferência sem esperar e ser avisado por interrupção (`PLIC_SOURCE_DMA`), o programa escreve diretamente nos registradores da estrutura `DMA` (`DMA->SRC`, `DMA->DST`, `DMA->CNT` e, por último, `DMA->CTRL = DMA_CTRL_START`), como faz o teste `fpga/sw/tests/dma_irq_test.c`.
 
