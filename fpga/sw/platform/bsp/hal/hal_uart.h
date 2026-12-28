@@ -14,11 +14,23 @@
  *
  * As funções hal_uart_* sem instância (hal_uart_putc, hal_uart_puts, ...) operam no console e são a API
  * que os programas já usam; hal_uart2.h tem os atalhos equivalentes da UART2.
+ *
+ * Recepção por interrupção (opcional): hal_uart_dev_irq_enable() liga a IRQ da UART na PLIC; a ISR esvazia a
+ * FIFO do hardware num buffer circular de HAL_UART_RX_BUF bytes. A partir daí getc/kbhit/read leem do buffer
+ * e uma tarefa que espera dados fica bloqueada (com o FreeRTOS) ou dorme com WFI (bare-metal), em vez de girar.
+ * Requer hal_irq_init() antes (ou freertos_plataforma_init(), com o FreeRTOS).
+ *
+ * Com o FreeRTOS, a transmissão (putc, puts, write) é exclusiva: uma string inteira sai sem se misturar com a de
+ * outra tarefa. O hardware não tem interrupção de transmissão, então o envio continua por polling do TX_BUSY.
  */
 
-/* Instância de uma UART: só o endereço base, por enquanto */
+#define HAL_UART_RX_BUF  256u   /* bytes do buffer de recepção por instância (potência de 2) */
+
+/* Instância de uma UART */
 typedef struct {
-    uint32_t base;
+    uint32_t base;      /* endereço base */
+    uint32_t irq;       /* fonte na PLIC */
+    uint32_t idx;       /* índice do estado interno (buffer, mutex) */
 } hal_uart_t;
 
 extern const hal_uart_t hal_uart0;
@@ -48,6 +60,19 @@ int hal_uart_dev_kbhit(const hal_uart_t *u);
 
 /* Recebe um caractere (bloqueante): espera um dado, lê e avança a FIFO. */
 char hal_uart_dev_getc(const hal_uart_t *u);
+
+/* Liga a recepção por interrupção (buffer circular). Chamar uma vez, antes de usar a UART em tarefas. */
+void hal_uart_dev_irq_enable(const hal_uart_t *u);
+
+/* Lê até n bytes: espera até timeout_ms (HAL_OS_FOREVER: sem limite) pelo primeiro e devolve o que já houver.
+ * Retorna quantos bytes leu (0 no timeout). Funciona também sem a recepção por interrupção, por polling. */
+int hal_uart_dev_read(const hal_uart_t *u, char *buf, int n, uint32_t timeout_ms);
+
+/* Envia n bytes de uma vez, sem se misturar com o envio de outra tarefa. */
+void hal_uart_dev_write(const hal_uart_t *u, const char *buf, int n);
+
+/* Bytes perdidos porque o buffer de recepção encheu (a tarefa não leu a tempo). */
+uint32_t hal_uart_dev_rx_perdidos(const hal_uart_t *u);
 
 /* ============================================================================================================== */
 /* API DO CONSOLE (hal_uart0)                                                                                     */

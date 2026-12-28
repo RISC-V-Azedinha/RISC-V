@@ -267,15 +267,16 @@ test-e2e-%:
 RTOS_SIM_TICK_HZ ?= 10000
 RTOS_SIM_BIT_NS  ?= 80
 RTOS_SIM_DIR     := $(PWD)/build/multi_cycle/freertos
+RTOS_APP         ?= rtos_teste
 
 test-rtos: boot-fpga
 	@mkdir -p $(RTOS_SIM_DIR)
-	@$(MAKE) --no-print-directory sw-fpga SW=rtos_teste BUILD_FPGA_BIN=$(RTOS_SIM_DIR) \
-		APP_OPT="-Os -fno-tree-loop-distribute-patterns -DconfigTICK_RATE_HZ=$(RTOS_SIM_TICK_HZ)"
+	@$(MAKE) --no-print-directory sw-fpga SW=$(RTOS_APP) BUILD_FPGA_BIN=$(RTOS_SIM_DIR) \
+		APP_OPT="-Os -fno-tree-loop-distribute-patterns -DconfigTICK_RATE_HZ=$(RTOS_SIM_TICK_HZ) -DRTOS_SIM"
 	@echo "================================================="
-	@echo "🕒 FreeRTOS no SoC (simulação, tick de $(RTOS_SIM_TICK_HZ) Hz)"
+	@echo "🕒 FreeRTOS no SoC: $(RTOS_APP) (simulação, tick de $(RTOS_SIM_TICK_HZ) Hz)"
 	@echo "================================================="
-	@RTOS_BIN=$(RTOS_SIM_DIR)/rtos_teste.bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) \
+	@RTOS_BIN=$(RTOS_SIM_DIR)/$(RTOS_APP).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) \
 	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
 		SIM=ghdl \
 		TOPLEVEL_LANG=vhdl \
@@ -309,7 +310,7 @@ sw-fpga:
 	case "$$src_file" in $(FPGA_SW_DIR)/rtos/*) \
 		if [ ! -f $(FREERTOS_DIR)/tasks.c ]; then \
 			echo "❌ FreeRTOS ausente: rode 'git submodule update --init fpga/sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
-		rtos="$(FREERTOS_INC) $(FREERTOS_SRCS)";; \
+		rtos="-DHAL_OS_FREERTOS $(FREERTOS_INC) $(FREERTOS_SRCS)";; \
 	esac; \
 	mkdir -p $(BUILD_FPGA_BIN); \
 	$(CC) $(BASE_CFLAGS) $(APP_OPT) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/link.ld \
