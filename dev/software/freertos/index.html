@@ -1311,6 +1311,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuração">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#consumo-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consumo de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1341,6 +1358,17 @@
     <span class="md-ellipsis">
       
         rtos_teste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rtos_hal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rtos_hal
       
     </span>
   </a>
@@ -1642,6 +1670,34 @@
     
   
     NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hal/sincronizacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sincronização e RTOS
   
 
     
@@ -2102,6 +2158,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Configuração">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#consumo-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Consumo de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2132,6 +2205,17 @@
     <span class="md-ellipsis">
       
         rtos_teste
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rtos_hal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        rtos_hal
       
     </span>
   </a>
@@ -2357,9 +2441,69 @@
 <td>5</td>
 <td>Prioridades de 0 (ociosa) a 4</td>
 </tr>
+<tr>
+<td><code>configSUPPORT_STATIC_ALLOCATION</code></td>
+<td>1</td>
+<td>Os mutexes e semáforos da <a href="../../hal/sincronizacao/">HAL</a> ficam dentro das estruturas dos drivers, sem usar o <em>heap</em>. Com <code>configKERNEL_PROVIDED_STATIC_MEMORY</code>, o <em>kernel</em> aloca as pilhas das tarefas ociosa e de <em>timers</em></td>
+</tr>
+<tr>
+<td><code>configUSE_IDLE_HOOK</code></td>
+<td>1</td>
+<td>A tarefa ociosa executa <code>wfi</code>: o núcleo dorme até o próximo <em>tick</em> ou interrupção, sem buscar instruções, e o barramento fica livre para o DMA</td>
+</tr>
 </tbody>
 </table>
-<p>O programa e os dados ocupam a RAM a partir de <code>0x80000800</code>; o <em>heap</em> é um vetor na <code>.bss</code>. Com 96 KB de <em>heap</em>, o <code>rtos_demo</code> ocupa cerca de 31 KB de código e 99 KB de <code>.bss</code>, de 254 KB disponíveis.</p>
+<h3 id="consumo-de-memoria">Consumo de memória<a class="headerlink" href="#consumo-de-memoria" title="Permanent link">&para;</a></h3>
+<p>Medido com o GCC 13.2, <code>-O2</code> e <code>rv32im</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Parte</th>
+<th>Código</th>
+<th>Dados</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Kernel</em>: <code>tasks.c</code></td>
+<td>15,6 KB</td>
+<td>3,5 KB (inclui as pilhas estáticas da tarefa ociosa, 1 KB, e de <em>timers</em>, 2 KB)</td>
+</tr>
+<tr>
+<td><em>Kernel</em>: <code>queue.c</code> (filas, semáforos e mutexes)</td>
+<td>8,0 KB</td>
+<td>—</td>
+</tr>
+<tr>
+<td><em>Kernel</em>: <code>timers.c</code>, <code>list.c</code></td>
+<td>3,8 KB</td>
+<td>0,3 KB</td>
+</tr>
+<tr>
+<td><em>Port</em>: <code>port.c</code> e <code>portASM.S</code> (troca de contexto e traps)</td>
+<td>2,5 KB</td>
+<td>2 KB (pilha das interrupções)</td>
+</tr>
+<tr>
+<td><code>heap_4.c</code></td>
+<td>1,9 KB</td>
+<td>96 KB (o <em>heap</em>)</td>
+</tr>
+<tr>
+<td><code>event_groups.c</code>, <code>stream_buffer.c</code></td>
+<td>8,2 KB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Integração (<code>freertos_port.c</code>, <code>freertos_libc.c</code>) e <code>hal_os.c</code></td>
+<td>2,0 KB</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>O <em>kernel</em> básico ocupa cerca de <strong>32 KB de código</strong>. Os grupos de eventos e os <em>stream buffers</em> somam mais 8 KB, que entram no binário mesmo sem uso, porque o <em>link</em> não descarta funções não chamadas.</p>
+<p>Cada tarefa consome do <em>heap</em> a pilha pedida em <code>xTaskCreate</code> (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O <code>rtos_demo</code> (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de <code>.bss</code>, de 254 KB de RAM do programa, e deixa 89 KB do <em>heap</em> livres (90.816 bytes, medidos na placa). O <code>xPortGetFreeHeapSize()</code> e o <code>uxTaskGetStackHighWaterMark()</code> mostram as folgas em tempo de execução, como faz o relatório do <code>rtos_demo</code>.</p>
+<p>O programa e os dados ocupam a RAM a partir de <code>0x80000800</code>; o <em>heap</em> é um vetor na <code>.bss</code>.</p>
 <h2 id="programas">Programas<a class="headerlink" href="#programas" title="Permanent link">&para;</a></h2>
 <h3 id="rtos_demo"><code>rtos_demo</code><a class="headerlink" href="#rtos_demo" title="Permanent link">&para;</a></h3>
 <p>Cinco tarefas que mostram o escalonador funcionando:</p>
@@ -2395,9 +2539,10 @@
 </tbody>
 </table>
 <p>A cada segundo, uma linha na UART:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>[t=12s] A=1834221 B=1834198 pisca=48 erro_max=3us heap=87304 pilha_min=180
+<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>[t=12s] A=17387612 B=17393144 pisca=48 erro_max=996us heap=90816 pilha_min=181
 </span></code></pre></div>
 <p><code>A</code> e <code>B</code> crescem juntos (divisão de tempo entre tarefas de mesma prioridade), <code>erro_max</code> é o maior desvio do período de 250 ms e <code>pilha_min</code> é a menor folga de pilha entre as tarefas, em palavras. Qualquer tecla digitada volta como <code>tecla: x</code>, atendida pela ISR da UART com as tarefas rodando.</p>
+<p>O <code>erro_max</code> perto de 1 ms não é erro do <em>tick</em>, que o <code>rtos_teste</code> mede em dezenas de microssegundos. A cada segundo, o <code>pisca</code> (prioridade 2) e o relatório acordam no mesmo <em>tick</em>, e o <code>console</code> (prioridade 3) passa na frente para transmitir a linha, cerca de 0,9 ms de envio por <em>polling</em>. O desvio mede essa latência imposta por uma tarefa de prioridade maior, que é o comportamento esperado de um escalonador por prioridades.</p>
 <h3 id="rtos_teste"><code>rtos_teste</code><a class="headerlink" href="#rtos_teste" title="Permanent link">&para;</a></h3>
 <p>Teste autoverificável, que roda na placa e na simulação. Confere:</p>
 <ol>
@@ -2447,10 +2592,68 @@
 </tr>
 </tbody>
 </table>
+<h3 id="rtos_hal"><code>rtos_hal</code><a class="headerlink" href="#rtos_hal" title="Permanent link">&para;</a></h3>
+<p>Teste autoverificável da <a href="../../hal/sincronizacao/">HAL sob o RTOS</a>: periféricos compartilhados por várias tarefas.</p>
+<table>
+<thead>
+<tr>
+<th>Tarefa</th>
+<th>Prioridade</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>verif</code></td>
+<td>4</td>
+<td>Imprime <code>PRONTO</code>, espera as demais e o <code>ok</code>, e confere</td>
+</tr>
+<tr>
+<td><code>eco</code></td>
+<td>3</td>
+<td>Lê a UART com <code>hal_uart_dev_read</code> (recepção por interrupção, bloqueada até chegar algo) e ecoa cada caractere como <code>eco x</code></td>
+</tr>
+<tr>
+<td><code>trabA</code>, <code>trabB</code>, <code>trabC</code></td>
+<td>2</td>
+<td>Copiam um <em>buffer</em> de 256 palavras com o DMA (espera pela interrupção de fim), conferem a cópia e escrevem uma linha longa por lote na UART</td>
+</tr>
+</tbody>
+</table>
+<p>As três trabalhadoras têm a mesma prioridade e se alternam pelo <em>tick</em>, inclusive no meio de uma transferência ou de uma linha. Sem os mutexes da HAL, uma reprogramaria o DMA no meio da cópia da outra, e as linhas sairiam misturadas na UART. O <code>ok</code> é digitado enquanto a UART está inundada pelas linhas, o que testa a recepção por interrupção sob carga.</p>
+<p>O programa confere as cópias e a recepção. A integridade das linhas é conferida do outro lado da UART: na simulação, pelo testbench; na placa, por quem lê o terminal. Termina com <code>RTOS PASS</code> ou <code>RTOS FAIL &lt;n&gt;</code>:</p>
+<table>
+<thead>
+<tr>
+<th><code>n</code></th>
+<th>Falha</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Uma cópia do DMA veio errada</td>
+</tr>
+<tr>
+<td>2</td>
+<td>As trabalhadoras não terminaram em 30 s</td>
+</tr>
+<tr>
+<td>3</td>
+<td>O <code>ok</code> não chegou pela recepção por interrupção</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Bytes perdidos porque o <em>buffer</em> de recepção encheu</td>
+</tr>
+</tbody>
+</table>
 <h2 id="simulacao">Simulação<a class="headerlink" href="#simulacao" title="Permanent link">&para;</a></h2>
-<p><code>make test-rtos</code> roda o <code>rtos_teste</code> no SoC completo em simulação, do mesmo jeito que na placa:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>test-rtos
+<p><code>make test-rtos</code> roda um programa de <code>fpga/sw/rtos/</code> no SoC completo em simulação, do mesmo jeito que na placa. Por padrão, roda o <code>rtos_teste</code>; <code>RTOS_APP</code> escolhe outro:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>test-rtos<span class="w">                       </span><span class="c1"># rtos_teste</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>make<span class="w"> </span>test-rtos<span class="w"> </span><span class="nv">RTOS_APP</span><span class="o">=</span>rtos_hal<span class="w">     </span><span class="c1"># UART e DMA compartilhados por tarefas</span>
 </span></code></pre></div>
+<p>O programa é compilado com <code>-DRTOS_SIM</code>, que o <code>rtos_hal</code> usa para reduzir o número de cópias. Para o <code>rtos_hal</code>, o testbench também confere o formato de cada linha impressa: uma linha misturada com a de outra tarefa reprova o teste.</p>
 <ol>
 <li>O <em>bootloader</em> real da FPGA roda na Boot ROM e imprime <code>BOOT</code>.</li>
 <li>O testbench (<code>sim/soc/e2e/test_freertos.py</code>) faz o papel do <code>upload.py</code>: envia a palavra mágica, o tamanho e o binário pela UART.</li>
@@ -2482,7 +2685,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 17:06:31 UTC">28 de dezembro de 2026 17:06:31</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 20:00:21 UTC">28 de dezembro de 2026 20:00:21</span>
   </span>
 
     

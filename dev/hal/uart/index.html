@@ -1379,6 +1379,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#recepcao-por-interrupcao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recepção por interrupção
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1570,6 +1581,34 @@
     
   
     NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sincronizacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sincronização e RTOS
   
 
     
@@ -1983,6 +2022,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#recepcao-por-interrupcao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recepção por interrupção
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2101,11 +2151,35 @@
 <td><code>hal_uart_dev_kbhit(u)</code>, <code>hal_uart_dev_getc(u)</code></td>
 <td>Recepção, como acima</td>
 </tr>
+<tr>
+<td><code>hal_uart_dev_irq_enable(u)</code></td>
+<td>Liga a recepção por interrupção (ver abaixo)</td>
+</tr>
+<tr>
+<td><code>hal_uart_dev_read(u, buf, n, timeout_ms)</code></td>
+<td>Lê até <code>n</code> bytes: espera o primeiro por até <code>timeout_ms</code> (<code>HAL_OS_FOREVER</code>: sem limite) e devolve o que já houver; retorna quantos leu (0 no <em>timeout</em>)</td>
+</tr>
+<tr>
+<td><code>hal_uart_dev_write(u, buf, n)</code></td>
+<td>Envia <code>n</code> bytes de uma vez</td>
+</tr>
+<tr>
+<td><code>hal_uart_dev_rx_perdidos(u)</code></td>
+<td>Bytes descartados porque o <em>buffer</em> de recepção encheu</td>
+</tr>
 </tbody>
 </table>
 <p>As instâncias são <code>&amp;hal_uart0</code> (USB) e <code>&amp;hal_uart2</code> (Pmod JA), com os endereços de <code>soc_config.yml</code>. Uma UART nova no SoC ganha só uma instância, sem código novo na HAL:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">hal_uart_dev_puts</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hal_uart2</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;ola pelo Pmod JA</span><span class="se">\r\n</span><span class="s">&quot;</span><span class="p">);</span>
 </span></code></pre></div>
+<h3 id="recepcao-por-interrupcao">Recepção por interrupção<a class="headerlink" href="#recepcao-por-interrupcao" title="Permanent link">&para;</a></h3>
+<p>Depois de <code>hal_irq_init()</code> (ou <code>freertos_plataforma_init()</code>, com o FreeRTOS), <code>hal_uart_dev_irq_enable(u)</code> liga a interrupção da UART na PLIC. A ISR esvazia a FIFO do hardware num <em>buffer</em> circular de 256 bytes (<code>HAL_UART_RX_BUF</code>). A partir daí:</p>
+<ul>
+<li><code>getc</code>, <code>kbhit</code> e <code>hal_uart_dev_read</code> leem do <em>buffer</em>, e o código que já usava <code>getc</code> continua funcionando;</li>
+<li>quem espera dados <strong>não gira num laço</strong>: sob o FreeRTOS, a tarefa fica bloqueada até a ISR avisar; em <em>bare-metal</em>, o núcleo dorme com <code>wfi</code>;</li>
+<li>rajadas maiores que a FIFO de 64 bytes do hardware não se perdem enquanto o programa está ocupado.</li>
+</ul>
+<p>Com o FreeRTOS, a transmissão de cada UART é exclusiva: uma <em>string</em> inteira sai antes da de outra tarefa. Os detalhes estão em <a href="../sincronizacao/">Sincronização e RTOS</a>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Leitura sem bloquear</p>
 <p><code>hal_uart_getc()</code> só retorna quando chega um caractere. Para um programa que faz outras coisas enquanto espera (um jogo, por exemplo), teste antes com <code>hal_uart_kbhit()</code>, ou use a <a href="../interrupcoes/#exemplo-recepcao-por-interrupcao">interrupção da UART</a>.</p>
@@ -2164,7 +2238,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de dezembro de 2026 21:08:50 UTC">1 de dezembro de 2026 21:08:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:52:06 UTC">28 de dezembro de 2026 19:52:06</span>
   </span>
 
     
