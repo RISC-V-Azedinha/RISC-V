@@ -863,6 +863,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#extensao-m-multiplicacao-e-divisao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M (multiplicação e divisão)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extensão M (multiplicação e divisão)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unidade-de-multiplicacao-e-divisao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unidade de multiplicação e divisão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#handshake-com-a-fsm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Handshake com a FSM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ciclos-por-instrucao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ciclos por instrução
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#integracao-no-top-level" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2235,6 +2296,67 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#extensao-m-multiplicacao-e-divisao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M (multiplicação e divisão)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Extensão M (multiplicação e divisão)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#unidade-de-multiplicacao-e-divisao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unidade de multiplicação e divisão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#handshake-com-a-fsm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Handshake com a FSM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ciclos-por-instrucao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ciclos por instrução
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#integracao-no-top-level" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2378,12 +2500,12 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <figcaption>Máquina de estados do núcleo multiciclo (<code>main_fsm.vhd</code>), organizada pelos estágios IF, ID, EX, MEM e WB. Cada instrução passa por IF e ID e segue o caminho do seu tipo. Além dos estados mostrados, IF, MEM_RD e MEM_WR esperam o <code>rdy</code> da memória; EX_FENCE e EX_SYSTEM (CSR, <code>ecall</code>, <code>mret</code>) partem de ID; e uma interrupção pendente em ID desvia a próxima busca para o tratador.</figcaption>
 </figure>
 <h4 id="estados-da-fsm">Estados da FSM<a class="headerlink" href="#estados-da-fsm" title="Permanent link">&para;</a></h4>
-<p>A FSM é definida pelo tipo <code>t_state</code> em <code>main_fsm.vhd:127-134</code>:</p>
+<p>A FSM é definida pelo tipo <code>t_state</code> em <code>main_fsm.vhd</code>:</p>
 <div class="language-vhdl highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">type</span><span class="w"> </span><span class="n">t_state</span><span class="w"> </span><span class="k">is</span><span class="w"> </span><span class="p">(</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">S_IF</span><span class="p">,</span><span class="w">                                                                        </span><span class="c1">-- IF  (Instruction Fetch)</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="n">S_ID</span><span class="p">,</span><span class="w">                                                                        </span><span class="c1">-- ID  (Instruction Decode)</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">S_EX_ALU</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_ADDR</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_BR</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_JAL</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_JALR</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_LUI</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_AUIPC</span><span class="p">,</span><span class="w">   </span><span class="c1">-- EX  (Execution)</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">S_EX_FENCE</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_SYSTEM</span><span class="p">,</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">S_EX_FENCE</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_SYSTEM</span><span class="p">,</span><span class="w"> </span><span class="n">S_EX_MULDIV</span><span class="p">,</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="w">    </span><span class="n">S_MEM_RD</span><span class="p">,</span><span class="w"> </span><span class="n">S_MEM_WR</span><span class="p">,</span><span class="w">                                                          </span><span class="c1">-- MEM (Memory Access)</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">    </span><span class="n">S_WB_REG</span><span class="p">,</span><span class="w"> </span><span class="n">S_WB_JAL</span><span class="p">,</span><span class="w"> </span><span class="n">S_WB_JALR</span><span class="w">                                                </span><span class="c1">-- WB  (Write-Back)</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">);</span>
@@ -2411,6 +2533,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <ul>
 <li>A ALU executa a operação conforme o tipo de instrução</li>
 <li>Cada variante (ALU, ADDR, BR, JAL, etc.) configura a ALU de forma diferente</li>
+<li><code>S_EX_MULDIV</code> não usa a ALU: espera a <a href="#extensao-m-multiplicacao-e-divisao">unidade de multiplicação e divisão</a> terminar</li>
 </ul>
 </li>
 <li>
@@ -2449,6 +2572,12 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <td style="text-align: center;">Tipo-R/I</td>
 <td style="text-align: center;">EX_ALU</td>
 <td style="text-align: center;">Decodifica instruções aritméticas/lógicas</td>
+</tr>
+<tr>
+<td style="text-align: center;">ID</td>
+<td style="text-align: center;">Tipo-R com <code>funct7 = 0000001</code></td>
+<td style="text-align: center;">EX_MULDIV</td>
+<td style="text-align: center;">Multiplicação ou divisão (extensão M)</td>
 </tr>
 <tr>
 <td style="text-align: center;">ID</td>
@@ -2559,6 +2688,18 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <td style="text-align: center;">Segue para a próxima instrução</td>
 </tr>
 <tr>
+<td style="text-align: center;">EX_MULDIV</td>
+<td style="text-align: center;"><code>done</code> = 0</td>
+<td style="text-align: center;">EX_MULDIV</td>
+<td style="text-align: center;">Espera a unidade MulDiv</td>
+</tr>
+<tr>
+<td style="text-align: center;">EX_MULDIV</td>
+<td style="text-align: center;"><code>done</code> = 1</td>
+<td style="text-align: center;">WB_REG</td>
+<td style="text-align: center;">Resultado pronto. Vai para write-back</td>
+</tr>
+<tr>
 <td style="text-align: center;">EX_SYSTEM</td>
 <td style="text-align: center;">CSR válido</td>
 <td style="text-align: center;">WB_REG</td>
@@ -2666,6 +2807,14 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <tr>
 <td style="text-align: center;"><code>MDRWrite</code></td>
 <td style="text-align: left;">Habilita a escrita no MDR. Captura o dado carregado da memória</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>MulDivStart</code></td>
+<td style="text-align: left;">Mantém a unidade de multiplicação e divisão executando (ativo em EX_MULDIV)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>MulDivSel</code></td>
+<td style="text-align: left;">Faz o write-back receber o resultado da unidade MulDiv, sobrepondo o <code>WBSel</code> (ativo em WB_REG para instruções da extensão M)</td>
 </tr>
 </tbody>
 </table>
@@ -2940,6 +3089,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 </tr>
 </tbody>
 </table>
+<p>No estado <strong>EX_MULDIV</strong> todos os sinais da tabela ficam em 0 e só <code>MulDivStart</code> fica ativo; no <strong>WB_REG</strong> de uma instrução da extensão M, <code>MulDivSel</code> vale 1.</p>
 <h3 id="protocolo-de-sincronizacao-handshake-readyvalid">Protocolo de Sincronização (Handshake Ready/Valid)<a class="headerlink" href="#protocolo-de-sincronizacao-handshake-readyvalid" title="Permanent link">&para;</a></h3>
 <p>Para tolerar memórias com latência variável, o processador implementa um protocolo de handshake <code>ready</code>/<code>valid</code> nas interfaces de memória.</p>
 <div class="admonition note">
@@ -2963,6 +3113,106 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="k">end</span><span class="w"> </span><span class="k">if</span><span class="p">;</span>
 </span></code></pre></div>
 <hr />
+<h2 id="extensao-m-multiplicacao-e-divisao">Extensão M (multiplicação e divisão)<a class="headerlink" href="#extensao-m-multiplicacao-e-divisao" title="Permanent link">&para;</a></h2>
+<p>O núcleo multiciclo implementa a extensão M do RISC-V: as oito instruções de multiplicação e divisão inteiras, todas no <em>opcode</em> <code>OP</code> (o mesmo das operações entre registradores), com <code>funct7 = 0000001</code> e a operação escolhida pelo <code>funct3</code>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;"><code>funct3</code></th>
+<th style="text-align: left;">Instrução</th>
+<th style="text-align: left;">Resultado em <code>rd</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><code>000</code></td>
+<td style="text-align: left;"><code>mul</code></td>
+<td style="text-align: left;">32 bits baixos de <code>rs1 × rs2</code></td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>001</code></td>
+<td style="text-align: left;"><code>mulh</code></td>
+<td style="text-align: left;">32 bits altos, <code>rs1</code> e <code>rs2</code> com sinal</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>010</code></td>
+<td style="text-align: left;"><code>mulhsu</code></td>
+<td style="text-align: left;">32 bits altos, <code>rs1</code> com sinal e <code>rs2</code> sem sinal</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>011</code></td>
+<td style="text-align: left;"><code>mulhu</code></td>
+<td style="text-align: left;">32 bits altos, <code>rs1</code> e <code>rs2</code> sem sinal</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>100</code></td>
+<td style="text-align: left;"><code>div</code></td>
+<td style="text-align: left;">Quociente com sinal (truncado em direção a zero)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>101</code></td>
+<td style="text-align: left;"><code>divu</code></td>
+<td style="text-align: left;">Quociente sem sinal</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>110</code></td>
+<td style="text-align: left;"><code>rem</code></td>
+<td style="text-align: left;">Resto com sinal (mesmo sinal do dividendo)</td>
+</tr>
+<tr>
+<td style="text-align: center;"><code>111</code></td>
+<td style="text-align: left;"><code>remu</code></td>
+<td style="text-align: left;">Resto sem sinal</td>
+</tr>
+</tbody>
+</table>
+<h3 id="unidade-de-multiplicacao-e-divisao">Unidade de multiplicação e divisão<a class="headerlink" href="#unidade-de-multiplicacao-e-divisao" title="Permanent link">&para;</a></h3>
+<p>As operações ficam numa unidade separada, <code>muldiv_unit.vhd</code>, ligada ao caminho de dados ao lado da ALU. Ela recebe os operandos já registrados (<code>r_RS1</code> e <code>r_RS2</code>) e o <code>funct3</code>, e devolve o resultado num registrador próprio, que entra no <em>write-back</em> por um multiplexador depois do <code>WBSel</code>. Assim, o caminho da ALU não ganha lógica nova.</p>
+<ul>
+<li><strong>Multiplicação:</strong> os operandos são estendidos para 33 bits (com ou sem sinal, conforme a instrução), e o produto de 66 bits passa por registradores antes e depois do multiplicador, que o Vivado absorve nos blocos DSP48 do FPGA. O resultado sai em 4 ciclos.</li>
+<li><strong>Divisão:</strong> algoritmo restaurador sobre os módulos dos operandos, um bit do quociente por ciclo, com o sinal corrigido no fim. O resultado sai em 34 ciclos, qualquer que seja o valor dos operandos.</li>
+<li><strong>Casos especiais:</strong> a especificação não gera exceções na divisão. Na divisão por zero, o quociente é <code>-1</code> (todos os bits em 1) e o resto é o dividendo, em 1 ciclo; no estouro (<code>-2³¹ / -1</code>), o quociente é <code>-2³¹</code> e o resto é 0, o que sai naturalmente do algoritmo.</li>
+</ul>
+<h3 id="handshake-com-a-fsm">Handshake com a FSM<a class="headerlink" href="#handshake-com-a-fsm" title="Permanent link">&para;</a></h3>
+<p>A FSM e a unidade conversam por um <em>handshake</em> <code>start</code>/<code>done</code>. Em <code>S_EX_MULDIV</code>, a FSM mantém <code>MulDivStart</code> ativo; a unidade captura os operandos no primeiro ciclo, calcula e ativa <code>done</code>, e a FSM segue para <code>S_WB_REG</code>, onde <code>MulDivSel</code> leva o resultado ao registrador <code>rd</code>.</p>
+<p>O <code>done</code> é um <strong>nível</strong>, não um pulso: ele só cai depois que <code>start</code> cai. Se o depurador congelar a CPU (<code>soc_en_i = 0</code>) no meio de uma divisão, a unidade termina sozinha e segura o resultado até a FSM voltar a andar.</p>
+<h3 id="ciclos-por-instrucao">Ciclos por instrução<a class="headerlink" href="#ciclos-por-instrucao" title="Permanent link">&para;</a></h3>
+<p>Contando busca, decodificação e <em>write-back</em> (sem esperas de memória), uma instrução da extensão M leva:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Instrução</th>
+<th style="text-align: center;">Ciclos</th>
+<th style="text-align: left;">Comparação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>mul</code>, <code>mulh</code>, <code>mulhsu</code>, <code>mulhu</code></td>
+<td style="text-align: center;">8</td>
+<td style="text-align: left;">Uma soma (<code>add</code>) leva 4</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>div</code>, <code>divu</code>, <code>rem</code>, <code>remu</code></td>
+<td style="text-align: center;">38</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">Divisão por zero</td>
+<td style="text-align: center;">5</td>
+<td style="text-align: left;"></td>
+</tr>
+</tbody>
+</table>
+<p>Sem a extensão M, o GCC troca cada multiplicação por uma chamada a <code>__mulsi3</code>, que soma e desloca bit a bit e custa de dezenas a centenas de ciclos, conforme os operandos (veja <a href="../../hal/aritmetica/">Aritmética em software</a>).</p>
+<h3 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Unidade</strong> (<code>test_muldiv_unit.py</code>): <em>golden model</em> da especificação; produto cruzado de valores críticos nas oito operações (incluindo divisão por zero e estouro), 2000 casos aleatórios, latência exata, <em>handshake</em> com a CPU congelada e <em>reset</em> no meio da divisão.</li>
+<li><strong>FSM, controle e caminho de dados</strong>: o fluxo <code>S_EX_MULDIV</code> → <code>S_WB_REG</code>, o congelamento pelo depurador e o resultado chegando ao banco de registradores.</li>
+<li><strong>Ponta a ponta</strong> (<code>test_muldiv.c</code>): 576 casos gerados pelo <em>golden model</em>, executados com <em>assembly</em> inline, e código C comum compilado com <code>-march=rv32im</code>.</li>
+<li><strong>Conformidade</strong>: os oito testes do conjunto M da <code>riscv-arch-test</code> (<code>make test-compliance CORE_ARCH=multi_cycle EXT=M</code>).</li>
+</ul>
+<hr />
 <h2 id="integracao-no-top-level">Integração no Top-Level<a class="headerlink" href="#integracao-no-top-level" title="Permanent link">&para;</a></h2>
 <p>O <code>processor_top.vhd</code> do multiciclo apresenta a mesma estrutura de integração que o monociclo, porém com a diferença fundamental de que o Control Path agora é uma FSM em vez de lógica puramente combinacional.</p>
 <p>A arquitetura de Harvard Modificada é mantida, com barramentos separados para IMEM e DMEM, permitindo acesso simultâneo a instruções e dados.</p>
@@ -2979,7 +3229,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <tr>
 <td><strong>Ciclos por instrução</strong></td>
 <td>1</td>
-<td>3 a 5, mais as esperas de memória</td>
+<td>3 a 5, mais as esperas de memória (extensão M: 8 a 38)</td>
 </tr>
 <tr>
 <td><strong>Frequência máxima</strong></td>
@@ -3034,7 +3284,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 23:08:06 UTC">24 de novembro de 2026 23:08:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 15:34:45 UTC">28 de dezembro de 2026 15:34:45</span>
   </span>
 
     

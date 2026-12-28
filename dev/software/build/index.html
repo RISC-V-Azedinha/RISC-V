@@ -2081,24 +2081,28 @@
 
 
 <h1 id="compilacao-e-build">Compilação e build<a class="headerlink" href="#compilacao-e-build" title="Permanent link">&para;</a></h1>
-<p>Os programas do SoC são escritos em C e Assembly e compilados no computador hospedeiro para o RV32I (<strong>compilação cruzada</strong>). O <code>makefile</code> da raiz orquestra a compilação, os testes, a síntese e o envio dos programas à placa.</p>
+<p>Os programas do SoC são escritos em C e Assembly e compilados no computador hospedeiro para o RV32IM (<strong>compilação cruzada</strong>). O <code>makefile</code> da raiz orquestra a compilação, os testes, a síntese e o envio dos programas à placa.</p>
 <h2 id="compilacao-cruzada">Compilação cruzada<a class="headerlink" href="#compilacao-cruzada" title="Permanent link">&para;</a></h2>
 <p>O processador alvo não executa no computador de desenvolvimento, então o código é gerado por um compilador que roda em x86-64 e produz instruções RISC-V:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>riscv64-unknown-elf-gcc<span class="w">       </span><span class="c1"># compilador, montador e linker</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>riscv64-unknown-elf-objcopy<span class="w">   </span><span class="c1"># conversão do executável em binário ou HEX</span>
 </span></code></pre></div>
 <p>Apesar do "64" no nome, o mesmo <em>toolchain</em> gera código de 32 bits quando recebe as <em>flags</em> de arquitetura:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-march<span class="o">=</span>rv32i_zicsr<span class="w"> </span>-mabi<span class="o">=</span>ilp32<span class="w"> </span>-nostdlib<span class="w"> </span>-nostartfiles<span class="w"> </span>--specs<span class="o">=</span>picolibc.specs
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>-march<span class="o">=</span>rv32im_zicsr<span class="w"> </span>-mabi<span class="o">=</span>ilp32<span class="w"> </span>-nostdlib<span class="w"> </span>-nostartfiles<span class="w"> </span>--specs<span class="o">=</span>picolibc.specs
 </span></code></pre></div>
 <ul>
-<li><code>-march=rv32i_zicsr</code>: só as instruções inteiras de 32 bits e as de CSR; o <code>makefile</code> detecta se o compilador instalado exige a extensão <code>_zicsr</code> explícita.</li>
+<li><code>-march=rv32im_zicsr</code>: as instruções inteiras de 32 bits, as de multiplicação e divisão (extensão M) e as de CSR; o <code>makefile</code> detecta se o compilador instalado exige a extensão <code>_zicsr</code> explícita.</li>
 <li><code>-mabi=ilp32</code>: inteiros, <code>long</code> e ponteiros de 32 bits, sem registradores de ponto flutuante.</li>
 <li><code>-nostdlib -nostartfiles</code>: sem a biblioteca e o código de inicialização padrão; o SoC usa o próprio <code>start.s</code> e a sua HAL.</li>
 <li><code>--specs=picolibc.specs</code>: os cabeçalhos da <em>picolibc</em>, uma libc pequena para sistemas embarcados.</li>
 </ul>
 <div class="admonition note">
-<p class="admonition-title">Sem multiplicação em hardware</p>
-<p>Como o núcleo implementa só o RV32I, sem a extensão M, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (<code>__mulsi3</code>, <code>__divsi3</code>), que somam e deslocam bit a bit. Por isso uma MAC custa dezenas de ciclos na CPU, e o ganho da NPU é tão grande.</p>
+<p class="admonition-title">Multiplicação em hardware ou em software</p>
+<p>O núcleo multiciclo implementa a extensão M, e por padrão o GCC emite <code>mul</code>, <code>div</code> e <code>rem</code> diretamente. A variável <code>ISA</code> troca o conjunto de instruções de todo o software da FPGA:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>bench_server<span class="w">              </span><span class="c1"># padrão: ISA=rv32im</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>bench_server<span class="w"> </span><span class="nv">ISA</span><span class="o">=</span>rv32i<span class="w">    </span><span class="c1"># só RV32I: multiplicação e divisão por software</span>
+</span></code></pre></div>
+<p>Com <code>ISA=rv32i</code>, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (<code>__mulsi3</code>, <code>__divsi3</code>), que somam e deslocam bit a bit; é a configuração das medições do artigo do TCC, em que uma MAC custava dezenas de ciclos na CPU (veja <a href="../../hal/aritmetica/">Aritmética em software</a>).</p>
 </div>
 <h3 id="etapas">Etapas<a class="headerlink" href="#etapas" title="Permanent link">&para;</a></h3>
 <pre class="mermaid"><code>flowchart LR
@@ -2277,7 +2281,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 22:56:14 UTC">24 de novembro de 2026 22:56:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 15:34:45 UTC">28 de dezembro de 2026 15:34:45</span>
   </span>
 
     

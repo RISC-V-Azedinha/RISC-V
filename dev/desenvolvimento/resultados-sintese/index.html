@@ -1887,6 +1887,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#extensao-m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#potencia" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1999,6 +2010,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensao-m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2137,7 +2159,7 @@
 <p>A tabela por bloco, logo abaixo, confirma a conta.</p>
 <div class="admonition note">
 <p class="admonition-title">O que isso significa para o projeto</p>
-<p>Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Por outro lado, há espaço de sobra em LUTs e DSPs para acrescentar lógica, como uma extensão M no núcleo ou um arranjo sistólico maior, desde que as memórias acompanhem.</p>
+<p>Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Por outro lado, há espaço de sobra em LUTs e DSPs para acrescentar lógica, como a <a href="#extensao-m">extensão M</a> (que custou cerca de 420 LUTs e 4 DSPs) ou um arranjo sistólico maior, desde que as memórias acompanhem.</p>
 </div>
 <h2 id="recursos-por-bloco">Recursos por bloco<a class="headerlink" href="#recursos-por-bloco" title="Permanent link">&para;</a></h2>
 <p>Extraído com <code>report_utilization -hierarchical</code> do <em>checkpoint</em> pós-roteamento (<code>build/fpga/&lt;placa&gt;/checkpoints/post_route.dcp</code>). As colunas BRAM somam blocos de 36 Kb e meios blocos de 18 Kb. A última coluna indica se o bloco pode sair da síntese pelo <code>soc_config.yml</code> (ver <a href="../../soc/memoria-dma/#configuracao-do-soc">Configuração do SoC</a>).</p>
@@ -2386,6 +2408,58 @@
 <p class="admonition-title">Margem para lógica nova</p>
 <p>Com 18 ps de folga, qualquer bloco novo perto do <em>crossbar</em> ou do DMA pode quebrar a temporização. Registrar a interconexão (separar pedido e resposta, como no AXI4-Lite) é o passo que abre margem. Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −1,2 ns, concentrado na NPU, no <em>crossbar</em> e no estágio EX.</p>
 </div>
+<h2 id="extensao-m">Extensão M<a class="headerlink" href="#extensao-m" title="Permanent link">&para;</a></h2>
+<p>Os números acima são da síntese de 01/12/2026, com o núcleo RV32I. A <a href="../../processador/multiciclo/#extensao-m-multiplicacao-e-divisao">extensão M</a> foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th style="text-align: right;">Sem a extensão M</th>
+<th style="text-align: right;">Com a extensão M</th>
+<th style="text-align: right;">Diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Núcleo multiciclo (LUTs)</td>
+<td style="text-align: right;">2.037</td>
+<td style="text-align: right;">2.452</td>
+<td style="text-align: right;">+415</td>
+</tr>
+<tr>
+<td>Núcleo multiciclo (FFs)</td>
+<td style="text-align: right;">1.409</td>
+<td style="text-align: right;">1.661</td>
+<td style="text-align: right;">+252</td>
+</tr>
+<tr>
+<td>Núcleo multiciclo (DSPs)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">+4</td>
+</tr>
+<tr>
+<td>SoC (LUTs)</td>
+<td style="text-align: right;">12.034</td>
+<td style="text-align: right;">12.677</td>
+<td style="text-align: right;">+643</td>
+</tr>
+<tr>
+<td>SoC (DSPs)</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">+4</td>
+</tr>
+<tr>
+<td>WNS (<em>setup</em>)</td>
+<td style="text-align: right;">0,018 ns</td>
+<td style="text-align: right;">0,000 ns</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p>A unidade <code>muldiv_unit</code> sozinha ocupa 418 LUTs, 240 <em>flip-flops</em> e 4 DSPs (o multiplicador de 33 × 33 bits). Os caminhos que passam por ela têm folga de pelo menos 2,7 ns (4,3 ns nos DSPs), graças aos registradores antes e depois do multiplicador e ao divisor de um bit por ciclo.</p>
+<p>A folga total caiu para zero, mas não por causa da unidade: o pior caminho continua sendo o do <em>crossbar</em> para a fila do DMA (agora a partir do PC do núcleo, <code>r_PC</code> → <code>r_fifo_count</code>), que varia de uma síntese para outra conforme o posicionamento. A temporização fecha, sem violações; o aviso acima, sobre registrar a interconexão, fica mais urgente.</p>
 <h2 id="potencia">Potência<a class="headerlink" href="#potencia" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2458,7 +2532,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de dezembro de 2026 21:36:28 UTC">1 de dezembro de 2026 21:36:28</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 15:38:43 UTC">28 de dezembro de 2026 15:38:43</span>
   </span>
 
     

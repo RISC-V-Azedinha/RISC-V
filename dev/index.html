@@ -2045,7 +2045,7 @@
 
 
 <h1 id="soc-risc-v">SoC RISC-V<a class="headerlink" href="#soc-risc-v" title="Permanent link">&para;</a></h1>
-<p>Este repositório contém um <strong>sistema-em-chip (SoC) RISC-V didático</strong>, escrito em <strong>VHDL-2008</strong> e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA <code>RV32I_Zicsr</code> em uma microarquitetura multiciclo, ligada por uma interconexão <em>crossbar</em> a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma <a href="perifericos/npu/">Unidade de Processamento Neural (NPU)</a> própria.</p>
+<p>Este repositório contém um <strong>sistema-em-chip (SoC) RISC-V didático</strong>, escrito em <strong>VHDL-2008</strong> e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA <code>RV32IM_Zicsr</code> em uma microarquitetura multiciclo, ligada por uma interconexão <em>crossbar</em> a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma <a href="perifericos/npu/">Unidade de Processamento Neural (NPU)</a> própria.</p>
 <figure class="ax-figura">
 <p><img alt="Diagrama de blocos do SoC" src="assets/figuras/soc.svg" width="720" />
   </p>
@@ -2057,8 +2057,8 @@
 <h2 id="a-isa-risc-v">A ISA RISC-V<a class="headerlink" href="#a-isa-risc-v" title="Permanent link">&para;</a></h2>
 <p>A <strong>arquitetura do conjunto de instruções</strong> (ISA) define a interface entre o software e o hardware. O RISC-V é uma ISA aberta, livre de <em>royalties</em> e modular: um conjunto base obrigatório de instruções inteiras (como o RV32I) pode ser estendido por extensões padronizadas, como multiplicação (M) e ponto flutuante (F), ou por extensões próprias. Como toda arquitetura RISC, segue o modelo <strong><em>load/store</em></strong>: só as instruções de carga e armazenamento acessam a memória, e as operações lógicas e aritméticas ocorrem entre registradores.</p>
 <div class="admonition note">
-<p class="admonition-title">RV32I_Zicsr</p>
-<p>O <code>RV32I</code> é o conjunto base de instruções inteiras de 32 bits. A extensão <code>Zicsr</code> acrescenta as instruções que leem e escrevem os registradores de controle e estado (CSRs), necessárias para tratar <a href="processador/interrupcoes/">exceções e interrupções</a>.</p>
+<p class="admonition-title">RV32IM_Zicsr</p>
+<p>O <code>RV32I</code> é o conjunto base de instruções inteiras de 32 bits. A extensão <code>M</code> acrescenta multiplicação e divisão inteiras (<code>mul</code>, <code>mulh</code>, <code>div</code>, <code>rem</code> e variantes), e a extensão <code>Zicsr</code> acrescenta as instruções que leem e escrevem os registradores de controle e estado (CSRs), necessárias para tratar <a href="processador/interrupcoes/">exceções e interrupções</a>.</p>
 </div>
 <p>A <strong>microarquitetura</strong> é a forma como a ISA é implementada em hardware, e cada escolha é um compromisso. O tempo de execução de um programa é</p>
 <div class="arithmatex">\[
@@ -2076,7 +2076,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <tbody>
 <tr>
 <td>Núcleo</td>
-<td>RV32I_Zicsr multiciclo, modo de máquina, com exceções e interrupções (CLINT e PLIC)</td>
+<td>RV32IM_Zicsr multiciclo, modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC)</td>
 </tr>
 <tr>
 <td>Interconexão</td>
@@ -2221,7 +2221,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 23:14:20 UTC">24 de novembro de 2026 23:14:20</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 15:34:45 UTC">28 de dezembro de 2026 15:34:45</span>
   </span>
 
     

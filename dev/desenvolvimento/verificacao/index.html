@@ -2400,8 +2400,8 @@
 <tr>
 <td>Conformidade</td>
 <td><code>make test-compliance</code></td>
-<td>A suíte oficial de testes de arquitetura RV32I</td>
-<td>todas as instruções da ISA base</td>
+<td>A suíte oficial de testes de arquitetura (conjuntos I e M)</td>
+<td>todas as instruções da ISA base e da extensão M</td>
 </tr>
 </tbody>
 </table>
@@ -2418,11 +2418,15 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>test-compliance<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>multi_cycle<span class="w">            </span><span class="c1"># conjunto I (padrão)</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>make<span class="w"> </span>test-compliance<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>multi_cycle<span class="w"> </span><span class="nv">EXT</span><span class="o">=</span>M<span class="w">      </span><span class="c1"># outro conjunto de rv32i_m/</span>
 </span></code></pre></div>
-<p>Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (<code>I</code>, <code>M</code>, <code>A</code>, <code>C</code>, <code>Zifencei</code> e <code>privilege</code>); só o <code>I</code> tem, por enquanto, as assinaturas de referência. Para um novo conjunto, as referências precisam ser geradas num modelo de referência (Sail ou Spike) antes de entrar na CI.</p>
+<p>Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (<code>I</code>, <code>M</code>, <code>A</code>, <code>C</code>, <code>Zifencei</code> e <code>privilege</code>). Os conjuntos <code>I</code> e <code>M</code> têm as assinaturas de referência: as do <code>I</code> vêm da própria <code>riscv-arch-test</code>, e as do <code>M</code> foram geradas executando cada teste no QEMU, um modelo da ISA independente do RTL:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python3<span class="w"> </span>scripts/gera_referencias_qemu.py<span class="w"> </span>M<span class="w">            </span><span class="c1"># gera references/ do conjunto M</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>python3<span class="w"> </span>scripts/gera_referencias_qemu.py<span class="w"> </span>I<span class="w"> </span>--check<span class="w">    </span><span class="c1"># confere o método contra as referências oficiais do I</span>
+</span></code></pre></div>
+<p>O método foi validado antes de ser usado: o QEMU reproduz, bit a bit, as 39 referências oficiais do conjunto <code>I</code>. Para um conjunto novo, gere as referências da mesma forma e confira o <code>I</code> com <code>--check</code>.</p>
 <h3 id="formas-de-onda">Formas de onda<a class="headerlink" href="#formas-de-onda" title="Permanent link">&para;</a></h3>
 <p>Cada teste grava as formas de onda em <code>build/&lt;núcleo&gt;/&lt;teste&gt;/wave.vcd</code> e os resultados em <code>results.xml</code> no mesmo diretório:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>test-unit-alu
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>gtkwave<span class="w"> </span>build/multi_cycle/alu/wave.vcd
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>test-unit-alu
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gtkwave<span class="w"> </span>build/multi_cycle/alu/wave.vcd
 </span></code></pre></div>
 <h2 id="tecnicas-de-teste">Técnicas de teste<a class="headerlink" href="#tecnicas-de-teste" title="Permanent link">&para;</a></h2>
 <p>Os níveis acima dizem <strong>o que</strong> é testado; esta seção diz <strong>como</strong>. Cada teste combina uma ou mais das técnicas abaixo, escolhidas pelo tipo de erro que cada uma costuma revelar.</p>
@@ -2493,8 +2497,8 @@
 <tr>
 <td>Conformidade com a especificação</td>
 <td>A suíte oficial compara a memória com assinaturas de referência</td>
-<td>Desvios da ISA RV32I</td>
-<td>Os dois núcleos</td>
+<td>Desvios da ISA RV32I e da extensão M</td>
+<td>Os dois núcleos (o M só no multiciclo)</td>
 </tr>
 <tr>
 <td>Teste diferencial em <em>hardware</em></td>
@@ -2528,7 +2532,7 @@
 <li><code>test_dual_port_ram.py::test_random_stress</code>, <code>test_gpio_controller.py::test_random_stress</code> e <code>test_sd_spi.py::test_random_stream</code> (bytes aleatórios com vários divisores de relógio).</li>
 </ul>
 <p>Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (<code>Seeding Python random module with ...</code>) e no <code>results.xml</code>. Para reproduzir exatamente uma execução que falhou:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">COCOTB_RANDOM_SEED</span><span class="o">=</span><span class="m">1796163403</span><span class="w"> </span>make<span class="w"> </span>test-unit-alu
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nv">COCOTB_RANDOM_SEED</span><span class="o">=</span><span class="m">1796163403</span><span class="w"> </span>make<span class="w"> </span>test-unit-alu
 </span></code></pre></div>
 <h3 id="casos-de-borda">Casos de borda<a class="headerlink" href="#casos-de-borda" title="Permanent link">&para;</a></h3>
 <p>Complementam o <em>fuzzing</em> nos pontos onde a chance de erro é maior e a chance de um sorteio acertá-los é pequena:</p>
@@ -2568,7 +2572,7 @@
 <h3 id="ponta-a-ponta-com-software-real">Ponta a ponta com <em>software</em> real<a class="headerlink" href="#ponta-a-ponta-com-software-real" title="Permanent link">&para;</a></h3>
 <p>Os testes <code>processor_top</code> e <code>soc_top</code> (ver <a href="#testes-end-to-end">Testes <em>end-to-end</em></a>) executam programas compilados com o GCC no RTL. O do <code>soc_top</code> parte do <em>reset</em>, executa o bootloader real na Boot ROM e acompanha as escritas do programa na memória, conferindo os 18 primeiros termos da sequência de Fibonacci.</p>
 <h3 id="conformidade-com-a-especificacao">Conformidade com a especificação<a class="headerlink" href="#conformidade-com-a-especificacao" title="Permanent link">&para;</a></h3>
-<p>A <a href="#suite-de-conformidade">suíte oficial</a> é um oráculo externo: as assinaturas de referência foram geradas por um modelo de referência da ISA, e não pelo projeto. Ela cobre cada instrução do RV32I, incluindo os casos de desalinhamento.</p>
+<p>A <a href="#suite-de-conformidade">suíte oficial</a> é um oráculo externo: as assinaturas de referência foram geradas por um modelo da ISA (o da própria <code>riscv-arch-test</code>, no conjunto I, e o QEMU, no M), e não pelo RTL do projeto. Ela cobre cada instrução do RV32I, incluindo os casos de desalinhamento, e cada instrução da extensão M, incluindo divisão por zero e estouro.</p>
 <h3 id="teste-diferencial-em-hardware">Teste diferencial em <em>hardware</em><a class="headerlink" href="#teste-diferencial-em-hardware" title="Permanent link">&para;</a></h3>
 <p>Na placa, o <code>bench_v2</code> (<code>fpga/sw/server/bench_server.c</code> com <code>tools/bench_v2.py</code>) executa cada camada na NPU e recalcula o mesmo resultado na CPU, comparando byte a byte. Como os dois executores são independentes, uma divergência aponta um erro em um deles. Em todas as configurações medidas não houve divergência, e a NPU levou exatamente o mesmo número de ciclos em todas as repetições, o que também confirma o determinismo do acelerador. No estudo de caso da CNN, os resultados da FPGA também são comparados, bit a bit, com uma emulação da aritmética da NPU em Python.</p>
 <h3 id="hardware-in-the-loop"><em>Hardware-in-the-loop</em><a class="headerlink" href="#hardware-in-the-loop" title="Permanent link">&para;</a></h3>
@@ -2581,14 +2585,14 @@
 </ul>
 <h2 id="testes-na-placa">Testes na placa<a class="headerlink" href="#testes-na-placa" title="Permanent link">&para;</a></h2>
 <p>Além da simulação, <code>fpga/sw/tests/</code> reúne programas que verificam cada periférico no hardware real, com autoverificação pela UART: <code>gpio_test</code>, <code>uart2_test</code>, <code>vga_test</code>, <code>timer_test</code>, <code>clint_test</code>, <code>plic_test</code>, <code>dma_test</code>, <code>dma_irq_test</code>, <code>npu_test</code>, <code>npu_irq_test</code> e <code>debug_test</code>. Eles são enviados como qualquer programa:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>plic_test
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>plic_test
 </span></code></pre></div>
 <h2 id="integracao-continua">Integração contínua<a class="headerlink" href="#integracao-continua" title="Permanent link">&para;</a></h2>
 <p>O <em>workflow</em> do GitHub Actions (<code>.github/workflows/ci.yml</code>) roda a cada <em>push</em> e <em>pull request</em> na <code>main</code>:</p>
 <ol>
 <li><strong>Detecção de mudanças:</strong> um filtro de caminhos verifica se o RTL, os testes ou os <em>scripts</em> mudaram; se não, a simulação não roda.</li>
 <li><strong>Testes seletivos:</strong> o <code>scripts/smart_test.py</code> compara os arquivos alterados com o grafo de dependências de <code>soc_deps.yml</code> (gerado por <code>scripts/gera_deps.py</code>) e executa apenas os testes afetados.</li>
-<li><strong>Conformidade:</strong> a suíte oficial RV32I (<code>sim/compliance/</code>) roda para as duas microarquiteturas, monociclo e multiciclo.</li>
+<li><strong>Conformidade:</strong> a suíte oficial RV32I (<code>sim/compliance/</code>) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E <code>test_muldiv</code> e <code>test_csrs_maquina</code> rodam no multiciclo.</li>
 <li><strong>Software:</strong> o bootloader e todos os programas da FPGA (<code>fpga/sw/</code>) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.</li>
 </ol>
 
@@ -2611,7 +2615,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="4 de dezembro de 2026 00:34:07 UTC">4 de dezembro de 2026 00:34:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 16:26:04 UTC">28 de dezembro de 2026 16:26:04</span>
   </span>
 
     
