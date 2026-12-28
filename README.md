@@ -22,6 +22,7 @@ Para a microarquitetura do processador, a interconexão, os periféricos, o soft
 - Boot ROM de 4 KB com bootloader, RAM de 256 KB e DMA com FIFO, perto de uma palavra por ciclo;
 - Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, VGA 320×240 e cartão microSD, com boot sem o computador;
 - NPU sistólica 4×4 INT8: executa uma CNN para o MNIST em cerca de 1.500 ciclos (15 µs) por imagem;
+- FreeRTOS: o *port* oficial para RISC-V roda sem modificações, com o *tick* no CLINT e as interrupções da PLIC;
 - Controlador de depuração pela UART: pausa, passo a passo, *breakpoint* em hardware e leitura dos registradores;
 - Verificação com Cocotb (testes unitários, de integração, *end-to-end* e a suíte oficial de conformidade, conjuntos RV32I e RV32M) e integração contínua no GitHub Actions.
 
@@ -71,7 +72,7 @@ RISC-V/
 ├── fpga/
 │   ├── constraints/ # XDC das placas Nexys A7 e Nexys 4
 │   ├── scripts/     # Síntese, programação e gravação da flash (Vivado)
-│   ├── sw/          # Bootloader, BSP/HAL, apps, testes e servidores da NPU
+│   ├── sw/          # Bootloader, BSP/HAL, apps, testes, servidores da NPU e FreeRTOS (submódulo)
 │   └── upload.py    # Envio de programas pela UART
 ├── tools/           # Clientes da NPU, benchmarks e depurador
 ├── scripts/         # Seleção de testes da integração contínua
