@@ -13,7 +13,20 @@ if {![file exists $bitstreamPath]} {
 
 open_hw_manager
 connect_hw_server
-open_hw_target
+# O hw_server pode levar alguns segundos para enxergar o cabo JTAG (sobretudo logo depois de iniciado ou de
+# a placa ser conectada): sem esperar, open_hw_target falha com "There is no current hw_target".
+set hwTargets {}
+for {set i 0} {$i < 15} {incr i} {
+    refresh_hw_server -quiet
+    set hwTargets [get_hw_targets -quiet]
+    if {[llength $hwTargets]} { break }
+    after 2000
+}
+if {![llength $hwTargets]} {
+    puts "ERRO: nenhum cabo JTAG encontrado. A placa está conectada e ligada?"
+    exit 1
+}
+open_hw_target [lindex $hwTargets 0]
 
 set device [lindex [get_hw_devices] 0]
 current_hw_device $device
