@@ -75,6 +75,7 @@ package riscv_uarch_pkg is
 
         muldiv_start: std_logic;                     -- Mantém a unidade MulDiv executando (handshake start/done)
         muldiv_sel  : std_logic;                     -- 1 = Write-back recebe o resultado da unidade MulDiv
+        instret     : std_logic;                     -- 1 = Instrução concluída neste ciclo (conta no minstret)
 
     end record;
 
@@ -101,7 +102,9 @@ package riscv_uarch_pkg is
         trap_return => '0',
         trap_cause  => (others => '0'),
         muldiv_start=> '0',
-        muldiv_sel  => '0'
+        muldiv_sel  => '0',
+        instret     => '0'
+
     );
 
 end package riscv_uarch_pkg;

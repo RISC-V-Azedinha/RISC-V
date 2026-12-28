@@ -80,6 +80,7 @@ entity datapath is
         Irq_External_i     : in std_logic;
         Irq_Timer_i        : in std_logic;
         Irq_Software_i     : in std_logic;
+        Mtime_i            : in std_logic_vector(63 downto 0) := (others => '0'); -- mtime do CLINT (CSR time)
 
         ----------------------------------------------------------------------------------------------------------
         -- Status CSR para o Controle 
@@ -181,6 +182,7 @@ architecture rtl of datapath is
     signal s_csr_mtvec     : std_logic_vector(31 downto 0);                               -- Endereço do tratador de trap
     signal s_csr_mepc      : std_logic_vector(31 downto 0);                               -- Endereço de retorno
     signal s_csr_wdata_mux : std_logic_vector(31 downto 0);
+    signal s_csr_src_zero  : std_logic;  -- Campo rs1/uimm = 0 (CSRRS/CSRRC com x0 só leem o CSR)
 
     -- Extensão M
     signal s_muldiv_result : std_logic_vector(31 downto 0);                               -- Resultado (registrado na unidade)
@@ -212,7 +214,13 @@ begin
             Trap_Enter_i    => Control_i.trap_enter,
             Trap_Return_i   => Control_i.trap_return,
             Trap_PC_i       => r_OldPC,                 
-            Trap_Cause_i    => Control_i.trap_cause,    
+            Trap_Cause_i    => Control_i.trap_cause,
+            Trap_Instr_i    => r_IR,                    -- Vai para o MTVAL na instrução ilegal
+            Csr_Src_Zero_i  => s_csr_src_zero,          -- rs1/uimm = 0: CSRRS/CSRRC só leem
+
+            -- Contadores
+            Instret_i       => Control_i.instret,
+            Mtime_i         => Mtime_i,    
             
             -- Entradas de Interrupção (Do Top Level)
             Irq_Ext_i       => Irq_External_i,
@@ -229,6 +237,7 @@ begin
             Mip_o           => CSR_Mip_o
         );
 
+    s_csr_src_zero  <= '1' when r_IR(19 downto 15) = "00000" else '0';
     s_csr_wdata_mux <= r_RS1 when r_IR(14) = '0' else std_logic_vector(resize(unsigned(r_IR(19 downto 15)), 32));
 
     -- Gerenciamento dos registradores intermediários do MULTI-CYCLE 

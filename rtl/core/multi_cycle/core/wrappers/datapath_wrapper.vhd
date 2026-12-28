@@ -101,6 +101,7 @@ begin
     s_control.trap_cause  <= (others => '0');
     s_control.muldiv_start<= muldiv_start_i;
     s_control.muldiv_sel  <= muldiv_sel_i;
+    s_control.instret     <= '0';
 
     -- Instância do Datapath
     DUT: entity work.datapath

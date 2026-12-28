@@ -26,7 +26,7 @@ Cada tipo de interrupção possui um bit dedicado no registrador **MIP** (*Machi
 Quando o hardware aceita uma interrupção, ele executa automaticamente uma sequência de ações determinísticas, sem a intervenção do software:
 
 1.  **Salvamento do PC de retorno:** O endereço da instrução que seria executada a seguir é salvo no registrador **MEPC** (*Machine Exception Program Counter*). Para interrupções, este é o endereço da próxima instrução sequencial.
-2.  **Registro da causa:** O registrador **MCAUSE** (*Machine Cause*) é atualizado com um valor codificado que identifica o tipo de evento. O bit mais significativo indica se é uma interrupção (1) ou exceção (0), e os bits inferiores contêm o código específico.
+2.  **Registro da causa:** O registrador **MCAUSE** (*Machine Cause*) é atualizado com um valor codificado que identifica o tipo de evento. O bit mais significativo indica se é uma interrupção (1) ou exceção (0), e os bits inferiores contêm o código específico. O **MTVAL** recebe a informação extra do trap: a própria instrução, numa instrução ilegal, e zero nos demais casos.
 3.  **Desabilitação global:** O bit **MIE** (*Machine Interrupt Enable*) em **MSTATUS** é automaticamente zerado, impedindo que outras interrupções ocorram (aninhamento) durante o tratamento inicial.
 4.  **Desvio para o vetor:** O contador de programa (PC) é carregado com o valor de **MTVEC** (*Machine Trap Vector*), que contém o endereço base da rotina de tratamento de interrupções.
 
@@ -128,6 +128,37 @@ Para garantir que nenhuma interrupção seja perdida ou tratada em duplicidade, 
 ## Integração Hardware/Software
 
 A ponte entre os sinais físicos de silício e o código em C é feita pelos registradores CSR do núcleo e pela camada de abstração de hardware (HAL).
+
+### CSRs implementados
+
+O `csr_file.vhd` do núcleo multiciclo implementa os CSRs de modo máquina abaixo. Qualquer outro endereço gera instrução ilegal (`mcause = 2`), assim como uma escrita em CSR somente leitura (endereços `0xC00` a `0xFFF`). `csrr` (que é `csrrs rd, csr, x0`) e as variantes `csrrs`/`csrrc` com `x0` ou `uimm = 0` só leem, então são permitidas nesses CSRs. `csrrw` sempre conta como escrita, mesmo com `x0`.
+
+| CSR | Endereço | Acesso | Conteúdo |
+|---|---|---|---|
+| `mstatus` | `0x300` | RW | `MIE` (bit 3) e `MPIE` (bit 7) graváveis; `MPP` fixo em `11` (só modo máquina) |
+| `misa` | `0x301` | RW, escrita ignorada | `0x40001100`: 32 bits, extensões I e M |
+| `mie` | `0x304` | RW | Habilitação individual das interrupções |
+| `mtvec` | `0x305` | RW | Endereço do tratador; só o modo direto (bits 1:0 fixos em `00`) |
+| `mscratch` | `0x340` | RW | Livre para o software (os sistemas operacionais o usam na troca de pilha) |
+| `mepc` | `0x341` | RW | PC de retorno do trap |
+| `mcause` | `0x342` | RW | Causa do trap |
+| `mtval` | `0x343` | RW | Instrução que gerou a instrução ilegal; zero nos demais traps |
+| `mip` | `0x344` | RO (escrita ignorada) | Interrupções pendentes (ver abaixo) |
+| `mcycle`, `mcycleh` | `0xB00`, `0xB80` | RW | Ciclos de *clock* desde o *reset* (64 bits) |
+| `minstret`, `minstreth` | `0xB02`, `0xB82` | RW | Instruções concluídas (64 bits) |
+| `cycle`, `cycleh` | `0xC00`, `0xC80` | RO | Cópia de `mcycle` |
+| `time`, `timeh` | `0xC01`, `0xC81` | RO | Cópia do `mtime` do CLINT |
+| `instret`, `instreth` | `0xC02`, `0xC82` | RO | Cópia de `minstret` |
+| `mvendorid`, `marchid`, `mimpid`, `mhartid` | `0xF11` a `0xF14` | RO | Zero (um único núcleo, o *hart* 0) |
+
+O `minstret` conta uma instrução quando ela termina: `ecall`, `ebreak` e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do `mret`). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o `mcycle` continua contando (é um relógio), mas o `minstret` não avança.
+
+```c
+uint32_t inicio, fim;
+asm volatile ("csrr %0, minstret" : "=r"(inicio));
+trecho_medido();
+asm volatile ("csrr %0, minstret" : "=r"(fim));     // instruções executadas: fim - inicio
+```
 
 ### Construção Dinâmica do Vetor MIP
 
