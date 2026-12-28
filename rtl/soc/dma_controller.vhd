@@ -67,6 +67,13 @@ architecture rtl of dma_controller is
 
     signal s_rd_req : std_logic;
 
+    -- Espelha "r_fifo_count < 30", atualizado junto com o contador. A comparação saía do contador
+    -- direto para s_rd_req, que seleciona o dono do crossbar: o caminho contador -> comparação ->
+    -- arbitragem -> escravo -> CPU/NPU/DMA era o pior do SoC (WNS negativo a 100 MHz). O limite é
+    -- uma posição mais conservador que "< 31" porque o flag reflete o contador do próprio ciclo, e
+    -- mais uma palavra pode estar no estágio de entrada: a FIFO chega no máximo a 31 de 32 posições.
+    signal r_fifo_room : std_logic := '1';
+
     -- Estágio de saída registrado do lado de escrita: desacopla a leitura da FIFO
     -- interna (armazenamento distribuído, leitura assíncrona indexada) do mesmo ciclo
     -- em que o dado atravessa o crossbar até o escravo de destino. A vazão sustentada
@@ -100,7 +107,7 @@ begin
     -- Requisições de Barramento ativas continuamente baseadas no estado da FIFO interna
     -- Limite de leitura alterado para < 32
     -- Reserva uma posição da FIFO para o dado que está no estágio de entrada
-    s_rd_req <= '1' when (r_busy = '1' and r_rd_pending = '1' and r_fifo_count < 31 and soc_en_i /= '0') else '0';
+    s_rd_req <= '1' when (r_busy = '1' and r_rd_pending = '1' and r_fifo_room = '1' and soc_en_i /= '0') else '0';
 
     m_rd_vld_o  <= s_rd_req;
     m_rd_addr_o <= std_logic_vector(r_src_addr);
@@ -126,6 +133,7 @@ begin
                 r_fifo_wr        <= (others => '0');
                 r_fifo_rd        <= (others => '0');
                 r_fifo_count     <= (others => '0');
+                r_fifo_room      <= '1';
                 r_wr_valid_reg   <= '0';
                 r_wr_data_reg    <= (others => '0');
                 r_cfg_rdy        <= '0';
@@ -156,6 +164,7 @@ begin
                                     r_fifo_wr    <= (others => '0');
                                     r_fifo_rd    <= (others => '0');
                                     r_fifo_count <= (others => '0');
+                                    r_fifo_room  <= '1';
                                 end if;
                                 r_ctrl_fixed_dst <= cfg_data_i(1);
                                 r_ctrl_fixed_src <= cfg_data_i(2);
@@ -223,8 +232,10 @@ begin
                 -- registrador de saída acima não entra nessa contagem)
                 if v_fifo_push and not v_fifo_pull then
                     r_fifo_count <= r_fifo_count + 1;
+                    r_fifo_room  <= '1' when r_fifo_count + 1 < 30 else '0';
                 elsif v_fifo_pull and not v_fifo_push then
                     r_fifo_count <= r_fifo_count - 1;
+                    r_fifo_room  <= '1' when r_fifo_count - 1 < 30 else '0';
                 end if;
 
             end if;

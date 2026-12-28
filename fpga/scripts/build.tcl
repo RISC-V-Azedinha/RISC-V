@@ -116,14 +116,16 @@ puts "\n------------------------------------------------------------------------
 puts ">>> [4/6] Opt, Place & Route...\n"
 
 if {[catch {
+    # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre DMA,
+    # barramento e núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
-    place_design -quiet
+    place_design -directive ExtraTimingOpt -quiet
     # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
-    phys_opt_design -quiet
-    route_design -quiet
+    phys_opt_design -directive AggressiveExplore -quiet
+    route_design -directive Explore -quiet
     # Se ainda houver violação, uma passada pós-roteamento costuma fechar folgas pequenas
     if {[get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]] < 0} {
-        phys_opt_design -quiet
+        phys_opt_design -directive AggressiveExplore -quiet
     }
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
@@ -132,6 +134,14 @@ if {[catch {
 }
 
 write_checkpoint -force $dcpDir/post_route.dcp
+
+# Avisa se o timing não fechou: o bitstream é gerado mesmo assim, mas pode falhar na placa
+set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
+if {$wns < 0} {
+    puts "\n!!! ATENCAO: TIMING NAO FECHOU (WNS = $wns ns). Veja $rptDir/timing_summary.rpt !!!\n"
+} else {
+    puts ">>> Timing fechado: WNS = $wns ns"
+}
 report_utilization -file $rptDir/utilization_route.rpt
 report_timing_summary -file $rptDir/timing_summary.rpt
 report_power -file $rptDir/power.rpt

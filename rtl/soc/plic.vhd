@@ -51,6 +51,9 @@ architecture rtl of plic is
 
     signal s_max_id     : integer range 0 to 31;
     signal s_max_prio   : unsigned(2 downto 0);
+    -- Pedido de interrupção registrado: a arbitragem das 31 fontes ia direto ao mip da CPU e daí à FSM e
+    -- aos contadores (caminho crítico do SoC). A interrupção chega 1 ciclo depois, sem efeito prático.
+    signal r_irq_req    : std_logic := '0';
 
     -- Edge Guard
     signal r_rdy        : std_logic := '0';
@@ -78,7 +81,7 @@ begin
         s_max_prio <= v_max_prio;
     end process;
 
-    Irq_Req_o <= '1' when s_max_id /= 0 else '0';
+    Irq_Req_o <= r_irq_req;
 
     -- Lógica Síncrona
     process(clk_i)
@@ -92,7 +95,9 @@ begin
                 for k in 0 to 31 loop r_priorities(k) <= (others => '0'); end loop;
                 r_rdy  <= '0';
                 Data_o <= (others => '0');
+                r_irq_req <= '0';
             else
+                r_irq_req <= '1' when s_max_id /= 0 else '0';
 
                 -- Gateway
                 for i in 1 to 31 loop
