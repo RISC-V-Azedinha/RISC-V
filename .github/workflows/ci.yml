@@ -25,6 +25,7 @@ jobs:
       multi_cycle: ${{ steps.filter.outputs.multi_cycle }}
       compliance: ${{ steps.filter.outputs.compliance }}
       software: ${{ steps.filter.outputs.software }}
+      rtos: ${{ steps.filter.outputs.rtos }}
       docs: ${{ steps.filter.outputs.docs }}
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +58,17 @@ jobs:
               - 'rtl/soc/soc_map_pkg.vhd'
               - 'sim/soc/soc_map.py'
               - 'docs/soc/memoria-dma.md'
+              - 'makefile'
+              - '.github/workflows/ci.yml'
+            # FreeRTOS no SoC simulado: o kernel, a integração, o núcleo do SoC ou o próprio SoC mudaram
+            rtos:
+              - 'fpga/sw/rtos/**'
+              - 'fpga/sw/platform/**'
+              - 'fpga/sw/third_party/**'
+              - 'rtl/core/multi_cycle/**'
+              - 'rtl/soc/**'
+              - 'rtl/perips/uart/**'
+              - 'sim/soc/e2e/test_freertos.py'
               - 'makefile'
               - '.github/workflows/ci.yml'
             docs:
@@ -186,6 +198,9 @@ jobs:
       - name: Checkout do código
         uses: actions/checkout@v4
 
+      - name: Baixar o kernel do FreeRTOS (submódulo)
+        run: git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel
+
       - name: Cache dos pacotes .deb
         uses: actions/cache@v4
         with:
@@ -211,6 +226,46 @@ jobs:
 
       - name: Compilar todos os programas da FPGA
         run: make sw-all
+
+
+  # ================================================
+  # FreeRTOS no SoC (simulação completa)
+  # ================================================
+  freertos-simulation:
+    name: FreeRTOS no SoC (simulação)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: changes
+    if: ${{ needs.changes.outputs.rtos == 'true' }}
+
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Cache dos pacotes .deb
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-cache
+          key: apt-ubuntu-24.04-rtos-v1
+
+      - name: Instalar o GHDL, o RISC-V GCC e a picolibc
+        timeout-minutes: 25
+        run: |
+          mkdir -p ~/.apt-cache/partial
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
+          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
+          sudo chown -R "$USER" ~/.apt-cache
+
+      - name: Configurar Ambiente Python (Cocotb)
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Bootloader, upload pela UART e rtos_teste no SoC simulado
+        run: make test-rtos
 
   # ================================================
   # JOB 5: DOCUMENTAÇÃO (MkDocs em modo estrito)
