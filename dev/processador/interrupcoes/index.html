@@ -773,6 +773,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#espera-por-interrupcao-wfi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Espera por interrupção (WFI)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2166,6 +2177,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#espera-por-interrupcao-wfi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Espera por interrupção (WFI)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2409,6 +2431,24 @@
 <li>Copia o conteúdo de <strong>MEPC</strong> para o PC, retornando para a instrução seguinte à interrupção.</li>
 <li>Restaura o nível de privilégio anterior do processador.</li>
 </ol>
+<h3 id="espera-por-interrupcao-wfi">Espera por interrupção (WFI)<a class="headerlink" href="#espera-por-interrupcao-wfi" title="Permanent link">&para;</a></h3>
+<p>A instrução <strong>WFI</strong> (<em>Wait For Interrupt</em>, <code>0x10500073</code>) para o núcleo até chegar uma interrupção. O núcleo multiciclo implementa a versão completa:</p>
+<ol>
+<li>No estado <code>S_EX_SYSTEM</code>, o <code>wfi</code> não escreve nada: o PC já aponta para a instrução seguinte (foi incrementado na busca). A FSM vai para o estado <code>S_WFI</code>.</li>
+<li>Em <code>S_WFI</code>, o núcleo não busca instruções nem acessa a memória, o que deixa o barramento livre para o DMA. O <code>mcycle</code> continua contando.</li>
+<li>O núcleo acorda quando alguma interrupção está <strong>pendente e habilitada em <code>mie</code></strong> (<code>mip &amp; mie ≠ 0</code>), <strong>mesmo com <code>mstatus.MIE = 0</code></strong>, como manda a especificação. A instrução seguinte é buscada normalmente:<ul>
+<li>com <code>mstatus.MIE = 1</code>, a interrupção é tomada no decode dessa instrução e o <code>mepc</code> aponta para ela, porque o <code>wfi</code> já terminou;</li>
+<li>com <code>mstatus.MIE = 0</code>, a execução só continua, sem trap. É o jeito de esperar um evento sem condição de corrida: desligar as interrupções, conferir a condição e só então executar o <code>wfi</code>.</li>
+</ul>
+</li>
+<li>O <code>wfi</code> conta uma vez no <code>minstret</code>. Se já houver interrupção pendente, ele não espera e se comporta como um NOP.</li>
+</ol>
+<p>O depurador também acorda o núcleo: a pausa e o passo a passo esperam pelo estágio de busca, que um <code>wfi</code> em espera nunca alcançaria (ver <a href="../../soc/depuracao/#espera-por-interrupcao-wfi">Depuração</a>). A especificação permite acordar sem motivo, por isso o software sempre chama o <code>wfi</code> dentro de um laço que confere a condição esperada:</p>
+<div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">g_dado_pronto</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;wfi&quot;</span><span class="p">);</span><span class="w">      </span><span class="c1">// dorme até a próxima interrupção</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Como o núcleo só tem o modo M, o bit <code>mstatus.TW</code> não existe e o <code>wfi</code> é sempre permitido.</p>
 <hr />
 <h2 id="o-controlador-local-clint">O Controlador Local (CLINT)<a class="headerlink" href="#o-controlador-local-clint" title="Permanent link">&para;</a></h2>
 <p>O <strong>CLINT</strong> (<em>Core Local Interruptor</em>) é um periférico integrado que gerencia interrupções de baixa latência e de altíssimo determinismo: as interrupções de timer e software. Ele é implementado em <code>rtl/soc/clint.vhd</code> e possui conexão direta com o núcleo.</p>
@@ -2452,8 +2492,8 @@
 </table>
 <h3 id="o-temporizador-de-hardware-mtime-mtimecmp">O Temporizador de Hardware (mtime / mtimecmp)<a class="headerlink" href="#o-temporizador-de-hardware-mtime-mtimecmp" title="Permanent link">&para;</a></h3>
 <p>O CLINT implementa um contador de tempo de 64 bits chamado <strong>MTIME</strong> que incrementa continuamente enquanto o processador está ativo. Este valor é comparado com o registrador <strong>MTIMECMP</strong> (também de 64 bits):</p>
-<div class="language-vhdl highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">-- Timer Interrupt: dispara quando mtime &gt;= mtimecmp</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">irq_timer_o</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="sc">&#39;1&#39;</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">r_mtime</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">r_mtimecmp</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="sc">&#39;0&#39;</span><span class="p">;</span>
+<div class="language-vhdl highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1">-- Timer Interrupt: dispara quando mtime &gt;= mtimecmp</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">irq_timer_o</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="sc">&#39;1&#39;</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">r_mtime</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">r_mtimecmp</span><span class="p">)</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="sc">&#39;0&#39;</span><span class="p">;</span>
 </span></code></pre></div>
 <p>Quando <code>MTIME &gt;= MTIMECMP</code>, a linha <strong>MTIP</strong> (<em>Machine Timer Interrupt Pending</em>) é ativada. O software tipicamente configura o <code>MTIMECMP</code> para gerar interrupções periódicas (ex: <em>ticks</em> de um sistema operacional).</p>
 <blockquote>
@@ -2664,11 +2704,11 @@
 </tr>
 </tbody>
 </table>
-<p>O <code>minstret</code> conta uma instrução quando ela termina: <code>ecall</code>, <code>ebreak</code> e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do <code>mret</code>). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o <code>mcycle</code> continua contando (é um relógio), mas o <code>minstret</code> não avança.</p>
-<div class="language-c highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kt">uint32_t</span><span class="w"> </span><span class="n">inicio</span><span class="p">,</span><span class="w"> </span><span class="n">fim</span><span class="p">;</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, minstret&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">inicio</span><span class="p">));</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">trecho_medido</span><span class="p">();</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, minstret&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">fim</span><span class="p">));</span><span class="w">     </span><span class="c1">// instruções executadas: fim - inicio</span>
+<p>O <code>minstret</code> conta uma instrução quando ela termina (o <code>wfi</code> conta uma vez, ao acordar): <code>ecall</code>, <code>ebreak</code> e as instruções que geram instrução ilegal não contam, nem a instrução interrompida por uma interrupção (ela é executada de novo depois do <code>mret</code>). Uma escrita de software num contador vale sobre o incremento do mesmo ciclo. Com o depurador congelando a CPU, o <code>mcycle</code> continua contando (é um relógio), mas o <code>minstret</code> não avança.</p>
+<div class="language-c highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">uint32_t</span><span class="w"> </span><span class="n">inicio</span><span class="p">,</span><span class="w"> </span><span class="n">fim</span><span class="p">;</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, minstret&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">inicio</span><span class="p">));</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">trecho_medido</span><span class="p">();</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, minstret&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">fim</span><span class="p">));</span><span class="w">     </span><span class="c1">// instruções executadas: fim - inicio</span>
 </span></code></pre></div>
 <h3 id="construcao-dinamica-do-vetor-mip">Construção Dinâmica do Vetor MIP<a class="headerlink" href="#construcao-dinamica-do-vetor-mip" title="Permanent link">&para;</a></h3>
 <p>No <code>csr_file.vhd</code>, o registrador <strong>MIP</strong> não armazena nada: cada bit é a cópia, em tempo real, de uma linha de interrupção que chega ao núcleo.</p>
@@ -2702,23 +2742,23 @@
 <h3 id="o-central-trap-handler-software">O Central Trap Handler (Software)<a class="headerlink" href="#o-central-trap-handler-software" title="Permanent link">&para;</a></h3>
 <p>O fluxo de software começa no arquivo <code>fpga/sw/platform/bsp/irq/irq_dispatch.c</code>. A função principal utiliza o atributo de compilador <code>interrupt("machine")</code>, que instrui o GCC a gerar código de salvamento de contexto seguro e a instrução <code>mret</code> no final.</p>
 <p>O despachante lê o <code>MCAUSE</code> para rotear o fluxo:</p>
-<div class="language-c highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kt">void</span><span class="w"> </span><span class="n">__attribute__</span><span class="p">((</span><span class="n">interrupt</span><span class="p">(</span><span class="s">&quot;machine&quot;</span><span class="p">)))</span><span class="w"> </span><span class="n">irq_dispatch_handler</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">mcause</span><span class="p">;</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, mcause&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">mcause</span><span class="p">));</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">    </span><span class="c1">// Interrupção Externa do PLIC (Bit 31 em &#39;1&#39; e código 0xB)</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">mcause</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x8000000B</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">        </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hal_plic_claim</span><span class="p">();</span><span class="w">  </span><span class="c1">// Lê o ID vencedor</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">source</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">PLIC_MAX_SOURCES</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g_isr_table</span><span class="p">[</span><span class="n">source</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">                </span><span class="n">g_isr_table</span><span class="p">[</span><span class="n">source</span><span class="p">]();</span><span class="w">       </span><span class="c1">// Executa o driver do periférico</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">            </span><span class="p">}</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>
-</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a><span class="w">        </span><span class="n">hal_plic_complete</span><span class="p">(</span><span class="n">source</span><span class="p">);</span><span class="w">           </span><span class="c1">// Libera o PLIC</span>
-</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="p">}</span>
+<div class="language-c highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kt">void</span><span class="w"> </span><span class="n">__attribute__</span><span class="p">((</span><span class="n">interrupt</span><span class="p">(</span><span class="s">&quot;machine&quot;</span><span class="p">)))</span><span class="w"> </span><span class="n">irq_dispatch_handler</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">mcause</span><span class="p">;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="k">asm</span><span class="w"> </span><span class="k">volatile</span><span class="w"> </span><span class="p">(</span><span class="s">&quot;csrr %0, mcause&quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot;=r&quot;</span><span class="p">(</span><span class="n">mcause</span><span class="p">));</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="c1">// Interrupção Externa do PLIC (Bit 31 em &#39;1&#39; e código 0xB)</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">mcause</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x8000000B</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">        </span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hal_plic_claim</span><span class="p">();</span><span class="w">  </span><span class="c1">// Lê o ID vencedor</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">source</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">PLIC_MAX_SOURCES</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">g_isr_table</span><span class="p">[</span><span class="n">source</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">NULL</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">                </span><span class="n">g_isr_table</span><span class="p">[</span><span class="n">source</span><span class="p">]();</span><span class="w">       </span><span class="c1">// Executa o driver do periférico</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="w">        </span><span class="n">hal_plic_complete</span><span class="p">(</span><span class="n">source</span><span class="p">);</span><span class="w">           </span><span class="c1">// Libera o PLIC</span>
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-3-17"><a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="p">}</span>
 </span></code></pre></div>
 
 
@@ -2740,7 +2780,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 16:26:04 UTC">28 de dezembro de 2026 16:26:04</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:27:03 UTC">28 de dezembro de 2026 19:27:03</span>
   </span>
 
     
