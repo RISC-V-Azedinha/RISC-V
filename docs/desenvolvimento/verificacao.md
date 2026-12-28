@@ -36,7 +36,14 @@ make test-compliance CORE_ARCH=multi_cycle            # conjunto I (padrão)
 make test-compliance CORE_ARCH=multi_cycle EXT=M      # outro conjunto de rv32i_m/
 ```
 
-Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (`I`, `M`, `A`, `C`, `Zifencei` e `privilege`); só o `I` tem, por enquanto, as assinaturas de referência. Para um novo conjunto, as referências precisam ser geradas num modelo de referência (Sail ou Spike) antes de entrar na CI.
+Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (`I`, `M`, `A`, `C`, `Zifencei` e `privilege`). Os conjuntos `I` e `M` têm as assinaturas de referência: as do `I` vêm da própria `riscv-arch-test`, e as do `M` foram geradas executando cada teste no QEMU, um modelo da ISA independente do RTL:
+
+```bash
+python3 scripts/gera_referencias_qemu.py M            # gera references/ do conjunto M
+python3 scripts/gera_referencias_qemu.py I --check    # confere o método contra as referências oficiais do I
+```
+
+O método foi validado antes de ser usado: o QEMU reproduz, bit a bit, as 39 referências oficiais do conjunto `I`. Para um conjunto novo, gere as referências da mesma forma e confira o `I` com `--check`.
 
 ### Formas de onda
 

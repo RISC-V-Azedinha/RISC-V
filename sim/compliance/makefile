@@ -11,6 +11,8 @@
 #   EXT         subconjunto de rv32i_m/ a executar (padrão: I)
 #   TARGET_DIR  ambiente do alvo (linker e model_test.h); um núcleo que precise
 #               de um ambiente próprio pode apontar para outro diretório
+#   As referências (references/) vêm da riscv-arch-test (conjunto I) e do QEMU
+#   (scripts/gera_referencias_qemu.py), validado contra as referências oficiais do I.
 #   TEST_TIMEOUT tempo máximo de cada teste, em segundos (padrão: 300); um teste
 #               que passa do limite falha e mostra o fim do seu log
 # =========================================================
@@ -30,7 +32,13 @@ RISCV_GCC     = riscv64-unknown-elf-gcc
 RISCV_OBJCOPY = riscv64-unknown-elf-objcopy
 RISCV_NM      = riscv64-unknown-elf-nm
 
-SW_COMPLIANCE_FLAGS = -march=rv32i -mabi=ilp32 -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
+# Arquitetura de compilação por conjunto (o I não pode usar instruções de extensões)
+MARCH_I        = rv32i
+MARCH_M        = rv32im
+MARCH_Zifencei = rv32i_zifencei
+MARCH          = $(or $(MARCH_$(EXT)),rv32i)
+
+SW_COMPLIANCE_FLAGS = -march=$(MARCH) -mabi=ilp32 -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
                       -Ienv -I$(TARGET_DIR) -T$(TARGET_DIR)/compliance.ld -DXLEN=32 -DTEST_CASE_1=1
 
 SRC_DIR   = rv32i_m/$(EXT)/src
