@@ -157,7 +157,7 @@ Medido com o GCC 13.2, `-O2` e `rv32im`:
 
 O *kernel* básico ocupa cerca de **32 KB de código**. Os grupos de eventos e os *stream buffers* somam mais 8 KB, que entram no binário mesmo sem uso, porque o *link* não descarta funções não chamadas.
 
-Cada tarefa consome do *heap* a pilha pedida em `xTaskCreate` (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O `rtos_demo` (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de `.bss`, de 254 KB de RAM do programa, e deixa 87 KB do *heap* livres. O `xPortGetFreeHeapSize()` e o `uxTaskGetStackHighWaterMark()` mostram as folgas em tempo de execução, como faz o relatório do `rtos_demo`.
+Cada tarefa consome do *heap* a pilha pedida em `xTaskCreate` (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O `rtos_demo` (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de `.bss`, de 254 KB de RAM do programa, e deixa 89 KB do *heap* livres (90.816 bytes, medidos na placa). O `xPortGetFreeHeapSize()` e o `uxTaskGetStackHighWaterMark()` mostram as folgas em tempo de execução, como faz o relatório do `rtos_demo`.
 
 O programa e os dados ocupam a RAM a partir de `0x80000800`; o *heap* é um vetor na `.bss`.
 
@@ -177,10 +177,12 @@ Cinco tarefas que mostram o escalonador funcionando:
 A cada segundo, uma linha na UART:
 
 ```text
-[t=12s] A=1834221 B=1834198 pisca=48 erro_max=3us heap=87304 pilha_min=180
+[t=12s] A=17387612 B=17393144 pisca=48 erro_max=996us heap=90816 pilha_min=181
 ```
 
 `A` e `B` crescem juntos (divisão de tempo entre tarefas de mesma prioridade), `erro_max` é o maior desvio do período de 250 ms e `pilha_min` é a menor folga de pilha entre as tarefas, em palavras. Qualquer tecla digitada volta como `tecla: x`, atendida pela ISR da UART com as tarefas rodando.
+
+O `erro_max` perto de 1 ms não é erro do *tick*, que o `rtos_teste` mede em dezenas de microssegundos. A cada segundo, o `pisca` (prioridade 2) e o relatório acordam no mesmo *tick*, e o `console` (prioridade 3) passa na frente para transmitir a linha, cerca de 0,9 ms de envio por *polling*. O desvio mede essa latência imposta por uma tarefa de prioridade maior, que é o comportamento esperado de um escalonador por prioridades.
 
 ### `rtos_teste`
 
