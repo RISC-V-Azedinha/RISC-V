@@ -662,6 +662,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../processador/extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../processador/interrupcoes/" class="md-nav__link">
         
   
@@ -3712,7 +3768,7 @@
 <li>Uma página nova precisa entrar no <code>nav</code> do <code>mkdocs.yml</code>.</li>
 <li>Os recursos do tema disponíveis são os de <code>markdown_extensions</code> no <code>mkdocs.yml</code>: blocos <code>!!! note</code>, <code>!!! warning</code> e <code>!!! tip</code>, tabelas, fórmulas em <code>$...$</code> e realce de código.</li>
 <li>A tabela do mapa de memória em <code>docs/soc/memoria-dma.md</code> é gerada: edite o <code>soc_config.yml</code>, não a tabela.</li>
-<li>As figuras ficam em <code>docs/assets/figuras/</code>; as que são feitas em TikZ têm a fonte em <code>docs/assets/fontes-tikz/</code>.</li>
+<li>As figuras ficam em <code>docs/assets/figuras/</code>; as que são feitas em TikZ têm a fonte em <code>docs/assets/fontes-tikz/</code>. Para gerar o SVG a partir da fonte, use <code>scripts/tikz_svg.sh &lt;nome&gt;</code> (precisa de <code>pdflatex</code> e <code>dvisvgm</code>). Os diagramas do SoC seguem o estilo do artigo: blocos com as cores do <code>fig_soc.tex</code>, planos tracejados para agrupar e texto com a fonte Times (<code>mathptmx</code>).</li>
 </ul>
 <h3 id="publicando-a-documentacao">Publicando a documentação<a class="headerlink" href="#publicando-a-documentacao" title="Permanent link">&para;</a></h3>
 <p>O site é <strong>versionado</strong> com o <a href="https://github.com/jimporter/mike">mike</a>: cada versão fica numa pasta própria do <code>gh-pages</code> (<code>/RISC-V/1.5/</code>, <code>/RISC-V/dev/</code>...), e o seletor no cabeçalho alterna entre elas.</p>
@@ -3933,7 +3989,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 22:07:46 UTC">28 de dezembro de 2026 22:07:46</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
   </span>
 
     

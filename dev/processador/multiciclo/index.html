@@ -16,7 +16,7 @@
         <link rel="prev" href="../monociclo/">
       
       
-        <link rel="next" href="../interrupcoes/">
+        <link rel="next" href="../extensao-m/">
       
       
         
@@ -871,56 +871,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Extensão M (multiplicação e divisão)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#unidade-de-multiplicacao-e-divisao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Unidade de multiplicação e divisão
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#handshake-com-a-fsm" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Handshake com a FSM
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ciclos-por-instrucao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ciclos por instrução
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#verificacao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Verificação
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -955,6 +905,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2388,56 +2394,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Extensão M (multiplicação e divisão)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#unidade-de-multiplicacao-e-divisao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Unidade de multiplicação e divisão
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#handshake-com-a-fsm" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Handshake com a FSM
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#ciclos-por-instrucao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Ciclos por instrução
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#verificacao" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Verificação
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -2618,7 +2574,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <ul>
 <li>A ALU executa a operação conforme o tipo de instrução</li>
 <li>Cada variante (ALU, ADDR, BR, JAL, etc.) configura a ALU de forma diferente</li>
-<li><code>S_EX_MULDIV</code> não usa a ALU: espera a <a href="#extensao-m-multiplicacao-e-divisao">unidade de multiplicação e divisão</a> terminar</li>
+<li><code>S_EX_MULDIV</code> não usa a ALU: espera a <a href="../extensao-m/">unidade de multiplicação e divisão</a> terminar</li>
 <li><code>S_WFI</code> segura o núcleo, sem buscar instruções, até chegar uma interrupção (ver <a href="../interrupcoes/#espera-por-interrupcao-wfi">WFI</a>)</li>
 </ul>
 </li>
@@ -3218,104 +3174,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 </span></code></pre></div>
 <hr />
 <h2 id="extensao-m-multiplicacao-e-divisao">Extensão M (multiplicação e divisão)<a class="headerlink" href="#extensao-m-multiplicacao-e-divisao" title="Permanent link">&para;</a></h2>
-<p>O núcleo multiciclo implementa a extensão M do RISC-V: as oito instruções de multiplicação e divisão inteiras, todas no <em>opcode</em> <code>OP</code> (o mesmo das operações entre registradores), com <code>funct7 = 0000001</code> e a operação escolhida pelo <code>funct3</code>.</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: center;"><code>funct3</code></th>
-<th style="text-align: left;">Instrução</th>
-<th style="text-align: left;">Resultado em <code>rd</code></th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: center;"><code>000</code></td>
-<td style="text-align: left;"><code>mul</code></td>
-<td style="text-align: left;">32 bits baixos de <code>rs1 × rs2</code></td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>001</code></td>
-<td style="text-align: left;"><code>mulh</code></td>
-<td style="text-align: left;">32 bits altos, <code>rs1</code> e <code>rs2</code> com sinal</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>010</code></td>
-<td style="text-align: left;"><code>mulhsu</code></td>
-<td style="text-align: left;">32 bits altos, <code>rs1</code> com sinal e <code>rs2</code> sem sinal</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>011</code></td>
-<td style="text-align: left;"><code>mulhu</code></td>
-<td style="text-align: left;">32 bits altos, <code>rs1</code> e <code>rs2</code> sem sinal</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>100</code></td>
-<td style="text-align: left;"><code>div</code></td>
-<td style="text-align: left;">Quociente com sinal (truncado em direção a zero)</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>101</code></td>
-<td style="text-align: left;"><code>divu</code></td>
-<td style="text-align: left;">Quociente sem sinal</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>110</code></td>
-<td style="text-align: left;"><code>rem</code></td>
-<td style="text-align: left;">Resto com sinal (mesmo sinal do dividendo)</td>
-</tr>
-<tr>
-<td style="text-align: center;"><code>111</code></td>
-<td style="text-align: left;"><code>remu</code></td>
-<td style="text-align: left;">Resto sem sinal</td>
-</tr>
-</tbody>
-</table>
-<h3 id="unidade-de-multiplicacao-e-divisao">Unidade de multiplicação e divisão<a class="headerlink" href="#unidade-de-multiplicacao-e-divisao" title="Permanent link">&para;</a></h3>
-<p>As operações ficam numa unidade separada, <code>muldiv_unit.vhd</code>, ligada ao caminho de dados ao lado da ALU. Ela recebe os operandos já registrados (<code>r_RS1</code> e <code>r_RS2</code>) e o <code>funct3</code>, e devolve o resultado num registrador próprio, que entra no <em>write-back</em> por um multiplexador depois do <code>WBSel</code>. Assim, o caminho da ALU não ganha lógica nova.</p>
-<ul>
-<li><strong>Multiplicação:</strong> os operandos são estendidos para 33 bits (com ou sem sinal, conforme a instrução), e o produto de 66 bits passa por registradores antes e depois do multiplicador, que o Vivado absorve nos blocos DSP48 do FPGA. O resultado sai em 4 ciclos.</li>
-<li><strong>Divisão:</strong> algoritmo restaurador sobre os módulos dos operandos, um bit do quociente por ciclo, com o sinal corrigido no fim. O resultado sai em 34 ciclos, qualquer que seja o valor dos operandos.</li>
-<li><strong>Casos especiais:</strong> a especificação não gera exceções na divisão. Na divisão por zero, o quociente é <code>-1</code> (todos os bits em 1) e o resto é o dividendo, em 1 ciclo; no estouro (<code>-2³¹ / -1</code>), o quociente é <code>-2³¹</code> e o resto é 0, o que sai naturalmente do algoritmo.</li>
-</ul>
-<h3 id="handshake-com-a-fsm">Handshake com a FSM<a class="headerlink" href="#handshake-com-a-fsm" title="Permanent link">&para;</a></h3>
-<p>A FSM e a unidade conversam por um <em>handshake</em> <code>start</code>/<code>done</code>. Em <code>S_EX_MULDIV</code>, a FSM mantém <code>MulDivStart</code> ativo; a unidade captura os operandos no primeiro ciclo, calcula e ativa <code>done</code>, e a FSM segue para <code>S_WB_REG</code>, onde <code>MulDivSel</code> leva o resultado ao registrador <code>rd</code>.</p>
-<p>O <code>done</code> é um <strong>nível</strong>, não um pulso: ele só cai depois que <code>start</code> cai. Se o depurador congelar a CPU (<code>soc_en_i = 0</code>) no meio de uma divisão, a unidade termina sozinha e segura o resultado até a FSM voltar a andar.</p>
-<h3 id="ciclos-por-instrucao">Ciclos por instrução<a class="headerlink" href="#ciclos-por-instrucao" title="Permanent link">&para;</a></h3>
-<p>Contando busca, decodificação e <em>write-back</em> (sem esperas de memória), uma instrução da extensão M leva:</p>
-<table>
-<thead>
-<tr>
-<th style="text-align: left;">Instrução</th>
-<th style="text-align: center;">Ciclos</th>
-<th style="text-align: left;">Comparação</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;"><code>mul</code>, <code>mulh</code>, <code>mulhsu</code>, <code>mulhu</code></td>
-<td style="text-align: center;">8</td>
-<td style="text-align: left;">Uma soma (<code>add</code>) leva 4</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>div</code>, <code>divu</code>, <code>rem</code>, <code>remu</code></td>
-<td style="text-align: center;">38</td>
-<td style="text-align: left;"></td>
-</tr>
-<tr>
-<td style="text-align: left;">Divisão por zero</td>
-<td style="text-align: center;">5</td>
-<td style="text-align: left;"></td>
-</tr>
-</tbody>
-</table>
-<p>Sem a extensão M, o GCC troca cada multiplicação por uma chamada a <code>__mulsi3</code>, que soma e desloca bit a bit e custa de dezenas a centenas de ciclos, conforme os operandos (veja <a href="../../hal/aritmetica/">Aritmética em software</a>).</p>
-<h3 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Unidade</strong> (<code>test_muldiv_unit.py</code>): <em>golden model</em> da especificação; produto cruzado de valores críticos nas oito operações (incluindo divisão por zero e estouro), 2000 casos aleatórios, latência exata, <em>handshake</em> com a CPU congelada e <em>reset</em> no meio da divisão.</li>
-<li><strong>FSM, controle e caminho de dados</strong>: o fluxo <code>S_EX_MULDIV</code> → <code>S_WB_REG</code>, o congelamento pelo depurador e o resultado chegando ao banco de registradores.</li>
-<li><strong>Ponta a ponta</strong> (<code>test_muldiv.c</code>): 576 casos gerados pelo <em>golden model</em>, executados com <em>assembly</em> inline, e código C comum compilado com <code>-march=rv32im</code>.</li>
-<li><strong>Conformidade</strong>: os oito testes do conjunto M da <code>riscv-arch-test</code> (<code>make test-compliance CORE_ARCH=multi_cycle EXT=M</code>).</li>
-</ul>
+<p>O núcleo multiciclo implementa a extensão M: as oito instruções de multiplicação e divisão ficam numa unidade separada (<code>muldiv_unit.vhd</code>), ao lado da ULA, e a FSM espera por ela no estado <code>S_EX_MULDIV</code>. Uma multiplicação leva 8 ciclos e uma divisão, 38. A integração, os algoritmos, o custo na síntese e o impacto no desempenho estão em <a href="../extensao-m/">Extensão M</a>.</p>
 <hr />
 <h2 id="integracao-no-top-level">Integração no Top-Level<a class="headerlink" href="#integracao-no-top-level" title="Permanent link">&para;</a></h2>
 <p>O <code>processor_top.vhd</code> do multiciclo apresenta a mesma estrutura de integração que o monociclo, porém com a diferença fundamental de que o Control Path agora é uma FSM em vez de lógica puramente combinacional.</p>
@@ -3388,7 +3247,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:27:03 UTC">28 de dezembro de 2026 19:27:03</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
   </span>
 
     
@@ -3443,13 +3302,13 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
         
         
           
-          <a href="../interrupcoes/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Exceções e interrupções">
+          <a href="../extensao-m/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Extensão M">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Próximo
               </span>
               <div class="md-ellipsis">
-                Exceções e interrupções
+                Extensão M
               </div>
             </div>
             <div class="md-footer__button md-icon">

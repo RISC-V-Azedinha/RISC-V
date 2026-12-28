@@ -662,6 +662,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../../processador/extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../processador/interrupcoes/" class="md-nav__link">
         
   
@@ -2335,7 +2391,7 @@
 <li><strong>Temporizador do CLINT:</strong> o <code>mtime</code> conta os ciclos de <em>clock</em> (100 MHz) e a interrupção do temporizador dispara quando ele alcança o <code>mtimecmp</code>. A cada <em>tick</em>, o <em>port</em> soma 100.000 ao <code>mtimecmp</code> para marcar o próximo.</li>
 <li><strong>Interrupção precisa:</strong> uma interrupção só é aceita entre instruções (no estado ID da FSM), e o <code>mepc</code> aponta a instrução que ainda não executou. O <em>port</em> volta para ela com <code>mret</code>, sem perder nem repetir nada.</li>
 </ul>
-<p>O leiaute do CLINT do SoC é compacto (<code>mtimecmp</code> em <code>+0x08</code> e <code>mtime</code> em <code>+0x10</code>), diferente do CLINT da SiFive, mas o <em>port</em> recebe os dois endereços separadamente (<code>configMTIMECMP_BASE_ADDRESS</code> e <code>configMTIME_BASE_ADDRESS</code>), então funciona sem adaptação. Os CSRs estão descritos em <a href="../../processador/interrupcoes/#csrs-implementados">Exceções e interrupções</a>.</p>
+<p>O leiaute do CLINT do SoC é compacto (<code>mtimecmp</code> em <code>+0x08</code> e <code>mtime</code> em <code>+0x10</code>), diferente do CLINT da SiFive, mas o <em>port</em> recebe os dois endereços separadamente (<code>configMTIMECMP_BASE_ADDRESS</code> e <code>configMTIME_BASE_ADDRESS</code>), então funciona sem adaptação. Os CSRs estão descritos em <a href="../../processador/csrs/">Registradores de controle e status</a>.</p>
 <h2 id="organizacao">Organização<a class="headerlink" href="#organizacao" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>fpga/sw/
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── third_party/FreeRTOS-Kernel/     # submódulo: kernel e port oficiais (não modificados)
@@ -2716,7 +2772,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 22:07:46 UTC">28 de dezembro de 2026 22:07:46</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
   </span>
 
     
