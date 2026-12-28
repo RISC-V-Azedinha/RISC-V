@@ -5,18 +5,23 @@
 # >>> Descrição: FreeRTOS no SoC completo (núcleo multiciclo, CLINT, PLIC, UART, RAM), como na placa:
 #
 #     1. O bootloader real da FPGA (build/fpga/boot/bootloader.hex) roda da ROM e imprime "BOOT".
-#     2. O testbench faz o papel do fpga/upload.py pela UART: magic word, tamanho e o binário do
-#        fpga/sw/rtos/rtos_teste.c (compilado com um tick mais rápido, ver o alvo test-rtos do makefile).
-#     3. O programa sobe o escalonador e roda os testes de preempção, tick, filas, mutex e contexto.
+#     2. O testbench faz o papel do fpga/upload.py pela UART: magic word, tamanho e o binário de um programa
+#        de fpga/sw/rtos/ (rtos_teste ou rtos_hal; compilado com um tick mais rápido e -DRTOS_SIM, ver o alvo
+#        test-rtos do makefile).
+#     3. O programa sobe o escalonador e roda os seus testes (rtos_teste: preempção, tick, filas, mutex e
+#        contexto; rtos_hal: UART e DMA compartilhados por várias tarefas).
 #     4. Quando ele imprime "PRONTO", o testbench digita "ok": a interrupção da UART passa pela PLIC e pelo
 #        tratador de traps do FreeRTOS com as tarefas rodando.
 #     5. O teste passa com "RTOS PASS" e falha com "RTOS FAIL", erro fatal do port ou tempo esgotado.
+#     6. Para os programas em FORMATOS, toda linha impressa depois do cabeçalho precisa ter um dos formatos
+#        esperados: uma linha misturada com a de outra tarefa reprova o teste.
 #
 #     A UART roda acelerada (generic BAUD_RATE do soc_top), com 8 ciclos por bit.
 #
 # ============================================================================================================
 
 import os
+import re
 
 import cocotb
 from cocotb.clock import Clock
@@ -29,6 +34,17 @@ BIT_NS       = int(os.environ.get("UART_BIT_NS", "80"))  # 8 ciclos por bit (BAU
 PROGRAMA     = os.environ["RTOS_BIN"]
 TEMPO_MAX_MS = int(os.environ.get("RTOS_TIMEOUT_MS", "200"))
 
+# Formatos de linha aceitos por programa (depois do cabeçalho "<programa>: FreeRTOS ...")
+FORMATOS = {
+    "rtos_hal": [
+        r"PRONTO",
+        r"trab [ABC] \d{4} dma ok abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        r"eco .",
+        r"[a-z_]+=\d{10}",
+        r"RTOS (PASS|FAIL \d)",
+    ],
+}
+
 
 class Uart:
     """Lado do computador: recebe o TX do SoC e envia bytes no RX."""
@@ -37,6 +53,7 @@ class Uart:
         self.dut = dut
         self.texto = ""
         self.linha = ""
+        self.linhas = []
         dut.UART_RX_i.value = 1
 
     async def monitor(self):
@@ -53,6 +70,7 @@ class Uart:
             if c == "\n":
                 if self.linha.strip():
                     tu.log_info(f"UART: {self.linha.strip()}")
+                    self.linhas.append(self.linha.strip())
                 self.linha = ""
             elif c != "\r":
                 self.linha += c
@@ -80,7 +98,8 @@ class Uart:
 
 @cocotb.test()
 async def test_freertos(dut):
-    tu.log_header("FreeRTOS no SoC: bootloader, upload pela UART e rtos_teste")
+    nome = os.path.splitext(os.path.basename(PROGRAMA))[0]
+    tu.log_header(f"FreeRTOS no SoC: bootloader, upload pela UART e {nome}")
 
     binario = open(PROGRAMA, "rb").read()
     tu.log_info(f"Programa: {PROGRAMA} ({len(binario)} bytes)")
@@ -118,4 +137,11 @@ async def test_freertos(dut):
         assert False, f"Tempo esgotado ({TEMPO_MAX_MS} ms simulados). Saída até aqui:\n{uart.texto}"
 
     assert alvo == "RTOS PASS", f"O programa não passou ({alvo}). Saída:\n{uart.texto}"
+
+    if nome in FORMATOS:
+        padroes = [re.compile(p) for p in FORMATOS[nome]]
+        cabecalho = next(i for i, l in enumerate(uart.linhas) if l.startswith(f"{nome}: FreeRTOS"))
+        ruins = [l for l in uart.linhas[cabecalho + 1:] if not any(p.fullmatch(l) for p in padroes)]
+        assert not ruins, f"Linhas misturadas ou fora do formato: {ruins}"
+        tu.log_success(f"{len(uart.linhas) - cabecalho - 1} linhas, todas inteiras")
     tu.log_success("RTOS PASS: FreeRTOS rodando no SoC")
