@@ -214,3 +214,46 @@ async def test_debug_hw_breakpoint(dut):
     
     assert alert_byte == 0xBB, f"❌ Alerta incorreto. Esperado 0xBB, recebido {hex(alert_byte)}"
     log_success("Sinal de alerta 0xBB recebido com sucesso no TX!")
+
+@cocotb.test()
+async def test_debug_acorda_wfi(dut):
+    """Pausa e passo a passo pedem o núcleo na busca (dbg_wake_o), para não travarem num WFI em espera."""
+
+    log_header("Teste Debug: dbg_wake_o (WFI)")
+    bit_period = await setup_dut(dut)
+
+    # Núcleo parado num WFI: fora do estágio de busca. Rodando normalmente, o depurador não acorda ninguém.
+    dut.is_fetch_stage_i.value = 0
+    for _ in range(5): await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert dut.dbg_wake_o.value == 0, "❌ dbg_wake_o ativo com a CPU rodando livremente."
+    await RisingEdge(dut.clk_i)
+
+    # Pedido de pausa: espera a busca, então precisa acordar o WFI
+    for byte in MAGIC_SEQ:
+        await uart_send_byte(dut, byte, bit_period)
+    for _ in range(10): await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert dut.soc_en_o.value == 1 and dut.dbg_wake_o.value == 1, "❌ Pausa não pediu o núcleo na busca."
+    log_success("Pausa armada: CPU segue rodando e dbg_wake_o acorda o WFI.")
+
+    # O núcleo chega à busca: congela e o pedido cai
+    await RisingEdge(dut.clk_i)
+    dut.is_fetch_stage_i.value = 1
+    for _ in range(3): await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert dut.soc_en_o.value == 0 and dut.dbg_wake_o.value == 0, "❌ CPU não congelou na busca."
+
+    # Passo a passo: acorda enquanto a instrução executa e cai ao voltar à busca
+    await RisingEdge(dut.clk_i)
+    await uart_send_byte(dut, CMD_STEP, bit_period)
+    dut.is_fetch_stage_i.value = 0
+    for _ in range(5): await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert dut.dbg_wake_o.value == 1, "❌ Passo a passo não acorda o WFI."
+    await RisingEdge(dut.clk_i)
+    dut.is_fetch_stage_i.value = 1
+    for _ in range(3): await RisingEdge(dut.clk_i)
+    await ReadOnly()
+    assert dut.soc_en_o.value == 0 and dut.dbg_wake_o.value == 0, "❌ Passo não terminou na busca."
+    log_success("Passo a passo acorda o WFI e termina na busca seguinte.")

@@ -91,6 +91,7 @@ entity processor_top is
 
     soc_en_i            : in  std_logic;                          -- 1 = Roda normal, 0 = Congela CPU
     is_fetch_stage_o    : out std_logic;                          -- Avisa o Debugger que está no Fetch
+    dbg_wake_i          : in  std_logic := '0';                   -- Debugger quer o núcleo na busca (acorda o WFI)
     debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);      -- Endereço do reg para leitura out-of-band
     debug_reg_data_o    : out std_logic_vector(31 downto 0)       -- Dado lido do reg
 
@@ -159,6 +160,7 @@ begin
                     -- Sinais de Controle de Debug 
                     soc_en_i           => soc_en_i,
                     is_fetch_stage_o   => is_fetch_stage_o,
+                    dbg_wake_i         => dbg_wake_i,
 
                     -- Interface de dados
                     Instruction_i      => s_instruction,  -- Instrução buscada na memória

@@ -114,8 +114,13 @@ def flush_buffer_to_mem(mem, addr, bytes_list):
 async def pulse_irq(dut, irq_type):
     """
     Gera um pulso na linha de interrupção baseada no tipo solicitado pelo C.
-    irq_type: 1=Timer, 2=Software, 3=External
+    irq_type: 1=Timer, 2=Software, 3=External nos 4 bits baixos. O bit 4 pede um pulso longo (500 ciclos em
+    vez de 30) e os bits acima do 8 pedem um atraso em ciclos antes do pulso (ex.: (2000 << 8) | 1 dispara o
+    timer 2000 ciclos depois). Os dois servem ao teste do WFI.
     """
+    atraso = irq_type >> 8
+    duracao = 500 if irq_type & 0x10 else 30
+    irq_type &= 0x0F
     signal = None
     name = "Unknown"
 
@@ -131,6 +136,10 @@ async def pulse_irq(dut, irq_type):
         name = "EXTERNAL (MEIP)"
 
     if signal is not None:
+        if atraso:
+            log_info(f"⚡ [SIM] Trigger recebido: IRQ {name} em {atraso} ciclos...")
+            for _ in range(atraso):
+                await RisingEdge(dut.CLK_i)
         log_info(f"⚡ [SIM] Trigger recebido: Disparando IRQ {name}...")
         
         # Levanta o sinal
@@ -139,7 +148,7 @@ async def pulse_irq(dut, irq_type):
         # Mantém alto por tempo suficiente para o core detectar e entrar na trap.
         # CUIDADO: Se for muito longo e o handler for rápido, o core re-entra na IRQ (Interrupt Storm).
         # 30 ciclos costuma ser seguro (suficiente para fetch/decode/trap entry).
-        for _ in range(30): 
+        for _ in range(duracao):
             await RisingEdge(dut.CLK_i)
         
         # Baixa o sinal (Simula o CLINT limpando a flag ou pulso momentâneo)

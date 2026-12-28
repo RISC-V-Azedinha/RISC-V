@@ -705,7 +705,7 @@ A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`,
 | Job | Roda quando muda | O que faz |
 |---|---|---|
 | Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
-| RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv` e `test_csrs_maquina` no multiciclo) |
+| RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` no multiciclo) |
 | FPGA Software Build | `fpga/sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 

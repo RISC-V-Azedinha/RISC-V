@@ -22,6 +22,7 @@ entity debug_controller is
         
         is_fetch_stage_i : in  std_logic;
         soc_en_o         : out std_logic;
+        dbg_wake_o       : out std_logic;   -- Pede o núcleo no estágio de busca (acorda um WFI em espera)
         debug_rst_o      : out std_logic;
         
         -- NOVAS PORTAS FÍSICAS DE CONTROLE
@@ -99,6 +100,10 @@ begin
     dbg_boot_addr_o <= r_boot_addr;
     s_bkp_match <= '1' when (r_bkp_en = '1' and pc_i = r_bkp_addr and is_fetch_stage_i = '1' and r_bkp_bypass = '0') else '0';
     soc_en_o <= '0' when (r_bkp_hit = '1' or s_bkp_match = '1') else r_soc_en;
+
+    -- Pausa e passo a passo esperam o núcleo chegar ao estágio de busca; um WFI em espera nunca chegaria
+    dbg_wake_o <= '1' when dbg_state = ARMED_WAIT_FETCH or dbg_state = STEP_EXEC or dbg_state = STEP_FETCH
+                  else '0';
 
     process(clk_i)
     begin

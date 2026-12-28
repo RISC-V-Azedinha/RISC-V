@@ -77,7 +77,7 @@ Na arquitetura multiciclo, a Unidade de Controle é implementada como uma **FSM 
 
 <figure class="ax-figura" markdown>
   ![Máquina de estados do multiciclo](../assets/figuras/fsm_multi.svg){ width="100%" }
-  <figcaption>Máquina de estados do núcleo multiciclo (<code>main_fsm.vhd</code>), organizada pelos estágios IF, ID, EX, MEM e WB. Cada instrução passa por IF e ID e segue o caminho do seu tipo. Além dos estados mostrados, IF, MEM_RD e MEM_WR esperam o <code>rdy</code> da memória; EX_FENCE e EX_SYSTEM (CSR, <code>ecall</code>, <code>mret</code>) partem de ID; e uma interrupção pendente em ID desvia a próxima busca para o tratador.</figcaption>
+  <figcaption>Máquina de estados do núcleo multiciclo (<code>main_fsm.vhd</code>), organizada pelos estágios IF, ID, EX, MEM e WB. Cada instrução passa por IF e ID e segue o caminho do seu tipo. Além dos estados mostrados, IF, MEM_RD e MEM_WR esperam o <code>rdy</code> da memória; EX_FENCE e EX_SYSTEM (CSR, <code>ecall</code>, <code>mret</code>, <code>wfi</code>) partem de ID; o <code>wfi</code> passa por WFI antes de voltar a IF; e uma interrupção pendente em ID desvia a próxima busca para o tratador.</figcaption>
 </figure>
 
 #### Estados da FSM
@@ -90,6 +90,7 @@ type t_state is (
     S_ID,                                                                        -- ID  (Instruction Decode)
     S_EX_ALU, S_EX_ADDR, S_EX_BR, S_EX_JAL, S_EX_JALR, S_EX_LUI, S_EX_AUIPC,   -- EX  (Execution)
     S_EX_FENCE, S_EX_SYSTEM, S_EX_MULDIV,
+    S_WFI,                                                                       -- Espera por interrupção
     S_MEM_RD, S_MEM_WR,                                                          -- MEM (Memory Access)
     S_WB_REG, S_WB_JAL, S_WB_JALR                                                -- WB  (Write-Back)
 );
@@ -111,6 +112,7 @@ type t_state is (
     - A ALU executa a operação conforme o tipo de instrução
     - Cada variante (ALU, ADDR, BR, JAL, etc.) configura a ALU de forma diferente
     - `S_EX_MULDIV` não usa a ALU: espera a [unidade de multiplicação e divisão](#extensao-m-multiplicacao-e-divisao) terminar
+    - `S_WFI` segura o núcleo, sem buscar instruções, até chegar uma interrupção (ver [WFI](interrupcoes.md#espera-por-interrupcao-wfi))
 
 4. **S_MEM_RD / S_MEM_WR (Memory Access):**
     - Acesso à memória de dados para loads e stores
@@ -149,6 +151,9 @@ Em uma **FSM do tipo Moore**, os sinais de saída dependem exclusivamente do **e
 | EX_MULDIV    | `done` = 1 | WB_REG         | Resultado pronto. Vai para write-back                  | 
 | EX_SYSTEM    | CSR válido | WB_REG         | Escreve o valor antigo do CSR em `rd`                  | 
 | EX_SYSTEM    | `ecall`, `mret` ou CSR inválido | IF | Desvia para `mtvec` ou retorna para `mepc`   | 
+| EX_SYSTEM    | `wfi`      | WFI            | O PC já vale PC+4; passa a esperar                     | 
+| WFI          | nenhuma IRQ pendente e habilitada em `mie` | WFI | Núcleo parado: sem busca nem escrita |
+| WFI          | IRQ pendente e habilitada em `mie`, ou pedido do depurador | IF | Busca a instrução seguinte ao `wfi` |
 | MEM_RD       | -          | WB_REG         | Lê `DMem[ALUResult]` e atualiza MDR                    | 
 | MEM_WR       | -          | IF             | Escreve RS2 em `DMem[ALUResult]`                       | 
 | WB_REG       | -          | IF             | Escrita do resultado em `rd`                           | 

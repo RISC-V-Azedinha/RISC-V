@@ -184,6 +184,10 @@ jobs:
         if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
         run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_csrs_maquina
 
+      - name: Programa de teste do WFI (Multi Cycle, E2E)
+        if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
+        run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_wfi
+
   # ================================================
   # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)
   # ================================================

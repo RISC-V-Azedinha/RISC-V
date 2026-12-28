@@ -47,6 +47,7 @@ def init_signals(dut):
     dut.Irq_Mie_Reg_i.value  = 0
     dut.Irq_Mip_Reg_i.value  = 0
     dut.Csr_Valid_i.value    = 1
+    dut.Dbg_Wake_i.value     = 0
 
 async def reset_dut(dut):
     """Executa a sequência de Reset."""
@@ -343,7 +344,8 @@ OPCODE_FENCE  = 0x0F
 OPCODE_SYSTEM = 0x73
 
 
-async def executa_contando(dut, opcode, funct3=0, funct7=0, funct12=0, csr_valido=1, irq=False, max_ciclos=60):
+async def executa_contando(dut, opcode, funct3=0, funct7=0, funct12=0, csr_valido=1, irq=False, wake=False,
+                           max_ciclos=60):
     """
     Leva uma instrução do Fetch até o próximo Fetch, com as memórias respondendo com 1 ciclo de atraso e a
     unidade MulDiv terminando após 3 ciclos. Devolve quantos pulsos de Instret_o houve.
@@ -352,6 +354,7 @@ async def executa_contando(dut, opcode, funct3=0, funct7=0, funct12=0, csr_valid
     dut.Funct12_i.value, dut.Csr_Valid_i.value = funct12, csr_valido
     if irq:
         dut.Irq_MIE_i.value, dut.Irq_Mie_Reg_i.value, dut.Irq_Mip_Reg_i.value = 1, 1 << 7, 1 << 7
+    dut.Dbg_Wake_i.value = 1 if wake else 0
 
     pulsos, saiu_do_if, espera = 0, False, 0
     for _ in range(max_ciclos):
@@ -375,6 +378,7 @@ async def executa_contando(dut, opcode, funct3=0, funct7=0, funct12=0, csr_valid
     await settle()                                  # sai da fase ReadOnly antes de mexer nas entradas
     dut.Irq_MIE_i.value = dut.Irq_Mie_Reg_i.value = dut.Irq_Mip_Reg_i.value = 0
     dut.imem_rdy_i.value = dut.dmem_rdy_i.value = dut.MulDiv_Done_i.value = 0
+    dut.Dbg_Wake_i.value = 0
     return pulsos
 
 
@@ -403,7 +407,8 @@ async def test_instret(dut):
         ("MRET",                  dict(opcode=OPCODE_SYSTEM, funct12=0x302),                   1),
         ("ECALL (trap)",          dict(opcode=OPCODE_SYSTEM, funct12=0x000),                   0),
         ("EBREAK (trap)",         dict(opcode=OPCODE_SYSTEM, funct12=0x001),                   0),
-        ("WFI (ainda ilegal)",    dict(opcode=OPCODE_SYSTEM, funct12=0x105),                   0),
+        ("WFI (acordado)",        dict(opcode=OPCODE_SYSTEM, funct12=0x105, wake=True),        1),
+        ("SYSTEM 0x106 (ilegal)", dict(opcode=OPCODE_SYSTEM, funct12=0x106),                   0),
         ("CSR inválido (trap)",   dict(opcode=OPCODE_SYSTEM, funct3=1, csr_valido=0),          0),
         ("Opcode ilegal",         dict(opcode=0x7F),                                           0),
         ("ADD preemptado por IRQ", dict(opcode=OPCODE_R_TYPE, irq=True),                       0),
@@ -446,3 +451,124 @@ async def test_trap_congelado(dut):
     await RisingEdge(dut.Clk_i)
     await assert_state_outputs(dut, {'TrapEnter_o': 0, 'is_fetch_stage_o': 1}, "S_IF")
     log_success("Trap não se repete com a CPU congelada.")
+
+
+# =====================================================================================================================
+# WFI: espera por interrupção
+# =====================================================================================================================
+
+FUNCT12_WFI = 0x105
+IRQ_TIMER   = 1 << 7
+
+# Nenhuma escrita nem acesso à memória enquanto o núcleo espera
+PARADO = {'PCWrite_o': 0, 'PCWriteCond_o': 0, 'IRWrite_o': 0, 'RegWrite_o': 0, 'MemWrite_o': 0, 'CSRWrite_o': 0,
+          'TrapEnter_o': 0, 'TrapReturn_o': 0, 'imem_vld_o': 0, 'dmem_vld_o': 0, 'Instret_o': 0,
+          'is_fetch_stage_o': 0}
+
+
+async def entra_no_wfi(dut):
+    """Leva um WFI do Fetch até o S_WFI, conferindo que o S_EX_SYSTEM não gera trap nem mexe no PC."""
+    dut.imem_rdy_i.value = 1
+    dut.Opcode_i.value, dut.Funct3_i.value, dut.Funct12_i.value = OPCODE_SYSTEM, 0, FUNCT12_WFI
+    await RisingEdge(dut.Clk_i)                     # -> S_ID
+    dut.imem_rdy_i.value = 0
+    await RisingEdge(dut.Clk_i)                     # -> S_EX_SYSTEM
+    await settle()
+    await assert_state_outputs(dut, {'TrapEnter_o': 0, 'TrapReturn_o': 0, 'PCWrite_o': 0, 'Instret_o': 0},
+                               "S_EX_SYSTEM (WFI)")
+    await RisingEdge(dut.Clk_i)                     # -> S_WFI
+    await settle()
+
+
+async def espera_parado(dut, ciclos, nome):
+    for ciclo in range(ciclos):
+        await assert_state_outputs(dut, PARADO, f"{nome} {ciclo}")
+        await RisingEdge(dut.Clk_i)
+        await settle()
+
+
+async def acorda(dut, nome):
+    """O ciclo em que o WFI termina: conta como instrução concluída e volta ao Fetch."""
+    await assert_state_outputs(dut, {**PARADO, 'Instret_o': 1}, nome)
+    await RisingEdge(dut.Clk_i)
+    await settle()
+    await assert_state_outputs(dut, {'is_fetch_stage_o': 1, 'imem_vld_o': 1}, f"{nome}: S_IF")
+    await settle()                                  # sai da fase ReadOnly
+
+
+async def busca_proxima(dut, opcode=OPCODE_I_TYPE):
+    """Busca a instrução seguinte ao WFI e para no S_ID dela."""
+    dut.Opcode_i.value, dut.Funct12_i.value = opcode, 0
+    dut.imem_rdy_i.value = 1
+    await RisingEdge(dut.Clk_i)                     # -> S_ID
+    dut.imem_rdy_i.value = 0
+    await settle()
+
+
+@cocotb.test()
+async def test_wfi(dut):
+    """WFI segura o núcleo até haver interrupção pendente e habilitada em mie, com ou sem mstatus.MIE."""
+    log_header("FSM: WFI (wait for interrupt)")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    init_signals(dut)
+    await reset_dut(dut)
+
+    # 1) Sem interrupção pendente: fica parado. Pendente mas desabilitada em mie também não acorda.
+    await entra_no_wfi(dut)
+    await espera_parado(dut, 5, "S_WFI sem IRQ")
+    dut.Irq_Mip_Reg_i.value = IRQ_TIMER
+    await settle()
+    await espera_parado(dut, 3, "S_WFI com IRQ desabilitada em mie")
+
+    # 2) Habilitada em mie com mstatus.MIE=0: acorda e segue sem trap
+    dut.Irq_Mie_Reg_i.value = IRQ_TIMER
+    await settle()
+    await acorda(dut, "acorda com MIE=0")
+    await busca_proxima(dut)
+    await assert_state_outputs(dut, {'TrapEnter_o': 0}, "S_ID após WFI (MIE=0)")
+    log_info("MIE=0: acordou e continuou sem trap")
+    await RisingEdge(dut.Clk_i)                     # -> S_EX_ALU
+    await RisingEdge(dut.Clk_i)                     # -> S_WB_REG
+    await RisingEdge(dut.Clk_i)                     # -> S_IF
+    await settle()
+    dut.Irq_Mip_Reg_i.value = dut.Irq_Mie_Reg_i.value = 0
+
+    # 3) Com mstatus.MIE=1: acorda e a interrupção é tomada no S_ID da instrução seguinte (mepc = PC+4)
+    dut.Irq_MIE_i.value = 1
+    await entra_no_wfi(dut)
+    await espera_parado(dut, 3, "S_WFI (MIE=1) sem IRQ")
+    dut.Irq_Mie_Reg_i.value = dut.Irq_Mip_Reg_i.value = IRQ_TIMER
+    await settle()
+    await acorda(dut, "acorda com MIE=1")
+    await busca_proxima(dut)
+    await assert_state_outputs(dut, {'TrapEnter_o': 1, 'PCWrite_o': 1}, "S_ID após WFI (MIE=1)")
+    assert dut.TrapCause_o.value.to_unsigned() == 0x80000007, "causa deveria ser a interrupção do timer"
+    log_info("MIE=1: interrupção tomada na instrução seguinte ao WFI")
+    await RisingEdge(dut.Clk_i)                     # -> S_IF (trap)
+    await settle()
+    dut.Irq_MIE_i.value = dut.Irq_Mip_Reg_i.value = dut.Irq_Mie_Reg_i.value = 0
+
+    # 4) Congelado pelo depurador com a interrupção já pendente: não sai do S_WFI até descongelar
+    await entra_no_wfi(dut)
+    dut.soc_en_i.value = 0
+    dut.Irq_Mie_Reg_i.value = dut.Irq_Mip_Reg_i.value = IRQ_TIMER
+    await settle()
+    await espera_parado(dut, 3, "S_WFI congelado")
+    dut.soc_en_i.value = 1
+    await settle()
+    await acorda(dut, "descongelado")
+    dut.Irq_Mip_Reg_i.value = dut.Irq_Mie_Reg_i.value = 0
+
+    # 5) Pausa e passo a passo do depurador acordam o WFI (Dbg_Wake_i), sem interrupção nenhuma
+    await busca_proxima(dut, OPCODE_FENCE)
+    await RisingEdge(dut.Clk_i)                     # -> S_EX_FENCE
+    await RisingEdge(dut.Clk_i)                     # -> S_IF
+    await settle()
+    await entra_no_wfi(dut)
+    await espera_parado(dut, 2, "S_WFI antes do depurador")
+    dut.Dbg_Wake_i.value = 1
+    await settle()
+    await acorda(dut, "acordado pelo depurador")
+    dut.Dbg_Wake_i.value = 0
+
+    log_success("WFI espera, acorda e cede a interrupção corretamente.")

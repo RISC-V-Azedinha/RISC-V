@@ -21,6 +21,14 @@ def main():
             target_data = targets_dict.get("core", {}).get(arch, {}).get(target, {})
         else:
             target_data = targets_dict.get(arch, {}).get(target, {})
+
+        # Alvo fora do núcleo chamado com o CORE_ARCH padrão (ex.: make test-unit-bus_interconnect sem
+        # CORE_ARCH=soc): procura nos outros domínios, senão o teste rodaria sem o wrapper declarado.
+        if not target_data:
+            for domain, content in targets_dict.items():
+                if domain != "core" and isinstance(content, dict) and target in content:
+                    target_data = content[target]
+                    break
         
         if isinstance(target_data, dict):
             value = target_data.get(key, "")
