@@ -27,7 +27,7 @@ A lógica ocupa menos de um quinto da FPGA; o recurso que limita o projeto é a 
 A tabela por bloco, logo abaixo, confirma a conta.
 
 !!! note "O que isso significa para o projeto"
-    Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Por outro lado, há espaço de sobra em LUTs e DSPs para acrescentar lógica, como uma extensão M no núcleo ou um arranjo sistólico maior, desde que as memórias acompanhem.
+    Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Por outro lado, há espaço de sobra em LUTs e DSPs para acrescentar lógica, como a [extensão M](#extensao-m) (que custou cerca de 420 LUTs e 4 DSPs) ou um arranjo sistólico maior, desde que as memórias acompanhem.
 
 ## Recursos por bloco
 
@@ -93,6 +93,23 @@ O endereço do DMA passa pela decodificação e pela arbitragem do *crossbar*, q
 
 !!! warning "Margem para lógica nova"
     Com 18 ps de folga, qualquer bloco novo perto do *crossbar* ou do DMA pode quebrar a temporização. Registrar a interconexão (separar pedido e resposta, como no AXI4-Lite) é o passo que abre margem. Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −1,2 ns, concentrado na NPU, no *crossbar* e no estágio EX.
+
+## Extensão M
+
+Os números acima são da síntese de 01/12/2026, com o núcleo RV32I. A [extensão M](../processador/multiciclo.md#extensao-m-multiplicacao-e-divisao) foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:
+
+| Item | Sem a extensão M | Com a extensão M | Diferença |
+|---|---:|---:|---:|
+| Núcleo multiciclo (LUTs) | 2.037 | 2.452 | +415 |
+| Núcleo multiciclo (FFs) | 1.409 | 1.661 | +252 |
+| Núcleo multiciclo (DSPs) | — | 4 | +4 |
+| SoC (LUTs) | 12.034 | 12.677 | +643 |
+| SoC (DSPs) | 16 | 20 | +4 |
+| WNS (*setup*) | 0,018 ns | 0,000 ns | |
+
+A unidade `muldiv_unit` sozinha ocupa 418 LUTs, 240 *flip-flops* e 4 DSPs (o multiplicador de 33 × 33 bits). Os caminhos que passam por ela têm folga de pelo menos 2,7 ns (4,3 ns nos DSPs), graças aos registradores antes e depois do multiplicador e ao divisor de um bit por ciclo.
+
+A folga total caiu para zero, mas não por causa da unidade: o pior caminho continua sendo o do *crossbar* para a fila do DMA (agora a partir do PC do núcleo, `r_PC` → `r_fifo_count`), que varia de uma síntese para outra conforme o posicionamento. A temporização fecha, sem violações; o aviso acima, sobre registrar a interconexão, fica mais urgente.
 
 ## Potência
 
