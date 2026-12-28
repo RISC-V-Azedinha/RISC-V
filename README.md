@@ -1,13 +1,13 @@
 # SoC RISC-V
 
 ![VHDL](https://img.shields.io/badge/VHDL-2008-1F5FA8?style=for-the-badge)
-![RISC-V](https://img.shields.io/badge/ISA-RV32I__Zicsr-283272?style=for-the-badge)
+![RISC-V](https://img.shields.io/badge/ISA-RV32IM__Zicsr-283272?style=for-the-badge)
 ![C](https://img.shields.io/badge/C-00599C?style=for-the-badge&logo=c&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Cocotb](https://img.shields.io/badge/Testbench-Cocotb-E07B1A?style=for-the-badge)
 ![FPGA](https://img.shields.io/badge/Platform-FPGA-6A5ACD?style=for-the-badge)
 
-O **SoC RISC-V** é um sistema-em-chip didático escrito em **VHDL-2008**: um núcleo `RV32I_Zicsr` multiciclo ligado por uma interconexão *crossbar* a memórias, controladores de interrupção (CLINT e PLIC), DMA, periféricos e a uma [Unidade de Processamento Neural (NPU)](https://github.com/RISC-V-Azedinha/NPU) própria. O projeto nasceu como parte de um Trabalho de Conclusão de Curso (TCC) e foi validado em FPGA, na Digilent Nexys A7-100T a 100 MHz.
+O **SoC RISC-V** é um sistema-em-chip didático escrito em **VHDL-2008**: um núcleo `RV32IM_Zicsr` multiciclo ligado por uma interconexão *crossbar* a memórias, controladores de interrupção (CLINT e PLIC), DMA, periféricos e a uma [Unidade de Processamento Neural (NPU)](https://github.com/RISC-V-Azedinha/NPU) própria. O projeto nasceu como parte de um Trabalho de Conclusão de Curso (TCC) e foi validado em FPGA, na Digilent Nexys A7-100T a 100 MHz.
 
 Para a microarquitetura do processador, a interconexão, os periféricos, o software e as aplicações, veja a [documentação](https://risc-v-azedinha.github.io/RISC-V/).
 
@@ -17,13 +17,13 @@ Para a microarquitetura do processador, a interconexão, os periféricos, o soft
 ![Bus](https://img.shields.io/badge/Bus-Crossbar-success)
 ![Accelerator](https://img.shields.io/badge/Accelerator-NPU_4x4-orange)
 
-- Núcleo RV32I_Zicsr multiciclo em modo de máquina, com exceções e interrupções; também há uma versão monociclo, usada para estudo;
+- Núcleo RV32IM_Zicsr multiciclo em modo de máquina, com multiplicação e divisão em hardware (extensão M), exceções e interrupções; também há uma versão monociclo RV32I, usada para estudo;
 - Interconexão *crossbar* com arbitragem por escravo: CPU e DMA acessam escravos diferentes no mesmo ciclo;
 - Boot ROM de 4 KB com bootloader, RAM de 256 KB e DMA com FIFO, perto de uma palavra por ciclo;
 - Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, VGA 320×240 e cartão microSD, com boot sem o computador;
 - NPU sistólica 4×4 INT8: executa uma CNN para o MNIST em cerca de 1.500 ciclos (15 µs) por imagem;
 - Controlador de depuração pela UART: pausa, passo a passo, *breakpoint* em hardware e leitura dos registradores;
-- Verificação com Cocotb (testes unitários, de integração, *end-to-end* e a suíte oficial RV32I) e integração contínua no GitHub Actions.
+- Verificação com Cocotb (testes unitários, de integração, *end-to-end* e a suíte oficial de conformidade, conjuntos RV32I e RV32M) e integração contínua no GitHub Actions.
 
 ## Começando rápido
 

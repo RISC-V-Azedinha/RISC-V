@@ -31,7 +31,7 @@ make test-unit-alu              # unitário: um bloco isolado (aqui, a ULA)
 make test-int-datapath          # integração: vários blocos do núcleo juntos
 make test-e2e-processor_top     # end-to-end: o processador executando um programa em C
 make test-e2e-soc_top           # end-to-end: o SoC completo, com o bootloader
-make test-compliance            # suíte oficial de conformidade RV32I
+make test-compliance            # suíte oficial de conformidade RV32I (EXT=M: extensão M)
 ```
 
 Por padrão, os testes usam o núcleo multiciclo; para o monociclo, acrescente `CORE_ARCH=single_cycle`. Nos testes *end-to-end* do processador, `APP=<programa>` escolhe o programa de `sim/core/<núcleo>/e2e/sw/apps/` (o padrão é `hello`). Cada teste grava as formas de onda em `build/<núcleo>/<teste>/wave.vcd`, que podem ser abertas no GTKWave:

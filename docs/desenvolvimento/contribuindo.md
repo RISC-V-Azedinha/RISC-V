@@ -231,7 +231,7 @@ gtkwave build/soc/clint/wave.vcd             # ou a extensão VaporView, no VS C
 
 ### Conformidade
 
-A suíte em `sim/compliance/` traz os conjuntos `I`, `M`, `A`, `C`, `Zifencei` e `privilege`, mas só o `I` tem as assinaturas de referência em `sim/compliance/references/`. Antes de habilitar um conjunto novo na CI (por exemplo, ao implementar a extensão M), gere as referências num modelo de referência (Sail ou Spike) e guarde-as nesse diretório.
+A suíte em `sim/compliance/` traz os conjuntos `I`, `M`, `A`, `C`, `Zifencei` e `privilege`; os conjuntos `I` e `M` têm as assinaturas de referência em `sim/compliance/references/`. Antes de habilitar um conjunto novo na CI (por exemplo, ao implementar a extensão A), gere as referências com `scripts/gera_referencias_qemu.py` (que executa os testes no QEMU) e confira o método com `--check` no conjunto `I`, como descrito em [Verificação](verificacao.md#suite-de-conformidade). Inclua também o novo `-march` em `sim/compliance/makefile` (`MARCH_<conjunto>`).
 
 ---
 
@@ -705,7 +705,7 @@ A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`,
 | Job | Roda quando muda | O que faz |
 |---|---|---|
 | Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
-| RV32I Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados |
+| RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e o programa E2E `test_muldiv` no multiciclo) |
 | FPGA Software Build | `fpga/sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 
