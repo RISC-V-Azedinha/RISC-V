@@ -113,7 +113,7 @@ nav:
       - Exceções e interrupções: processador/interrupcoes.md
   - SoC:
       - Interconexão: soc/interconexao.md
-      - "Projeto: AXI4-Lite": soc/axi4-lite.md
+      - "Projeto: AXI4-Lite e APB": soc/axi4-lite.md
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
   - Periféricos:

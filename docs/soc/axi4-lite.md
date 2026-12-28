@@ -1,7 +1,12 @@
-# Projeto: interconexão AXI4-Lite
+# Projeto: barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
-    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos nativos) e #52 (medição). Enquanto elas não forem concluídas, o SoC usa o barramento descrito em [Interconexão](interconexao.md).
+    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). Enquanto elas não forem concluídas, o SoC usa o barramento descrito em [Interconexão](interconexao.md).
+
+<figure class="ax-figura" markdown>
+  ![Arquitetura-alvo do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>Arquitetura-alvo da versão 2.0. A CPU busca instruções e acessa a RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. O que está tracejado não existe ainda, mas a arquitetura já reserva o lugar: <em>caches</em> e MMU entre a CPU e o resto do sistema, a DDR2 da placa e os periféricos novos do roteiro.</figcaption>
+</figure>
 
 ## Por que mudar
 
@@ -14,7 +19,13 @@ O barramento atual (`vld`/`rdy`, um pedido e uma resposta por escravo) é simple
 | 28/12/2026, WFI (diretivas padrão) | −0,304 ns | DMA e PLIC → *crossbar* → CPU |
 | 28/12/2026, WFI + `r_fifo_room` e `Irq_Req_o` registrados | **+0,006 ns** | (vários, todos pelo *crossbar*) |
 
-Cada bloco novo perto da interconexão tem custado uma rodada de correções pontuais. Uma síntese de teste a 8 ns (125 MHz) termina com WNS de −1,2 ns, concentrado no *crossbar*, na NPU e no estágio EX. O objetivo da migração é **separar pedido e resposta em ciclos diferentes nos caminhos em que isso não custa desempenho** e adotar uma interface padrão (AXI4-Lite, da especificação AMBA da Arm) para que periféricos e verificação usem ferramentas prontas.
+Cada bloco novo perto da interconexão tem custado uma rodada de correções pontuais. Uma síntese de teste a 8 ns (125 MHz) termina com WNS de −1,2 ns, concentrado no *crossbar*, na NPU e no estágio EX.
+
+A migração tem três objetivos:
+
+- **Separar pedido e resposta em ciclos diferentes** nos caminhos em que isso não custa desempenho.
+- **Adotar as interfaces padrão da Arm** (AMBA AXI4-Lite e APB), para que periféricos e verificação usem ferramentas prontas.
+- **Deixar o lugar pronto** para o núcleo com *pipeline*, as *caches*, a MMU e a memória externa.
 
 ## Requisitos
 
@@ -23,118 +34,202 @@ Cada bloco novo perto da interconexão tem custado uma rodada de correções pon
 3. **Migrar aos poucos:** cada PR deixa o SoC funcionando, com a E2E, a conformidade e os testes de placa passando.
 4. **Folga de *setup* maior** que a atual (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.
 5. **Não modificar o submódulo da NPU** sem combinar com o repositório dela: a adaptação fica do lado do SoC.
+6. **Servir aos dois núcleos:** o multiciclo de hoje e o *pipeline* do roteiro (#58–#60), que busca instruções e acessa dados ao mesmo tempo.
+7. **Não fechar a porta para a hierarquia de memória:** *caches*, MMU e DDR2 entram depois sem refazer a interconexão.
 
 ## Decisões
 
-### 1. Topologia: *crossbar* com arbitragem por escravo
+### 1. Hierarquia de barramentos: AXI4-Lite para banda, APB para controle
 
-Continua um *crossbar*: cada escravo tem o seu árbitro, e mestres que miram escravos diferentes andam em paralelo. No AXI4-Lite, leitura (canais AR e R) e escrita (AW, W e B) são independentes, então **cada escravo tem um árbitro de leitura e um de escrita**.
+É a organização dos microcontroladores e SoCs comerciais (STM32, Zynq, PULPino, OpenTitan): um barramento rápido para quem move dados e, atrás de uma ponte, um barramento simples para os registradores de controle dos periféricos.
+
+| Barramento | Escravos | Por quê |
+|---|---|---|
+| **AXI4-Lite** (*crossbar*) | Boot ROM (dados), RAM (porta do DMA), NPU, VGA e a ponte para o APB. No futuro, a DDR2 | Recebem dados em volume, quase sempre pelo DMA |
+| **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC. No futuro, SPI, I²C, timers e o ID do SoC (#53–#56) | Só registradores de controle: um acesso por vez basta |
+
+As vantagens em relação a pôr todos os escravos no *crossbar*:
+
+- **O *crossbar* encolhe de 11 escravos para 5:** menos árbitros, menos multiplexadores e caminhos mais curtos.
+- **O escravo APB é quase o barramento de hoje.** `PSEL`/`PENABLE` fazem o papel do `vld` e `PREADY` o do `rdy`, então converter um periférico é uma mudança pequena. O tutorial do guia "Como contribuir" continua acessível para quem está começando.
+- **O custo fica só nos acessos de controle:** um acesso a periférico passa a levar uns 3 ciclos a mais. As interrupções continuam por fios diretos, fora dos dois barramentos.
+
+O APB fica no mesmo relógio de 100 MHz. Pôr o APB num relógio menor, como nos STM32, exigiria cruzamento de domínio de relógio e fica fora do escopo.
+
+### 2. *Crossbar* AXI4-Lite com arbitragem por escravo
+
+Cada escravo do AXI4-Lite tem o seu árbitro, e mestres que miram escravos diferentes andam em paralelo. No AXI4-Lite, leitura (canais AR e R) e escrita (AW, W e B) são independentes, então **cada escravo tem um árbitro de leitura e um de escrita**.
 
 | Mestre | Canais | Origem |
 |---|---|---|
-| CPU (dados) | AR, R, AW, W, B | Porta de dados do núcleo, fora da região da RAM (ver a decisão 3) |
+| CPU (dados) | AR, R, AW, W, B | Porta de dados do núcleo, fora da RAM local (decisão 4) |
 | DMA leitura | AR, R | Motor de leitura do DMA |
 | DMA escrita | AW, W, B | Motor de escrita do DMA |
 
-A **prioridade continua fixa: DMA leitura > DMA escrita > CPU**, com a posse travada até o fim da transação (o *sticky lock* de hoje vira "posse até o *handshake* de R ou de B"). É a política com que o `bench_v2` foi medido; trocá-la mudaria os números do TCC sem necessidade. A CPU raramente disputa um periférico com o DMA, e na RAM ela tem caminho próprio. Um *generic* `G_ROUND_ROBIN` fica previsto para o árbitro, desligado por padrão.
+A **prioridade continua fixa: DMA leitura > DMA escrita > CPU**, com a posse travada até o fim da transação (o *sticky lock* de hoje vira "posse até o *handshake* de R ou de B"). É a política com que o `bench_v2` foi medido; trocá-la mudaria os números do TCC sem necessidade. A CPU raramente disputa um escravo com o DMA, e na RAM ela tem caminho próprio. Um *generic* `G_ROUND_ROBIN` fica previsto para o árbitro, desligado por padrão.
 
-Um escravo que recebe leitura e escrita no mesmo ciclo (de mestres diferentes) atende os dois se for nativo; atrás da ponte (decisão 6), a leitura vai primeiro.
+Um escravo nativo atende leitura e escrita de mestres diferentes no mesmo ciclo. Atrás da ponte APB, onde só cabe um acesso por vez, a leitura vai primeiro.
 
-### 2. Registradores entre mestre e escravo (*register slices*)
+### 3. Registradores entre mestre e escravo (*register slices*)
 
 Um *register slice* é um registrador com *skid buffer* em um canal: corta o caminho combinacional e mantém a vazão de uma transferência por ciclo, ao custo de **1 ciclo de latência** por canal registrado.
 
-**Onde:** na saída de cada mestre (pedidos: AR, AW, W) e na entrada de cada mestre (respostas: R, B). São 3 mestres; registrar do lado dos escravos custaria 11 conjuntos de registradores para o mesmo efeito. Com isso, o caminho de hoje se divide em três trechos, cada um começando num registrador:
+**Onde:** na saída de cada mestre (pedidos: AR, AW, W) e na entrada de cada mestre (respostas: R, B). Com isso, o caminho de hoje se divide em três trechos, cada um começando num registrador:
 
 1. mestre → *slice* de pedido (curto);
 2. *slice* de pedido → decodificação → arbitragem → escravo (que registra o pedido);
 3. saída registrada do escravo → seleção da resposta → *slice* de resposta.
 
-**Configurável:** os *generics* `G_SLICE_REQ` e `G_SLICE_RSP` (por mestre) e `G_SLICE_SLV` (por escravo, desligado por padrão) permitem tirar ou acrescentar registros se a síntese pedir. Escravos fisicamente grandes e distantes, como a NPU, são candidatos ao `G_SLICE_SLV`.
+**Configurável:** os *generics* `G_SLICE_REQ` e `G_SLICE_RSP` (por mestre) e `G_SLICE_SLV` (por escravo, desligado por padrão) permitem tirar ou acrescentar registros se a síntese pedir. A NPU, fisicamente grande, é candidata ao `G_SLICE_SLV`.
 
 **Custo estimado:** cerca de 70 *flip-flops* por canal de 32 bits com *skid buffer*; perto de 600 FFs para os três mestres (hoje o SoC usa 7.984 de 126.800).
 
-### 3. Caminho direto CPU ↔ RAM
+### 4. Interface de memória do núcleo e caminhos diretos
 
-Os *loads* e *stores* na RAM **não passam pelo AXI**. A porta de dados do núcleo decodifica `addr[31:28] = 0x8` e vai direto à porta B da `dual_port_ram`, como a busca de instruções já faz na porta A (equivalente à TCM dos núcleos Cortex-M). O restante dos endereços segue para o mestre AXI da CPU.
+O núcleo deixa de falar com a interconexão. Ele expõe **duas portas de memória independentes**, uma de instruções e uma de dados, com uma interface própria e simples:
 
-A porta B passa a ter dois usuários: a CPU (direto) e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. Um multiplexador na frente da porta B arbitra os dois com a mesma prioridade de hoje (DMA primeiro, com posse travada). A latência da CPU na RAM fica **igual à atual**: leitura em 2 ciclos, escrita em 1.
+- **Pedido:** endereço, dado, máscara de bytes e atributos: busca ou dado, leitura ou escrita e nível de privilégio.
+- **Resposta:** dado, pronto e erro.
 
-A Boot ROM continua com a porta A direta para a busca de instruções; os acessos de dados a ela (raros: constantes do *bootloader*) passam pelo AXI.
+O multiciclo e o futuro *pipeline* implementam a mesma interface, e tudo do lado do SoC é reaproveitado. As duas portas funcionam ao mesmo tempo, que é o que o *pipeline* precisa: uma busca por ciclo enquanto o estágio MEM acessa dados.
 
-### 4. DMA: AXI4-Lite com transações pendentes, não rajadas
+Do lado do SoC, um roteador decide o caminho de cada pedido:
 
-O DMA continua **AXI4-Lite**, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (**até 4 transações pendentes por motor**). Rajadas AXI4 completas (`AxLEN`, `AxBURST`, `RLAST`) ficam de fora:
+| Porta | Destino | Latência |
+|---|---|---|
+| Instruções | Porta A da Boot ROM ou da RAM, direto | 1 ciclo até o dado (fixa) |
+| Dados na RAM (`0x8`) | Porta B da RAM, direto | Leitura: dado no ciclo seguinte; escrita: no mesmo ciclo |
+| Demais dados | Mestre AXI4-Lite da CPU | Variável: o núcleo espera o pronto |
+
+É a organização dos núcleos Cortex-M7 e de muitos RISC-V de microcontrolador: memória local de latência fixa (TCM, *tightly coupled memory*) fora do barramento, e o barramento só para o resto. O *pipeline* conta com a latência fixa da RAM local para não perder ciclos; num acesso a periférico, ele para até o pronto, como o multiciclo faz hoje.
+
+A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. Um multiplexador arbitra os dois com a prioridade de hoje (DMA primeiro, com posse travada). A latência da CPU na RAM fica **igual à atual**.
+
+### 5. Preparação para a hierarquia de memória
+
+*Caches* e MMU não entram na v2.0, mas a arquitetura reserva o lugar delas. O que precisa estar certo desde já:
+
+**Onde ficam:** entre o núcleo e o roteador da decisão 4.
+- **L1 I\$:** na porta de instruções.
+- **L1 D\$:** na porta de dados.
+- **MMU (Sv32, com TLB):** antes delas, traduzindo endereços virtuais em físicos. As *caches* trabalham com endereços físicos.
+- **RAM local:** continua fora das *caches*, como TCM.
+
+A interface de memória do núcleo já leva os atributos que a MMU e a proteção de memória precisam: busca ou dado, leitura ou escrita e privilégio.
+
+**Atributos das regiões (PMA):** o `soc_config.yml` passa a declarar, para cada região, se ela é:
+- **executável:** pode ter instruções buscadas;
+- **cacheável:** pode ir para a *cache*;
+- **idempotente:** ler duas vezes não tem efeito colateral. Uma FIFO de periférico não é: cada leitura consome um dado.
+
+O gerador leva esses atributos para o `soc_map_pkg.vhd` e o `soc_config.h`. Na v2.0 eles já são usados: uma busca numa região não executável gera *instruction access fault* (decisão 7). Depois, decidem o que a *cache* guarda e o que a MMU permite. É o mecanismo de PMA (*physical memory attributes*) da especificação privilegiada do RISC-V.
+
+**Memória externa:** a região `0xC` (256 MB, `0xC000_0000`–`0xCFFF_FFFF`) fica reservada para a DDR2 de 128 MB da Nexys A7, atrás do controlador MIG da Xilinx, que é um escravo AXI4. Na Nexys 4, a memória externa é uma PSRAM de 16 MB. A memória externa é lenta, e as *caches* existem por causa dela; a RAM local continua sendo a memória rápida.
+
+**Rajadas no futuro:** o reabastecimento de uma linha de *cache* (*refill*) é o caso típico de rajada AXI4. Quando as *caches* e a DDR2 entrarem, o caminho *cache* ↔ DDR2 passa a ser AXI4 completo, com rajadas `INCR`. Os tipos do barramento em `bus_pkg.vhd` seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.
+
+**Coerência, por software:**
+- **Instruções:** com uma I\$, código escrito na memória (como o programa que o *bootloader* recebe pela UART) só pode ser executado depois de um `fence.i` (extensão Zifencei). Hoje o núcleo trata o `fence.i` como NOP. O *bootloader* e o carregador de programas passam a executá-lo antes de saltar, sem custo agora e obrigatório depois.
+- **Dados e DMA:** o DMA não enxerga a D\$. As funções de DMA da HAL ganham ganchos de manutenção de *cache* (`hal_cache_clean` e `hal_cache_invalidate`), vazios hoje. Com a D\$, eles usam as instruções da extensão Zicbom (`cbo.clean`, `cbo.inval`, `cbo.flush`).
+
+**MMU:** além da tradução, a MMU exige os modos supervisor e usuário, o CSR `satp`, a instrução `sfence.vma` e um percorredor de tabelas de página (*page table walker*) que lê a memória pela D\$. São mudanças no núcleo, fora da v2.0; elas ficam registradas aqui para que a interface de memória da decisão 4 não precise mudar.
+
+### 6. DMA: AXI4-Lite com transações pendentes, não rajadas
+
+O DMA continua **AXI4-Lite**, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (**até 4 transações pendentes por motor**). Rajadas AXI4 ficam de fora nesta versão:
 
 - A vazão que as rajadas trariam já existe: a pré-busca da porta B da RAM e a FIFO do DMA sustentam 0,916 palavra por ciclo hoje. Com transações pendentes suficientes para cobrir a latência dos *slices*, o AXI4-Lite também chega perto de 1 palavra por ciclo.
-- Rajadas exigiriam suporte a AXI4 completo em todo escravo que o DMA alcança (RAM, NPU, VGA, UART), ou conversores de rajada na frente deles.
+- Rajadas exigiriam AXI4 completo em todo escravo que o DMA alcança, ou conversores na frente deles. Elas entram junto com a DDR2 (decisão 5), onde fazem diferença.
 
 Como o AXI4-Lite não tem IDs, as respostas de um mestre precisam voltar **em ordem**. A interconexão garante isso com a regra de um destino por vez: cada mestre tem um contador de transações pendentes e o escravo atual, e só troca de escravo quando o contador chega a zero. O DMA nunca troca de escravo no meio de uma transferência, então a regra não custa nada a ele.
 
 !!! note "A NPU é escravo"
     A NPU não acessa a memória sozinha: o DMA a alimenta e lê os resultados pelas portas de FIFO dela. Ela continua escravo, e o "caminho da NPU" do roteiro é o do DMA até ela.
 
-### 5. Erros: `DECERR` e exceções de acesso
+### 7. Erros: `DECERR`, `PSLVERR` e exceções de acesso
 
 Hoje um acesso a endereço sem escravo, ou a um periférico desabilitado no `soc_config.yml`, é respondido com `rdy = '1'` e dado zero (`C_BUS_RSP_NONE`). O erro passa despercebido.
 
-| Situação | Resposta AXI | Efeito na CPU | Efeito no DMA |
+| Situação | Resposta | Efeito na CPU | Efeito no DMA |
 |---|---|---|---|
-| Endereço sem escravo (`0xB`–`0xF`) | `DECERR` | Exceção de acesso | Para e sinaliza erro |
-| Periférico desabilitado no `soc_config.yml` | `DECERR` | Exceção de acesso | Para e sinaliza erro |
-| Erro do próprio escravo | `SLVERR` | Exceção de acesso | Para e sinaliza erro |
+| Endereço sem escravo | `DECERR` (*crossbar*) | Exceção de acesso | Para e sinaliza erro |
+| Periférico desabilitado no `soc_config.yml` | `DECERR` (*crossbar* ou ponte) | Exceção de acesso | Para e sinaliza erro |
+| Erro do próprio periférico | `PSLVERR` → `SLVERR` na ponte | Exceção de acesso | Para e sinaliza erro |
+| Busca fora de região executável | Roteador da decisão 4 | *Instruction access fault* | — |
 
-Na CPU, a resposta de erro vira as exceções do RISC-V: *load access fault* (`mcause` = 5) e *store access fault* (`mcause` = 7), com o endereço em `mtval`. O núcleo já tem `mtval`; falta só a origem desse valor, já disponível no registrador da ULA no estágio MEM. Uma **busca de instrução fora da ROM e da RAM** passa a gerar *instruction access fault* (`mcause` = 1): hoje a porta de instruções responde `rdy = '0'` e o núcleo trava. Leituras com erro devolvem zero, e escritas com erro não têm efeito.
+Na CPU, a resposta de erro vira as exceções do RISC-V:
+- **Leitura com erro:** *load access fault* (`mcause` = 5), com o endereço em `mtval`.
+- **Escrita com erro:** *store access fault* (`mcause` = 7), com o endereço em `mtval`.
+- **Busca de instrução fora de região executável:** *instruction access fault* (`mcause` = 1). Hoje a porta de instruções responde `rdy = '0'` e o núcleo trava.
+
+O núcleo já tem `mtval`; falta só a origem desse valor, já disponível no registrador da ULA no estágio MEM. Leituras com erro devolvem zero, e escritas com erro não têm efeito.
 
 No DMA, um erro para a transferência e acende um bit novo de erro no registrador de estado, com a interrupção de fim de transferência. Na HAL, `hal_dma_memcpy` e `hal_dma_drain` passam a devolver um código de erro (hoje são `void`).
 
-### 6. Migração: ponte para o barramento atual
+### 8. Ponte AXI4-Lite → APB e migração
 
-`axil_to_bus_bridge.vhd` é um escravo AXI4-Lite que fala `vld`/`we`/`addr`/`data`/`rdy` do outro lado. Com ela, a #49 troca a interconexão sem tocar em nenhum periférico:
+`axil_to_apb_bridge.vhd` é um escravo do *crossbar* e o único mestre do APB. Ela decodifica as regiões dos periféricos e conduz as duas fases do APB:
+- **Preparação:** `PSEL`.
+- **Acesso:** `PENABLE`, até o `PREADY` do periférico.
 
-- **Leitura:** aceita AR, sobe `vld` até o `rdy` do periférico e devolve o dado em R.
-- **Escrita:** espera AW e W (em qualquer ordem), sobe `vld` com `we` = `WSTRB` e responde em B.
-- **Uma transação por vez:** os periféricos atuais não aceitam pedidos sobrepostos.
+Uma transação por vez: as leituras vêm de AR e voltam em R; as escritas esperam AW e W, em qualquer ordem, e respondem em B, com `PSTRB` = `WSTRB`.
 
-A ponte serializa: cerca de 2 ciclos por palavra nos periféricos atrás dela. Nos registradores de controle, isso não importa. Para o DMA lendo ou escrevendo as FIFOs da NPU, pode reduzir a vazão em relação a hoje; a #49 mede os dois sentidos (RAM → NPU e NPU → RAM) e, se cair, **a NPU é a primeira da fila da #51**.
+Para migrar sem quebrar nada, cada periférico atual entra no APB por um adaptador `apb_to_bus.vhd`, combinacional e de poucas portas:
+- `vld` = `PSEL and PENABLE`;
+- `PREADY` = `rdy`;
+- `PSLVERR` = '0'.
 
-**Ordem da #51:** NPU (por um *wrapper* do lado do SoC, sem alterar o submódulo), UART e UART2, GPIO, VGA, cartão SD, CLINT, PLIC e a porta de configuração do DMA. No fim, a ponte sai, e o tutorial do guia "Como contribuir" passa a ensinar o escravo AXI4-Lite.
+A **#49** troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A **#51** converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:
 
-### 7. Verificação: `cocotbext-axi`
+- **NPU:** um *wrapper* AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o `bench_v2` mede.
+- **VGA:** um *wrapper* AXI4-Lite com escrita a uma palavra por ciclo.
+- **Boot ROM e RAM:** adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.
 
-Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi) (`AxiLiteMaster` e `AxiLiteRam`). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), como o `bus_interconnect_wrapper.vhd` de hoje.
+**Ordem da #51:** NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB.
+
+### 9. Verificação: `cocotbext-axi`
+
+Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), como o `bus_interconnect_wrapper.vhd` de hoje.
 
 | Teste | O que confere |
 |---|---|
-| Ponte | Leitura e escrita, `WSTRB` por byte, AW e W em ordens diferentes, periférico lento |
-| Interconexão | Decodificação, `DECERR`, concorrência em escravos diferentes no mesmo ciclo, disputa pelo mesmo escravo (prioridade e posse), ordem das respostas com transações pendentes, tráfego aleatório dos três mestres contra um modelo de referência |
-| Caminho direto da RAM | Disputa da porta B entre CPU e DMA, leitura sequencial com pré-busca |
+| Ponte AXI4-Lite → APB | Leitura e escrita, `PSTRB` por byte, AW e W em ordens diferentes, estados de espera com `PREADY`, `PSLVERR` virando `SLVERR` |
+| Adaptador APB → barramento atual | Um acesso por transação, sem escrita dupla |
+| *Crossbar* | Decodificação, `DECERR`, concorrência em escravos diferentes no mesmo ciclo, disputa pelo mesmo escravo (prioridade e posse), ordem das respostas com transações pendentes, tráfego aleatório dos três mestres contra um modelo de referência |
+| Roteador e RAM local | Busca e dados em paralelo, disputa da porta B entre CPU e DMA, leitura sequencial com pré-busca |
 | CPU | Exceções de acesso (`mcause` 1, 5 e 7 e `mtval`), num programa E2E novo |
 | SoC | `soc_top`, conformidade, `make test-rtos-all` e os testes de placa de DMA, NPU e PLIC |
 
 ## Impacto esperado
 
-| Acesso | Hoje | Com AXI4-Lite | Motivo |
+| Acesso | Hoje | v2.0 | Motivo |
 |---|---:|---:|---|
 | Busca de instrução | 2 ciclos | 2 ciclos | Porta A direta, sem mudança |
-| *Load* na RAM | 2 ciclos | 2 ciclos | Caminho direto (decisão 3) |
+| *Load* na RAM | 2 ciclos | 2 ciclos | Caminho direto |
 | *Store* na RAM | 1 ciclo | 1 ciclo | Caminho direto |
-| *Load*/*store* em periférico | 2 ciclos | ~4 ciclos | *Slice* de pedido + escravo + *slice* de resposta |
+| *Load*/*store* na NPU ou na VGA | 2 ciclos | ~4 ciclos | *Slices* de pedido e de resposta |
+| *Load*/*store* num periférico APB | 2 ciclos | ~5 ciclos | *Slices*, ponte e as duas fases do APB |
 | DMA, primeira palavra | — | +2 ciclos | *Slices* do mestre |
-| DMA, vazão RAM → NPU | 0,916 palavra/ciclo | ≥ 0,9 palavra/ciclo (meta) | Transações pendentes; NPU nativa na #51 |
-| Latência de interrupção | igual | igual | Fios diretos, fora do barramento |
+| DMA, vazão RAM → NPU | 0,916 palavra/ciclo | ≥ 0,9 palavra/ciclo (meta) | Transações pendentes; NPU no AXI4-Lite |
+| Latência de interrupção | igual | igual | Fios diretos, fora dos barramentos |
 
-- **CPI do núcleo:** igual nos programas que rodam na RAM. Só os acessos a periféricos ficam ~2 ciclos mais lentos. Num laço de impressão pela UART, o tempo é dominado pela própria UART; o CLINT (`mtime` em duas palavras) custa ~4 ciclos a mais por leitura.
-- **`bench_v2`:** a CPU configura a NPU com algumas dezenas de escritas por camada, o que dá ~2 ciclos a mais por escrita, menos de 1% das camadas do E1. O E5 usa descritores (`F_DESC`), que reduzem essas escritas. O DMA domina o resto e deve ficar igual depois da #51. Os números reais saem na #52.
-- **Área:** +~600 FFs dos *slices* e lógica dos árbitros de leitura e escrita. A ponte é pequena e temporária.
+- **CPI do núcleo:** igual nos programas que rodam na RAM.
+  - Um acesso a periférico APB custa ~3 ciclos a mais.
+  - Num laço de impressão pela UART, o tempo é dominado pela própria UART.
+  - Ler o `mtime` do CLINT (duas palavras) custa ~6 ciclos a mais.
+- **`bench_v2`:**
+  - A CPU configura a NPU com algumas dezenas de escritas por camada, ~2 ciclos a mais cada, menos de 1% das camadas do E1.
+  - O E5 usa descritores (`F_DESC`), que reduzem essas escritas.
+  - O DMA domina o resto e não passa pelo APB.
+  - Os números reais saem na #52.
+- **Área:** +~600 FFs dos *slices*. O *crossbar* fica menor que o de hoje (5 escravos em vez de 11); a ponte e o barramento APB são pequenos.
 - **Temporização:** nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da #49 é WNS > +0,006 ns a 100 MHz; a da #52, medir a 125 MHz.
 
-## Fora do escopo
+## Fora do escopo da v2.0
 
-- **AXI4 completo** (rajadas, IDs, transações fora de ordem): só se a #50 mostrar que o AXI4-Lite com transações pendentes não sustenta a vazão do DMA.
-- **Núcleo como mestre AXI na busca de instruções:** a busca continua direta na porta A.
-- **Coerência e *caches*:** o SoC não tem *cache*.
-- **Domínios de relógio:** tudo continua no relógio único de 100 MHz.
+- **Caches, MMU, modos supervisor e usuário, DDR2 e rajadas AXI4:** a decisão 5 deixa o lugar pronto; a implementação fica para depois do núcleo com *pipeline*.
+- **Núcleo como mestre AXI na busca de instruções:** a busca continua direta na porta A. Com a I\$, ela passa a reabastecer linhas pela DDR2.
+- **Domínios de relógio:** tudo continua no relógio único de 100 MHz, inclusive o APB.
 
 ## Medições de referência (antes da migração)
 
@@ -146,3 +241,26 @@ Registradas para a comparação da #52, a partir da `main` com o PR #75 (WFI e c
 | LUTs / FFs | 12.633 / 7.984 |
 | Vazão do DMA RAM → NPU (placa) | 0,916 palavra/ciclo |
 | CPI e `bench_v2` (E1 e E5) | a medir no início da #50, com o mesmo *bitstream* |
+
+## Para estudar
+
+**Especificações (gratuitas, no site da Arm e da RISC-V International)**
+- *AMBA AXI Protocol Specification* (Arm IHI 0022): canais, *handshake* `VALID`/`READY`, ordem das respostas e as regras do AXI4-Lite, num capítulo próprio.
+- *AMBA APB Protocol Specification* (Arm IHI 0024): curta; as fases de preparação e de acesso, `PREADY` e `PSLVERR`.
+- *AMBA AHB Protocol Specification* (Arm IHI 0033): para entender a geração anterior, que ainda aparece em muitos microcontroladores.
+- *The RISC-V Instruction Set Manual, Volume II: Privileged Architecture*: PMA, PMP, memória virtual Sv32, modos de privilégio e exceções de acesso.
+- *RISC-V Base Cache Management Operation ISA Extensions* (Zicbom) e o capítulo Zifencei do Volume I: coerência por software.
+
+**Livros**
+- Harris & Harris, *Digital Design and Computer Architecture: RISC-V Edition*: o capítulo de sistemas de memória (*caches* e memória virtual) e o de entrada e saída, que mostra um barramento AHB-Lite.
+- Patterson & Hennessy, *Computer Organization and Design: RISC-V Edition*, capítulo 5: hierarquia de memória, *caches*, memória virtual e TLB.
+- Hennessy & Patterson, *Computer Architecture: A Quantitative Approach*, capítulo 2 e apêndice B: *caches* e memória virtual em profundidade.
+- Pasricha & Dutt, *On-Chip Communication Architectures: System on Chip Interconnect*: topologias de barramento, arbitragem e *crossbars* em SoCs.
+
+**Exemplos reais**
+- Manual de referência de um STM32 (por exemplo, o RM0090, da família STM32F4): a figura da matriz AHB e das pontes APB é o exemplo clássico de hierarquia de barramentos.
+- *Technical Reference Manual* do Cortex-M7: TCM ao lado de *caches* L1 e de uma porta AXI, a organização das decisões 4 e 5.
+- [PULP Platform](https://github.com/pulp-platform): o repositório `axi` (interconexão, *register slices*, conversores) e o PULPino, um SoC RISC-V com AXI e APB.
+- [OpenTitan](https://opentitan.org/): um SoC RISC-V aberto com *crossbars* hierárquicos (TileLink UL) e documentação de projeto detalhada.
+- [verilog-axi](https://github.com/alexforencich/verilog-axi): *crossbar*, *register slices* e conversores AXI4-Lite em Verilog legível, do mesmo autor do `cocotbext-axi`.
+- [ZipCPU](https://zipcpu.com/): artigos práticos sobre escravos AXI4-Lite, *skid buffers* e verificação formal de barramentos.

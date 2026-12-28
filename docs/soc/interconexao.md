@@ -1,7 +1,7 @@
 # Interconexão
 
 !!! info "Versão 2.0"
-    A interconexão vai migrar para AXI4-Lite. As decisões estão em [Projeto: AXI4-Lite](axi4-lite.md); esta página descreve o barramento atual.
+    A interconexão vai migrar para AXI4-Lite, com os periféricos de controle num barramento APB. As decisões estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o barramento atual.
 
 Em um SoC (System on Chip), o barramento é a infraestrutura de comunicação que permite que diferentes blocos funcionais troquem informações. Imagine-o como uma rodovia com regras de trânsito bem definidas (o protocolo).
 
