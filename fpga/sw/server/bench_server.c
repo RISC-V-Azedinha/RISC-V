@@ -122,8 +122,14 @@ static int8_t   v2_ref[V2_MAX_OUT];                              // saída da re
 // nulo sai na hora; um int8 negativo, estendido para 32 bits, leva as 32 voltas). A ativação vai
 // sempre como segundo fator, para o tempo da CPU refletir a esparsidade das ativações em todas as
 // camadas; com "x * w", a ordem ficava a critério do compilador (na densa, os zeros não contavam).
+// Com a extensão M (ISA=rv32im, o padrão) a multiplicação é a instrução mul, de tempo fixo; com ISA=rv32i,
+// a __mulsi3, como nas medições do artigo do TCC.
+#if defined(__riscv_mul)
+static inline int32_t cpu_mul(int32_t w, int32_t x) { return w * x; }
+#else
 int32_t __mulsi3(int32_t a, int32_t b);
 static inline int32_t cpu_mul(int32_t w, int32_t x) { return __mulsi3(w, x); }
+#endif
 
 typedef struct {
     uint8_t  kind, sparsity, seed;
