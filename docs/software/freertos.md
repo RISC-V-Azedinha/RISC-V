@@ -244,7 +244,13 @@ O programa é compilado com `-DRTOS_SIM`, que o `rtos_hal` usa para reduzir o n�
 3. O FreeRTOS sobe e roda os testes; ao ver `PRONTO`, o testbench digita `ok`.
 4. O teste passa com `RTOS PASS`.
 
-Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 8 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e o teste todo leva cerca de 11 minutos. Na CI, ele roda num *job* próprio, só quando o *kernel*, a integração, o núcleo multiciclo ou o SoC mudam.
+Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 8 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.
+
+Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa no núcleo multiciclo, no SoC, na HAL ou em `fpga/sw/rtos/`, rode os dois localmente:
+
+```bash
+make test-rtos-all                   # rtos_teste e rtos_hal, cerca de 30 minutos
+```
 
 !!! note "Custo da troca de contexto"
     No núcleo multiciclo, salvar e restaurar os 31 registradores e escolher a próxima tarefa custa cerca de 2.400 ciclos (24 µs a 100 MHz). Com o *tick* de 1 ms da placa, isso é 2,4% da CPU por *tick*; na simulação, com 10 mil ciclos por *tick*, chega a um quarto do tempo, por isso as tarefas de carga do teste só rodam depois das demais.

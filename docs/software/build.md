@@ -78,6 +78,7 @@ Cada programa é ligado com o código de inicialização (`fpga/sw/platform/star
 | `make test-e2e-<topo>` | Compila um programa e simula o processador ou o SoC executando-o |
 | `make test-compliance` | Roda a suíte oficial de conformidade (`EXT=I` ou `EXT=M`) |
 | `make test-rtos [RTOS_APP=rtos_hal]` | Simula o SoC rodando o `rtos_teste` (ou outro programa de `rtos/`) com o [FreeRTOS](freertos.md#simulacao) |
+| `make test-rtos-all` | Os dois programas do FreeRTOS em sequência (cerca de 30 minutos; não roda na CI) |
 | `make list-tests` | Lista os testes |
 
 O núcleo simulado é escolhido por `CORE_ARCH` (`multi_cycle`, o padrão, ou `single_cycle`). As regras montam a lista de fontes VHDL a partir dos pacotes da ISA do núcleo, do RTL do núcleo, dos periféricos, do SoC e da NPU, e chamam o *makefile* do Cocotb com o GHDL em VHDL-2008. A descrição dos testes está em [Verificação](../desenvolvimento/verificacao.md).

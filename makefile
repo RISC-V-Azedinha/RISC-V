@@ -108,6 +108,7 @@ help:
 	@echo "   make test-unit-<nome>      Executa teste unitário"
 	@echo "   make test-int-<nome>       Executa teste de integração"
 	@echo "   make test-e2e-<nome>       Executa teste end-to-end (ex: soc_top)"
+	@echo "   make test-rtos-all         FreeRTOS no SoC simulado: rtos_teste e rtos_hal (~30 min, só local)"
 	@echo "   make test-compliance       Roda a suíte oficial do RISC-V"
 	@echo "   make list-tests            Lista todos os testes em Python disponíveis"
 	@echo " "
@@ -136,7 +137,7 @@ help:
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release
+.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -264,6 +265,9 @@ test-e2e-%:
 # (acelerada para 8 ciclos por bit) e espera "RTOS PASS". O tick vai a 10 kHz (10 mil ciclos) para o
 # teste caber em poucos milhões de ciclos, e o programa é compilado com -Os (menos bytes para enviar pela
 # UART). Usa o núcleo multiciclo (o do SoC).
+#
+# Não roda na CI: cada programa leva ~15 min aqui e mais de 30 min nos runners do GitHub. Rode
+# "make test-rtos-all" antes de abrir um PR que mexa no núcleo, no SoC, na HAL ou em fpga/sw/rtos/.
 RTOS_SIM_TICK_HZ ?= 10000
 RTOS_SIM_BIT_NS  ?= 80
 RTOS_SIM_DIR     := $(PWD)/build/multi_cycle/freertos
@@ -287,6 +291,12 @@ test-rtos: boot-fpga
 		COCOTB_RESULTS_FILE=$(RTOS_SIM_DIR)/results.xml \
 		SIM_BUILD=$(RTOS_SIM_DIR) \
 		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
+
+
+# Os dois programas autoverificáveis do FreeRTOS, em sequência (o mesmo SIM_BUILD é reaproveitado)
+test-rtos-all:
+	@$(MAKE) --no-print-directory test-rtos RTOS_APP=rtos_teste
+	@$(MAKE) --no-print-directory test-rtos RTOS_APP=rtos_hal
 
 # ---------------------------------------------------------
 # 🔌 Regra 5: FPGA (Síntese, Implementação e Upload)

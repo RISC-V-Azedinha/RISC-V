@@ -714,6 +714,7 @@ Prefira commits pequenos e coerentes: um commit que muda o RTL junto com o seu t
 - [ ] `make soc-config-check` passa, se mexeu no `soc_config.yml`.
 - [ ] `python3 scripts/gera_deps.py` foi rodado, se criou ou moveu arquivos VHDL ou de teste.
 - [ ] A síntese fecha a temporização (WNS ≥ 0), se mexeu em RTL.
+- [ ] `make test-rtos-all` passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em `fpga/sw/rtos/` (cerca de 30 minutos; esse teste não roda na CI).
 - [ ] A documentação foi atualizada e `mkdocs build --strict` passa.
 
 ### A integração contínua
@@ -725,10 +726,9 @@ A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`,
 | Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
 | RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` no multiciclo) |
 | FPGA Software Build | `fpga/sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
-| FreeRTOS no SoC (simulação) | `fpga/sw/`, o núcleo multiciclo, `rtl/soc/`, a UART ou o `test_freertos.py` | `make test-rtos` com o `rtos_teste` e o `rtos_hal` no SoC simulado |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 
-A síntese não roda na CI (o Vivado não está disponível lá); por isso a conferência da temporização fica na lista acima. Se um job falhar por um problema da infraestrutura (um download que trava ou um *runner* sem rede), rode-o de novo pela página do *pull request*; os passos de instalação têm limite de tempo para falhar rápido nesses casos.
+A síntese não roda na CI (o Vivado não está disponível lá), nem o FreeRTOS no SoC simulado (`make test-rtos-all`), que leva mais de uma hora nos *runners* do GitHub; por isso os dois ficam na lista acima. Se um job falhar por um problema da infraestrutura (um download que trava ou um *runner* sem rede), rode-o de novo pela página do *pull request*; os passos de instalação têm limite de tempo para falhar rápido nesses casos.
 
 ---
 
