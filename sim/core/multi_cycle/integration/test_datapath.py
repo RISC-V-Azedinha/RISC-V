@@ -17,6 +17,10 @@ INSTR_ADD = 0x002081B3
 # LW x4, 4(x1)    (Opcode: 0000011, rd: x4, funct3: 010, rs1: x1, imm: 4)
 INSTR_LW  = 0x0040A203
 
+# Extensão M: OP com funct7 = 0000001, rd = x5, rs1 = x1, rs2 = x2
+def instr_muldiv(funct3, rd=5, rs1=1, rs2=2):
+    return (0x01 << 25) | (rs2 << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | 0x33
+
 # =====================================================================================================================
 # FUNÇÕES DE CONTROLE
 # =====================================================================================================================
@@ -40,6 +44,8 @@ def init_datapath(dut):
     dut.alu_src_b_i.value  = 0  
     dut.wb_src_i.value     = 0  
     dut.alucontrol_i.value = 0  
+    dut.muldiv_start_i.value = 0
+    dut.muldiv_sel_i.value   = 0
 
 async def reset_dut(dut):
     init_datapath(dut)
@@ -224,3 +230,65 @@ async def test_load_flow(dut):
     await settle()
     assert dut.DBG_rs1_data_o.value.to_unsigned() == 0xDEADBEEF, "Write-Back do LOAD falhou."
     log_success("Fluxo LOAD Validado com Sucesso.")
+
+async def read_reg(dut, reg):
+    """Lê um registrador pelo caminho normal (IR -> banco -> r_RS1) e devolve o valor."""
+    dut.IMem_data_i.value = reg << 15             # Instrução dummy com rs1 = reg
+    dut.IRWrite_i.value   = 1
+    await RisingEdge(dut.CLK_i)
+    init_datapath(dut)
+    dut.RS1Write_i.value = 1
+    await RisingEdge(dut.CLK_i)
+    init_datapath(dut)
+    await settle()
+    return dut.DBG_rs1_data_o.value.to_unsigned()
+
+
+@cocotb.test()
+async def test_muldiv_flow(dut):
+    """Extensão M pelo datapath: r_RS1/r_RS2 -> unidade MulDiv -> mux de write-back -> banco."""
+    log_header("Testando Fluxo da extensão M (MUL e DIV pelo datapath)")
+    cocotb.start_soon(Clock(dut.CLK_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    await execute_addi(dut, 1, -7)                 # x1 = -7
+    await execute_addi(dut, 2, 3)                  # x2 = 3
+
+    # (funct3, nome, resultado esperado de x1 op x2)
+    casos = [(0b000, "MUL", (-21) & 0xFFFFFFFF), (0b001, "MULH", 0xFFFFFFFF),
+             (0b100, "DIV", (-2) & 0xFFFFFFFF), (0b110, "REM", (-1) & 0xFFFFFFFF),
+             (0b101, "DIVU", 0xFFFFFFF9 // 3)]
+    for funct3, nome, esperado in casos:
+        # FETCH + DECODE
+        dut.IMem_data_i.value = instr_muldiv(funct3)
+        dut.IRWrite_i.value   = 1
+        await RisingEdge(dut.CLK_i)
+        init_datapath(dut)
+        dut.RS1Write_i.value = 1
+        dut.RS2Write_i.value = 1
+        await RisingEdge(dut.CLK_i)
+        init_datapath(dut)
+
+        # EXECUTE: mantém o start (como a FSM em S_EX_MULDIV) até o Done
+        dut.muldiv_start_i.value = 1
+        ciclos = 0
+        while True:
+            await RisingEdge(dut.CLK_i)
+            ciclos += 1
+            await settle()
+            if dut.MulDiv_Done_o.value == 1:
+                break
+            assert ciclos < 100, f"{nome}: a unidade MulDiv não terminou"
+
+        # WRITE-BACK com o resultado da unidade
+        dut.muldiv_start_i.value = 0
+        dut.muldiv_sel_i.value   = 1
+        dut.reg_write_i.value    = 1
+        await RisingEdge(dut.CLK_i)
+        init_datapath(dut)
+
+        valor = await read_reg(dut, 5)
+        assert valor == esperado, f"{nome}: x5 = 0x{valor:08X}, esperado 0x{esperado:08X}"
+        log_info(f"{nome:<5} x5 = 0x{valor:08X} ({ciclos} ciclos)")
+
+    log_success("Fluxo MulDiv pelo datapath validado.")

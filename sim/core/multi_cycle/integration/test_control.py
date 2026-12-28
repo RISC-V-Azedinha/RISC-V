@@ -25,6 +25,8 @@ FUNCT3_BEQ    = 0x0
 FUNCT3_ADD    = 0x0
 FUNCT7_ADD    = 0x00
 FUNCT7_SUB    = 0x20
+FUNCT7_MULDIV = 0x01   # Extensão M
+FUNCT3_DIV    = 0x4
 
 # =====================================================================================================================
 # FUNÇÕES AUXILIARES
@@ -42,6 +44,7 @@ def init_signals(dut):
     dut.CSR_Mie_i.value         = 0
     dut.CSR_Mip_i.value         = 0
     dut.Csr_Valid_i.value       = 1
+    dut.MulDiv_Done_i.value     = 0
 
 async def reset_dut(dut):
     """Aplica o Reset Síncrono."""
@@ -146,3 +149,32 @@ async def test_branch_unit_integration(dut):
     log_info("Branch TAKEN verificado [OK]")
     
     log_success("Integração de Branch validada com sucesso.")
+
+@cocotb.test()
+async def test_muldiv_integration(dut):
+    """Extensão M: o Control decodifica funct7 = 0000001 e repassa o handshake da unidade MulDiv."""
+    log_header("Integration: Control -> MulDiv (DIV)")
+    cocotb.start_soon(Clock(dut.Clk_i, 10, unit="ns").start())
+    await reset_dut(dut)
+
+    dut.imem_rdy_i.value    = 1
+    dut.Instruction_i.value = build_instruction(OPCODE_R_TYPE, FUNCT3_DIV, FUNCT7_MULDIV)
+    await RisingEdge(dut.Clk_i)                     # S_IF -> S_ID
+    dut.imem_rdy_i.value = 0
+    await RisingEdge(dut.Clk_i)                     # S_ID -> S_EX_MULDIV
+
+    # Espera arbitrária: a unidade ainda não terminou
+    for _ in range(10):
+        await settle()
+        assert dut.Ctrl_muldiv_start_o.value == 1, "Start da unidade MulDiv não está ativo"
+        assert dut.Ctrl_reg_write_o.value == 0, "Escrita no banco antes do resultado"
+        assert dut.Ctrl_alur_write_o.value == 0, "A ALU não deveria ser usada em MUL/DIV"
+        await RisingEdge(dut.Clk_i)
+
+    dut.MulDiv_Done_i.value = 1
+    await RisingEdge(dut.Clk_i)                     # S_EX_MULDIV -> S_WB_REG
+    await settle()
+    assert dut.Ctrl_reg_write_o.value == 1, "Write-back não aconteceu"
+    assert dut.Ctrl_muldiv_sel_o.value == 1, "Write-back não selecionou o resultado MulDiv"
+    assert dut.Ctrl_muldiv_start_o.value == 0, "Start deveria cair no write-back"
+    log_success("Handshake MulDiv atravessa o Control [OK]")

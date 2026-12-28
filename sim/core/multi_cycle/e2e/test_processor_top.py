@@ -12,7 +12,7 @@
 # Importações COCOTB
 import cocotb
 from cocotb.clock import Clock 
-from cocotb.triggers import RisingEdge, Event, with_timeout, FallingEdge
+from cocotb.triggers import RisingEdge, Event, with_timeout, FallingEdge, SimTimeoutError
 
 # Importação módulo os do sistema operacional para manipulação de arquivos
 import os
@@ -33,6 +33,7 @@ from sim.core.single_cycle.include.test_utils import (
 MMIO_CONSOLE_ADDR     = 0x10000000  # Escrita de char: Imprime caractere no terminal
 MMIO_INT_ADDR         = 0x10000004  # Escrita de int:  Imprime valor numérico (debug)
 MMIO_HALT_ADDR        = 0x10000008  # Escrita de flag: Encerra a simulação com sucesso (HALT)
+MMIO_FAIL_ADDR        = 0x1000000C  # Escrita de código: o programa detectou um erro; encerra e reprova o teste
 MMIO_IRQ_TRIGGER_ADDR = 0x20000000  # Endereço para solicitar disparo de Interrupção
 
 # ================================================================================================================
@@ -220,6 +221,11 @@ async def memory_and_mmio_controller(dut, mem_data, halt_event):
                     log_success("Sinal de HALT recebido via MMIO! Encerrando simulação.")
                     halt_event.set()
                     break 
+                elif d_addr == MMIO_FAIL_ADDR:
+                    log_error(f"O programa sinalizou FALHA via MMIO (código {d_data}).")
+                    halt_event.fail_code = d_data
+                    halt_event.set()
+                    break
                 elif d_addr == MMIO_INT_ADDR:
                     val_signed = d_data if d_data < 0x80000000 else d_data - 0x100000000
                     log_int(f"{val_signed}")
@@ -326,6 +332,8 @@ async def test_processor_execution(dut):
 
     try:
         await with_timeout(halt_event.wait(), 500, "ms")
+        fail_code = getattr(halt_event, "fail_code", None)
+        assert fail_code is None, f"O programa reportou falha (código {fail_code})"
         log_success("Simulação concluída com sucesso! Processador executou HALT.")
 
         # =====================================================================
@@ -358,7 +366,7 @@ async def test_processor_execution(dut):
             
             log_info(f"✅ Assinatura salva com sucesso.")
         # =====================================================================
-    except Exception:
+    except SimTimeoutError:
         log_error("TIMEOUT: O processador não finalizou no tempo limite (500ms).")
         log_error("Possíveis causas: Loop infinito no software ou falha no hardware.")
         assert False, "Simulation Timeout"
