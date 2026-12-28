@@ -139,6 +139,7 @@ architecture rtl of soc_top is
     signal s_soc_en                   : std_logic;
     signal s_soc_en_sys               : std_logic := '1'; -- PIPELINE: Atraso de 1 ciclo para periféricos
     signal s_is_fetch_stage           : std_logic;
+    signal s_dbg_wake                 : std_logic;
     signal s_debug_rst                : std_logic;
     signal s_sys_rst                  : std_logic;
 
@@ -207,6 +208,7 @@ begin
             uart_rts_i       => UART_RTS_i,
             is_fetch_stage_i => s_is_fetch_stage,
             soc_en_o         => s_soc_en,
+            dbg_wake_o       => s_dbg_wake,
             debug_rst_o      => s_debug_rst,
             reg_addr_o       => s_debug_reg_addr,
             reg_data_i       => s_debug_reg_data,
@@ -224,6 +226,7 @@ begin
             dbg_reg_clr_i       => s_dbg_reg_clr,
             soc_en_i            => s_soc_en, -- MANTÉM COMBINACIONAL para travagem instantânea do PC
             is_fetch_stage_o    => s_is_fetch_stage,
+            dbg_wake_i          => s_dbg_wake,
             debug_reg_addr_i    => s_debug_reg_addr,
             debug_reg_data_o    => s_debug_reg_data,
             IMem_addr_o         => s_cpu_imem_addr,

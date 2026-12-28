@@ -78,6 +78,7 @@ package riscv_isa_pkg is
     constant c_FUNCT12_ECALL  : std_logic_vector(11 downto 0) := "000000000000"; -- 0x000
     constant c_FUNCT12_EBREAK : std_logic_vector(11 downto 0) := "000000000001"; -- 0x001
     constant c_FUNCT12_MRET   : std_logic_vector(11 downto 0) := "001100000010"; -- 0x302
+    constant c_FUNCT12_WFI    : std_logic_vector(11 downto 0) := "000100000101"; -- 0x105
 
     -- === Extensão M (RV32M) ===
     -- Mesmo opcode das operações entre registradores (OP), com funct7 = 0000001; a operação vem do funct3.

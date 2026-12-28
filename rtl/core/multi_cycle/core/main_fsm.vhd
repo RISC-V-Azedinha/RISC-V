@@ -63,6 +63,7 @@ entity main_fsm is
 
             soc_en_i         : in  std_logic;
             is_fetch_stage_o : out std_logic;
+            Dbg_Wake_i       : in  std_logic := '0';                 -- Depurador quer o núcleo na busca (acorda o WFI)
 
         ----------------------------------------------------------------------------------------------------------
         -- Status de Interrupção
@@ -139,6 +140,7 @@ architecture rtl of main_fsm is
         S_ID,                                                                        -- ID  (Instruction Decode)
         S_EX_ALU, S_EX_ADDR, S_EX_BR, S_EX_JAL, S_EX_JALR, S_EX_LUI, S_EX_AUIPC,     -- EX  (Execution)
         S_EX_FENCE, S_EX_SYSTEM, S_EX_MULDIV,
+        S_WFI,                                                                       -- Espera por interrupção
         S_MEM_RD, S_MEM_WR,                                                          -- MEM (Memory Access)
         S_WB_REG, S_WB_JAL, S_WB_JALR                                                -- WB  (Write-Back)
     );
@@ -159,6 +161,8 @@ architecture rtl of main_fsm is
     signal s_irq_ext_pending   : std_logic;
     signal s_irq_soft_pending  : std_logic;
     signal s_take_irq          : std_logic;
+    signal s_wfi_wake          : std_logic;
+    signal s_is_wfi            : std_logic;
 
     -- Instrução da extensão M (OP com funct7 = 0000001)
     signal s_is_muldiv         : std_logic;
@@ -185,6 +189,13 @@ begin
     -- Sinal mestre de "Devemos interromper agora?"
     s_take_irq <= Irq_MIE_i AND (s_irq_timer_pending OR s_irq_ext_pending OR s_irq_soft_pending);
 
+    -- WFI acorda com qualquer interrupção pendente e habilitada em mie, independente de mstatus.MIE (a
+    -- especificação manda assim: com MIE=0 a execução só continua, sem trap). O depurador também acorda o
+    -- núcleo, pois pausa e passo a passo esperam pelo estágio de busca; acordar sem motivo é permitido.
+    s_wfi_wake <= s_irq_timer_pending OR s_irq_ext_pending OR s_irq_soft_pending OR Dbg_Wake_i;
+
+    s_is_wfi <= '1' when Funct3_i = "000" and Funct12_i = c_FUNCT12_WFI else '0';
+
     s_is_muldiv <= '1' when Opcode_i = c_OPCODE_R_TYPE and Funct7_i = c_FUNCT7_MULDIV else '0';
 
     -- ------------------------------------------------------------------------------------------------------------
@@ -195,7 +206,7 @@ begin
     -- nem as instruções de sistema que geram trap (ECALL e EBREAK não se consideram concluídas). MRET conta.
 
     s_sys_trap <= '1' when current_state = S_EX_SYSTEM and
-                           ((Funct3_i = "000" and Funct12_i /= x"302") or (Funct3_i /= "000" and Csr_Valid_i = '0'))
+                           ((Funct3_i = "000" and Funct12_i /= x"302" and s_is_wfi = '0') or (Funct3_i /= "000" and Csr_Valid_i = '0'))
                   else '0';
 
     Instret_o <= '1' when soc_en_i = '1' and next_state = S_IF and current_state /= S_IF and
@@ -238,7 +249,7 @@ begin
     ---------------------------------------------------------------------------------------------------------------
 
     process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, s_take_irq,
-            s_is_muldiv, MulDiv_Done_i, Csr_Valid_i)
+            s_is_muldiv, MulDiv_Done_i, Csr_Valid_i, s_is_wfi, s_wfi_wake)
     begin
 
         -- Default: manter estado 
@@ -319,7 +330,10 @@ begin
                 end if;
             
             when S_EX_SYSTEM => 
-                if Funct3_i = "000" then -- Privileged (ECALL / MRET)
+                if s_is_wfi = '1' then
+                    -- WFI: o PC já vale PC+4 (escrito no IF); espera a interrupção em S_WFI
+                    next_state <= S_WFI;
+                elsif Funct3_i = "000" then -- Privileged (ECALL / MRET)
                     -- Traps pulam o Write-Back e voltam direto para Fetch (no novo endereço)
                     next_state <= S_IF; 
                 else
@@ -358,6 +372,13 @@ begin
                 end if;
 
             -- WRITE BACK: Fim da instrução
+            -- WAIT FOR INTERRUPT: segura o núcleo até haver interrupção pendente e habilitada. A interrupção
+            -- é tomada no S_ID da instrução seguinte, com mepc apontando para ela (o WFI já foi concluído).
+            when S_WFI =>
+                if s_wfi_wake = '1' then
+                    next_state <= S_IF;
+                end if;
+
             when S_WB_REG   => next_state <= S_IF;
             when S_WB_JAL   => next_state <= S_IF;
             when S_WB_JALR  => next_state <= S_IF;
@@ -540,7 +561,11 @@ begin
 
             when S_EX_SYSTEM => 
 
-                if Funct3_i = "000" then -- Privileged
+                if s_is_wfi = '1' then
+                    -- WFI: nenhuma escrita; o PC já aponta para a próxima instrução
+                    null;
+
+                elsif Funct3_i = "000" then -- Privileged
 
                     PCWrite_o <= '1'; -- Vamos atualizar o PC imediatamente
                     
@@ -621,6 +646,10 @@ begin
                 WBSel_o     <= "10"; -- PC+4 (Link Address)
                 PCWrite_o   <= '1';
                 PCSrc_o     <= "01"; -- Alvo JAL (Somador Dedicado)
+
+            when S_WFI =>
+                -- Núcleo parado: nenhuma escrita nem acesso à memória
+                null;
 
             when S_WB_JALR =>
                 RegWrite_o  <= '1';
