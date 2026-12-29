@@ -2334,7 +2334,9 @@
 </table>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>python3<span class="w"> </span>tools/bench_v2.py<span class="w"> </span>--upload<span class="w"> </span>build/fpga/bin/bench_server.bin<span class="w"> </span>--port<span class="w"> </span>/dev/ttyUSB1
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>python3<span class="w"> </span>tools/bench_v2.py<span class="w"> </span>--replot<span class="w"> </span>--out<span class="w"> </span>build/bench_v2<span class="w">    </span><span class="c1"># refaz as figuras a partir do CSV</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>python3<span class="w"> </span>tools/bench_v2.py<span class="w"> </span>--irq<span class="w"> </span>--out<span class="w"> </span>build/bench_v2_irq<span class="w">    </span><span class="c1"># esperas por interrupção, sem consultar registradores</span>
 </span></code></pre></div>
+<p>Por padrão, como nas medições do artigo, o servidor espera o fim da NPU e do DMA consultando o <code>STATUS</code> e o <code>CTRL</code> em laço. Com <code>--irq</code>, as interrupções ficam ligadas: a CPU dorme em <code>wfi</code> até a interrupção de fim, e a leitura da saída usa só a espera da própria <code>O_DATA</code>. Os resultados conferem nos dois modos; a diferença é o custo de atender as interrupções (ver <a href="../../soc/interconexao/#custo-e-desempenho">Custo e desempenho</a>).</p>
 <p>Os resultados estão em <a href="https://risc-v-azedinha.github.io/NPU/avaliacao/desempenho/">Desempenho da NPU</a> e no <a href="https://risc-v-azedinha.github.io/NPU/avaliacao/benchmark-mecanismos/">benchmark dos mecanismos</a>, na documentação da NPU.</p>
 
 
@@ -2356,7 +2358,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 22:56:14 UTC">24 de novembro de 2026 22:56:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 03:23:31 UTC">29 de dezembro de 2026 03:23:31</span>
   </span>
 
     
