@@ -2021,6 +2021,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#frequencia-maxima-teste-a-125-mhz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequência máxima: teste a 125 MHz
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2148,6 +2159,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#frequencia-maxima-teste-a-125-mhz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequência máxima: teste a 125 MHz
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2207,7 +2229,7 @@
 
 
 <h1 id="resultados-da-sintese">Resultados da síntese<a class="headerlink" href="#resultados-da-sintese" title="Permanent link">&para;</a></h1>
-<p>Esta página resume os relatórios gerados pelo <code>make fpga-build</code> para a <strong>Nexys A7-100T</strong> (dispositivo <code>xc7a100tcsg324-1</code>), com o SoC completo: núcleo multiciclo, interconexão, memórias, DMA, controladores de interrupção, periféricos, UART2 e NPU. Os relatórios ficam em <code>build/fpga/&lt;placa&gt;/reports/</code> e são refeitos a cada síntese; os números abaixo são da síntese de 01/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.</p>
+<p>Esta página resume os relatórios gerados pelo <code>make fpga-build</code> para a <strong>Nexys A7-100T</strong> (dispositivo <code>xc7a100tcsg324-1</code>), com o SoC completo da versão 2.0: núcleo multiciclo RV32IM, <em>crossbar</em> AXI4-Lite e ponte APB, memórias, DMA, controladores de interrupção, periféricos, UART2 e NPU. Os relatórios ficam em <code>build/fpga/&lt;placa&gt;/reports/</code> e são refeitos a cada síntese; os números abaixo são da síntese de 29/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.</p>
 <table>
 <thead>
 <tr>
@@ -2247,15 +2269,15 @@
 <tbody>
 <tr>
 <td>LUTs</td>
-<td style="text-align: right;">12.034</td>
+<td style="text-align: right;">12.577</td>
 <td style="text-align: right;">63.400</td>
-<td style="text-align: right;">19,0%</td>
+<td style="text-align: right;">19,8%</td>
 </tr>
 <tr>
 <td>— como lógica</td>
-<td style="text-align: right;">11.669</td>
+<td style="text-align: right;">12.212</td>
 <td style="text-align: right;">63.400</td>
-<td style="text-align: right;">18,4%</td>
+<td style="text-align: right;">19,3%</td>
 </tr>
 <tr>
 <td>— como memória (RAM distribuída e registradores de deslocamento)</td>
@@ -2265,9 +2287,9 @@
 </tr>
 <tr>
 <td>Registradores (<em>flip-flops</em>)</td>
-<td style="text-align: right;">7.537</td>
+<td style="text-align: right;">9.648</td>
 <td style="text-align: right;">126.800</td>
-<td style="text-align: right;">5,9%</td>
+<td style="text-align: right;">7,6%</td>
 </tr>
 <tr>
 <td>Blocos de RAM (BRAM36 equivalentes)</td>
@@ -2277,9 +2299,9 @@
 </tr>
 <tr>
 <td>DSPs (DSP48E1)</td>
-<td style="text-align: right;">16</td>
+<td style="text-align: right;">20</td>
 <td style="text-align: right;">240</td>
-<td style="text-align: right;">6,7%</td>
+<td style="text-align: right;">8,3%</td>
 </tr>
 <tr>
 <td>Pinos de E/S</td>
@@ -2287,19 +2309,12 @@
 <td style="text-align: right;">210</td>
 <td style="text-align: right;">55,7%</td>
 </tr>
-<tr>
-<td><em>Buffers</em> globais de relógio</td>
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">32</td>
-<td style="text-align: right;">6,3%</td>
-</tr>
 </tbody>
 </table>
-<p>A lógica ocupa menos de um quinto da FPGA; o recurso que limita o projeto é a <strong>memória em bloco</strong>, com quase 80% ocupados. Uma estimativa a partir dos tamanhos explica a conta: a RAM principal de 256 KB ocupa 64 blocos de 4 KB; a memória de vídeo é declarada com <span class="arithmatex">\(2^{17}\)</span> posições de 1 byte (128 KB), o que pode levar a até 32 blocos, embora a imagem use só 76.800 bytes; a Boot ROM ocupa 1; e o restante fica com as memórias locais e as filas da NPU e dos periféricos. Os 16 DSPs são os multiplicadores dos 16 PEs do arranjo sistólico da NPU.</p>
-<p>A tabela por bloco, logo abaixo, confirma a conta.</p>
+<p>A lógica ocupa um quinto da FPGA; o recurso que limita o projeto é a <strong>memória em bloco</strong>, com quase 80% ocupados. A RAM principal de 256 KB ocupa 64 blocos de 4 KB; a memória de vídeo é declarada com <span class="arithmatex">\(2^{17}\)</span> posições de 1 byte (128 KB) e ocupa 32 blocos, embora a imagem use só 76.800 bytes; a Boot ROM ocupa 1; e o restante fica com as memórias locais e as filas da NPU e dos periféricos. Dos 20 DSPs, 16 são os multiplicadores dos PEs do arranjo sistólico da NPU e 4, o multiplicador da extensão M.</p>
 <div class="admonition note">
 <p class="admonition-title">O que isso significa para o projeto</p>
-<p>Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Por outro lado, há espaço de sobra em LUTs e DSPs para acrescentar lógica, como a <a href="#extensao-m">extensão M</a> (que custou cerca de 420 LUTs e 4 DSPs) ou um arranjo sistólico maior, desde que as memórias acompanhem.</p>
+<p>Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos (#68). Há espaço de sobra em LUTs e DSPs para lógica nova, como um arranjo sistólico maior ou o núcleo com <em>pipeline</em>, desde que as memórias acompanhem.</p>
 </div>
 <h2 id="recursos-por-bloco">Recursos por bloco<a class="headerlink" href="#recursos-por-bloco" title="Permanent link">&para;</a></h2>
 <p>Extraído com <code>report_utilization -hierarchical</code> do <em>checkpoint</em> pós-roteamento (<code>build/fpga/&lt;placa&gt;/checkpoints/post_route.dcp</code>). As colunas BRAM somam blocos de 36 Kb e meios blocos de 18 Kb. A última coluna indica se o bloco pode sair da síntese pelo <code>soc_config.yml</code> (ver <a href="../../soc/memoria-dma/#configuracao-do-soc">Configuração do SoC</a>).</p>
@@ -2316,167 +2331,142 @@
 </thead>
 <tbody>
 <tr>
-<td>NPU</td>
-<td style="text-align: right;">7.182 (59,7%)</td>
-<td style="text-align: right;">4.195</td>
+<td>NPU (<code>npu_axil</code>)</td>
+<td style="text-align: right;">6.376 (50,7%)</td>
+<td style="text-align: right;">4.205</td>
 <td style="text-align: right;">10 (4 + 12 × ½)</td>
 <td style="text-align: right;">16</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td>— <em>datapath</em> (arranjo sistólico, im2col, PPU)</td>
-<td style="text-align: right;">4.747</td>
-<td style="text-align: right;">2.560</td>
-<td style="text-align: right;">10</td>
-<td style="text-align: right;">16</td>
-<td style="text-align: center;"></td>
+<td>Núcleo RV32IM multiciclo</td>
+<td style="text-align: right;">2.858 (22,7%)</td>
+<td style="text-align: right;">1.889</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: center;">não</td>
 </tr>
 <tr>
-<td>— processador de comandos (descritores)</td>
-<td style="text-align: right;">1.286</td>
-<td style="text-align: right;">87</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: center;"></td>
-</tr>
-<tr>
-<td>— banco de registradores</td>
-<td style="text-align: right;">904</td>
+<td><em>Crossbar</em> AXI4-Lite (com os <em>register slices</em>)</td>
+<td style="text-align: right;">1.275 (10,1%)</td>
 <td style="text-align: right;">1.402</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: center;"></td>
-</tr>
-<tr>
-<td>— controlador</td>
-<td style="text-align: right;">319</td>
-<td style="text-align: right;">144</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: center;"></td>
-</tr>
-<tr>
-<td>Núcleo RV32I multiciclo</td>
-<td style="text-align: right;">2.037 (16,9%)</td>
-<td style="text-align: right;">1.409</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
+<td>Ponte AXI4-Lite → APB</td>
+<td style="text-align: right;">806 (6,4%)</td>
+<td style="text-align: right;">107</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>GPIO (portas, displays, LEDs RGB)</td>
+<td style="text-align: right;">302</td>
+<td style="text-align: right;">827</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
 <td>DMA</td>
-<td style="text-align: right;">1.622 (13,5%)</td>
-<td style="text-align: right;">184</td>
+<td style="text-align: right;">235</td>
+<td style="text-align: right;">292</td>
 <td style="text-align: right;">0,5</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td>GPIO (portas, displays, LEDs RGB)</td>
-<td style="text-align: right;">300</td>
-<td style="text-align: right;">828</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: center;">sim</td>
-</tr>
-<tr>
-<td>Interconexão (<em>crossbar</em>)</td>
-<td style="text-align: right;">197</td>
-<td style="text-align: right;">22</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: center;">não</td>
-</tr>
-<tr>
 <td>Depurador (UART)</td>
-<td style="text-align: right;">176</td>
-<td style="text-align: right;">161</td>
+<td style="text-align: right;">167</td>
+<td style="text-align: right;">158</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td>RAM principal (256 KB)</td>
-<td style="text-align: right;">143</td>
+<td style="text-align: right;">152</td>
 <td style="text-align: right;">21</td>
 <td style="text-align: right;"><strong>64</strong></td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
-<td>PLIC</td>
-<td style="text-align: right;">94</td>
-<td style="text-align: right;">174</td>
+<td>UART2</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">88</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td>UART2</td>
-<td style="text-align: right;">87</td>
-<td style="text-align: right;">91</td>
-<td style="text-align: right;">—</td>
+<td>VGA</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: right;">108</td>
+<td style="text-align: right;"><strong>32</strong></td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
 <td>UART</td>
 <td style="text-align: right;">76</td>
-<td style="text-align: right;">85</td>
+<td style="text-align: right;">82</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
-<td>VGA</td>
-<td style="text-align: right;">74</td>
-<td style="text-align: right;">106</td>
-<td style="text-align: right;"><strong>32</strong></td>
+<td>PLIC</td>
+<td style="text-align: right;">73</td>
+<td style="text-align: right;">174</td>
+<td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
 <td>CLINT</td>
-<td style="text-align: right;">38</td>
-<td style="text-align: right;">162</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">161</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td>Cartão SD (SPI)</td>
-<td style="text-align: right;">31</td>
-<td style="text-align: right;">51</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">50</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
-<td>Boot ROM (4 KB)</td>
-<td style="text-align: right;">—</td>
-<td style="text-align: right;">—</td>
+<td>Roteador do núcleo, adaptadores da ROM e da RAM, Boot ROM (4 KB) e topo</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">34</td>
 <td style="text-align: right;">1</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td style="text-align: right;"><strong>12.034</strong></td>
-<td style="text-align: right;"><strong>7.537</strong></td>
+<td style="text-align: right;"><strong>12.577</strong></td>
+<td style="text-align: right;"><strong>9.648</strong></td>
 <td style="text-align: right;"><strong>107,5</strong></td>
-<td style="text-align: right;"><strong>16</strong></td>
+<td style="text-align: right;"><strong>20</strong></td>
 <td style="text-align: center;"></td>
 </tr>
 </tbody>
 </table>
-<p>A Boot ROM não aparece separada no relatório, porque a síntese a absorve na hierarquia; o bloco que falta na soma (101 RAMB36 no total, contra 100 atribuídos) é o dela.</p>
 <p>O que a tabela mostra:</p>
 <ul>
-<li><strong>A NPU domina a lógica:</strong> quase 60% das LUTs e todos os DSPs. O processador de comandos e o banco de registradores somam 2.190 LUTs, quase tanto quanto o núcleo inteiro.</li>
-<li><strong>O DMA é grande para o que faz:</strong> 1.622 LUTs, perto do núcleo, com só 184 <em>flip-flops</em>. É lógica combinacional, coerente com o caminho crítico abaixo, que nasce no DMA. É um candidato natural a otimização.</li>
-<li><strong>A memória está em dois blocos:</strong> a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos, o suficiente para ampliar a RAM em 128 KB.</li>
-<li><strong>Os periféricos de microcontrolador são baratos:</strong> UART, SD, PLIC e CLINT ficam abaixo de 100 LUTs cada; um SPI ou um I²C novo deve custar o mesmo.</li>
-<li><strong>Uma configuração mínima</strong> (sem NPU, DMA, VGA, GPIO, SD, UART2 e PLIC) ficaria com cerca de 2.700 LUTs e 65 BRAM36, estimados pela soma dos blocos obrigatórios.</li>
+<li><strong>A NPU domina a lógica:</strong> metade das LUTs e 16 dos 20 DSPs.</li>
+<li><strong>A interconexão nova custa cerca de 2.100 LUTs e 1.500 <em>flip-flops</em></strong> (<em>crossbar</em>, <em>slices</em> e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.</li>
+<li><strong>A ponte APB é maior do que deveria:</strong> 806 LUTs para multiplexar 7 periféricos e decodificar o endereço. É a candidata óbvia a otimização.</li>
+<li><strong>Os periféricos de controle são baratos:</strong> UART, SD, PLIC e CLINT ficam abaixo de 100 LUTs cada; um SPI ou um I²C novo deve custar o mesmo.</li>
+<li><strong>A memória está em dois blocos:</strong> a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.</li>
 </ul>
 <h2 id="temporizacao">Temporização<a class="headerlink" href="#temporizacao" title="Permanent link">&para;</a></h2>
 <p>O relógio do sistema é o oscilador de 100 MHz da placa (<code>sys_clk_pin</code>, período de 10 ns), e o projeto <strong>fecha a temporização</strong> sem nenhuma violação:</p>
@@ -2492,27 +2482,26 @@
 <tbody>
 <tr>
 <td><em>Setup</em> (WNS)</td>
-<td style="text-align: right;">0,018 ns</td>
-<td style="text-align: right;">28.307</td>
+<td style="text-align: right;">0,164 ns</td>
+<td style="text-align: right;">33.282</td>
 <td style="text-align: right;">0</td>
 </tr>
 <tr>
 <td><em>Hold</em> (WHS)</td>
-<td style="text-align: right;">0,048 ns</td>
-<td style="text-align: right;">28.307</td>
+<td style="text-align: right;">0,028 ns</td>
+<td style="text-align: right;">33.282</td>
 <td style="text-align: right;">0</td>
 </tr>
 <tr>
 <td>Largura de pulso (WPWS)</td>
 <td style="text-align: right;">3,750 ns</td>
-<td style="text-align: right;">8.164</td>
+<td style="text-align: right;">10.277</td>
 <td style="text-align: right;">0</td>
 </tr>
 </tbody>
 </table>
-<p>A folga de <em>setup</em> é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Uma folga positiva, mesmo pequena, significa que todos os caminhos cabem no período de 10 ns; a folga de 18 ps mostra que o projeto está no limite da frequência de 100 MHz.</p>
+<p>A folga de <em>setup</em> é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Na v1.5, ela era de 18 ps (0 ps com a extensão M); os <em>register slices</em> do <em>crossbar</em> a levaram a 164 ps.</p>
 <h3 id="caminho-critico">Caminho crítico<a class="headerlink" href="#caminho-critico" title="Permanent link">&para;</a></h3>
-<p>O caminho mais lento vai do endereço de origem do DMA ao contador da sua fila:</p>
 <table>
 <thead>
 <tr>
@@ -2523,33 +2512,68 @@
 <tbody>
 <tr>
 <td>Origem</td>
-<td><code>GEN_DMA.U_DMA/r_src_addr_reg[30]</code></td>
+<td><code>U_XBAR/GEN_SLAVES[2].U_W/GEN_REG.r_out_vld_reg</code> (<em>slice</em> do canal W da RAM)</td>
 </tr>
 <tr>
 <td>Destino</td>
-<td><code>GEN_DMA.U_DMA/r_fifo_count_reg[1]</code> (<em>clock enable</em>)</td>
+<td><code>U_CORE/U_DATAPATH/U_CSR_FILE/r_minstret_reg[14]</code> (<em>clock enable</em>)</td>
 </tr>
 <tr>
 <td>Atraso total</td>
-<td>9,378 ns</td>
+<td>9,566 ns</td>
 </tr>
 <tr>
 <td>Lógica</td>
-<td>2,016 ns (21%), em 11 níveis de LUT</td>
+<td>2,594 ns (27%), em 12 níveis</td>
 </tr>
 <tr>
 <td>Roteamento</td>
-<td>7,362 ns (79%)</td>
+<td>6,972 ns (73%)</td>
 </tr>
 </tbody>
 </table>
-<p>O endereço do DMA passa pela decodificação e pela arbitragem do <em>crossbar</em>, que são combinacionais, e a resposta do barramento volta para a lógica que controla a fila do DMA no mesmo ciclo. Logo atrás vem o estágio EX do núcleo (<code>r_IR</code> → <code>r_ALUResult</code>), que era o caminho crítico na síntese anterior. Os dois são dominados pelo <strong>roteamento</strong>, e não pela lógica, o que é típico de FPGAs: os fios entre as LUTs custam mais que as LUTs. Para chegar a esse resultado, o fluxo usa <code>phys_opt_design</code> antes e depois do roteamento, e alguns sinais de controle foram registrados um ciclo antes do uso (como a decisão de desvio, em EX_BR, e as escritas de configuração da NPU), quebrando caminhos combinacionais longos.</p>
-<div class="admonition warning">
-<p class="admonition-title">Margem para lógica nova</p>
-<p>Com 18 ps de folga, qualquer bloco novo perto do <em>crossbar</em> ou do DMA pode quebrar a temporização. Registrar a interconexão (separar pedido e resposta, como no AXI4-Lite) é o passo que abre margem. Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −1,2 ns, concentrado na NPU, no <em>crossbar</em> e no estágio EX.</p>
-</div>
+<p>A resposta de um acesso da CPU fora da RAM volta pelo adaptador, pelo <em>crossbar</em> e pelo roteador e decide, no mesmo ciclo, se a instrução termina ou vira exceção (o que atualiza o <code>minstret</code>, o PC e os CSRs de <em>trap</em>). Como nas versões anteriores, o atraso é dominado pelo <strong>roteamento</strong>: os fios entre as LUTs custam mais que as LUTs.</p>
+<h3 id="frequencia-maxima-teste-a-125-mhz">Frequência máxima: teste a 125 MHz<a class="headerlink" href="#frequencia-maxima-teste-a-125-mhz" title="Permanent link">&para;</a></h3>
+<p>Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898 ns e 2.822 caminhos violando, o que dá uma frequência máxima perto de <strong>112 MHz</strong>. Os caminhos que falham se dividem em quatro grupos de tamanho parecido, com piores folgas entre −0,85 e −0,90 ns:</p>
+<table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th style="text-align: right;">Caminhos</th>
+<th style="text-align: right;">Pior folga</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Barramento → núcleo</td>
+<td style="text-align: right;">643</td>
+<td style="text-align: right;">−0,898 ns</td>
+<td>Resposta do barramento até os CSRs de <em>trap</em>, o <code>minstret</code> e o PC</td>
+</tr>
+<tr>
+<td>NPU</td>
+<td style="text-align: right;">795</td>
+<td style="text-align: right;">−0,892 ns</td>
+<td>Acumuladores do arranjo sistólico e endereços do im2col</td>
+</tr>
+<tr>
+<td>Núcleo</td>
+<td style="text-align: right;">1.012</td>
+<td style="text-align: right;">−0,873 ns</td>
+<td>Do registrador de instrução à escrita no banco de registradores</td>
+</tr>
+<tr>
+<td><em>Crossbar</em></td>
+<td style="text-align: right;">263</td>
+<td style="text-align: right;">−0,851 ns</td>
+<td>Do contador de transações pendentes à aceitação nos <em>slices</em></td>
+</tr>
+</tbody>
+</table>
+<p>Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do mestre da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o núcleo com <em>pipeline</em>, #58 a #60) e pré-calcular a aceitação do <em>crossbar</em>. Além disso, um MMCM para gerar o relógio, com <code>clock_hz</code> atualizado no <code>soc_config.yml</code>.</p>
 <h2 id="extensao-m">Extensão M<a class="headerlink" href="#extensao-m" title="Permanent link">&para;</a></h2>
-<p>Os números acima são da síntese de 01/12/2026, com o núcleo RV32I. A <a href="../../processador/extensao-m/">extensão M</a> foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:</p>
+<p>Comparação feita na v1.5, antes da interconexão nova: síntese de 01/12/2026 com o núcleo RV32I (12.034 LUTs, 7.537 <em>flip-flops</em>). A <a href="../../processador/extensao-m/">extensão M</a> foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:</p>
 <table>
 <thead>
 <tr>
@@ -2599,7 +2623,7 @@
 </tbody>
 </table>
 <p>A unidade <code>muldiv_unit</code> sozinha ocupa 418 LUTs, 240 <em>flip-flops</em> e 4 DSPs (o multiplicador de 33 × 33 bits). Os caminhos que passam por ela têm folga de pelo menos 2,7 ns (4,3 ns nos DSPs), graças aos registradores antes e depois do multiplicador e ao divisor de um bit por ciclo.</p>
-<p>A folga total caiu para zero, mas não por causa da unidade: o pior caminho continua sendo o do <em>crossbar</em> para a fila do DMA (agora a partir do PC do núcleo, <code>r_PC</code> → <code>r_fifo_count</code>), que varia de uma síntese para outra conforme o posicionamento. A temporização fecha, sem violações; o aviso acima, sobre registrar a interconexão, fica mais urgente.</p>
+<p>A folga total caiu para zero, mas não por causa da unidade: o pior caminho era o do barramento antigo para a fila do DMA (<code>r_PC</code> → <code>r_fifo_count</code>), que variava de uma síntese para outra conforme o posicionamento. A interconexão da versão 2.0, com <em>register slices</em>, resolveu esse caminho.</p>
 <h2 id="potencia">Potência<a class="headerlink" href="#potencia" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2610,32 +2634,8 @@
 </thead>
 <tbody>
 <tr>
-<td>Blocos de RAM</td>
-<td style="text-align: right;">0,180</td>
-</tr>
-<tr>
-<td>Sinais (roteamento)</td>
-<td style="text-align: right;">0,043</td>
-</tr>
-<tr>
-<td>Relógios</td>
-<td style="text-align: right;">0,028</td>
-</tr>
-<tr>
-<td>E/S</td>
-<td style="text-align: right;">0,027</td>
-</tr>
-<tr>
-<td>Lógica</td>
-<td style="text-align: right;">0,026</td>
-</tr>
-<tr>
-<td>DSPs</td>
-<td style="text-align: right;">0,006</td>
-</tr>
-<tr>
 <td><strong>Dinâmica</strong></td>
-<td style="text-align: right;"><strong>0,311</strong></td>
+<td style="text-align: right;"><strong>0,272</strong></td>
 </tr>
 <tr>
 <td>Estática do dispositivo</td>
@@ -2643,11 +2643,11 @@
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td style="text-align: right;"><strong>0,414</strong></td>
+<td style="text-align: right;"><strong>0,375</strong></td>
 </tr>
 </tbody>
 </table>
-<p>O SoC consome cerca de 0,4 W, com a junção a 26,9 °C. A maior parte da potência dinâmica vem das <strong>memórias em bloco</strong>, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.</p>
+<p>O SoC consome cerca de 0,4 W, com a junção a 26,7 °C. A maior parte da potência dinâmica vem das <strong>memórias em bloco</strong>, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.</p>
 <h2 id="como-reproduzir">Como reproduzir<a class="headerlink" href="#como-reproduzir" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7
 </span></code></pre></div>
@@ -2672,7 +2672,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
   </span>
 
     

@@ -1137,10 +1137,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#protocolo-de-handshake" class="md-nav__link">
+  <a href="#interface-de-barramento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Protocolo de Handshake
+        Interface de barramento
       
     </span>
   </a>
@@ -2233,10 +2233,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#protocolo-de-handshake" class="md-nav__link">
+  <a href="#interface-de-barramento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Protocolo de Handshake
+        Interface de barramento
       
     </span>
   </a>
@@ -2330,7 +2330,7 @@
 <tbody>
 <tr>
 <td><code>gpio_controller.vhd</code></td>
-<td>Decodifica o endereço, instancia os blocos e registra a leitura (handshake de latência 1)</td>
+<td>Escravo APB: decodifica o endereço, instancia os blocos e registra a leitura na fase SETUP</td>
 </tr>
 <tr>
 <td><code>gpio_port.vhd</code></td>
@@ -2559,44 +2559,29 @@
 </span></code></pre></div>
 <p>A referência completa das funções e dois programas de exemplo estão em <a href="../../hal/gpio/">HAL → GPIO</a>.</p>
 <p>O programa <code>fpga/sw/tests/gpio_test.c</code> testa todos os blocos na placa (com autoverificação pela UART) e depois serve de demonstração: os LEDs seguem as chaves, os botões geram interrupções contadas no display e mudam a cor dos LEDs RGB.</p>
-<h2 id="protocolo-de-handshake">Protocolo de Handshake<a class="headerlink" href="#protocolo-de-handshake" title="Permanent link">&para;</a></h2>
-<p>O GPIO Controller implementa um protocolo <strong>handshake com latência 1</strong> para comunicação com o barramento do SoC:</p>
-<figure class="ax-figura">
-<p><img alt="Handshake do GPIO" src="../../assets/figuras/gpio_handshake.svg" width="720" />
-  </p>
-<figcaption>Acesso a um registrador do GPIO: o <code>rdy_o</code> é registrado na borda seguinte ao <code>vld_i</code>, junto com a atualização da saída (leitura) ou do registrador (escrita).</figcaption>
-</figure>
+<h2 id="interface-de-barramento">Interface de barramento<a class="headerlink" href="#interface-de-barramento" title="Permanent link">&para;</a></h2>
+<p>O GPIO é um escravo APB sem estados de espera, como os demais periféricos de controle (veja <a href="../../soc/interconexao/#interfaces-dos-escravos">Interconexão</a>):</p>
 <table>
 <thead>
 <tr>
 <th>Ciclo</th>
-<th><code>vld_i</code></th>
-<th><code>we_i</code></th>
-<th><code>rdy_o</code></th>
+<th><code>psel_i</code></th>
+<th><code>penable_i</code></th>
 <th>Ação</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>N</td>
+<td>N (SETUP)</td>
 <td>1</td>
-<td>0/1</td>
 <td>0</td>
-<td>CPU inicia a transação; numa escrita, o registrador é atualizado na borda seguinte</td>
+<td>Numa leitura, o GPIO registra o dado do registrador endereçado</td>
 </tr>
 <tr>
-<td>N+1</td>
-<td>0</td>
-<td>-</td>
+<td>N+1 (ACCESS)</td>
 <td>1</td>
-<td>GPIO responde (numa leitura, com o dado registrado)</td>
-</tr>
-<tr>
-<td>N+2</td>
-<td>-</td>
-<td>-</td>
-<td>0</td>
-<td>Idle novamente</td>
+<td>1</td>
+<td><code>pready_o = 1</code>: a leitura devolve o dado registrado; a escrita atualiza o registrador na borda que fecha o ciclo</td>
 </tr>
 </tbody>
 </table>
@@ -2625,7 +2610,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 23:08:06 UTC">24 de novembro de 2026 23:08:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
   </span>
 
     

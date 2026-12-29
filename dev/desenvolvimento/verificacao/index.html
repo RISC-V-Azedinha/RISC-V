@@ -2703,10 +2703,12 @@
 <li>na NPU, <code>test_chaos_monkey_mmio</code> escreve lixo em registradores críticos enquanto ela calcula (ver a <a href="https://risc-v-azedinha.github.io/NPU/">documentação da NPU</a>).</li>
 </ul>
 <h3 id="contrapressao-backpressure">Contrapressão (<em>backpressure</em>)<a class="headerlink" href="#contrapressao-backpressure" title="Permanent link">&para;</a></h3>
-<p>Num <em>handshake</em> <code>vld</code>/<code>rdy</code>, o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:</p>
+<p>Num <em>handshake</em> (<code>vld</code>/<code>rdy</code>, VALID/READY do AXI4-Lite ou PREADY do APB), o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:</p>
 <ul>
 <li><code>test_main_fsm.py::test_load_stall_flow</code>: a memória segura o <code>rdy</code> e a FSM do núcleo precisa esperar sem avançar;</li>
 <li>os escravos simulados do DMA respondem com latência configurável (<code>latency_cycles</code>);</li>
+<li><code>test_vga_peripheral.py::test_vga_vazao</code>: uma rajada de escritas com o BREADY oscilando ao acaso; nenhuma resposta B pode se perder;</li>
+<li><code>test_axil_to_apb_bridge.py</code>: periféricos simulados que seguram o PREADY por alguns ciclos;</li>
 <li>na NPU, <code>test_backpressure_torture</code> lê os resultados com atrasos aleatórios e longos, forçando a fila de saída a encher.</li>
 </ul>
 <h3 id="modelos-de-dispositivos-externos">Modelos de dispositivos externos<a class="headerlink" href="#modelos-de-dispositivos-externos" title="Permanent link">&para;</a></h3>
@@ -2764,7 +2766,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 01:45:44 UTC">29 de dezembro de 2026 01:45:44</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
   </span>
 
     

@@ -2487,7 +2487,7 @@
 <h1 id="projeto-barramentos-axi4-lite-e-apb">Projeto: barramentos AXI4-Lite e APB<a class="headerlink" href="#projeto-barramentos-axi4-lite-e-apb" title="Permanent link">&para;</a></h1>
 <div class="admonition abstract">
 <p class="admonition-title">Situação</p>
-<p>Documento de projeto da versão 2.0 (issue #48), escrito <strong>antes</strong> do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, com as transações pendentes do DMA da #50, já está implementada, e a NPU já é AXI4-Lite nativa: veja <a href="../interconexao/">Interconexão</a>.</p>
+<p>Documento de projeto da versão 2.0 (issue #48), escrito <strong>antes</strong> do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
 </div>
 <figure class="ax-figura">
 <p><img alt="Arquitetura do SoC na versão 2.0" src="../../assets/figuras/soc_v2.svg" width="100%" />
@@ -2820,10 +2820,10 @@
 <p>A <strong>#49</strong> troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A <strong>#51</strong> converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:</p>
 <ul>
 <li><strong>NPU:</strong> um <em>wrapper</em> AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o <code>bench_v2</code> mede. <em>Feito de outro jeito:</em> o topo AXI4-Lite (<code>npu_axil</code>) entrou no próprio submódulo, com o banco de registradores dividido em canais de leitura e de escrita, para que a NPU seja reutilizável fora deste SoC e atenda leitura e escrita no mesmo ciclo.</li>
-<li><strong>VGA:</strong> um <em>wrapper</em> AXI4-Lite com escrita a uma palavra por ciclo.</li>
+<li><strong>VGA:</strong> um <em>wrapper</em> AXI4-Lite com escrita a uma palavra por ciclo. <em>Feito de outro jeito:</em> a interface AXI4-Lite entrou no próprio <code>vga_peripheral</code>, sem <em>wrapper</em>.</li>
 <li><strong>Boot ROM e RAM:</strong> adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.</li>
 </ul>
-<p><strong>Ordem da #51:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB.</p>
+<p><strong>Ordem da #51:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. <em>Feito:</em> os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o <code>apb_to_bus</code> saiu do projeto.</p>
 <h3 id="9-verificacao-cocotbext-axi">9. Verificação: <code>cocotbext-axi</code><a class="headerlink" href="#9-verificacao-cocotbext-axi" title="Permanent link">&para;</a></h3>
 <p>Os testes usam a biblioteca <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a>: <code>AxiLiteMaster</code>, <code>AxiLiteRam</code> e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes da biblioteca (<code>s_axil_awaddr</code>, <code>s_axil_awvalid</code>, …), em <code>sim/soc/wrappers/</code>.</p>
 <table>
@@ -3012,7 +3012,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 03:11:39 UTC">29 de dezembro de 2026 03:11:39</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
   </span>
 
     
