@@ -241,3 +241,75 @@ void hal_npu_start(void) {
     NPU_REG_CMD = NPU_CMD_START | NPU_CMD_RST_W_RD | NPU_CMD_RST_I_RD | NPU_CMD_ACC_CLEAR;
     
 }
+
+// ============================================================================
+// MEMÓRIA RESIDENTE
+// ============================================================================
+
+#define NPU_ADDR_IMG   (NPU_BASE_ADDR + 0x1C)  // Imagem crua do im2col
+#define NPU_ADDR_DESC  (NPU_BASE_ADDR + 0x0C)  // Programa de descritores
+
+/* Copia para uma porta fixa da NPU, por DMA ou pela CPU */
+static void para_porta(uint32_t porta, const uint32_t *data, uint32_t num_words) {
+    if (num_words == 0) return;
+    if (s_use_dma) {
+        hal_dma_memcpy((uint32_t)data, porta, num_words, 1);
+    } else {
+        volatile uint32_t *p = (volatile uint32_t *)porta;
+        for (uint32_t i = 0; i < num_words; i++) *p = data[i];
+    }
+}
+
+void hal_npu_load_weights_at(uint32_t base, const uint32_t *data, uint32_t num_words) {
+    NPU_REG_W_BASE = base;
+    NPU_REG_CMD    = NPU_CMD_RST_WR_W;         // O ponteiro de escrita volta para W_BASE
+    para_porta(NPU_ADDR_FIFO_WEIGHTS, data, num_words);
+}
+
+void hal_npu_load_bias_bank(int bank, const int32_t bias[4]) {
+    for (int c = 0; c < 4; c++) {
+        MMIO32(NPU_BASE_ADDR + NPU_OFF_BIAS(bank, c)) = (uint32_t)bias[c];
+    }
+}
+
+void hal_npu_send_image(const uint32_t *data, uint32_t num_words) {
+    para_porta(NPU_ADDR_IMG, data, num_words);
+}
+
+// ============================================================================
+// PROGRAMAS DE DESCRITORES
+// ============================================================================
+
+void hal_npu_prog_init(npu_prog_t *p, uint32_t *buf, uint32_t cap_words) {
+    p->buf = buf;
+    p->cap = cap_words;
+    p->n = 0;
+    p->overflow = false;
+}
+
+static void poe(npu_prog_t *p, uint32_t palavra) {
+    if (p->n < p->cap) p->buf[p->n++] = palavra;
+    else p->overflow = true;
+}
+
+void hal_npu_prog_write(npu_prog_t *p, uint32_t off, uint32_t value) {
+    if (p->n + 2 > p->cap) { p->overflow = true; return; }
+    poe(p, NPU_DESC_WRITE(off));
+    poe(p, value);
+}
+
+void hal_npu_prog_wait(npu_prog_t *p) { poe(p, NPU_DESC_WAIT); }
+void hal_npu_prog_end(npu_prog_t *p)  { poe(p, NPU_DESC_END); }
+
+void hal_npu_prog_run(const uint32_t *prog, uint32_t num_words) {
+    if (s_irq_ligada) hal_os_sem_clear(&s_fim);     // Os STARTs do programa podem avisar o fim pela IRQ
+    para_porta(NPU_ADDR_DESC, prog, num_words);
+}
+
+int hal_npu_prog_is_done(void) {
+    return (NPU_REG_STATUS & NPU_STATUS_PROG_END) != 0;
+}
+
+void hal_npu_prog_wait_done(void) {
+    while (!hal_npu_prog_is_done());
+}
