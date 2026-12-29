@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "memory_map.h"     /* NPU_CMD_*, NPU_OUT_*, NPU_TILES_*, NPU_FLAG_* e NPU_DESC_* dos programas */
 
 // Estrutura para facilitar a configuração de Quantização
 typedef struct {
@@ -117,5 +118,103 @@ void hal_npu_start(void);
  * Útil para operações de Tiling (quebrar matrizes grandes em pedaços).
  */
 void hal_npu_start_accumulate(void);
+
+// ============================================================================
+// MEMÓRIA RESIDENTE (pesos e biases carregados uma vez, reusados a cada execução)
+// ============================================================================
+
+/*
+ * Grava num_words palavras na RAM de pesos da NPU a partir do endereço local `base` (em palavras): ajusta W_BASE,
+ * leva o ponteiro de escrita para lá (RST_WR_W) e copia (por DMA, se habilitado). Um programa de descritores
+ * escolhe depois que região usar escrevendo NPU_OFF_W_BASE.
+ */
+void hal_npu_load_weights_at(uint32_t base, const uint32_t *data, uint32_t num_words);
+
+/*
+ * Grava os biases das 4 colunas no banco `bank` (0 a 7). Com NPU_TILES_BIAS, o tile t usa o banco
+ * (banco inicial + t); NPU_TILES_BIAS_BASE(b) escolhe o banco inicial.
+ */
+void hal_npu_load_bias_bank(int bank, const int32_t bias[4]);
+
+/*
+ * Envia a imagem crua para o im2col em hardware (porta IMG, 4 pixels int8 por palavra), por DMA se habilitado.
+ * Com NPU_MODE_STREAM_I, pode ser chamada depois de o programa iniciar: a NPU espera cada janela chegar.
+ */
+void hal_npu_send_image(const uint32_t *data, uint32_t num_words);
+
+// ============================================================================
+// PROGRAMAS DE DESCRITORES (processador de comandos da NPU)
+// ============================================================================
+/*
+ * Uma rede inteira vira um programa: a sequência de escritas de registradores, STARTs e esperas que a CPU faria
+ * camada a camada. A CPU envia o programa de uma vez (por DMA) e o processador de comandos da NPU o executa
+ * sozinho, sem a CPU no meio. Ver a documentação da HAL e sw/server/cnn_server.c.
+ *
+ * Programa fixo, montado em tempo de compilação:
+ *
+ *     static const uint32_t prog[] = {
+ *         NPU_PROG_WR(NPU_OFF_CONFIG, 9),
+ *         NPU_PROG_WR(NPU_OFF_CMD, NPU_CMD_START | NPU_CMD_ACC_CLEAR | NPU_CMD_RST_W_RD | NPU_CMD_RST_I_RD),
+ *         NPU_PROG_WAIT,
+ *         NPU_PROG_END,
+ *     };
+ *     hal_npu_prog_run(prog, sizeof(prog) / 4);
+ *
+ * Ou montado em tempo de execução com npu_prog_t (hal_npu_prog_init/write/wait/end).
+ */
+
+/* Registradores que um programa escreve (deslocamento a partir da base da NPU) */
+#define NPU_OFF_CMD          0x04
+#define NPU_OFF_CONFIG       0x08
+#define NPU_OFF_W_BASE       0x20
+#define NPU_OFF_I_BASE       0x24
+#define NPU_OFF_IM2COL_EN    0x28
+#define NPU_OFF_IM2COL_GEOM  0x2C
+#define NPU_OFF_IM2COL_NWIN  0x30
+#define NPU_OFF_TILES        0x34
+#define NPU_OFF_OUT_CFG      0x38
+#define NPU_OFF_MODE         0x3C
+#define NPU_OFF_QUANT_CFG    0x40
+#define NPU_OFF_QUANT_MULT   0x44
+#define NPU_OFF_FLAGS        0x48
+#define NPU_OFF_BIAS(bank, col) (0x80 + 16 * (bank) + 4 * (col))
+
+/* Geometria do im2col (NPU_OFF_IM2COL_GEOM): largura da imagem, largura da saída, passo e lado do filtro */
+#define NPU_IM2COL_GEOM(in_w, out_w, stride, kw) \
+    (((uint32_t)(kw) << 20) | ((uint32_t)(stride) << 16) | ((uint32_t)(out_w) << 8) | (uint32_t)(in_w))
+
+/* Quantização (NPU_OFF_QUANT_CFG): shift e ponto zero */
+#define NPU_QUANT_CFG(shift, zero_point) (((uint32_t)(shift) & 0x1F) | (((uint32_t)(zero_point) & 0xFF) << 8))
+
+/* Comandos de um programa, para arrays constantes */
+#define NPU_PROG_WR(off, val)  NPU_DESC_WRITE(off), (uint32_t)(val)
+#define NPU_PROG_WAIT          NPU_DESC_WAIT
+#define NPU_PROG_END           NPU_DESC_END
+
+/* Programa montado em tempo de execução, num buffer do chamador */
+typedef struct {
+    uint32_t *buf;
+    uint32_t  cap;          // Tamanho do buffer, em palavras
+    uint32_t  n;            // Palavras usadas
+    bool      overflow;     // true se alguma instrução não coube
+} npu_prog_t;
+
+void hal_npu_prog_init(npu_prog_t *p, uint32_t *buf, uint32_t cap_words);
+void hal_npu_prog_write(npu_prog_t *p, uint32_t off, uint32_t value);  /* Escreve um registrador */
+void hal_npu_prog_wait(npu_prog_t *p);                                  /* Espera a execução corrente */
+void hal_npu_prog_end(npu_prog_t *p);                                   /* Fim do programa */
+
+/*
+ * Envia o programa à NPU (por DMA, se habilitado) e retorna: o processador de comandos o executa sozinho.
+ * Precisa terminar com NPU_PROG_END. A leitura da saída (hal_npu_read_output) espera os resultados ficarem
+ * prontos, então dá para ler logo depois.
+ */
+void hal_npu_prog_run(const uint32_t *prog, uint32_t num_words);
+
+/* 1 se o último programa terminou (executou o END e a fila de comandos está vazia). */
+int  hal_npu_prog_is_done(void);
+
+/* Espera o fim do programa (polling no STATUS). */
+void hal_npu_prog_wait_done(void);
 
 #endif /* HAL_NPU_H */

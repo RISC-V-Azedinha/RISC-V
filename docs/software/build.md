@@ -78,6 +78,7 @@ Cada programa é ligado com o código de inicialização (`sw/platform/startup/s
 | `make test-e2e-<topo>` | Compila um programa e simula o processador ou o SoC executando-o |
 | `make test-compliance` | Roda a suíte oficial de conformidade (`EXT=I` ou `EXT=M`) |
 | `make test-rtos [RTOS_APP=rtos_hal]` | Simula o SoC rodando o `rtos_teste` (ou outro programa de `rtos/`) com o [FreeRTOS](freertos.md#simulacao) |
+| `make test-sw-soc SW=npu_desc_test` | Simula o SoC (bootloader, envio pela UART e o programa) rodando um programa autoverificável de `sw/` sem FreeRTOS; passa quando ele imprime `TESTE PASS` |
 | `make test-rtos-all` | Os dois programas do FreeRTOS em sequência (cerca de 30 minutos; não roda na CI) |
 | `make list-tests` | Lista os testes |
 

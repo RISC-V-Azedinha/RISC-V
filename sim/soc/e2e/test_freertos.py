@@ -33,6 +33,7 @@ CLK_NS       = 10                                       # 100 MHz
 BIT_NS       = int(os.environ.get("UART_BIT_NS", "160"))  # 16 ciclos por bit (BAUD_RATE = 6,25 Mbaud)
 PROGRAMA     = os.environ["RTOS_BIN"]
 TEMPO_MAX_MS = int(os.environ.get("RTOS_TIMEOUT_MS", "200"))
+MARCA        = os.environ.get("MARCA", "RTOS")               # "<MARCA> PASS" / "<MARCA> FAIL" (make test-sw-soc: TESTE)
 
 # Formatos de linha aceitos por programa (depois do cabeçalho "<programa>: FreeRTOS ...")
 FORMATOS = {
@@ -124,10 +125,10 @@ async def test_freertos(dut):
         _, fim = await uart.espera(">", inicio=fim)
         tu.log_success("Upload confirmado pelo bootloader; executando o programa")
 
-        alvo, fim = await uart.espera("PRONTO", "RTOS FAIL", "*** FreeRTOS", inicio=fim)
+        alvo, fim = await uart.espera("PRONTO", f"{MARCA} PASS", f"{MARCA} FAIL", "*** FreeRTOS", inicio=fim)
         if alvo == "PRONTO":
             await uart.envia(b"ok", folga_bits=40)
-            alvo, fim = await uart.espera("RTOS PASS", "RTOS FAIL", "*** FreeRTOS", inicio=fim)
+            alvo, fim = await uart.espera(f"{MARCA} PASS", f"{MARCA} FAIL", "*** FreeRTOS", inicio=fim)
         await Timer(20, unit="us")                           # deixa a linha da falha (se houver) terminar
         return alvo
 
@@ -136,7 +137,7 @@ async def test_freertos(dut):
     except SimTimeoutError:
         assert False, f"Tempo esgotado ({TEMPO_MAX_MS} ms simulados). Saída até aqui:\n{uart.texto}"
 
-    assert alvo == "RTOS PASS", f"O programa não passou ({alvo}). Saída:\n{uart.texto}"
+    assert alvo == f"{MARCA} PASS", f"O programa não passou ({alvo}). Saída:\n{uart.texto}"
 
     if nome in FORMATOS:
         padroes = [re.compile(p) for p in FORMATOS[nome]]
@@ -144,4 +145,4 @@ async def test_freertos(dut):
         ruins = [l for l in uart.linhas[cabecalho + 1:] if not any(p.fullmatch(l) for p in padroes)]
         assert not ruins, f"Linhas misturadas ou fora do formato: {ruins}"
         tu.log_success(f"{len(uart.linhas) - cabecalho - 1} linhas, todas inteiras")
-    tu.log_success("RTOS PASS: FreeRTOS rodando no SoC")
+    tu.log_success(f"{MARCA} PASS: {nome} rodando no SoC")

@@ -138,7 +138,7 @@ help:
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all
+.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all test-sw-soc
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -294,6 +294,26 @@ test-rtos: boot-fpga
 		SIM_BUILD=$(RTOS_SIM_DIR) \
 		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
 
+
+# Um programa autoverificável de sw/ (sem FreeRTOS) no SoC simulado, pelo mesmo testbench: bootloader, upload
+# pela UART e "TESTE PASS"/"TESTE FAIL" na saída. Ex.: make test-sw-soc SW=npu_desc_test
+SW_SOC_DIR := $(PWD)/build/multi_cycle/sw_soc
+
+test-sw-soc: boot-fpga
+	@if [ -z "$(SW)" ]; then echo "❌ Defina SW=<programa> (ex: make test-sw-soc SW=npu_desc_test)"; exit 1; fi
+	@mkdir -p $(SW_SOC_DIR)
+	@$(MAKE) --no-print-directory sw-fpga SW=$(SW) BUILD_FPGA_BIN=$(SW_SOC_DIR)
+	@RTOS_BIN=$(SW_SOC_DIR)/$(SW).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) MARCA=TESTE \
+	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
+		SIM=ghdl \
+		TOPLEVEL_LANG=vhdl \
+		EXTRA_ARGS="--std=08 -frelaxed" \
+		VHDL_SOURCES="$(PKG) $(RTL_SOURCES)" \
+		TOPLEVEL=soc_top \
+		COCOTB_TEST_MODULES=test_freertos \
+		COCOTB_RESULTS_FILE=$(SW_SOC_DIR)/results.xml \
+		SIM_BUILD=$(SW_SOC_DIR) \
+		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
 
 # Os dois programas autoverificáveis do FreeRTOS, em sequência (o mesmo SIM_BUILD é reaproveitado)
 test-rtos-all:
