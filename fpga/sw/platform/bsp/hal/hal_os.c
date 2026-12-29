@@ -74,7 +74,10 @@ void hal_os_sem_give_isr(hal_os_sem_t *s) { s->dado = 1; }
 
 int hal_os_sem_take(hal_os_sem_t *s, uint32_t timeout_ms) {
     int ligadas = interrupcoes_ligadas();
-    uint64_t limite = hal_timer_get_cycles() + (uint64_t)timeout_ms * (SOC_CLK_HZ / 1000u);
+    /* O prazo só existe com timeout: sem ele, ler o mtime (64 bits, pela ponte APB) é custo à toa */
+    uint64_t limite = 0;
+    if (timeout_ms != HAL_OS_FOREVER)
+        limite = hal_timer_get_cycles() + (uint64_t)timeout_ms * (SOC_CLK_HZ / 1000u);
 
     for (;;) {
         /* Confere com as interrupções desligadas e só então dorme: o WFI acorda com a interrupção pendente
