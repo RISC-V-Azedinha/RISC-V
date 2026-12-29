@@ -1,4 +1,4 @@
-# Anexa o pacote framework-azedinha do PlatformIO a cada release publicada. A plataforma platform-azedinha o
+# Anexa o pacote framework-azedinha do PlatformIO a cada release publicada. A plataforma PlatformIO-Azedinha o
 # instala pela URL do anexo, então a HAL do PlatformIO é sempre a do bitstream da release.
 name: Pacote do PlatformIO
 

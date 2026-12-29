@@ -333,7 +333,7 @@ sw-fpga:
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
 
 # Pacote framework-azedinha do PlatformIO (HAL, startup, linker, FreeRTOS e upload.py), anexado a cada release
-# e usado pela plataforma platform-azedinha. Ver docs/software/platformio.md.
+# e usado pela plataforma PlatformIO-Azedinha. Ver docs/software/platformio.md.
 pio-pacote:
 	@$(PYTHON_BIN) scripts/empacota_pio.py $(if $(VERSAO),--versao $(VERSAO))
 

@@ -335,7 +335,7 @@ Ele roda com `make upload SW=<nome> COM=/dev/ttyUSB0`. O `make sw-all` (e a CI) 
 | `sw/tests/` | Testes do hardware que se autoverificam |
 | `sw/server/` | Servidores da NPU, que conversam com os clientes de `tools/` |
 | `sw/rtos/` | Programas com o [FreeRTOS](../software/freertos.md), ligados ao *kernel* do submódulo `sw/third_party/FreeRTOS-Kernel` |
-| `sw/platform/bsp/hal/` | A HAL: uma API por periférico ([HAL](../hal/index.md)) |
+| `sw/platform/bsp/hal/` | A HAL: uma API por periférico ([HAL](../software/hal.md)) |
 | `sw/platform/bsp/memory_map.h` | Endereços dos registradores (as bases vêm do `soc_config.h`) |
 
 Para criar um programa, basta um arquivo `.c` com `main()` numa dessas pastas; o nome do arquivo é o nome do programa:
@@ -351,7 +351,7 @@ Use sempre os nomes de `memory_map.h` e da HAL em vez de endereços fixos: assim
 
 ### Programas com FreeRTOS
 
-Um arquivo em `sw/rtos/` é compilado com o *kernel* e com `-DHAL_OS_FREERTOS`, que liga a [sincronização da HAL](../hal/sincronizacao.md) ao FreeRTOS. O esqueleto, com o tratador de traps, o *tick* e as interrupções da PLIC já resolvidos, está em [FreeRTOS](../software/freertos.md#um-programa-com-freertos). Antes de compilar, o submódulo precisa estar presente:
+Um arquivo em `sw/rtos/` é compilado com o *kernel* e com `-DHAL_OS_FREERTOS`, que liga a [sincronização da HAL](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/sincronizacao/) ao FreeRTOS. O esqueleto, com o tratador de traps, o *tick* e as interrupções da PLIC já resolvidos, está em [FreeRTOS](../software/freertos.md#um-programa-com-freertos). Antes de compilar, o submódulo precisa estar presente:
 
 ```bash
 git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
@@ -639,7 +639,7 @@ int main(void) {
 }
 ```
 
-Para usar a interrupção, registre um *handler* para `SOC_COUNTDOWN_IRQ` com a API de [interrupções](../hal/interrupcoes.md) (`hal_irq_register`, `hal_plic_enable`), como o `plic_test.c` faz com a UART.
+Para usar a interrupção, registre um *handler* para `SOC_COUNTDOWN_IRQ` com a API de [interrupções](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/interrupcoes/) (`hal_irq_register`, `hal_plic_enable`), como o `plic_test.c` faz com a UART.
 
 ```bash
 make sw-all                                          # tudo continua compilando?
@@ -649,7 +649,7 @@ make upload SW=countdown_test COM=/dev/ttyUSB0
 
 ### 6. A documentação
 
-Crie `docs/perifericos/countdown.md` (registradores, comportamento e um exemplo de uso), acrescente-a ao `nav` do `mkdocs.yml` e confira com `mkdocs build --strict`.
+Crie `docs/perifericos/countdown.md` (registradores, comportamento e um exemplo de uso), acrescente-a ao `nav` do `mkdocs.yml` e confira com `mkdocs build --strict`. As funções da HAL são documentadas no repositório da plataforma, em [`docs/hal/`](https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha/tree/main/docs/hal), que é o site de quem escreve firmware.
 
 ---
 

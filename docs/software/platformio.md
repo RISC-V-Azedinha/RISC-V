@@ -1,6 +1,6 @@
 # PlatformIO
 
-Um programa para o SoC não precisa morar neste repositório. Com a plataforma [`platform-azedinha`](https://github.com/RISC-V-Azedinha/platform-azedinha), um projeto do [PlatformIO](https://platformio.org/) compila, envia e monitora o firmware com a HAL e o FreeRTOS, no VS Code ou no terminal, sem o `makefile` daqui.
+Um programa para o SoC não precisa morar neste repositório. Com a plataforma [`PlatformIO-Azedinha`](https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha), um projeto do [PlatformIO](https://platformio.org/) compila, envia e monitora o firmware com a HAL e o FreeRTOS, no VS Code ou no terminal, sem o `makefile` daqui.
 
 | Item | Valor |
 |---|---|
@@ -24,7 +24,7 @@ meu-projeto/
 
 ```ini
 [env:nexys_a7]
-platform  = https://github.com/RISC-V-Azedinha/platform-azedinha.git
+platform  = https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha.git
 board     = azedinha_nexys_a7
 framework = azedinha-freertos        ; ou azedinha-baremetal
 monitor_speed = 921600
@@ -44,7 +44,7 @@ O envio usa o mesmo caminho do `make upload`: o `upload.py` reinicia o núcleo p
 
 ## Os dois *frameworks*
 
-**`azedinha-baremetal`** compila a HAL (`hal/*.h`, a mesma de [HAL](../hal/index.md)), o código de partida e o *linker script*. O `main()` é o programa inteiro, e as interrupções se registram com `hal_irq_register`.
+**`azedinha-baremetal`** compila a HAL (`hal/*.h`, a mesma de [HAL](hal.md)), o código de partida e o *linker script*. O `main()` é o programa inteiro, e as interrupções se registram com `hal_irq_register`.
 
 **`azedinha-freertos`** acrescenta o *kernel* do FreeRTOS, o *port* oficial para RISC-V com o *tick* no CLINT e o despacho das interrupções da PLIC, como descrito em [FreeRTOS](freertos.md). A HAL é compilada com `-DHAL_OS_FREERTOS`: o DMA, a NPU e a UART esperam por interrupção bloqueando só a tarefa que chamou, e um mutex por periférico os protege do uso simultâneo.
 
@@ -97,7 +97,7 @@ flowchart LR
     subgraph RISC-V["Repositório RISC-V (release)"]
         SW["sw/: HAL, startup, linker,<br/>FreeRTOS e upload.py"] -->|scripts/empacota_pio.py| TGZ["framework-azedinha-X.Y.Z.tar.gz<br/>(anexo da release)"]
     end
-    subgraph PLAT["platform-azedinha"]
+    subgraph PLAT["PlatformIO-Azedinha"]
         PJ["platform.json<br/>boards/ e builder/"]
     end
     TGZ -->|URL no platform.json| PJ
@@ -120,4 +120,4 @@ platform_packages = framework-azedinha @ file:///caminho/para/RISC-V/build/pio/f
 
 ## Depuração
 
-O `pio debug` e o botão de depuração do VS Code já vêm configurados: a placa declara o [`gdbserver.py`](../soc/depuracao.md#depuracao-com-o-gdb) do pacote como servidor do GDB (`riscv-none-elf-gdb`, que vem no compilador). O PlatformIO compila com `-Og -g`, grava o programa pelo depurador (`load`), reinicia o SoC parado no início dele e para no `main()`. O passo a passo para usuários de firmware está na [documentação da plataforma](https://risc-v-azedinha.github.io/platform-azedinha/depuracao/).
+O `pio debug` e o botão de depuração do VS Code já vêm configurados: a placa declara o [`gdbserver.py`](../soc/depuracao.md#depuracao-com-o-gdb) do pacote como servidor do GDB (`riscv-none-elf-gdb`, que vem no compilador). O PlatformIO compila com `-Og -g`, grava o programa pelo depurador (`load`), reinicia o SoC parado no início dele e para no `main()`. O passo a passo para usuários de firmware está na [documentação da plataforma](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/depuracao/).

@@ -138,7 +138,7 @@ O `FreeRTOSConfig.h` fica em `sw/platform/freertos/`. Os pontos mais prováveis 
 | `configMINIMAL_STACK_SIZE` | 256 palavras (1 KB) | Tamanho de pilha da tarefa ociosa e referência para as demais |
 | `configISR_STACK_SIZE_WORDS` | 512 palavras (2 KB) | Pilha usada durante as interrupções |
 | `configMAX_PRIORITIES` | 5 | Prioridades de 0 (ociosa) a 4 |
-| `configSUPPORT_STATIC_ALLOCATION` | 1 | Os mutexes e semáforos da [HAL](../hal/sincronizacao.md) ficam dentro das estruturas dos drivers, sem usar o *heap*. Com `configKERNEL_PROVIDED_STATIC_MEMORY`, o *kernel* aloca as pilhas das tarefas ociosa e de *timers* |
+| `configSUPPORT_STATIC_ALLOCATION` | 1 | Os mutexes e semáforos da [HAL](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/sincronizacao/) ficam dentro das estruturas dos drivers, sem usar o *heap*. Com `configKERNEL_PROVIDED_STATIC_MEMORY`, o *kernel* aloca as pilhas das tarefas ociosa e de *timers* |
 | `configUSE_IDLE_HOOK` | 1 | A tarefa ociosa executa `wfi`: o núcleo dorme até o próximo *tick* ou interrupção, sem buscar instruções, e o barramento fica livre para o DMA |
 
 ### Consumo de memória
@@ -209,7 +209,7 @@ As prioridades organizam o teste: o verificador (4) espera as tarefas de fila e 
 
 ### `rtos_hal`
 
-Teste autoverificável da [HAL sob o RTOS](../hal/sincronizacao.md): periféricos compartilhados por várias tarefas.
+Teste autoverificável da [HAL sob o RTOS](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/sincronizacao/): periféricos compartilhados por várias tarefas.
 
 | Tarefa | Prioridade | O que faz |
 |---|---|---|
