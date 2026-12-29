@@ -1,7 +1,10 @@
 name: SoC RISC-V Verification Pipeline
 
-# O ambiente é fixado no mesmo do devcontainer e da máquina de referência (Ubuntu 24.04: GHDL 4.1,
-# RISC-V GCC 13.2, Cocotb de requirements.txt). Com ubuntu-latest (26.04: GHDL 5, Cocotb 2.1), a
+# Os jobs rodam dentro da imagem do devcontainer (.devcontainer/Dockerfile: Ubuntu 24.04, GHDL 4.1,
+# RISC-V GCC 13.2 com picolibc, Cocotb e MkDocs de requirements.txt), publicada no ghcr.io: a CI é o
+# mesmo ambiente do desenvolvimento e não instala nada a cada execução. A tag da imagem é um hash do
+# Dockerfile e dos requirements; o job "imagem" só a constrói quando ela ainda não existe (um PR que
+# muda as dependências ganha a própria imagem). Com o GHDL 5 e o Cocotb 2.1 (ubuntu-latest), a
 # simulação do processor_top multiciclo não termina; migrar exige investigar essa combinação antes.
 
 on:
@@ -11,6 +14,49 @@ on:
     branches: [ "main" ]
 
 jobs:
+
+  # ================================================
+  # JOB 0: IMAGEM DO DEVCONTAINER (ghcr.io)
+  # ================================================
+  imagem:
+    name: Devcontainer Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      imagem: ${{ steps.tag.outputs.imagem }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag pelo conteúdo do Dockerfile e dos requirements
+        id: tag
+        run: |
+          hash=$(cat .devcontainer/Dockerfile requirements.txt docs/requirements.txt | sha256sum | cut -c1-12)
+          echo "imagem=ghcr.io/risc-v-azedinha/riscv-dev:$hash" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Constrói e publica a imagem (só se a tag ainda não existir)
+        env:
+          IMAGEM: ${{ steps.tag.outputs.imagem }}
+        run: |
+          if docker manifest inspect "$IMAGEM" > /dev/null 2>&1; then
+            echo "A imagem $IMAGEM já existe."
+          else
+            docker build -f .devcontainer/Dockerfile -t "$IMAGEM" \
+              --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" .
+            docker push "$IMAGEM"
+          fi
+
+      - name: Atualiza a tag latest (main)
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: docker buildx imagetools create -t ghcr.io/risc-v-azedinha/riscv-dev:latest "${{ steps.tag.outputs.imagem }}"
 
   # ================================================
   # JOB 1: CONTROLADOR DE TRÁFEGO (Paths Filter)
@@ -41,6 +87,8 @@ jobs:
               - 'soc_config.yml'
               - 'makefile'
               - '.github/workflows/ci.yml'
+              - '.devcontainer/**'
+              - 'requirements.txt'
             single_cycle:
               - 'rtl/core/single_cycle/**'
             multi_cycle:
@@ -58,10 +106,12 @@ jobs:
               - 'docs/soc/memoria-dma.md'
               - 'makefile'
               - '.github/workflows/ci.yml'
+              - '.devcontainer/**'
             docs:
               - 'docs/**'
               - 'mkdocs.yml'
               - '.github/workflows/ci.yml'
+              - '.devcontainer/**'
 
   # ================================================
   # JOB 2: SIMULAÇÃO INTELIGENTE (Smart Test)
@@ -70,7 +120,12 @@ jobs:
     name: Cocotb Smart Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: changes
+    needs: [changes, imagem]
+    container:
+      image: ${{ needs.imagem.outputs.imagem }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
 
     # Cancela o Job inteiro se nenhum arquivo rastreado mudou
     if: ${{ needs.changes.outputs.hardware == 'true' }}
@@ -83,28 +138,8 @@ jobs:
           fetch-depth: 0 
           submodules: recursive
 
-      - name: Cache dos pacotes .deb
-        uses: actions/cache@v4
-        with:
-          path: ~/.apt-cache
-          key: apt-ubuntu-24.04-sim-v1
-
-      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
-        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
-        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
-        timeout-minutes: 25
-        run: |
-          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
-          mkdir -p ~/.apt-cache/partial
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
-          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
-          sudo chown -R "$USER" ~/.apt-cache
-
-      - name: Configurar Ambiente Python (Cocotb)
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install -r requirements.txt
+      - name: Repositório confiável para o git (o container roda como root)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Executar Testes Inteligentes
         run: python3 scripts/smart_test.py
@@ -116,7 +151,12 @@ jobs:
     name: RV32I/RV32M Compliance Suite
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: [changes, rtl-simulation]
+    needs: [changes, imagem, rtl-simulation]
+    container:
+      image: ${{ needs.imagem.outputs.imagem }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     
     # Roda se um núcleo ou a própria suíte (sim/compliance) mudou
     if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
@@ -127,28 +167,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Cache dos pacotes .deb
-        uses: actions/cache@v4
-        with:
-          path: ~/.apt-cache
-          key: apt-ubuntu-24.04-sim-v1
-
-      - name: Instalar o GHDL e o RISC-V GCC (sem a picolibc)
-        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
-        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
-        timeout-minutes: 25
-        run: |
-          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
-          mkdir -p ~/.apt-cache/partial
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends ghdl gcc-riscv64-unknown-elf make
-          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
-          sudo chown -R "$USER" ~/.apt-cache
-
-      - name: Configurar Ambiente Python (Cocotb)
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install -r requirements.txt
+      - name: Repositório confiável para o git (o container roda como root)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Executar Compliance Oficial (Single Cycle)
         if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
@@ -186,7 +206,12 @@ jobs:
     name: FPGA Software Build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: changes
+    needs: [changes, imagem]
+    container:
+      image: ${{ needs.imagem.outputs.imagem }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     if: ${{ needs.changes.outputs.software == 'true' }}
 
     steps:
@@ -196,28 +221,11 @@ jobs:
       - name: Baixar o kernel do FreeRTOS (submódulo)
         run: git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
 
-      - name: Cache dos pacotes .deb
-        uses: actions/cache@v4
-        with:
-          path: ~/.apt-cache
-          key: apt-ubuntu-24.04-sw-v1
-
-      - name: Instalar o RISC-V GCC e a picolibc
-        # Sem cache, o download chega a ~200 MB e alguns mirrors ficam lentos; o limite cobre o pior caso
-        # observado (~280 kB/s). O cache só é salvo quando o job passa, então ele não pode estourar aqui.
-        timeout-minutes: 25
-        run: |
-          # Os .deb ficam em ~/.apt-cache (salvo pelo actions/cache): numa execução com cache, nada é baixado
-          mkdir -p ~/.apt-cache/partial
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Dir::Cache::Archives="$HOME/.apt-cache" install -y --no-install-recommends gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf make
-          sudo rm -rf ~/.apt-cache/partial ~/.apt-cache/lock
-          sudo chown -R "$USER" ~/.apt-cache
+      - name: Repositório confiável para o git (o container roda como root)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Conferir os arquivos gerados a partir de soc_config.yml
-        run: |
-          pip install pyyaml
-          make soc-config-check
+        run: make soc-config-check
 
       - name: Compilar todos os programas da FPGA
         run: make sw-all
@@ -230,7 +238,12 @@ jobs:
     name: Documentation Build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: changes
+    needs: [changes, imagem]
+    container:
+      image: ${{ needs.imagem.outputs.imagem }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     if: ${{ needs.changes.outputs.docs == 'true' }}
 
     steps:
@@ -240,11 +253,8 @@ jobs:
           # O plugin git-revision-date-localized precisa do histórico
           fetch-depth: 0
 
-      - name: Instalar o MkDocs
-        timeout-minutes: 10
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install -r docs/requirements.txt
+      - name: Repositório confiável para o git (o container roda como root)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Gerar a documentação (links quebrados falham o build)
         run: mkdocs build --strict

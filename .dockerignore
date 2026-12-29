@@ -1,0 +1,4 @@
+# O Dockerfile do devcontainer só copia os requirements: o resto do repositório fica fora do contexto
+*
+!requirements.txt
+!docs/requirements.txt
