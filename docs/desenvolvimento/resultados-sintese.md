@@ -24,7 +24,7 @@ Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys
 A lógica ocupa um quinto da FPGA; o recurso que limita o projeto é a **memória em bloco**, com quase 80% ocupados. A RAM principal de 256 KB ocupa 64 blocos de 4 KB; a memória de vídeo é declarada com $2^{17}$ posições de 1 byte (128 KB) e ocupa 32 blocos, embora a imagem use só 76.800 bytes; a Boot ROM ocupa 1; e o restante fica com as memórias locais e as filas da NPU e dos periféricos. Dos 20 DSPs, 16 são os multiplicadores dos PEs do arranjo sistólico da NPU e 4, o multiplicador da extensão M.
 
 !!! note "O que isso significa para o projeto"
-    Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos (#68). Há espaço de sobra em LUTs e DSPs para lógica nova, como um arranjo sistólico maior ou o núcleo com *pipeline*, desde que as memórias acompanhem.
+    Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Há espaço de sobra em LUTs e DSPs para lógica nova, como um arranjo sistólico maior ou o núcleo com *pipeline*, desde que as memórias acompanhem.
 
 ## Recursos por bloco
 
@@ -93,7 +93,7 @@ Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898
 | Núcleo | 1.012 | −0,873 ns | Do registrador de instrução à escrita no banco de registradores |
 | *Crossbar* | 263 | −0,851 ns | Do contador de transações pendentes à aceitação nos *slices* |
 
-Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do mestre da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o núcleo com *pipeline*, #58 a #60) e pré-calcular a aceitação do *crossbar*. Além disso, um MMCM para gerar o relógio, com `clock_hz` atualizado no `soc_config.yml`.
+Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do mestre da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o [núcleo *pipeline*](../processador/pipeline.md)) e pré-calcular a aceitação do *crossbar*. Além disso, um MMCM para gerar o relógio, com `clock_hz` atualizado no `soc_config.yml`.
 
 ## Extensão M
 

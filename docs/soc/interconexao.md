@@ -9,7 +9,7 @@ A interconexão liga os mestres (a CPU e o DMA) aos escravos (as memórias e os 
 Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.3](../assets/figuras/soc_v2.svg){ width="100%" }
+  ![Arquitetura do SoC na versão 2.4](../assets/figuras/soc_v2.svg){ width="100%" }
   <figcaption>O SoC na versão 2.1 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos mestres, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
 </figure>
 
@@ -82,7 +82,7 @@ Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.
 
 ## Interfaces dos escravos
 
-Na #49 a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Na #51 cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.
+Primeiro a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Depois cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.
 
 **Periféricos de controle: escravos APB nativos.** UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT, PLIC e o `sysid` têm as portas planas do APB (`psel_i`, `penable_i`, `pwrite_i`, `paddr_i`, `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o`), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:
 
@@ -167,11 +167,11 @@ Com a correção do `hal_os_sem_take`, que deixou de ler o relógio em esperas s
 
 Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (`irq_dispatch_handler`) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no *claim* e no *complete* do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.
 
-Medido na placa com uma cópia de 1 palavra pelo DMA: consultando o registrador, a CPU vê o fim em 99 ciclos; por interrupção, chega à primeira instrução do *callback* em 248 ciclos e volta ao programa em 487. Com o *claim* e o *complete* `inline` no despachante, o tratador ficou 20 ciclos mais curto. Um tratador em *assembly* não ganharia muito mais: o código que o GCC gera já salva só os 16 registradores que um *callback* em C pode alterar, o mínimo exigido pela convenção de chamada. O que pesa é o número de ciclos por instrução do núcleo multiciclo; o núcleo com *pipeline* (#58) é o que reduz esse custo.
+Medido na placa com uma cópia de 1 palavra pelo DMA: consultando o registrador, a CPU vê o fim em 99 ciclos; por interrupção, chega à primeira instrução do *callback* em 248 ciclos e volta ao programa em 487. Com o *claim* e o *complete* `inline` no despachante, o tratador ficou 20 ciclos mais curto. Um tratador em *assembly* não ganharia muito mais: o código que o GCC gera já salva só os 16 registradores que um *callback* em C pode alterar, o mínimo exigido pela convenção de chamada. O que pesa é o número de ciclos por instrução do núcleo multiciclo; o [núcleo *pipeline*](../processador/pipeline.md) é o que reduz esse custo.
 
 A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axil_to_bus` já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.
 
-**Periféricos com interface nativa (#51).** Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do `hal_os_sem_take`):
+**Periféricos com interface nativa.** Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do `hal_os_sem_take`):
 
 | | Versão 2.0, NPU nativa | Versão 2.0, todos os periféricos nativos |
 |---|--:|--:|

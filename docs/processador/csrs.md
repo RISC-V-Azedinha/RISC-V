@@ -2,7 +2,7 @@
 
 Os CSRs (*Control and Status Registers*) são um espaço de endereços próprio do núcleo, separado da memória, com até 4.096 registradores. Por eles o software configura e consulta o processador: onde fica o tratador de traps, quais interrupções estão ligadas, qual foi a causa de uma exceção, quantos ciclos se passaram. A extensão **Zicsr** define as instruções que os acessam, e a especificação privilegiada do RISC-V define quais CSRs existem e o que cada um faz.
 
-O núcleo multiciclo implementa os CSRs do **modo de máquina** (o único modo do SoC) no `csr_file.vhd`. Os de traps e interrupções existiam desde a versão 1.5; a versão 1.6 (PR #72) completou o conjunto que um sistema operacional e as ferramentas de medição esperam (veja [O que mudou na v1.6](#o-que-mudou-na-v16)).
+O núcleo multiciclo implementa os CSRs do **modo de máquina** (o único modo do SoC) no `csr_file.vhd`. Os de traps e interrupções existiam desde a versão 1.5; a versão 1.6 completou o conjunto que um sistema operacional e as ferramentas de medição esperam (veja [O que mudou na v1.6](#o-que-mudou-na-v16)).
 
 ## As instruções Zicsr
 
