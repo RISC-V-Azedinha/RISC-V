@@ -163,8 +163,12 @@ int hal_uart_dev_read(const hal_uart_t *u, char *buf, int n, uint32_t timeout_ms
             e->cauda++;
         }
     } else {
-        /* Sem interrupção (ou num trap): polling da FIFO do hardware, com o mesmo timeout */
-        uint64_t limite = hal_timer_get_cycles() + (uint64_t)timeout_ms * (SOC_CLK_HZ / 1000u);
+        /* Sem interrupção (ou num trap): polling da FIFO do hardware, com o mesmo timeout. O prazo só é
+         * calculado com timeout: sem ele, ler o mtime (pela ponte APB) e multiplicar em 64 bits (__muldi3 em
+         * rv32i) a cada byte deixava a recepção mais lenta que a UART a 921.600 baud, e a FIFO transbordava. */
+        uint64_t limite = 0;
+        if (timeout_ms != HAL_OS_FOREVER)
+            limite = hal_timer_get_cycles() + (uint64_t)timeout_ms * (SOC_CLK_HZ / 1000u);
         while (lidos < n) {
             if (e->irq_ligada && e->cauda != e->cabeca) {           /* o que a ISR já tinha guardado */
                 buf[lidos++] = (char)e->buf[e->cauda & RX_MASCARA];
