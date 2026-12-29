@@ -121,6 +121,11 @@ architecture rtl of processor_top is
     signal s_fwd_b    : std_logic_vector(31 downto 0);                      -- rs2 já encaminhado
     signal s_fwd_sel_a, s_fwd_sel_b : std_logic_vector(1 downto 0);         -- Calculados em ID: 10 EX/MEM, 01 MEM/WB
     signal r_fwd_a, r_fwd_b         : std_logic_vector(1 downto 0) := "00";
+    -- Cópia de r_exmem.result só para o encaminhamento EX/MEM -> EX: o original vai também ao endereço da
+    -- memória, ao dado de escrita e a WB, e o fanout alto atrasava o caminho até o comparador dos desvios
+    signal r_ex_fwd   : std_logic_vector(31 downto 0) := (others => '0');
+    attribute dont_touch : string;
+    attribute dont_touch of r_ex_fwd : signal is "true";
     signal s_alu_a    : std_logic_vector(31 downto 0);
     signal s_alu_b    : std_logic_vector(31 downto 0);
     signal s_alu_ctl  : std_logic_vector(3 downto 0);
@@ -461,10 +466,10 @@ begin
         end if;
     end process;
 
-    s_fwd_a <= r_exmem.result when r_fwd_a(1) = '1' else
+    s_fwd_a <= r_ex_fwd       when r_fwd_a(1) = '1' else
                r_memwb.data   when r_fwd_a(0) = '1' else
                r_idex.rs1v;
-    s_fwd_b <= r_exmem.result when r_fwd_b(1) = '1' else
+    s_fwd_b <= r_ex_fwd       when r_fwd_b(1) = '1' else
                r_memwb.data   when r_fwd_b(0) = '1' else
                r_idex.rs2v;
 
@@ -746,6 +751,7 @@ begin
                     r_exmem.pc     <= r_idex.pc;
                     r_exmem.instr  <= r_idex.instr;
                     r_exmem.result <= s_e_result;
+                    r_ex_fwd       <= s_e_result;
                     r_exmem.sdata  <= s_fwd_b;
                     r_exmem.ctrl   <= r_idex.ctrl;
                     r_exmem.exc    <= r_idex.exc;
