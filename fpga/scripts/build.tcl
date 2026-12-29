@@ -126,14 +126,17 @@ if {[catch {
     # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre DMA,
     # barramento e núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
+    # Placement e otimização física com 0,2 ns de incerteza a mais (super-restrição): o roteamento real
+    # costuma custar mais que a estimativa do placement, e a folga extra sobra no fim. A restrição volta ao
+    # normal antes do roteamento.
+    set_clock_uncertainty -setup 0.2 [get_clocks]
     place_design -directive ExtraTimingOpt -quiet
     # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
     phys_opt_design -directive AggressiveExplore -quiet
+    set_clock_uncertainty -setup 0.0 [get_clocks]
     route_design -directive Explore -quiet
-    # Se ainda houver violação, uma passada pós-roteamento costuma fechar folgas pequenas
-    if {[get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]] < 0} {
-        phys_opt_design -directive AggressiveExplore -quiet
-    }
+    # Uma passada pós-roteamento ainda melhora os piores caminhos (e fecha folgas pequenas negativas)
+    phys_opt_design -directive AggressiveExplore -quiet
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
     puts "$err"
