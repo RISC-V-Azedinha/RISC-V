@@ -110,6 +110,7 @@ nav:
   - Processador:
       - Microarquitetura monociclo: processador/monociclo.md
       - Microarquitetura multiciclo: processador/multiciclo.md
+      - Microarquitetura pipeline: processador/pipeline.md
       - Extensão M: processador/extensao-m.md
       - CSRs (Zicsr): processador/csrs.md
       - Exceções e interrupções: processador/interrupcoes.md
@@ -118,6 +119,7 @@ nav:
       - "Projeto: AXI4-Lite e APB": soc/axi4-lite.md
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
+      - Identificação do SoC: soc/identificacao.md
   - Periféricos:
       - GPIO: perifericos/gpio.md
       - UART: perifericos/uart.md

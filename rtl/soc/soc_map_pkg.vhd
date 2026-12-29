@@ -19,11 +19,15 @@ package soc_map_pkg is
     -- Frequência do relógio do sistema (Hz)
     constant C_CLK_FREQ : integer := 100000000;
 
+    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo escravo)
+    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00020300";
+    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"00000FFF";
+
     -- Escravos da interconexão (SLV_NONE = endereço não mapeado)
-    type slave_t is (SLV_NONE, SLV_ROM, SLV_RAM, SLV_UART, SLV_GPIO, SLV_VGA, SLV_NPU, SLV_DMA, SLV_CLINT, SLV_PLIC, SLV_SD, SLV_UART2);
+    type slave_t is (SLV_NONE, SLV_ROM, SLV_RAM, SLV_UART, SLV_GPIO, SLV_VGA, SLV_NPU, SLV_DMA, SLV_CLINT, SLV_PLIC, SLV_SD, SLV_UART2, SLV_SYSID);
 
     -- Subtipo usado como índice dos arrays do barramento
-    subtype valid_slave_t is slave_t range SLV_ROM to SLV_UART2;
+    subtype valid_slave_t is slave_t range SLV_ROM to SLV_SYSID;
 
     -- Endereços base
     constant C_BASE_ROM   : std_logic_vector(31 downto 0) := x"00000000";
@@ -37,6 +41,7 @@ package soc_map_pkg is
     constant C_BASE_PLIC  : std_logic_vector(31 downto 0) := x"60000000";
     constant C_BASE_SD    : std_logic_vector(31 downto 0) := x"70000000";
     constant C_BASE_UART2 : std_logic_vector(31 downto 0) := x"A0000000";
+    constant C_BASE_SYSID : std_logic_vector(31 downto 0) := x"B0000000";
 
     -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação)
     constant C_EN_ROM   : boolean := true;
@@ -50,6 +55,7 @@ package soc_map_pkg is
     constant C_EN_PLIC  : boolean := true;
     constant C_EN_SD    : boolean := true;
     constant C_EN_UART2 : boolean := true;
+    constant C_EN_SYSID : boolean := true;
 
     -- Fontes de interrupção da PLIC (0 = sem interrupção)
     constant C_IRQ_UART  : natural := 1;
@@ -67,8 +73,8 @@ package soc_map_pkg is
     subtype valid_axi_slave_t is axi_slave_t range AXS_ROM to AXS_APB;
 
     -- Escravos do APB, atrás da ponte (APS_NONE = DECERR na ponte)
-    type apb_slave_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2);
-    subtype valid_apb_slave_t is apb_slave_t range APS_UART to APS_UART2;
+    type apb_slave_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID);
+    subtype valid_apb_slave_t is apb_slave_t range APS_UART to APS_SYSID;
 
     -- Escravo que atende um endereço
     function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;
@@ -102,6 +108,7 @@ package body soc_map_pkg is
             when x"8" => return SLV_RAM;
             when x"9" => return SLV_NPU;
             when x"A" => return SLV_UART2;
+            when x"B" => return SLV_SYSID;
             when others => return SLV_NONE;
         end case;
     end function;
@@ -120,6 +127,7 @@ package body soc_map_pkg is
             when x"8" => return AXS_RAM;
             when x"9" => return AXS_NPU;
             when x"A" => return AXS_APB;
+            when x"B" => return AXS_APB;
             when others => return AXS_NONE;
         end case;
     end function;
@@ -134,6 +142,7 @@ package body soc_map_pkg is
             when x"6" => return APS_PLIC;
             when x"7" => return APS_SD;
             when x"A" => return APS_UART2;
+            when x"B" => return APS_SYSID;
             when others => return APS_NONE;
         end case;
     end function;

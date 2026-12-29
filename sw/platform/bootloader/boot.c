@@ -98,6 +98,13 @@ static void uart_puts(const char *s) {
     while (*s) uart_putc(*s++);
 }
 
+/* Um número de 0 a 255 em decimal (as partes da versão) */
+static void uart_dec8(uint32_t v) {
+    if (v >= 100) uart_putc((char)('0' + v / 100));
+    if (v >= 10)  uart_putc((char)('0' + v / 10 % 10));
+    uart_putc((char)('0' + v % 10));
+}
+
 /**
  * @brief Recebe 4 bytes da UART e os converte em um inteiro de 32 bits.
  *
@@ -369,7 +376,12 @@ static int  sd_load(void)          { return 0; }
  */
 void main() {
     // Feedback visual que estamos no bootloader
-    uart_puts("\r\n[BOOT] ");
+    uart_puts("\r\n[BOOT] v");
+
+    // Versão do SoC, lida do sysid (o bootloader está no mesmo bitstream, então o sysid sempre existe)
+    uint32_t v = *(volatile uint32_t *)(SOC_SYSID_BASE + 0x04);
+    uart_dec8(v >> 16); uart_putc('.'); uart_dec8((v >> 8) & 0xFF); uart_putc('.'); uart_dec8(v & 0xFF);
+    uart_putc(' ');
 
     /*
      * ESPERA PELA MAGIC WORD "CAFEBABE"

@@ -4,12 +4,12 @@ A interconexão liga os mestres (a CPU e o DMA) aos escravos (as memórias e os 
 
 - **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à RAM não passam por barramento compartilhado.
 - **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da RAM) e os escravos que recebem esses dados (as portas B da ROM e da RAM, a NPU e a VGA).
-- **Barramento APB:** os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC), atrás de uma ponte.
+- **Barramento APB:** os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md)), atrás de uma ponte.
 
 Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.1](../assets/figuras/soc_v2.svg){ width="100%" }
+  ![Arquitetura do SoC na versão 2.3](../assets/figuras/soc_v2.svg){ width="100%" }
   <figcaption>O SoC na versão 2.1 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos mestres, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
 </figure>
 
@@ -84,7 +84,7 @@ Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.
 
 Na #49 a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Na #51 cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.
 
-**Periféricos de controle: escravos APB nativos.** UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT e PLIC têm as portas planas do APB (`psel_i`, `penable_i`, `pwrite_i`, `paddr_i`, `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o`), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:
+**Periféricos de controle: escravos APB nativos.** UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT, PLIC e o `sysid` têm as portas planas do APB (`psel_i`, `penable_i`, `pwrite_i`, `paddr_i`, `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o`), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:
 
 - **sem estados de espera:** `PREADY` fica em 1, e a transação leva os dois ciclos mínimos do APB;
 - **leitura registrada na fase SETUP** e apresentada na ACCESS, para que a escolha do registrador não fique no caminho até a ponte. Uma leitura com efeito colateral age na fase ACCESS sobre o valor registrado: o *claim* da PLIC marca como atendido o mesmo ID que devolve, mesmo que a arbitragem mude entre as fases;

@@ -16,7 +16,8 @@ A **HAL** (*Hardware Abstraction Layer*) é a camada de software que esconde os 
 | `hal/hal_irq.h`, `hal/hal_plic.h`, `irq/irq_dispatch.c` | [Interrupções](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/interrupcoes/): CSRs, PLIC e o tratador central |
 | `hal/hal_dma.h` | [DMA](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/dma/): cópias de memória e transferências para portas FIFO |
 | `hal/hal_vga.h` | [VGA](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/vga/): *framebuffer* de 320×240 |
-| `hal/hal_npu.h` | [NPU](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/npu/): uso básico do acelerador |
+| `hal/hal_npu.h` | [NPU](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/npu/): uso básico e programas de descritores |
+| `hal/hal_soc.h` | [Identificação do SoC](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/soc/): versão, núcleo e periféricos do bitstream, conferidos contra a configuração do software |
 | `hal/hal_os.h` | [Sincronização e RTOS](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/sincronizacao/): mutex e semáforo, com e sem o FreeRTOS |
 | `math_ops.h` | [Aritmética em software](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/aritmetica/): multiplicação e divisão sem a extensão M |
 

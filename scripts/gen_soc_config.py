@@ -56,6 +56,12 @@ def load_config(path):
     if not isinstance(clock, int) or clock <= 0:
         raise ConfigError("clock_hz precisa ser um inteiro positivo")
 
+    versao = str(cfg.get('version', ''))
+    m = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)', versao)
+    if not m or any(int(x) > 255 for x in m.groups()):
+        raise ConfigError("version precisa ser maior.menor.correção, cada parte de 0 a 255 (ex.: 2.3.0)")
+    version = tuple(int(x) for x in m.groups())
+
     slaves = []
     names, bases, irqs = set(), {}, {}
     for s in cfg['slaves']:
@@ -111,14 +117,26 @@ def load_config(path):
             'params': s.get('params', {}) or {},
         })
 
-    for must in ('rom', 'ram', 'uart', 'clint'):
+    if len(slaves) > 32:
+        raise ConfigError("no máximo 32 escravos (um bit de FEATURES para cada)")
+    for must in ('rom', 'ram', 'uart', 'clint', 'sysid'):
         if must not in names:
             raise ConfigError(f"o escravo '{must}' é obrigatório na lista")
     for s in slaves:
         if s['name'] in ('rom', 'ram') and (s['bus'] != 'axi' or 'exec' not in s['pma']):
             raise ConfigError(f"{s['name']}: precisa de 'bus: axi' e 'pma: [exec, ...]' (as instruções vêm dela)")
 
-    return {'clock_hz': clock, 'slaves': slaves}
+    return {'clock_hz': clock, 'version': version, 'slaves': slaves}
+
+
+def features(cfg):
+    """Máscara de periféricos presentes: bit i = i-ésimo escravo da lista, 1 se está na síntese."""
+    return sum(1 << i for i, s in enumerate(cfg['slaves']) if s['enabled'])
+
+
+def version_word(cfg):
+    a, b, c = cfg['version']
+    return (a << 16) | (b << 8) | c
 
 
 # =================================================================================================
@@ -155,6 +173,10 @@ def gen_vhdl(cfg):
     w('')
     w('    -- Frequência do relógio do sistema (Hz)')
     w(f"    constant C_CLK_FREQ : integer := {cfg['clock_hz']};")
+    w('')
+    w('    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo escravo)')
+    w(f'    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"{version_word(cfg):08X}";')
+    w(f'    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"{features(cfg):08X}";')
     w('')
     w('    -- Escravos da interconexão (SLV_NONE = endereço não mapeado)')
     w(f'    type slave_t is ({enum});')
@@ -278,6 +300,13 @@ def gen_c(cfg):
     w('#define SOC_CONFIG_H')
     w('')
     w(f"#define SOC_CLK_HZ          {cfg['clock_hz']}u")
+    a, b, c = cfg['version']
+    w('')
+    w('/* Versão do SoC para a qual o software é compilado (o sysid da placa diz a do bitstream) */')
+    w(f"#define SOC_VERSION_MAJOR   {a}")
+    w(f"#define SOC_VERSION_MINOR   {b}")
+    w(f"#define SOC_VERSION_PATCH   {c}")
+    w(f"#define SOC_VERSION         0x{version_word(cfg):06X}u")
     w('')
     w('/* Endereços base */')
     for s in slaves:
@@ -291,6 +320,13 @@ def gen_c(cfg):
     w('/* Periféricos presentes (1) ou fora da síntese (0) */')
     for s in slaves:
         w(f"#define SOC_HAS_{s['name'].upper():<{cw - 4}}{1 if s['enabled'] else 0}")
+    w('')
+    w('/* Bits do registrador FEATURES do sysid (um por escravo) e a máscara desta configuração */')
+    for i, s in enumerate(slaves):
+        w(f"#define SOC_FEATURE_{s['name'].upper():<{cw - 8}}(1u << {i})")
+    w(f"#define SOC_FEATURES        0x{features(cfg):08X}u")
+    w(f"#define SOC_FEATURE_COUNT   {len(slaves)}")
+    w('#define SOC_FEATURE_NAMES   { ' + ', '.join(f'"{s["name"]}"' for s in slaves) + ' }')
     w('')
     w('/* Fontes de interrupção da PLIC */')
     for s in slaves:
@@ -321,6 +357,9 @@ def gen_py(cfg):
     w('"""')
     w('')
     w(f"CLK_HZ = {cfg['clock_hz']}")
+    w(f"VERSION = {cfg['version']!r}")
+    w(f"VERSION_WORD = 0x{version_word(cfg):06X}")
+    w(f"FEATURES = 0x{features(cfg):08X}")
     w('')
     for s in slaves:
         w(f"{s['name'].upper() + '_BASE':<{len(max(slaves, key=lambda x: len(x['name']))['name']) + 6}}= 0x{s['base']:08X}")

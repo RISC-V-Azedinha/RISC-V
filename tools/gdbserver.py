@@ -59,6 +59,9 @@ WATCH_NOME = {0b01: "watch", 0b10: "rwatch", 0b11: "awatch"}
 EBREAK   = 0x00100073
 END_BOOT = 0x80000800          # Onde o bootloader põe o programa (e o reset halt começa)
 MAX_PALAVRAS = 1024            # Palavras por READ_MEM/WRITE_MEM
+END_SYSID = 0xB0000000         # Identificação do SoC (v2.3+): ID, VERSION, CLK_HZ, FEATURES, CORE, BUILD
+SYSID_MAGIC = 0x44455A41       # "AZED"
+NUCLEOS = {1: "monociclo", 2: "multiciclo", 3: "pipeline"}
 
 # Registradores: x0..x31, pc (32) e os CSRs, com o número do GDB (65 + endereço do CSR)
 NOMES_X = ("zero ra sp gp tp t0 t1 t2 fp s1 a0 a1 a2 a3 a4 a5 a6 a7 "
@@ -196,6 +199,20 @@ class Alvo:
             endereco += n
             dados = dados[n:]
 
+    def identifica(self):
+        """Lê o sysid (v2.3+): dicionário com versão, núcleo, relógio, periféricos e commit, ou None se o
+        bitstream não tem o sysid (a leitura dá erro de barramento)."""
+        try:
+            d = self._le_palavras(END_SYSID, 6)
+        except ErroAlvo:
+            return None
+        ident, versao, clk, feat, nucleo, build = (int.from_bytes(d[i:i + 4], "little") for i in range(0, 24, 4))
+        if ident != SYSID_MAGIC:
+            return None
+        return {"versao": f"{versao >> 16}.{(versao >> 8) & 0xFF}.{versao & 0xFF}",
+                "nucleo": NUCLEOS.get(nucleo, f"núcleo {nucleo}"), "clk_mhz": clk // 1_000_000,
+                "features": feat, "build": f"{build:08x}"}
+
     def passo(self):
         self._escreve([CMD_STEP])
         time.sleep(0.001)
@@ -287,6 +304,13 @@ class Alvo:
 # ================================================================================================================
 # Servidor RSP
 # ================================================================================================================
+
+def texto_identificacao(ident):
+    if ident is None:
+        return "bitstream sem identificação (anterior à v2.3)"
+    return (f"SoC v{ident['versao']}, {ident['nucleo']}, {ident['clk_mhz']} MHz, build {ident['build']}, "
+            f"periféricos 0x{ident['features']:08x}")
+
 
 def checksum(dados):
     return sum(dados) & 0xFF
@@ -551,7 +575,9 @@ class Servidor:
             st = a.status()
             return hexa(f"{nomes.get(st & 0x0F, '?')}; breakpoints de hardware: {a.hwbp}; "
                         f"watchpoints: {a.watch}\n".encode())
-        return hexa(b"comandos: reset halt, reset run, status\n")
+        if comando == "info":
+            return hexa((texto_identificacao(a.identifica()) + "\n").encode())
+        return hexa(b"comandos: reset halt, reset run, status, info\n")
 
     def encerra(self):
         """Desconexão: apaga os breakpoints, desliga o EBREAK e deixa o programa rodando."""
@@ -574,6 +600,7 @@ class Servidor:
                   file=sys.stderr)
             return
         self.parada = "S05" if motivo != RSN_HALT else "S02"
+        print(texto_identificacao(self.alvo.identifica()), flush=True)
         self.alvo.ebreak(True)
         try:
             while True:

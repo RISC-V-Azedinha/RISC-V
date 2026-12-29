@@ -39,7 +39,7 @@ A principal diferença visual entre o datapath monociclo e multiciclo é a prese
 
 <figure class="ax-figura" markdown>
   ![Caminho de dados multiciclo](../assets/figuras/datapath_multi.svg){ width="100%" }
-  <figcaption>Caminho de dados do núcleo multiciclo (<code>datapath.vhd</code>). Os registradores de estágio, em azul, guardam os resultados entre os ciclos de uma instrução: OPC (PC da instrução), IR, RS1, RS2, ALU<sub>r</sub> e MDR, cada um com a sua habilitação de escrita. As <em>tags</em> indicam sinais ligados entre pontos distantes do diagrama; a mesma ULA é reaproveitada nos vários estágios.</figcaption>
+  <figcaption>Caminho de dados do núcleo multiciclo (<code>datapath.vhd</code>, v2.3). Os registradores de estágio, em azul, guardam os resultados entre os ciclos de uma instrução: OPC (PC da instrução), IR, RS1, RS2, ALU<sub>r</sub> e MDR, cada um com a sua habilitação de escrita. O próximo PC também pode vir do banco de CSRs (<code>mtvec</code> num trap, <code>mepc</code> no <code>mret</code>); a <a href="../extensao-m/">unidade M</a> recebe RS1 e RS2 e entrega o resultado no write-back; em verde, as portas do <a href="../../soc/depuracao/">depurador</a>, usadas com o núcleo parado (escrita no PC e no banco, leitura de CSRs pelo campo do IR). As <em>tags</em> indicam sinais ligados entre pontos distantes do diagrama; a mesma ULA é reaproveitada nos vários estágios. A FSM, que comanda as habilitações e os seletores, está na figura seguinte.</figcaption>
 </figure>
 
 ### Registradores de estágio

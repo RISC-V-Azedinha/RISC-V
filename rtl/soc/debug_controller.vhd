@@ -99,6 +99,10 @@ entity debug_controller is
         mem_rdy_i        : in  std_logic := '0';
         mem_err_i        : in  std_logic := '0'
     );
+    -- A limpeza dos registradores chega aos ~1.000 flip-flops do banco do núcleo: sem duplicar o registrador que
+    -- a gera, o roteamento desse único fio (9,4 ns, sem lógica) virou o caminho crítico do SoC na v2.3
+    attribute max_fanout : integer;
+    attribute max_fanout of dbg_reg_clr_o : signal is 64;
 end entity debug_controller;
 
 architecture rtl of debug_controller is
