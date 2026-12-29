@@ -4,7 +4,7 @@
     Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.1](../assets/figuras/soc_v2.svg){ width="100%" }
+  ![Arquitetura do SoC na versão 2.3](../assets/figuras/soc_v2.svg){ width="100%" }
   <figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 

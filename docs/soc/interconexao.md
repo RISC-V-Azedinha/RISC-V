@@ -9,7 +9,7 @@ A interconexão liga os mestres (a CPU e o DMA) aos escravos (as memórias e os 
 Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.1](../assets/figuras/soc_v2.svg){ width="100%" }
+  ![Arquitetura do SoC na versão 2.3](../assets/figuras/soc_v2.svg){ width="100%" }
   <figcaption>O SoC na versão 2.1 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos mestres, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
 </figure>
 

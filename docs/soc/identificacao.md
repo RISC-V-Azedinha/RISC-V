@@ -2,7 +2,43 @@
 
 O `sysid` (`rtl/soc/sysid.vhd`) é um escravo APB pequeno e somente leitura que diz qual SoC está na placa: a versão, o relógio, o núcleo, os periféricos presentes e o commit de que o bitstream foi sintetizado. Ele existe desde a v2.3.
 
-O software é compilado para uma configuração: o `soc_config.h`, gerado do `soc_config.yml`, diz a versão e os periféricos com que ele conta. O bitstream na placa pode ser de outra, porque foi sintetizado com um periférico desligado ou porque é de uma release antiga. Sem o `sysid`, a diferença só aparece como um defeito estranho. Com ele, o software, o bootloader, o `upload.py` e o servidor do GDB conferem a placa e avisam.
+## Por que um periférico de identificação
+
+Um SoC em FPGA muda o tempo todo: o mesmo projeto vira bitstreams diferentes conforme a release, os periféricos ligados no `soc_config.yml` e o núcleo escolhido. O software, por outro lado, é compilado para **uma** configuração: o `soc_config.h`, gerado do mesmo `soc_config.yml`, diz a versão e os periféricos com que o programa conta. Não há nada que garanta que o bitstream gravado na placa seja o que o programa espera.
+
+Sem um jeito de perguntar ao hardware quem ele é, a diferença aparece como defeito, e longe da causa:
+
+| Situação | O que se vê sem o `sysid` | O que se vê com ele |
+|---|---|---|
+| Programa novo, que usa o cartão SD, num bitstream sintetizado com o SD desligado | Um acesso a uma região sem escravo e uma exceção de acesso (`mcause` 5 ou 7) no meio da inicialização | `hal_soc_check()` avisa que o bit `SOC_FEATURE_SD` está faltando |
+| Bitstream de uma release antiga, depois de uma mudança no mapa de memória | Periférico que "não responde", ou responde errado | A versão maior.menor não bate, e o aviso diz qual é qual |
+| Placa gravada com o núcleo errado (multiciclo × pipeline) | Diferenças de desempenho sem explicação; ferramentas que contam com um comportamento do depurador | O `upload.py` e o GDB mostram o núcleo ao conectar |
+| Relatório de defeito de outra pessoa | "Na minha placa não funciona", sem saber o que está gravado | O *build* diz o commit exato do bitstream |
+
+O problema cresce com o projeto. A partir da v2.3 coexistem o multiciclo, que é a última versão compatível com o GUI-TCC, e o pipeline, em desenvolvimento; e o SoC deve passar a outras equipes, que vão gerar os próprios bitstreams com periféricos diferentes. Cada combinação é um par software-bitstream que pode não casar. O `sysid` torna essa checagem automática: custa seis registradores e uma leitura no começo do programa, e transforma um defeito difícil de achar numa mensagem.
+
+### A mesma ideia em outros sistemas
+
+Identificar o hardware por registradores é prática comum:
+
+- **Ferramentas de FPGA:** o Platform Designer, da Intel (antiga Altera), tem o *System ID Peripheral*, com um identificador e a data da geração do sistema, que as ferramentas de software conferem antes de gravar um programa. O LiteX grava no SoC uma string de identificação com a data e a configuração.
+- **RISC-V:** a especificação privilegiada define `mvendorid`, `marchid` e `mimpid`, que identificam o fabricante, a microarquitetura e a implementação do núcleo. Aqui eles existem e leem zero (ver [CSRs](../processador/csrs.md)): dizem algo do núcleo, não do SoC em volta dele, e valores diferentes de zero pediriam números registrados na RISC-V International.
+- **SoCs comerciais:** os chips trazem registradores de ID de peça e revisão (no ARM, os `PIDR`/`CIDR` dos componentes CoreSight), e o software de inicialização escolhe o caminho conforme o que lê.
+
+O `sysid` segue o modelo do *System ID Peripheral*: poucos registradores fixos na síntese, num endereço conhecido, lidos sem efeito colateral.
+
+### Decisões de projeto
+
+- **Somente leitura, valores fixos na síntese.** Nada no `sysid` muda em execução; ele é uma tabela de constantes. Isso o deixa pequeno e impossível de corromper por software.
+- **No APB, numa região própria (`0xB`).** Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos escravos lentos e raros. A leitura acontece uma vez por programa.
+- **Um número mágico (`AZED`) antes de tudo.** Permite distinguir "SoC sem `sysid`" (exceção de acesso ou um valor qualquer) de "`sysid` com outra versão". Por isso a HAL lê o `ID` primeiro, com um tratador de exceção temporário.
+- **Valores tirados da mesma fonte do software.** `VERSION`, `CLK_HZ` e `FEATURES` vêm do `soc_config.yml`, como o `soc_config.h`. Não há uma segunda lista para manter em dia, e a comparação usa as mesmas máscaras dos dois lados.
+- **O commit no bitstream.** O `BUILD` amarra a placa a um ponto exato do histórico, o que nenhum número de versão faz entre duas releases.
+- **Escrita é erro, não silêncio.** Uma escrita responde com `PSLVERR`; um ponteiro perdido que caia no `sysid` aparece na hora, em vez de passar despercebido.
+
+### O que ele não faz
+
+O `sysid` diz o que foi sintetizado, não se o hardware funciona: um periférico presente em `FEATURES` pode estar com defeito, e os testes de `sw/tests/` continuam sendo o jeito de verificá-lo. Ele também não descreve parâmetros finos de cada periférico, como o tamanho de uma FIFO; se um dia isso for necessário, o caminho é estender os registradores em posições novas, sem mudar as existentes.
 
 ## Registradores
 
