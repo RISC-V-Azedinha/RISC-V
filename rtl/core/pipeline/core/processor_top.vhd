@@ -128,6 +128,7 @@ architecture rtl of processor_top is
     signal s_alu_zero : std_logic;
     signal s_e_taken  : std_logic;                                          -- Desvio tomado ou JALR
     signal s_e_target : std_logic_vector(31 downto 0);
+    signal s_jalr_sum : std_logic_vector(31 downto 0);                      -- rs1 + imm do JALR
     signal s_e_result : std_logic_vector(31 downto 0);
     signal s_md_req   : std_logic;
     signal s_md_start : std_logic;
@@ -496,7 +497,9 @@ begin
         end if;
     end process;
 
-    s_e_target <= s_alu_res(31 downto 1) & '0' when r_idex.ctrl.jalr = '1' else r_idex.target;
+    -- JALR: rs1 + imm num somador próprio (sem passar pelos muxes de operando e pelo resto da ULA)
+    s_jalr_sum <= std_logic_vector(unsigned(s_fwd_a) + unsigned(r_idex.imm));
+    s_e_target <= s_jalr_sum(31 downto 1) & '0' when r_idex.ctrl.jalr = '1' else r_idex.target;
 
     -- Unidade M: start/done; o start cai por um ciclo entre duas operações (a unidade volta ao repouso) e a
     -- unidade é reiniciada quando a instrução em EX é descartada. O reinício vem um ciclo depois do descarte
