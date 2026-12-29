@@ -276,7 +276,7 @@ A **#49** troca a interconexão e liga todos os periféricos assim, sem alterar 
 
 ### 9. Verificação: `cocotbext-axi`
 
-Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), em `sim/soc/wrappers/`.
+Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), em `sim/soc/wrappers/`.
 
 | Teste | O que confere |
 |---|---|
