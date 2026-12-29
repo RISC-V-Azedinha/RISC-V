@@ -1,0 +1,50 @@
+% Exceção precisa e interrupção: o trap é tomado no commit (MEM); as mais novas são descartadas.
+% Gerado com o mesmo cabeçalho dos demais pipe_*.tex: uma célula por estágio e ciclo; repetição tracejada = stall;
+% cinza = bolha; hachurado = instrução descartada (flush).
+\definecolor{cIF}{HTML}{DBE7FB}
+\definecolor{cID}{HTML}{DDF3DF}
+\definecolor{cEX}{HTML}{FBDADA}
+\definecolor{cMEM}{HTML}{EADCF5}
+\definecolor{cWB}{HTML}{FBF1C8}
+\definecolor{cFwd}{HTML}{D9730D}
+\definecolor{cCtl}{HTML}{2F6DB5}
+\definecolor{cBol}{HTML}{E6E6E6}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\footnotesize,>={Stealth[length=1.6mm]},
+  cel/.style={draw,rounded corners=2pt,minimum width=0.86cm,minimum height=0.46cm,inner sep=0pt,font=\fontfamily{ptm}\selectfont\scriptsize},
+  ins/.style={anchor=west,font=\ttfamily\scriptsize},
+  nota/.style={font=\fontfamily{ptm}\selectfont\scriptsize,align=left},
+  fwd/.style={cFwd,line width=0.9pt,->,preaction={draw=white,line width=2.6pt,-}},
+  ctl/.style={cCtl,line width=0.7pt,->,preaction={draw=white,line width=2.4pt,-}}]
+  \newcommand{\cw}{0.95}\newcommand{\rh}{0.6}
+  \newcommand{\cel}[3]{\node[cel,fill=c#3] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\stl}[3]{\node[cel,fill=c#3!45,dashed] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\bol}[2]{\node[cel,fill=cBol,draw=black!40,text=black!55] (c#1-#2) at (#1*\cw,-#2*\rh) {bolha};}
+  \newcommand{\des}[3]{\node[cel,draw=black!45,text=black!45,pattern=north east lines,pattern color=black!22] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\ins}[2]{\node[ins] at (-4.3,-#1*\rh) {#2};}
+  \newcommand{\ciclos}[1]{\foreach \c in {1,...,#1} \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60] at (\c*\cw,-0.05) {\c};
+    \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60,anchor=east] at (0.45,-0.05) {ciclo};}
+  \newcommand{\linha}[3]{\foreach \c/\e in {#3} \cel{\c}{#1}{\e} }
+  \newcommand{\exc}[4]{\node[cel,fill=c#3,draw=red!70!black,line width=1.1pt] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};
+    \node[font=\fontfamily{ptm}\selectfont\scriptsize\bfseries,text=red!70!black,anchor=west] at ($(c#1-#2.east)+(0.04,0)$) {#4};}
+
+  \ciclos{9}
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-1.0*0.6) {(a) exceção: load access fault};
+  \ins{2}{add x5, x6, x7}  \cel{1}{2}{IF}\cel{2}{2}{ID}\cel{3}{2}{EX}\cel{4}{2}{MEM}\cel{5}{2}{WB}
+  \ins{3}{lw  x1, 0(x9)}   \cel{2}{3}{IF}\cel{3}{3}{ID}\cel{4}{3}{EX}\exc{5}{3}{MEM}{erro}
+  \ins{4}{sub x2, x1, x3}  \des{3}{4}{IF}\des{4}{4}{ID}\des{5}{4}{EX}
+  \ins{5}{and x4, x4, x8}  \des{4}{5}{IF}\des{5}{5}{ID}
+  \ins{6}{or  x6, x6, x9}  \des{5}{6}{IF}
+  \ins{7}{trap\_entry:}    \cel{6}{7}{IF}\cel{7}{7}{ID}\cel{8}{7}{EX}\cel{9}{7}{MEM}
+  \draw[ctl] ($(c5-3.south)+(0.3,0)$) to[out=-70,in=150] (c6-7.north west);
+  \node[nota,anchor=west] at (9.9,-3.0*0.6) {\textbf{ciclo 5}, no commit: \texttt{mepc} = pc do \texttt{lw},\\\texttt{mcause} = 5, \texttt{mtval} = endereço;\\flush de IF/ID, ID/EX e EX/MEM; PC $\leftarrow$ \texttt{mtvec}};
+  \node[nota,anchor=west] at (9.9,-5.4*0.6) {a \texttt{add}, mais velha, já passou do commit\\e termina em WB; nada das mais novas\\chega ao banco nem à memória};
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-9.0*0.6) {(b) interrupção};
+  \ins{10}{addi a0, a0, 1}  \cel{1}{10}{IF}\cel{2}{10}{ID}\cel{3}{10}{EX}\cel{4}{10}{MEM}\cel{5}{10}{WB}
+  \ins{11}{sw  a0, 0(a1)}   \cel{2}{11}{IF}\cel{3}{11}{ID}\cel{4}{11}{EX}\exc{5}{11}{MEM}{irq}
+  \ins{12}{bnez a2, laco}   \des{3}{12}{IF}\des{4}{12}{ID}\des{5}{12}{EX}
+  \ins{13}{lw  a3, 8(a1)}   \des{4}{13}{IF}\des{5}{13}{ID}
+  \ins{14}{trap\_entry:}    \cel{6}{14}{IF}\cel{7}{14}{ID}\cel{8}{14}{EX}\cel{9}{14}{MEM}
+  \draw[cCtl,line width=0.8pt,dashed] (4.5*0.95,-9.55*0.6) -- (4.5*0.95,-14.45*0.6);
+  \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=cCtl,anchor=south] at (4.5*0.95,-9.55*0.6) {irq pendente e habilitada};
+  \node[nota,anchor=west] at (9.9,-11.4*0.6) {a interrupção vira uma exceção da instrução\\que chega a MEM: o \texttt{sw} \textbf{não} escreve na\\memória e \texttt{mepc} = pc do \texttt{sw}, que volta\\a executar depois do \texttt{mret}};
+\end{tikzpicture}
