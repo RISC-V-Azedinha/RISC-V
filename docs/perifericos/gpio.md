@@ -111,7 +111,7 @@ hal_rgb_set(RGB_LD16, 0, 255, 0);               // LD16 verde
 hal_gpio_irq_enable(GPIO_BTN, GPIO_BTN_LEFT, GPIO_EDGE_RISING);   // interrupção (PLIC fonte 4)
 ```
 
-A referência completa das funções e dois programas de exemplo estão em [HAL → GPIO](../hal/gpio.md).
+A referência completa das funções e dois programas de exemplo estão em [HAL → GPIO](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/gpio/).
 
 O programa `sw/tests/gpio_test.c` testa todos os blocos na placa (com autoverificação pela UART) e depois serve de demonstração: os LEDs seguem as chaves, os botões geram interrupções contadas no display e mudam a cor dos LEDs RGB.
 

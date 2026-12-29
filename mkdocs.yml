@@ -130,17 +130,7 @@ nav:
       - Linker scripts: software/linker.md
       - FreeRTOS: software/freertos.md
       - PlatformIO: software/platformio.md
-  - HAL:
-      - Visão geral: hal/index.md
-      - UART e UART2: hal/uart.md
-      - GPIO: hal/gpio.md
-      - Temporizador: hal/temporizador.md
-      - Interrupções: hal/interrupcoes.md
-      - DMA: hal/dma.md
-      - VGA: hal/vga.md
-      - NPU: hal/npu.md
-      - Sincronização e RTOS: hal/sincronizacao.md
-      - Aritmética em software: hal/aritmetica.md
+      - HAL: software/hal.md
   - Aplicações:
       - Programas e testes: aplicacoes/programas.md
       - Servidores da NPU: aplicacoes/servidores-npu.md

@@ -30,7 +30,7 @@ Apesar do "64" no nome, o mesmo *toolchain* gera código de 32 bits quando receb
     make upload SW=bench_server ISA=rv32i    # só RV32I: multiplicação e divisão por software
     ```
 
-    Com `ISA=rv32i`, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (`__mulsi3`, `__divsi3`), que somam e deslocam bit a bit; é a configuração das medições do artigo do TCC, em que uma MAC custava dezenas de ciclos na CPU (veja [Aritmética em software](../hal/aritmetica.md)).
+    Com `ISA=rv32i`, o GCC substitui cada multiplicação e divisão por uma chamada a rotinas de software (`__mulsi3`, `__divsi3`), que somam e deslocam bit a bit; é a configuração das medições do artigo do TCC, em que uma MAC custava dezenas de ciclos na CPU (veja [Aritmética em software](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/aritmetica/)).
 
 ### Etapas
 

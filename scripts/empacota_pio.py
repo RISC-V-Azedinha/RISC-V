@@ -3,7 +3,7 @@
 
 O pacote leva o que um projeto PlatformIO precisa para rodar no SoC sem este repositório: a HAL, o código de
 partida, o linker script, a integração do FreeRTOS com o kernel (só os arquivos usados) e o upload.py. A
-plataforma (https://github.com/RISC-V-Azedinha/platform-azedinha) o instala pela URL do arquivo anexado à
+plataforma (https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha) o instala pela URL do arquivo anexado à
 release, então a HAL do PlatformIO é sempre a mesma do bitstream daquela versão.
 
 Leiaute do pacote:

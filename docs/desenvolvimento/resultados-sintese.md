@@ -1,6 +1,6 @@
 # Resultados da síntese
 
-Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 2.0: núcleo multiciclo RV32IM, *crossbar* AXI4-Lite e ponte APB, memórias, DMA, controladores de interrupção, periféricos, UART2 e NPU. Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese; os números abaixo são da síntese de 29/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.
+Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 2.1: núcleo multiciclo RV32IM, *crossbar* AXI4-Lite e ponte APB, memórias, DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB. Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese; os números abaixo são da síntese de 29/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.
 
 | Relatório | Conteúdo |
 |---|---|
@@ -13,10 +13,10 @@ Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys
 
 | Recurso | Usado | Disponível | Utilização |
 |---|---:|---:|---:|
-| LUTs | 12.577 | 63.400 | 19,8% |
-| — como lógica | 12.212 | 63.400 | 19,3% |
+| LUTs | 12.991 | 63.400 | 20,5% |
+| — como lógica | 12.626 | 63.400 | 19,9% |
 | — como memória (RAM distribuída e registradores de deslocamento) | 365 | 19.000 | 1,9% |
-| Registradores (*flip-flops*) | 9.648 | 126.800 | 7,6% |
+| Registradores (*flip-flops*) | 10.095 | 126.800 | 8,0% |
 | Blocos de RAM (BRAM36 equivalentes) | 107,5 | 135 | **79,6%** |
 | DSPs (DSP48E1) | 20 | 240 | 8,3% |
 | Pinos de E/S | 117 | 210 | 55,7% |
@@ -32,22 +32,22 @@ Extraído com `report_utilization -hierarchical` do *checkpoint* pós-roteamento
 
 | Bloco | LUTs | FFs | BRAM36 | DSPs | Opcional |
 |---|---:|---:|---:|---:|:---:|
-| NPU (`npu_axil`) | 6.376 (50,7%) | 4.205 | 10 (4 + 12 × ½) | 16 | sim |
-| Núcleo RV32IM multiciclo | 2.858 (22,7%) | 1.889 | — | 4 | não |
-| *Crossbar* AXI4-Lite (com os *register slices*) | 1.275 (10,1%) | 1.402 | — | — | não |
-| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 806 (6,4%) | 107 | — | — | não |
-| GPIO (portas, displays, LEDs RGB) | 302 | 827 | — | — | sim |
+| NPU (`npu_axil`) | 6.408 (49,3%) | 4.251 | 10 (4 + 12 × ½) | 16 | sim |
+| Núcleo RV32IM multiciclo | 2.679 (20,6%) | 1.875 | — | 4 | não |
+| *Crossbar* AXI4-Lite (com os *register slices*) | 1.310 (10,1%) | 1.402 | — | — | não |
+| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 828 (6,4%) | 109 | — | — | não |
+| Depurador (UART e GDB) | 608 (4,7%) | 571 | — | — | não |
+| GPIO (portas, displays, LEDs RGB) | 303 | 827 | — | — | sim |
 | DMA | 235 | 292 | 0,5 | — | sim |
-| Depurador (UART) | 167 | 158 | — | — | não |
-| RAM principal (256 KB) | 152 | 21 | **64** | — | não |
+| RAM principal (256 KB) | 156 | 21 | **64** | — | não |
 | UART2 | 90 | 88 | — | — | sim |
-| VGA | 78 | 108 | **32** | — | sim |
-| UART | 76 | 82 | — | — | não |
-| PLIC | 73 | 174 | — | — | sim |
-| CLINT | 32 | 161 | — | — | não |
+| UART | 78 | 82 | — | — | não |
+| VGA | 77 | 107 | **32** | — | sim |
+| PLIC | 72 | 174 | — | — | sim |
+| CLINT | 32 | 162 | — | — | não |
 | Cartão SD (SPI) | 25 | 50 | — | — | sim |
-| Roteador do núcleo, adaptadores da ROM e da RAM, Boot ROM (4 KB) e topo | 32 | 34 | 1 | — | não |
-| **Total** | **12.577** | **9.648** | **107,5** | **20** | |
+| Roteador do núcleo, adaptadores da ROM e da RAM, Boot ROM (4 KB) e topo | 90 | 84 | 1 | — | não |
+| **Total** | **12.991** | **10.095** | **107,5** | **20** | |
 
 O que a tabela mostra:
 
@@ -55,6 +55,7 @@ O que a tabela mostra:
 * **A interconexão nova custa cerca de 2.100 LUTs e 1.500 *flip-flops*** (*crossbar*, *slices* e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.
 * **A ponte APB não é tão grande quanto parece.** Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no `mtime` do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no *checkpoint*.
 * **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.
+* **O depurador para o GDB custou cerca de 440 LUTs e 410 *flip-flops*** na v2.1 (de 167 para 608 LUTs): leitura e escrita da memória, escrita de registradores, leitura de CSRs, quatro *breakpoints* e dois *watchpoints* de 32 bits cada. O SoC inteiro cresceu 3,3% (de 12.577 para 12.991 LUTs); o núcleo encolheu um pouco, pela variação normal da otimização entre sínteses.
 * **A memória está em dois blocos:** a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.
 
 ## Temporização
@@ -63,23 +64,23 @@ O relógio do sistema é o oscilador de 100 MHz da placa (`sys_clk_pin`, períod
 
 | Verificação | Pior folga | Caminhos verificados | Violações |
 |---|---:|---:|---:|
-| *Setup* (WNS) | 0,164 ns | 33.282 | 0 |
-| *Hold* (WHS) | 0,028 ns | 33.282 | 0 |
-| Largura de pulso (WPWS) | 3,750 ns | 10.277 | 0 |
+| *Setup* (WNS) | 0,118 ns | 34.139 | 0 |
+| *Hold* (WHS) | 0,021 ns | 34.139 | 0 |
+| Largura de pulso (WPWS) | 3,750 ns | 10.723 | 0 |
 
-A folga de *setup* é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Na v1.5, ela era de 18 ps (0 ps com a extensão M); os *register slices* do *crossbar* a levaram a 164 ps.
+A folga de *setup* é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Na v1.5, ela era de 18 ps (0 ps com a extensão M); os *register slices* do *crossbar* a levaram a 164 ps na v2.0, e ela ficou em 118 ps na v2.1, com o depurador novo. As comparações dos *breakpoints* e *watchpoints* são registradas para ficar fora do caminho que congela o núcleo; sem isso, a v2.1 não fechava (WNS de −0,55 ns).
 
 ### Caminho crítico
 
 | Item | Valor |
 |---|---|
-| Origem | `U_XBAR/GEN_SLAVES[2].U_W/GEN_REG.r_out_vld_reg` (*slice* do canal W da RAM) |
-| Destino | `U_CORE/U_DATAPATH/U_CSR_FILE/r_minstret_reg[14]` (*clock enable*) |
-| Atraso total | 9,566 ns |
-| Lógica | 2,594 ns (27%), em 12 níveis |
-| Roteamento | 6,972 ns (73%) |
+| Origem | `U_XBAR/GEN_SLAVES[2].U_B/GEN_REG.r_skid_vld_reg` (*slice* do canal B da RAM) |
+| Destino | `U_CORE/U_DATAPATH/r_PC_reg[10]` (*clock enable*) |
+| Atraso total | 9,504 ns |
+| Lógica | 2,838 ns (30%), em 14 níveis |
+| Roteamento | 6,666 ns (70%) |
 
-A resposta de um acesso da CPU fora da RAM volta pelo adaptador, pelo *crossbar* e pelo roteador e decide, no mesmo ciclo, se a instrução termina ou vira exceção (o que atualiza o `minstret`, o PC e os CSRs de *trap*). Como nas versões anteriores, o atraso é dominado pelo **roteamento**: os fios entre as LUTs custam mais que as LUTs.
+A resposta de um acesso da CPU fora da RAM volta pelo adaptador, pelo *crossbar* e pelo roteador e decide, no mesmo ciclo, se a instrução termina ou vira exceção (o que atualiza o PC, o `minstret` e os CSRs de *trap*). É o mesmo caminho da v2.0, que nesta síntese terminou no PC em vez do `minstret`. Como nas versões anteriores, o atraso é dominado pelo **roteamento**: os fios entre as LUTs custam mais que as LUTs.
 
 ### Frequência máxima: teste a 125 MHz
 
@@ -115,11 +116,11 @@ A folga total caiu para zero, mas não por causa da unidade: o pior caminho era 
 
 | Componente | Potência (W) |
 |---|---:|
-| **Dinâmica** | **0,272** |
+| **Dinâmica** | **0,304** |
 | Estática do dispositivo | 0,103 |
-| **Total** | **0,375** |
+| **Total** | **0,407** |
 
-O SoC consome cerca de 0,4 W, com a junção a 26,7 °C. A maior parte da potência dinâmica vem das **memórias em bloco**, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
+O SoC consome cerca de 0,4 W, com a junção a 26,9 °C. A maior parte da potência dinâmica vem das **memórias em bloco**, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
 
 ## Como reproduzir
 
@@ -127,4 +128,4 @@ O SoC consome cerca de 0,4 W, com a junção a 26,7 °C. A maior parte da potên
 make fpga-build BOARD=nexys_a7
 ```
 
-A tabela por bloco sai de `report_utilization -hierarchical -hierarchical_depth 2`, executado no Vivado sobre o *checkpoint* `build/fpga/nexys_a7/checkpoints/post_route.dcp`. Os relatórios saem em `build/fpga/nexys_a7/reports/`, e o registro completo do Vivado, em `build/fpga/nexys_a7/logs/build.log`. Para a Nexys 4, use `BOARD=nexys4`; o dispositivo é o mesmo, e os números são praticamente iguais (na síntese da v2.0, 12.565 LUTs, os mesmos 107,5 blocos de RAM e WNS de +0,093 ns). O fluxo está descrito em [Síntese em FPGA](sintese.md).
+A tabela por bloco sai de `report_utilization -hierarchical -hierarchical_depth 2`, executado no Vivado sobre o *checkpoint* `build/fpga/nexys_a7/checkpoints/post_route.dcp`. Os relatórios saem em `build/fpga/nexys_a7/reports/`, e o registro completo do Vivado, em `build/fpga/nexys_a7/logs/build.log`. Para a Nexys 4, use `BOARD=nexys4`; o dispositivo é o mesmo, e os números são praticamente iguais (na síntese da v2.1, 12.953 LUTs, os mesmos 107,5 blocos de RAM e WNS de +0,048 ns). O fluxo está descrito em [Síntese em FPGA](sintese.md).

@@ -195,7 +195,7 @@ A leitura de um periférico pelo depurador tem os mesmos efeitos da leitura pela
 
 ### Custo
 
-Na Nexys A7, o depurador para o GDB (memória, escrita de registradores, CSRs, `ebreak`, quatro *breakpoints* e dois *watchpoints*) acrescentou 498 LUTs e 435 *flip-flops* ao SoC da v2.0: de 12.493 para 12.991 LUTs, cerca de 4%. A temporização fecha a 100 MHz (WNS +0,118 ns); as comparações dos *breakpoints* e *watchpoints* são registradas para não entrarem no caminho que congela o núcleo.
+Na Nexys A7, o depurador para o GDB (memória, escrita de registradores, CSRs, `ebreak`, quatro *breakpoints* e dois *watchpoints*) levou o bloco do depurador de 167 para 608 LUTs e de 158 para 571 *flip-flops* (cerca de 440 LUTs e 410 *flip-flops* a mais). O SoC inteiro foi de 12.577 para 12.991 LUTs, 3,3% a mais (ver [Resultados da síntese](../desenvolvimento/resultados-sintese.md)). A temporização fecha a 100 MHz (WNS +0,118 ns); as comparações dos *breakpoints* e *watchpoints* são registradas para não entrarem no caminho que congela o núcleo.
 
 ### Possíveis Extensões
 

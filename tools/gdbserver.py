@@ -91,8 +91,10 @@ class ErroAlvo(Exception):
 
 
 class Alvo:
-    def __init__(self, porta, baud, verbose=False):
-        self.ser = serial.Serial(porta, baud, rtscts=False, dsrdtr=False, timeout=1)
+    """Os comandos do controlador de depuração. Abre a porta, ou usa uma já aberta (ser), como faz a GUI-TCC."""
+
+    def __init__(self, porta=None, baud=921600, verbose=False, ser=None):
+        self.ser = ser or serial.Serial(porta, baud, rtscts=False, dsrdtr=False, timeout=1)
         self.verbose = verbose
         self.hwbp = [None] * N_HWBP          # Endereço de cada breakpoint de hardware
         self.swbp = {}                       # Endereço -> instrução original (breakpoints com EBREAK)
@@ -387,7 +389,8 @@ class Servidor:
         self.alvo.continua()
         ser = self.alvo.ser
         while True:
-            prontos, _, _ = select.select([self.con, ser.fileno()], [], [], 0.5)
+            # Só o socket entra no select: no Windows, ele não aceita a porta serial
+            prontos, _, _ = select.select([self.con], [], [], 0.01)
             if self.con in prontos:
                 dados = self.con.recv(4096)
                 if not dados:
@@ -398,8 +401,8 @@ class Servidor:
                     self.alvo.para()
                     return self.motivo_parada(self.alvo.status())
                 self.buf += dados
-            if ser.fileno() in prontos or ser.in_waiting:
-                saida = ser.read(ser.in_waiting or 1)
+            if ser.in_waiting:
+                saida = ser.read(ser.in_waiting)
                 if ALERTA in saida:
                     antes, _, depois = saida.partition(bytes([ALERTA]))
                     self.saida_programa(antes)
