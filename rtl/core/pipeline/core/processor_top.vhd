@@ -111,6 +111,7 @@ architecture rtl of processor_top is
     signal s_d_use2   : std_logic;                                          -- A instrução lê rs2
     signal s_d_imm    : std_logic_vector(31 downto 0);
     signal s_d_target : std_logic_vector(31 downto 0);
+    signal s_d_timm   : std_logic_vector(31 downto 0);                      -- Imediato J (JAL) ou B (desvios)
     signal s_d_rs1v   : std_logic_vector(31 downto 0);
     signal s_d_rs2v   : std_logic_vector(31 downto 0);
     signal s_load_use : std_logic;
@@ -385,7 +386,14 @@ begin
             Immediate_o   => s_d_imm
         );
 
-    s_d_target <= std_logic_vector(signed(s_d.pc) + signed(s_d_imm));
+    -- Alvo do JAL e dos desvios: o imediato J ou B sai direto dos fios da instrução (escolhido pelo bit 2 do
+    -- opcode: 1 no JAL, 0 nos desvios), sem passar pelo imm_gen, que fica no caminho da memória até o PC
+    s_d_timm   <= std_logic_vector(resize(signed(s_d.instr(31) & s_d.instr(19 downto 12) & s_d.instr(20) &
+                                                 s_d.instr(30 downto 21) & '0'), 32))
+                  when s_d.instr(2) = '1' else
+                  std_logic_vector(resize(signed(s_d.instr(31) & s_d.instr(7) & s_d.instr(30 downto 25) &
+                                                 s_d.instr(11 downto 8) & '0'), 32));
+    s_d_target <= std_logic_vector(signed(s_d.pc) + signed(s_d_timm));
 
     -- O depurador escreve pela mesma porta, com o núcleo parado (sem write-back de instrução)
     s_reg_we <= (r_memwb.valid and s_run) or debug_reg_we_i;
