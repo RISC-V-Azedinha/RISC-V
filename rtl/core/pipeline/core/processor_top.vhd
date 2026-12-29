@@ -280,17 +280,14 @@ begin
                     r_pend_pc <= r_pc;
 
                     v_take := s_d.valid and not s_stall_d;          -- ID passa a instrução para EX
-                    if s_kill_f = '1' then
-                        r_q0 <= C_FQ_EMPTY;
-                        r_q1 <= C_FQ_EMPTY;
-                    elsif r_q0.valid = '1' and v_take = '1' then
+                    if r_q0.valid = '1' and v_take = '1' then
                         -- Sai a cabeça; a resposta que chega entra no primeiro lugar livre
                         if r_q1.valid = '1' then
                             r_q0 <= r_q1;
                             r_q1 <= s_resp;
                         else
                             r_q0 <= s_resp;
-                            r_q1 <= C_FQ_EMPTY;
+                            r_q1.valid <= '0';
                         end if;
                     elsif r_q0.valid = '0' then
                         -- Fila vazia: a resposta foi direto para ID; se ID não a levou, fica na fila
@@ -299,6 +296,14 @@ begin
                         end if;
                     elsif s_resp.valid = '1' then
                         r_q1 <= s_resp;                             -- ID parado com a cabeça: a resposta vai atrás
+                    end if;
+
+                    -- Descarte (desvio, salto ou trap): só os bits valid caem. O PC e a instrução de uma entrada
+                    -- inválida não importam, e assim o sinal de descarte, que fica pronto tarde no ciclo, vai a
+                    -- dois flip-flops em vez de zerar as ~130 entradas da fila
+                    if s_kill_f = '1' then
+                        r_q0.valid <= '0';
+                        r_q1.valid <= '0';
                     end if;
                 end if;
             end if;
