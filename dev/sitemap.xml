@@ -37,46 +37,6 @@
          <lastmod>2026-12-29</lastmod>
     </url>
     <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/aritmetica/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/dma/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/gpio/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/interrupcoes/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/npu/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/sincronizacao/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/temporizador/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/uart/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
-         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/vga/</loc>
-         <lastmod>2026-12-29</lastmod>
-    </url>
-    <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/perifericos/gpio/</loc>
          <lastmod>2026-12-29</lastmod>
     </url>
@@ -142,6 +102,10 @@
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/software/freertos/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/software/hal/</loc>
          <lastmod>2026-12-29</lastmod>
     </url>
     <url>

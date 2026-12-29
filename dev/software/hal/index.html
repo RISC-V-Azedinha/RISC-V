@@ -10,13 +10,13 @@
       
       
       
-        <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/sincronizacao/">
+        <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/dev/software/hal/">
       
       
-        <link rel="prev" href="../npu/">
+        <link rel="prev" href="../platformio/">
       
       
-        <link rel="next" href="../aritmetica/">
+        <link rel="next" href="../../aplicacoes/programas/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>Sincronização e RTOS - SoC RISC-V</title>
+        <title>HAL - SoC RISC-V</title>
       
     
     
@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#sincronizacao-e-rtos" class="md-skip">
+        <a href="#hal" class="md-skip">
           Pular para conteúdo
         </a>
       
@@ -119,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Sincronização e RTOS
+              HAL
             
           </span>
         </div>
@@ -304,37 +304,17 @@
   
   
   
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../software/build/" class="md-tabs__link">
-          
-  
-  
-  Software
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
     
   
   
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="../" class="md-tabs__link">
+        <a href="../build/" class="md-tabs__link">
           
   
   
-  HAL
+  Software
 
         </a>
       </li>
@@ -1120,26 +1100,31 @@
       
   
   
+    
   
   
+  
     
     
     
     
+      
+        
+        
       
       
         
       
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
         
           
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
             
   
   
@@ -1157,7 +1142,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_5">
             <span class="md-nav__icon md-icon"></span>
             
@@ -1175,7 +1160,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../software/build/" class="md-nav__link">
+      <a href="../build/" class="md-nav__link">
         
   
   
@@ -1203,7 +1188,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../software/boot/" class="md-nav__link">
+      <a href="../boot/" class="md-nav__link">
         
   
   
@@ -1231,7 +1216,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../software/linker/" class="md-nav__link">
+      <a href="../linker/" class="md-nav__link">
         
   
   
@@ -1259,7 +1244,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../software/freertos/" class="md-nav__link">
+      <a href="../freertos/" class="md-nav__link">
         
   
   
@@ -1287,7 +1272,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../software/platformio/" class="md-nav__link">
+      <a href="../platformio/" class="md-nav__link">
         
   
   
@@ -1295,294 +1280,6 @@
     
   
     PlatformIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    HAL
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    HAL
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Visão geral
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../uart/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    UART e UART2
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../gpio/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    GPIO
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../temporizador/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Temporizador
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../interrupcoes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Interrupções
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../dma/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    DMA
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../vga/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    VGA
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../npu/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    NPU
   
 
     
@@ -1619,7 +1316,7 @@
   <span class="md-ellipsis">
     
   
-    Sincronização e RTOS
+    HAL
   
 
     
@@ -1637,7 +1334,7 @@
   <span class="md-ellipsis">
     
   
-    Sincronização e RTOS
+    HAL
   
 
     
@@ -1665,10 +1362,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quem-usa" class="md-nav__link">
+  <a href="#organizacao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quem usa
+        Organização
       
     </span>
   </a>
@@ -1676,10 +1373,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quando-bloquear-e-permitido" class="md-nav__link">
+  <a href="#acesso-aos-registradores" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quando bloquear é permitido
+        Acesso aos registradores
       
     </span>
   </a>
@@ -1687,21 +1384,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#espera-sem-condicao-de-corrida-bare-metal" class="md-nav__link">
+  <a href="#programas-deste-repositorio" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Espera sem condição de corrida (bare-metal)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#exemplo-tarefas-dividindo-a-uart-e-o-dma" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Exemplo: tarefas dividindo a UART e o DMA
+        Programas deste repositório
       
     </span>
   </a>
@@ -1712,34 +1398,6 @@
   
 </nav>
       
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../aritmetica/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Aritmética em software
-  
-
-    
-  </span>
-  
-  
-
-      </a>
     </li>
   
 
@@ -1772,10 +1430,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
             
   
   
@@ -1793,8 +1451,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1915,10 +1573,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
@@ -1936,8 +1594,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2095,10 +1753,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#quem-usa" class="md-nav__link">
+  <a href="#organizacao" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quem usa
+        Organização
       
     </span>
   </a>
@@ -2106,10 +1764,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#quando-bloquear-e-permitido" class="md-nav__link">
+  <a href="#acesso-aos-registradores" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quando bloquear é permitido
+        Acesso aos registradores
       
     </span>
   </a>
@@ -2117,21 +1775,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#espera-sem-condicao-de-corrida-bare-metal" class="md-nav__link">
+  <a href="#programas-deste-repositorio" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Espera sem condição de corrida (bare-metal)
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#exemplo-tarefas-dividindo-a-uart-e-o-dma" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Exemplo: tarefas dividindo a UART e o DMA
+        Programas deste repositório
       
     </span>
   </a>
@@ -2158,111 +1805,76 @@
   
 
 
-<h1 id="sincronizacao-e-rtos">Sincronização e RTOS<a class="headerlink" href="#sincronizacao-e-rtos" title="Permanent link">&para;</a></h1>
-<p>A HAL funciona igual em programas <em>bare-metal</em> e sob o <a href="../../software/freertos/">FreeRTOS</a>. O que muda é como os drivers esperam e como dividem os periféricos entre tarefas. Isso fica concentrado em <code>hal/hal_os.h</code>, uma camada pequena com <strong>mutex</strong> e <strong>semáforo binário</strong>:</p>
-<table>
-<thead>
-<tr>
-<th></th>
-<th><em>Bare-metal</em></th>
-<th>FreeRTOS (<code>-DHAL_OS_FREERTOS</code>)</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>hal_os_mutex_lock/unlock</code></td>
-<td>Não fazem nada (só há um fluxo de execução)</td>
-<td>Mutex recursivo do <em>kernel</em>, com herança de prioridade</td>
-</tr>
-<tr>
-<td><code>hal_os_sem_take</code></td>
-<td>Dorme com <code>wfi</code> até a interrupção que libera o semáforo</td>
-<td>A tarefa fica bloqueada e a CPU vai para as outras</td>
-</tr>
-<tr>
-<td><code>hal_os_sem_give_isr</code></td>
-<td>Marca o semáforo</td>
-<td><code>xSemaphoreGiveFromISR</code> e troca de tarefa se acordou uma mais prioritária</td>
-</tr>
-</tbody>
-</table>
-<p>O <code>makefile</code> define <code>HAL_OS_FREERTOS</code> só para os programas em <code>sw/rtos/</code>. Os demais programas e o <em>bootloader</em> compilam como antes. Os objetos do <em>kernel</em> são alocados estaticamente, dentro das estruturas da HAL, sem usar o <em>heap</em>.</p>
-<h2 id="quem-usa">Quem usa<a class="headerlink" href="#quem-usa" title="Permanent link">&para;</a></h2>
-<table>
-<thead>
-<tr>
-<th>Driver</th>
-<th>Exclusão mútua</th>
-<th>Espera por interrupção</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="../uart/">UART</a></td>
-<td>A transmissão (<code>putc</code>, <code>puts</code>, <code>write</code>) de cada UART: uma <em>string</em> sai inteira, sem se misturar com a de outra tarefa</td>
-<td><code>hal_uart_dev_irq_enable()</code>: a recepção vai para um <em>buffer</em> circular, e quem lê espera no semáforo</td>
-</tr>
-<tr>
-<td><a href="../dma/">DMA</a></td>
-<td>Cada transferência (<code>hal_dma_memcpy</code>, <code>hal_dma_drain</code>); <code>hal_dma_lock()</code> reserva uma sequência delas</td>
-<td><code>hal_dma_irq_enable()</code>: o fim da transferência chega pela PLIC</td>
-</tr>
-<tr>
-<td><a href="../npu/">NPU</a></td>
-<td><code>hal_npu_lock()</code>/<code>hal_npu_unlock()</code> em volta de um <em>job</em> inteiro</td>
-<td><code>hal_npu_irq_enable()</code>: <code>hal_npu_wait_done()</code> espera a interrupção de fim</td>
-</tr>
-</tbody>
-</table>
-<p>Sem o <code>*_irq_enable()</code>, os drivers continuam fazendo <em>polling</em>, como antes. Os programas antigos não mudam de comportamento.</p>
-<h2 id="quando-bloquear-e-permitido">Quando bloquear é permitido<a class="headerlink" href="#quando-bloquear-e-permitido" title="Permanent link">&para;</a></h2>
-<p>Uma tarefa só pode bloquear num mutex ou semáforo se o escalonador estiver rodando e as interrupções estiverem ligadas (<code>mstatus.MIE = 1</code>). Em qualquer outro caso, as funções não bloqueiam:</p>
-<ul>
-<li><strong>Tratadores de interrupção e de exceção:</strong> nesses casos <code>MIE = 0</code>. Assim, a mensagem de erro fatal do <em>port</em> (<code>freertos_erro_fatal</code>), escrita de dentro de um trap, não trava no mutex da UART.</li>
-<li><strong>Seções críticas</strong> (<code>taskENTER_CRITICAL</code>): também têm <code>MIE = 0</code>.</li>
-<li><strong>Antes de <code>vTaskStartScheduler()</code>:</strong> o <code>main</code> pode imprimir e usar o DMA normalmente.</li>
-</ul>
-<p>Nesses casos, o mutex não faz nada e os drivers voltam ao <em>polling</em> do hardware, porque nenhuma ISR rodaria para liberar o semáforo.</p>
-<h2 id="espera-sem-condicao-de-corrida-bare-metal">Espera sem condição de corrida (<em>bare-metal</em>)<a class="headerlink" href="#espera-sem-condicao-de-corrida-bare-metal" title="Permanent link">&para;</a></h2>
-<p>Sem RTOS, <code>hal_os_sem_take</code> usa a regra do <a href="../../processador/interrupcoes/#espera-por-interrupcao-wfi">WFI</a>: o núcleo acorda com a interrupção pendente mesmo com <code>mstatus.MIE = 0</code>.</p>
-<div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="n">csrc</span><span class="w"> </span><span class="n">mstatus</span><span class="p">,</span><span class="w"> </span><span class="n">MIE</span><span class="w">          </span><span class="c1">// desliga as interrupções</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">semaforo</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">       </span><span class="c1">// confere sem que a ISR mude o valor no meio</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">    </span><span class="n">wfi</span><span class="w">                        </span><span class="c1">// dorme; acorda quando a interrupção chega (mesmo com MIE = 0)</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="n">csrs</span><span class="w"> </span><span class="n">mstatus</span><span class="p">,</span><span class="w"> </span><span class="n">MIE</span><span class="w">          </span><span class="c1">// religa: a ISR roda aqui e marca o semáforo</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>Se a interrupção chegar entre o teste e o <code>wfi</code>, ela fica pendente e o <code>wfi</code> retorna na hora. O aviso não se perde. Com <em>timeout</em>, a espera gira em vez de dormir, porque nada garante uma interrupção dentro do prazo.</p>
-<h2 id="exemplo-tarefas-dividindo-a-uart-e-o-dma">Exemplo: tarefas dividindo a UART e o DMA<a class="headerlink" href="#exemplo-tarefas-dividindo-a-uart-e-o-dma" title="Permanent link">&para;</a></h2>
-<p>O programa <code>sw/rtos/rtos_hal.c</code> tem três tarefas de mesma prioridade. Cada uma copia <em>buffers</em> com o DMA e escreve linhas longas na UART, enquanto uma quarta ecoa o que chega pela recepção por interrupção. O trecho essencial:</p>
-<div class="language-c highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">tarefa_trabalhadora</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">arg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">        </span><span class="n">hal_dma_memcpy</span><span class="p">((</span><span class="kt">uint32_t</span><span class="p">)</span><span class="n">orig</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="kt">uint32_t</span><span class="p">)</span><span class="n">dest</span><span class="p">,</span><span class="w"> </span><span class="mi">256</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span><span class="w">   </span><span class="c1">// espera bloqueada pelo fim (IRQ)</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">        </span><span class="n">confere</span><span class="p">(</span><span class="n">orig</span><span class="p">,</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">        </span><span class="n">hal_uart_puts</span><span class="p">(</span><span class="n">linha_longa</span><span class="p">);</span><span class="w">                                </span><span class="c1">// sai inteira, sem misturar</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="p">}</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">tarefa_eco</span><span class="p">(</span><span class="kt">void</span><span class="w"> </span><span class="o">*</span><span class="n">arg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="kt">char</span><span class="w"> </span><span class="n">buf</span><span class="p">[</span><span class="mi">8</span><span class="p">];</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(;;)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">hal_uart_dev_read</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hal_uart0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">buf</span><span class="p">),</span><span class="w"> </span><span class="n">HAL_OS_FOREVER</span><span class="p">);</span><span class="w">   </span><span class="c1">// bloqueia até chegar</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">        </span><span class="n">hal_uart_dev_write</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hal_uart0</span><span class="p">,</span><span class="w"> </span><span class="n">buf</span><span class="p">,</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">}</span>
-</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>
-</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="w">    </span><span class="n">freertos_plataforma_init</span><span class="p">();</span>
-</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="n">hal_uart_dev_irq_enable</span><span class="p">(</span><span class="o">&amp;</span><span class="n">hal_uart0</span><span class="p">);</span><span class="w">      </span><span class="c1">// recepção por interrupção</span>
-</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">    </span><span class="n">hal_dma_irq_enable</span><span class="p">();</span><span class="w">                     </span><span class="c1">// fim do DMA por interrupção</span>
-</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="w">    </span><span class="cm">/* cria as tarefas e chama vTaskStartScheduler() */</span>
-</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="p">}</span>
-</span></code></pre></div>
-<p>Ele roda na placa (<code>make upload SW=rtos_hal</code>) e na simulação do SoC (<code>make test-rtos RTOS_APP=rtos_hal</code>). Na simulação, o testbench também confere que toda linha recebida está inteira (ver <a href="../../software/freertos/#rtos_hal">FreeRTOS</a>).</p>
-<div class="admonition note">
-<p class="admonition-title">Transmissão por <em>polling</em></p>
-<p>O controlador da UART não tem interrupção de transmissão: o envio espera o bit <code>TX_BUSY</code> baixar, cerca de 1.100 ciclos por byte a 921.600 bit/s. A tarefa que transmite ocupa a CPU durante o envio, segurando o mutex. As de prioridade maior continuam a interrompê-la normalmente.</p>
+<h1 id="hal">HAL<a class="headerlink" href="#hal" title="Permanent link">&para;</a></h1>
+<p>A <strong>HAL</strong> (<em>Hardware Abstraction Layer</em>) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como <code>0x2000_0104</code>, o programa chama <code>hal_leds_write(0x00FF)</code>. Ela fica em <code>sw/platform/bsp/</code> e é ligada a todo programa compilado para a FPGA, pelo <code>makefile</code> deste repositório ou pelo <a href="../platformio/">PlatformIO</a>.</p>
+<div class="admonition info">
+<p class="admonition-title">A referência da HAL fica na documentação da plataforma</p>
+<p>As páginas de cada periférico, com as funções e programas de exemplo, estão na <strong><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/">documentação da plataforma PlatformIO-Azedinha</a></strong>, junto da instalação, do FreeRTOS e da depuração com o GDB: é lá que está tudo o que é preciso para escrever firmware para o SoC. Esta documentação trata do <em>hardware</em> e de como ele é construído e verificado.</p>
 </div>
+<h2 id="organizacao">Organização<a class="headerlink" href="#organizacao" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Conteúdo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>memory_map.h</code></td>
+<td>Endereços base de cada periférico, deslocamentos e bits dos registradores, e as macros <code>MMIO32</code> e <code>MMIO8</code></td>
+</tr>
+<tr>
+<td><code>hal/hal_uart.h</code>, <code>hal/hal_uart2.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/uart/">UART do USB e UART2 do Pmod JA</a></td>
+</tr>
+<tr>
+<td><code>hal/hal_gpio.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/gpio/">GPIO</a>: portas, <em>displays</em> de 7 segmentos e LEDs RGB</td>
+</tr>
+<tr>
+<td><code>hal/hal_timer.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/temporizador/">Temporizador</a> (CLINT): contagem de ciclos, atrasos e interrupção periódica</td>
+</tr>
+<tr>
+<td><code>hal/hal_irq.h</code>, <code>hal/hal_plic.h</code>, <code>irq/irq_dispatch.c</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/interrupcoes/">Interrupções</a>: CSRs, PLIC e o tratador central</td>
+</tr>
+<tr>
+<td><code>hal/hal_dma.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/dma/">DMA</a>: cópias de memória e transferências para portas FIFO</td>
+</tr>
+<tr>
+<td><code>hal/hal_vga.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/vga/">VGA</a>: <em>framebuffer</em> de 320×240</td>
+</tr>
+<tr>
+<td><code>hal/hal_npu.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/npu/">NPU</a>: uso básico do acelerador</td>
+</tr>
+<tr>
+<td><code>hal/hal_os.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/sincronizacao/">Sincronização e RTOS</a>: mutex e semáforo, com e sem o FreeRTOS</td>
+</tr>
+<tr>
+<td><code>math_ops.h</code></td>
+<td><a href="https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/aritmetica/">Aritmética em software</a>: multiplicação e divisão sem a extensão M</td>
+</tr>
+</tbody>
+</table>
+<h2 id="acesso-aos-registradores">Acesso aos registradores<a class="headerlink" href="#acesso-aos-registradores" title="Permanent link">&para;</a></h2>
+<p>Todos os periféricos são mapeados em memória, e a HAL os acessa por ponteiros <code>volatile</code>:</p>
+<div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#define MMIO32(addr) (*(volatile uint32_t *)(addr))</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#define MMIO8(addr)  (*(volatile uint8_t  *)(addr))</span>
+</span></code></pre></div>
+<p>O <code>volatile</code> obriga o compilador a fazer cada leitura e escrita de fato, na ordem do código. Sem ele, o GCC poderia, por exemplo, ler o registrador de estado da UART uma única vez e ficar num laço infinito com o valor guardado num registrador da CPU. A maior parte das funções é <code>static inline</code> no próprio cabeçalho, porque se reduz a um ou dois acessos; as que têm laços (UART, VGA, NPU, DMA) ficam nos arquivos <code>.c</code> correspondentes.</p>
+<h2 id="programas-deste-repositorio">Programas deste repositório<a class="headerlink" href="#programas-deste-repositorio" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Inclua o cabeçalho do periférico (<code>#include "hal/hal_uart.h"</code>); o diretório da BSP já está no caminho de busca do compilador.</li>
+<li>Escreva o programa em <code>sw/apps/</code>, <code>sw/tests/</code> ou <code>sw/server/</code>.</li>
+<li>Compile e envie com <code>make upload SW=&lt;programa&gt;</code>. O <code>makefile</code> liga todos os arquivos da BSP (ver <a href="../build/">Compilação e build</a>).</li>
+</ol>
+<p>Num projeto próprio, fora deste repositório, use a <a href="../platformio/">plataforma do PlatformIO</a>.</p>
 
 
 
@@ -2283,7 +1895,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:00:45 UTC">29 de dezembro de 2026 16:00:45</span>
   </span>
 
     
@@ -2321,7 +1933,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
         
           
-          <a href="../npu/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: NPU">
+          <a href="../platformio/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: PlatformIO">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -2331,20 +1943,20 @@
                 Anterior
               </span>
               <div class="md-ellipsis">
-                NPU
+                PlatformIO
               </div>
             </div>
           </a>
         
         
           
-          <a href="../aritmetica/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Aritmética em software">
+          <a href="../../aplicacoes/programas/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Programas e testes">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Próximo
               </span>
               <div class="md-ellipsis">
-                Aritmética em software
+                Programas e testes
               </div>
             </div>
             <div class="md-footer__button md-icon">
