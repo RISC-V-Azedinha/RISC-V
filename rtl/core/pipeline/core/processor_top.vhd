@@ -107,11 +107,10 @@ architecture rtl of processor_top is
     signal s_d_ctrl   : t_ctrl;
     signal s_d_exc    : std_logic;
     signal s_d_cause  : std_logic_vector(3 downto 0);
-    signal s_d_use1   : std_logic;                                          -- A instrução lê rs1
-    signal s_d_use2   : std_logic;                                          -- A instrução lê rs2
     signal s_d_imm    : std_logic_vector(31 downto 0);
     signal s_d_target : std_logic_vector(31 downto 0);
-    signal s_d_timm   : std_logic_vector(31 downto 0);                      -- Imediato J (JAL) ou B (desvios)
+    signal s_d_timm   : std_logic_vector(31 downto 0);
+    signal s_d_rd1, s_d_rd2 : std_logic;                                    -- Lê rs1 / rs2 (pelo opcode, conservador)                      -- Imediato J (JAL) ou B (desvios)
     signal s_d_rs1v   : std_logic_vector(31 downto 0);
     signal s_d_rs2v   : std_logic_vector(31 downto 0);
     signal s_load_use : std_logic;
@@ -314,35 +313,31 @@ begin
         variable c      : t_ctrl;
         variable v_exc  : std_logic;
         variable v_cau  : std_logic_vector(3 downto 0);
-        variable v_u1   : std_logic;
-        variable v_u2   : std_logic;
         variable v_op   : std_logic_vector(6 downto 0);
         variable v_f3   : std_logic_vector(2 downto 0);
     begin
         c     := C_CTRL_NOP;
         v_exc := '0';
         v_cau := "0000";
-        v_u1  := '0';
-        v_u2  := '0';
         v_op  := s_d.instr(6 downto 0);
         v_f3  := s_d.instr(14 downto 12);
 
         case v_op is
             when c_OPCODE_R_TYPE =>
-                c.reg_write := '1'; c.alu_op := "10"; v_u1 := '1'; v_u2 := '1';
+                c.reg_write := '1'; c.alu_op := "10";
                 if s_d.instr(31 downto 25) = c_FUNCT7_MULDIV then c.muldiv := '1'; end if;
             when c_OPCODE_I_TYPE =>
-                c.reg_write := '1'; c.alu_op := "11"; c.alu_src_b := '1'; v_u1 := '1';
+                c.reg_write := '1'; c.alu_op := "11"; c.alu_src_b := '1';
             when c_OPCODE_LOAD =>
-                c.reg_write := '1'; c.mem_read := '1'; c.alu_src_b := '1'; v_u1 := '1';
+                c.reg_write := '1'; c.mem_read := '1'; c.alu_src_b := '1';
             when c_OPCODE_STORE =>
-                c.mem_write := '1'; c.alu_src_b := '1'; v_u1 := '1'; v_u2 := '1';
+                c.mem_write := '1'; c.alu_src_b := '1';
             when c_OPCODE_BRANCH =>
-                c.branch := '1'; v_u1 := '1'; v_u2 := '1';
+                c.branch := '1';
             when c_OPCODE_JAL =>
                 c.jal := '1'; c.reg_write := '1'; c.link := '1';
             when c_OPCODE_JALR =>
-                c.jalr := '1'; c.reg_write := '1'; c.link := '1'; c.alu_src_b := '1'; v_u1 := '1';
+                c.jalr := '1'; c.reg_write := '1'; c.link := '1'; c.alu_src_b := '1';
             when c_OPCODE_LUI =>
                 c.reg_write := '1'; c.alu_src_a := "10"; c.alu_src_b := '1';
             when c_OPCODE_AUIPC =>
@@ -360,7 +355,7 @@ begin
                     end case;
                 else
                     -- Zicsr: o CSR é lido e escrito em MEM; a validade do endereço também é vista lá
-                    c.csr := '1'; c.reg_write := '1'; v_u1 := not v_f3(2);
+                    c.csr := '1'; c.reg_write := '1';
                 end if;
             when others =>
                 v_exc := '1'; v_cau := x"2";                        -- Opcode desconhecido: instrução ilegal
@@ -370,14 +365,12 @@ begin
             v_exc := '1'; v_cau := x"1";
         end if;
         if v_exc = '1' then                                         -- Instrução anotada não faz mais nada
-            c := C_CTRL_NOP; v_u1 := '0'; v_u2 := '0';
+            c := C_CTRL_NOP;
         end if;
 
         s_d_ctrl  <= c;
         s_d_exc   <= v_exc;
         s_d_cause <= v_cau;
-        s_d_use1  <= v_u1;
-        s_d_use2  <= v_u2;
     end process;
 
     U_IMM_GEN: entity work.imm_gen
@@ -416,11 +409,20 @@ begin
         );
 
     -- Load-use e CSR-use: o valor só existe no fim de MEM; a instrução dependente espera um ciclo em ID
+    -- Quem lê rs1/rs2 sai direto dos bits 5..2 do opcode, sem o decodificador completo (a instrução chega da
+    -- BRAM, e este é o caminho até o controle da fila de busca). É conservador: alguns casos raros (CSR com
+    -- imediato, que não lê rs2) esperam um ciclo sem precisar, mas nenhum que lê fica sem esperar.
+    --   rs1: todos, menos LUI/AUIPC (x101) e JAL/FENCE (x011)
+    --   rs2: desvios, stores (1000), OP e SYSTEM (1100)
+    s_d_rd1 <= '0' when s_d.instr(4 downto 2) = "101" or s_d.instr(4 downto 2) = "011" else '1';
+    s_d_rd2 <= '1' when s_d.instr(5) = '1' and (s_d.instr(4 downto 2) = "000" or s_d.instr(4 downto 2) = "100")
+               else '0';
+
     s_load_use <= '1' when s_d.valid = '1' and r_idex.valid = '1' and
                            (r_idex.ctrl.mem_read = '1' or r_idex.ctrl.csr = '1') and
                            rd_of(r_idex.instr) /= "00000" and
-                           ((rd_of(r_idex.instr) = s_d.instr(19 downto 15) and s_d_use1 = '1') or
-                            (rd_of(r_idex.instr) = s_d.instr(24 downto 20) and s_d_use2 = '1'))
+                           ((rd_of(r_idex.instr) = s_d.instr(19 downto 15) and s_d_rd1 = '1') or
+                            (rd_of(r_idex.instr) = s_d.instr(24 downto 20) and s_d_rd2 = '1'))
                   else '0';
 
     -- JAL: o alvo não depende de registradores e é conhecido aqui
