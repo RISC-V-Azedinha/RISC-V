@@ -2338,7 +2338,7 @@
 <figure class="ax-figura">
 <p><img alt="Caminho de dados do pipeline" src="../../assets/figuras/datapath_pipeline.svg" width="100%" />
   </p>
-<figcaption>Caminho de dados planejado do núcleo pipeline. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um carrega, além dos dados, o bit <em>valid</em> (a posição contém uma instrução de verdade, e não uma bolha) e a exceção que a instrução já tiver. Em laranja, os caminhos de encaminhamento e a escrita no banco; em azul tracejado, o controle de hazards: <em>stall</em> (segura o registrador), bolha (zera o <em>valid</em>) e <em>flush</em> (descarta as instruções mais novas).</figcaption>
+<figcaption>Caminho de dados planejado do núcleo pipeline, no mesmo padrão do multiciclo. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um tem <em>enable</em> (cai no <em>stall</em>) e <em>flush</em> (zera o bit <em>valid</em>: bolha ou descarte), e carrega, além dos dados, o <em>valid</em> e a exceção que a instrução já tiver. Os túneis (setas com nome) ligam sinais distantes: um túnel com o nome de um sinal recebe o valor do ponto do diagrama que tem o mesmo nome, como <code>dado<sub>WB</sub></code> e <code>result<sub>EX/MEM</sub></code>, as fontes do encaminhamento. Os sinais de controle que seguem pelos registradores e as unidades de detecção de hazards e de encaminhamento ficam nas figuras de hazards, mais abaixo.</figcaption>
 </figure>
 <p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. O PC e o seu +4 seguem num registrador comum. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
 <p><strong>ID.</strong> A instrução é decodificada (sinais de controle e as exceções de ID: instrução ilegal, <code>ecall</code>, <code>ebreak</code>), o banco de registradores é lido e o imediato é estendido. Um somador calcula <code>PC + imm</code>: no <code>jal</code>, esse é o alvo e o PC é redirecionado já aqui; nos desvios, o alvo segue para EX, onde a condição é decidida. A unidade de detecção de hazards também fica em ID.</p>
@@ -2740,7 +2740,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 18:03:47 UTC">29 de dezembro de 2026 18:03:47</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 19:09:08 UTC">29 de dezembro de 2026 19:09:08</span>
   </span>
 
     

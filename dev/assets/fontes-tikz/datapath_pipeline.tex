@@ -1,248 +1,174 @@
-% Caminho de dados do núcleo pipeline (planejado, issues #58-#60), no estilo de datapath_mono.tex.
-% Cinco estágios separados por quatro registradores de pipeline. Em laranja, os caminhos de encaminhamento
-% (forwarding) e a escrita no banco; em azul tracejado, os sinais de controle de hazards (stall, bolha, flush e
-% seletores). O alvo PC + imm (JAL e desvios) é calculado em ID; o EX só decide o desvio e calcula o do JALR.
+% Caminho de dados do núcleo pipeline (planejado, issues #58-#60), no padrão dos diagramas de datapath do projeto
+% (multiciclo): registradores com CLK, EN e reset; sinais de controle como hastes com nome; ligações entre
+% estágios distantes por "túneis" (tags com o nome do sinal). Os registradores de pipeline têm EN (cai no stall)
+% e Flush (zera o valid: bolha ou descarte). Os sinais de controle que seguem pelos registradores não aparecem;
+% a unidade de detecção de hazards e a de encaminhamento estão nas figuras de hazards.
 \definecolor{dpReg}{HTML}{DBDBFF}
 \definecolor{dpMem}{HTML}{EDDBED}
 \definecolor{dpRF}{HTML}{F2F2FF}
 \definecolor{dpALU}{HTML}{FFD6D6}
 \definecolor{dpMux}{HTML}{FFE6CC}
-\definecolor{dpHaz}{HTML}{DFF0DF}
-\definecolor{dpTrap}{HTML}{FFF2CC}
-\definecolor{cFwd}{HTML}{D9730D}
-\definecolor{cCtl}{HTML}{2F6DB5}
-\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\scriptsize,>={Stealth[length=1.3mm]},
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\scriptsize,
   lbl/.style={font=\fontfamily{ptm}\selectfont\tiny},
   big/.style={font=\fontfamily{ptm}\selectfont\normalsize},
-  med/.style={font=\fontfamily{ptm}\selectfont\footnotesize},
-  stg/.style={font=\fontfamily{ptm}\selectfont\large},
-  fwd/.style={cFwd,line width=0.75pt},
-  ctl/.style={cCtl,dashed,line width=0.5pt},
-  ctllbl/.style={font=\fontfamily{ptm}\selectfont\tiny,text=cCtl},
-  fwdlbl/.style={font=\fontfamily{ptm}\selectfont\tiny,text=cFwd}]
-  % tag de sinal (pentágono com ponta à direita)
-  \newcommand{\tagr}[3]{\draw[fill=white] (#1,#2) -- ++(1.05,0) -- ++(0.15,-0.12) -- ++(-0.15,-0.12) -- ++(-1.05,0) -- ++(0.15,0.12) -- cycle;
-    \node[font=\fontfamily{ptm}\selectfont\fontsize{4.6}{5}\selectfont] at (#1+0.6,#2-0.12) {#3};}
+  stg/.style={font=\fontfamily{ptm}\selectfont\LARGE}]
+  % túnel: \tg{x esquerdo}{y do centro}{largura}{nome}
+  \newcommand{\tg}[4]{\draw[fill=white] (#1,#2+0.12) -- ++(#3-0.15,0) -- ++(0.15,-0.12) -- ++(-0.15,-0.12) -- ++(-#3+0.15,0) -- ++(0.15,0.12) -- cycle;
+    \node[font=\fontfamily{ptm}\selectfont\fontsize{4.8}{5}\selectfont] at (#1+#3/2+0.03,#2) {#4};}
+  % mux: \mux{x}{y do topo}{y da base}
   \newcommand{\mux}[3]{\draw[fill=dpMux] (#1,#2) -- ++(0.32,-0.15) -- (#1+0.32,#3+0.15) -- (#1,#3) -- cycle;}
-  \newcommand{\adder}[2]{\draw[fill=dpMux] (#1,#2) -- ++(0.5,-0.25) -- ++(0,-0.6) -- ++(-0.5,-0.25) -- ++(0,0.45) -- ++(0.15,0.2) -- ++(-0.15,0.2) -- cycle; \node at (#1+0.32,#2-0.55) {$+$};}
-  \newcommand{\jd}[1]{\fill #1 circle (0.9pt);}
-  \newcommand{\jf}[1]{\fill[cFwd] #1 circle (1.1pt);}
-  % registrador de pipeline: barra alta com o nome em cima e o relógio embaixo
-  \newcommand{\preg}[2]{\draw[fill=dpReg,rounded corners=1pt] (#1,3.05) rectangle (#1+0.42,-4.9);
-    \node[med,above] at (#1+0.21,3.05) {#2};
-    \draw (#1+0.09,-4.9) -- (#1+0.21,-4.78) -- (#1+0.33,-4.9);
-    \node[lbl,rotate=90,text=black!50] at (#1+0.21,-4.15) {valid, exceção};}
+  % somador de 0,5 x 1,1: entradas em y-0,2 e y-0,9; saída em y-0,55
+  \newcommand{\adder}[2]{\draw[fill=dpMux] (#1,#2) -- ++(0.5,-0.25) -- ++(0,-0.6) -- ++(-0.5,-0.25) -- ++(0,0.4)
+    -- ++(0.15,0.15) -- ++(-0.15,0.15) -- cycle; \node at (#1+0.32,#2-0.55) {$+$};}
+  \newcommand{\jd}[1]{\fill #1 circle (1pt);}
+  \newcommand{\hup}[3]{\draw (#1,#2) -- ++(0,0.3) node[above,lbl,inner sep=1pt]{#3};}
+  \newcommand{\hdn}[3]{\draw (#1,#2) -- ++(0,-0.3) node[below,lbl,inner sep=1pt]{#3};}
+  % registrador de pipeline: \preg{x}{nome}{EN}, de y = 2.8 a -3.5
+  \newcommand{\preg}[3]{\draw[fill=dpReg] (#1,2.8) rectangle (#1+0.8,-3.5);
+    \draw (#1+0.1,2.8) -- (#1+0.22,2.68) -- (#1+0.34,2.8); \draw (#1+0.22,2.8) -- ++(0,0.3) node[above,lbl,inner sep=1pt,fill=white]{CLK};
+    \node[lbl] at (#1+0.62,2.66) {EN}; \draw (#1+0.62,2.8) -- ++(0,0.65) node[above,lbl,inner sep=1pt,fill=white]{#3};
+    \node[big,rotate=90] at (#1+0.4,-0.35) {#2};
+    \node[lbl] at (#1+0.4,-3.36) {Flush$_\mathrm{i}$}; \hdn{#1+0.4}{-3.5}{flush};}
 
   % ---------------- estágios
-  \foreach \x/\n in {1.1/IF,8.0/ID,15.9/EX,22.9/MEM,26.3/WB} \node[stg] at (\x,5.1) {\n};
-  \preg{4.6}{IF/ID}
-  \preg{11.2}{ID/EX}
-  \preg{20.2}{EX/MEM}
-  \preg{25.2}{MEM/WB}
+  \foreach \x in {6.4,14.8,25.2,31.8} \draw[dashed] (\x,4.3) -- (\x,-4.4);
+  \foreach \x/\n in {2.4/IF,10.6/ID,20.0/EX,28.5/MEM,33.3/WB} \node[stg] at (\x,4.0) {\n};
+  \preg{6.0}{IF/ID}{IF/ID$_\mathrm{write}$}
+  \preg{14.4}{ID/EX}{ID/EX$_\mathrm{write}$}
+  \preg{24.8}{EX/MEM}{EX/MEM$_\mathrm{write}$}
+  \preg{31.4}{MEM/WB}{MEM/WB$_\mathrm{write}$}
 
   % ================================================================ IF
-  % mux do próximo PC: PC+4, alvo do JAL (ID), alvo do desvio/JALR (EX), vetor de trap ou mepc (MEM)
-  \tagr{-2.35}{1.27}{PC + 4}
-  \tagr{-2.35}{0.82}{alvo JAL (ID)}
-  \tagr{-2.35}{0.37}{alvo EX}
-  \tagr{-2.35}{-0.08}{mtvec / mepc}
-  \mux{-0.75}{1.5}{-0.55}
-  \foreach \y in {1.15,0.7,0.25,-0.2} \draw (-1.15,\y) -- (-0.75,\y);
-  \foreach \y/\n in {1.15/00,0.7/01,0.25/10,-0.2/11} \node[lbl] at (-0.58,\y) {\n};
-  \draw[fill=dpReg] (0.0,1.0) rectangle (0.85,-0.65);
-  \node[big] at (0.42,0.15) {PC};
-  \draw (0.3,-0.65) -- (0.42,-0.53) -- (0.54,-0.65);
-  \draw[->] (-0.43,0.48) -- (0.0,0.48);
-  % memória de instruções (BRAM): a saída registrada é o próprio campo de instrução do IF/ID
-  \draw[fill=dpMem] (1.75,1.0) rectangle (3.55,-0.65);
-  \node[big] at (2.65,0.32) {IMem}; \node[lbl] at (2.65,-0.05) {(BRAM, porta A)};
-  \node[lbl,right] at (1.75,0.6) {Addr}; \node[lbl,left] at (3.55,0.6) {RD};
-  \draw[->] (0.85,0.6) -- (1.75,0.6); \jd{(1.25,0.6)}
-  \draw[->] (3.55,0.6) -- (4.6,0.6); \node[lbl,above] at (4.1,0.6) {instr};
-  \node[lbl,align=center,text=black!55] at (2.65,-1.0) {saída registrada da BRAM:\\é o campo instr do IF/ID};
-  % PC + 4
-  \adder{1.75}{-1.55}
-  \draw[->] (1.25,0.6) -- (1.25,-1.75) -- (1.75,-1.75); \jd{(1.25,-1.75)}
-  \node at (1.3,-2.25) {4}; \draw[->] (1.45,-2.25) -- (1.75,-2.25);
-  \draw (2.25,-2.0) -- (2.55,-2.0); \tagr{2.55}{-1.88}{PC + 4}
-  % o PC segue para o IF/ID
-  \draw[->] (1.25,-1.75) -- (1.05,-1.75) -- (1.05,1.6) -- (4.6,1.6); \node[lbl,above] at (4.1,1.6) {pc};
-  % controle do PC
-  \draw[fill=dpHaz,rounded corners=2pt] (-1.75,3.15) rectangle (1.0,2.25);
-  \node[med] at (-0.37,2.86) {Controle do PC}; \node[lbl] at (-0.37,2.5) {trap $>$ desvio (EX) $>$ JAL (ID) $>$ PC+4};
-  \draw[ctl,->] (-0.59,2.25) -- (-0.59,1.43); \node[ctllbl,right] at (-0.59,1.85) {PC$_\mathrm{sel}$};
-  \draw[ctl,->] (0.55,2.25) -- (0.55,1.0); \node[ctllbl,right] at (0.55,1.85) {stall};
+  \foreach \y/\n/\t in {1.2/00/PC + 4,0.75/01/alvo$_\mathrm{JAL}$ (ID),0.3/10/alvo$_\mathrm{EX}$,-0.15/11/{mtvec, mepc}} {
+    \tg{-2.0}{\y}{1.35}{\t} \draw (-0.65,\y) -- (-0.4,\y); \node[lbl] at (-0.24,\y) {\n}; }
+  \mux{-0.4}{1.5}{-0.45}
+  \hup{-0.24}{1.43}{PC$_\mathrm{src}$}
+  \draw[fill=dpReg] (0.5,1.3) rectangle (1.5,-0.5); \node[big] at (1.0,0.15) {PC};
+  \draw (0.62,1.3) -- (0.74,1.18) -- (0.86,1.3); \draw (0.74,1.3) -- ++(0,0.3) node[above,lbl,inner sep=1pt]{CLK};
+  \node[lbl] at (1.3,1.16) {EN}; \draw (1.3,1.3) -- ++(0,0.65) node[above,lbl,inner sep=1pt]{PC$_\mathrm{write}$};
+  \node[lbl] at (0.68,0.6) {D$_\mathrm{i}$}; \node[lbl] at (1.32,0.6) {D$_\mathrm{o}$}; \node[lbl] at (1.0,-0.36) {Reset$_\mathrm{i}$};
+  \draw (-0.08,0.6) -- (0.5,0.6);
+  \draw[fill=dpMem] (2.7,1.3) rectangle (4.5,-0.5); \node[big] at (3.6,0.15) {IMem};
+  \node[lbl,right] at (2.7,0.6) {Addr}; \node[lbl,left] at (4.5,0.6) {RD};
+  \draw (1.5,0.6) -- (2.7,0.6); \jd{(2.0,0.6)}
+  \draw (4.5,0.6) -- (6.0,0.6); \node[lbl,above] at (5.5,0.6) {instr};
+  \draw (2.0,0.6) -- (2.0,2.5) -- (6.0,2.5); \node[lbl,above] at (5.5,2.5) {pc};
+  \adder{3.0}{-0.95}
+  \draw (2.0,0.6) -- (2.0,-1.15) -- (3.0,-1.15);
+  \node at (2.55,-1.85) {4}; \draw (2.7,-1.85) -- (3.0,-1.85);
+  \draw (3.5,-1.5) -- (3.8,-1.5); \tg{3.8}{-1.5}{1.0}{PC + 4}
 
   % ================================================================ ID
-  % decodificação
-  \draw[fill=dpRF,rounded corners=2pt] (5.5,3.0) rectangle (7.75,2.25);
-  \node[med] at (6.62,2.75) {Decodificação}; \node[lbl] at (6.62,2.45) {controle; ilegal, ecall, ebreak};
-  \draw[->] (7.75,2.62) -- (11.2,2.62); \node[lbl,above] at (10.75,2.62) {ctrl};
-  \draw[->] (5.25,0.6) -- (5.25,2.62) -- (5.5,2.62);
-  % banco de registradores
-  \draw[fill=dpRF] (6.75,1.0) rectangle (8.9,-1.35);
-  \node[big] at (7.95,-0.05) {Reg File};
-  \node[lbl,align=center,text=black!55] at (7.95,-0.45) {escreve antes de ler};
-  \draw (5.02,0.6) -- (5.25,0.6); \jd{(5.25,0.6)}
-  \draw (5.25,0.6) -- (5.25,-2.2); \jd{(5.25,0.25)} \jd{(5.25,-2.2)}
-  \foreach \y/\t/\b in {0.6/RA1/19:15,0.25/RA2/24:20} {
-    \draw[->] (5.25,\y) -- (6.75,\y) node[lbl,right]{\t}; \node[lbl,above] at (6.3,\y) {\b}; }
-  \node[lbl,right] at (6.75,-0.85) {WA, WD, WE};
-  \node[lbl,left] at (8.9,0.4) {RD1}; \node[lbl,left] at (8.9,-0.3) {RD2};
-  \draw[->] (8.9,0.4) -- (11.2,0.4); \node[lbl,above] at (10.75,0.4) {rs1v};
-  \draw[->] (8.9,-0.3) -- (11.2,-0.3); \node[lbl,above] at (10.75,-0.3) {rs2v};
-  % gerador de imediatos
-  \draw[fill=dpRF] (6.75,-1.9) -- (8.35,-1.7) -- (8.35,-2.55) -- (6.75,-2.55) -- cycle;
-  \node[big] at (7.55,-2.2) {IMM};
-  \draw[->] (5.25,-2.2) -- (6.75,-2.2);
-  \draw (8.35,-2.2) -- (9.6,-2.2); \jd{(9.6,-2.2)}
-  \draw[->] (9.6,-2.2) -- (11.2,-2.2); \node[lbl,above] at (10.75,-2.2) {imm};
-  % rs1, rs2 e rd seguem para a unidade de encaminhamento
-  \draw[->] (5.25,-2.2) -- (5.25,-3.75) -- (11.2,-3.75); \node[lbl,above] at (8.2,-3.75) {rs1, rs2, rd (19:15, 24:20, 11:7)};
-  % somador PC + imm: alvo do JAL (usado já em ID) e dos desvios (decididos em EX)
-  \draw (5.02,1.6) -- (9.8,1.6); \jd{(9.8,1.6)}
-  \draw[->] (9.8,1.6) -- (11.2,1.6); \node[lbl,above] at (10.75,1.25) {pc};
-  \adder{9.95}{2.45}
-  \draw[->] (9.8,1.6) -- (9.8,1.75) -- (9.95,1.75);
-  \draw[->] (9.6,-2.2) -- (9.6,2.25) -- (9.95,2.25);
-  \draw (10.45,2.0) -- (10.6,2.0); \jd{(10.6,2.0)}
-  \draw[->] (10.6,2.0) -- (11.2,2.0); \node[lbl,below] at (10.9,2.0) {alvo};
-  \draw (10.6,2.0) -- (10.6,2.95) -- (9.55,2.95) -- (9.55,3.3); \tagr{9.55}{3.42}{alvo JAL (ID)}
-  % unidade de detecção de hazards
-  \draw[fill=dpHaz,rounded corners=2pt] (5.6,4.3) rectangle (9.3,3.5);
-  \node[med] at (7.45,4.05) {Detecção de hazards}; \node[lbl] at (7.45,3.72) {load-use, CSR-use, JAL em ID};
-  \draw[ctl,->] (6.2,3.5) -- (6.2,3.0);
-  \draw[ctl,->] (5.6,3.9) -- (4.81,3.9) -- (4.81,3.05); \node[ctllbl,above] at (5.2,3.9) {stall};
-  \draw[ctl,->] (4.81,3.9) -- (0.55,3.9) -- (0.55,3.15); \node[ctllbl,above] at (2.6,3.9) {stall};
-  \draw[ctl,->] (9.3,4.1) -- (11.41,4.1) -- (11.41,3.05); \node[ctllbl,above] at (10.35,4.1) {bolha};
-  \draw[ctl,->] (11.62,2.85) -- (11.95,2.85) -- (11.95,3.72) -- (9.3,3.72);
-  \node[ctllbl,right] at (11.95,3.45) {MemRead, CSR, rd (ID/EX)};
+  \draw (6.8,0.6) -- (7.3,0.6); \jd{(7.3,0.6)}
+  \draw (7.3,0.6) -- (7.3,-3.2);
+  % banco de registradores (escreve antes de ler)
+  \draw[fill=dpRF] (8.8,1.1) rectangle (11.3,-1.5); \node[big] at (10.15,-0.2) {Reg File};
+  \draw (7.3,0.6) -- (8.8,0.6); \node[lbl,above] at (8.0,0.6) {19:15}; \node[lbl,right] at (8.8,0.6) {RA1$_\mathrm{i}$};
+  \draw (7.3,0.2) -- (8.8,0.2); \node[lbl,above] at (8.0,0.2) {24:20}; \node[lbl,right] at (8.8,0.2) {RA2$_\mathrm{i}$}; \jd{(7.3,0.2)}
+  \draw (8.96,1.1) -- (9.08,0.98) -- (9.2,1.1); \draw (9.08,1.1) -- ++(0,0.3) node[above,lbl,inner sep=1pt]{CLK};
+  \node[lbl] at (10.5,0.96) {RW$_\mathrm{i}$}; \hup{10.5}{1.1}{REG$_\mathrm{write}$ (WB)};
+  \tg{7.5}{-0.6}{1.3}{rd (MEM/WB)} \node[lbl,right] at (8.8,-0.6) {WA$_\mathrm{i}$};
+  \tg{7.5}{-1.05}{1.3}{dado$_\mathrm{WB}$}  \node[lbl,right] at (8.8,-1.05) {WD$_\mathrm{i}$};
+  \node[lbl,left] at (11.3,0.6) {RD1$_\mathrm{o}$}; \node[lbl,left] at (11.3,-1.1) {RD2$_\mathrm{o}$};
+  \draw (11.3,0.6) -- (14.4,0.6); \node[lbl,above] at (12.0,0.6) {rs1v};
+  \draw (11.3,-1.1) -- (14.4,-1.1); \node[lbl,above] at (12.0,-1.1) {rs2v};
+  % imediato
+  \draw[fill=dpRF] (8.8,-2.4) -- (11.1,-2.15) -- (11.1,-2.95) -- (8.8,-2.95) -- cycle; \node[big] at (10.05,-2.55) {IMM};
+  \node[lbl,right] at (8.8,-2.75) {Instr$_\mathrm{i}$}; \node[lbl,left] at (11.1,-2.75) {Imm$_\mathrm{o}$};
+  \draw (7.3,-2.75) -- (8.8,-2.75); \jd{(7.3,-2.75)}
+  \draw (11.1,-2.75) -- (14.4,-2.75); \node[lbl,above] at (14.0,-2.75) {imm};
+  % índices de registradores (encaminhamento e detecção de hazards) e rd
+  \draw (7.3,-3.2) -- (14.4,-3.2); \node[lbl,above] at (12.7,-3.2) {rs1, rs2, rd};
+  % PC + IMM: alvo do jal (redireciona já em ID) e dos desvios (decididos em EX)
+  \draw (6.8,2.5) -- (14.4,2.5); \node[lbl,above] at (14.0,2.5) {pc};
+  \jd{(12.0,2.5)} \draw (12.0,2.5) -- (12.0,1.75) -- (12.5,1.75);
+  \tg{11.6}{1.05}{0.9}{imm} \draw (12.5,1.05) -- (12.5,1.05);
+  \adder{12.5}{1.95}
+  \draw (13.0,1.4) -- (14.4,1.4); \node[lbl,above] at (14.0,1.4) {alvo};
+  \jd{(13.15,1.4)} \draw (13.15,1.4) -- (13.15,0.95) -- (13.3,0.95); \tg{13.3}{0.95}{1.0}{alvo$_\mathrm{JAL}$ (ID)}
+  \node[lbl,above] at (12.75,1.95) {PC + IMM};
 
   % ================================================================ EX
-  % muxes de encaminhamento (00: banco; 01: MEM/WB; 10: EX/MEM)
-  \mux{12.45}{0.7}{-0.25}
-  \foreach \y/\n in {0.4/00,0.15/01,-0.1/10} \node[lbl] at (12.62,\y) {\n};
-  \draw[->] (11.62,0.4) -- (12.45,0.4);
-  \mux{12.45}{-0.45}{-1.45}
-  \foreach \y/\n in {-0.7/00,-0.95/01,-1.2/10} \node[lbl] at (12.62,\y) {\n};
-  \draw[->] (11.62,-0.3) -- (12.3,-0.3) -- (12.3,-0.7) -- (12.45,-0.7);
-  \node[lbl] at (12.25,0.85) {Fwd$_\mathrm{A}$}; \node[lbl] at (12.25,-1.6) {Fwd$_\mathrm{B}$};
-  \draw[->] (12.77,0.13) -- (12.95,0.13); \jd{(12.95,0.13)}
-  \draw (12.77,-0.95) -- (13.1,-0.95); \jd{(13.1,-0.95)}
-  % muxes de origem da ULA
-  \mux{13.5}{1.1}{-0.05}
-  \foreach \y/\n in {0.8/00,0.5/01,0.2/10} \node[lbl] at (13.67,\y) {\n};
-  \draw[->] (12.95,0.13) -- (12.95,0.8) -- (13.5,0.8);
-  \draw[->] (13.3,1.6) -- (13.3,0.5) -- (13.5,0.5); \jd{(13.3,1.6)}
-  \node[lbl] at (13.2,0.2) {0}; \draw[->] (13.28,0.2) -- (13.5,0.2);
-  \mux{13.5}{-0.45}{-1.3}
-  \foreach \y/\n in {-0.7/0,-1.05/1} \node[lbl] at (13.67,\y) {\n};
-  \draw[->] (13.1,-0.95) -- (13.1,-0.7) -- (13.5,-0.7);
-  \draw[->] (13.35,-2.2) -- (13.35,-1.05) -- (13.5,-1.05); \jd{(13.35,-2.2)}
-  \node[lbl] at (13.67,1.3) {ALU$_\mathrm{A}$}; \node[lbl] at (13.67,-1.5) {ALU$_\mathrm{B}$};
-  \draw (11.62,-2.2) -- (13.35,-2.2);
+  % encaminhamento (00 banco, 01 MEM/WB, 10 EX/MEM)
+  \draw (15.2,0.6) -- (16.7,0.6);
+  \tg{15.45}{0.25}{1.25}{dado$_\mathrm{WB}$}       \node[lbl] at (16.86,0.25) {01};
+  \tg{15.45}{-0.05}{1.25}{result$_\mathrm{EX/MEM}$} \node[lbl] at (16.86,-0.05) {10};
+  \mux{16.7}{0.9}{-0.3} \node[lbl] at (16.86,0.6) {00};
+  \hup{16.86}{0.83}{Fwd$_\mathrm{A}$}
+  \draw (15.2,-1.1) -- (16.7,-1.1);
+  \tg{15.45}{-1.45}{1.25}{dado$_\mathrm{WB}$}       \node[lbl] at (16.86,-1.45) {01};
+  \tg{15.45}{-1.75}{1.25}{result$_\mathrm{EX/MEM}$} \node[lbl] at (16.86,-1.75) {10};
+  \mux{16.7}{-0.8}{-2.0} \node[lbl] at (16.86,-1.1) {00};
+  \hdn{16.86}{-1.93}{Fwd$_\mathrm{B}$}
+  % seletores da ULA
+  \draw (17.02,0.3) -- (18.5,0.3); \node[lbl,above] at (17.45,0.3) {opA};
+  \tg{17.3}{-0.05}{1.2}{pc (ID/EX)}
+  \node[lbl] at (18.25,-0.35) {0}; \draw (18.32,-0.35) -- (18.5,-0.35);
+  \mux{18.5}{0.6}{-0.65} \foreach \y/\n in {0.3/00,-0.05/01,-0.35/10} \node[lbl] at (18.66,\y) {\n};
+  \hup{18.66}{0.53}{ALU$_\mathrm{src\_a}$}
+  \draw (17.02,-1.4) -- (18.5,-1.4); \node[lbl,above] at (17.45,-1.4) {opB};
+  \draw (15.2,-2.75) -- (18.2,-2.75) -- (18.2,-1.8) -- (18.5,-1.8);
+  \mux{18.5}{-1.1}{-2.1} \foreach \y/\n in {-1.4/0,-1.8/1} \node[lbl] at (18.66,\y) {\n};
+  \hdn{18.66}{-2.03}{ALU$_\mathrm{src\_b}$}
   % ULA
-  \draw[fill=dpALU] (14.3,0.85) -- (15.05,0.45) -- (15.05,-0.75) -- (14.3,-1.15) -- (14.3,-0.35) -- (14.53,-0.15) -- (14.3,0.05) -- cycle;
-  \node[big,rotate=90] at (14.8,-0.15) {\textbf{ALU}};
-  \draw[->] (13.82,0.5) -- (14.3,0.5);
-  \draw[->] (13.82,-0.88) -- (14.05,-0.88) -- (14.05,-0.8) -- (14.3,-0.8);
-  % comparador de desvios
-  \draw[fill=dpALU,rounded corners=2pt] (14.3,-1.85) rectangle (15.6,-2.5);
-  \node[med] at (14.95,-2.05) {Desvio}; \node[lbl] at (14.95,-2.3) {=, $<$, $<_\mathrm{u}$};
-  \draw[->] (12.95,0.13) -- (12.95,-2.0) -- (14.3,-2.0);
-  \draw[->] (13.1,-0.95) -- (13.1,-2.35) -- (14.3,-2.35);
-  \draw[ctl,->] (15.6,-2.17) -- (16.2,-2.17); \node[ctllbl,right] at (16.2,-2.17) {tomado $\to$ Controle do PC};
-  % unidade M (multiciclo): congela IF, ID e EX enquanto calcula
-  \draw[fill=dpALU,rounded corners=2pt] (14.3,-2.85) rectangle (15.9,-3.5);
-  \node[med] at (15.1,-3.05) {MulDiv}; \node[lbl] at (15.1,-3.3) {ocupada $\to$ stall};
-  \draw[->] (12.95,-2.0) -- (12.95,-3.0) -- (14.3,-3.0); \jd{(12.95,-2.0)}
-  \draw[->] (13.1,-2.35) -- (13.1,-3.35) -- (14.3,-3.35); \jd{(13.1,-2.35)}
-  % alvo do EX: desvio (alvo calculado em ID) ou JALR (resultado da ULA, bit 0 zerado)
-  \draw[->] (11.62,2.0) -- (15.7,2.0);
-  \mux{15.7}{2.3}{1.35}
-  \node[lbl] at (15.87,2.0) {0}; \node[lbl] at (15.87,1.65) {1};
-  \draw (15.05,-0.15) -- (15.3,-0.15); \jd{(15.3,-0.15)}
-  \draw[->] (15.3,-0.15) -- (15.3,1.65) -- (15.7,1.65); \node[lbl,left] at (15.3,1.15) {$\&\sim$1};
-  \draw (16.02,1.82) -- (16.2,1.82) -- (16.2,3.3) -- (16.35,3.3); \tagr{16.35}{3.42}{alvo EX}
-  \node[lbl,align=center] at (15.85,2.5) {JALR};
-  % PC + 4: endereço de retorno do JAL e do JALR
-  \adder{16.9}{1.45}
-  \draw[->] (16.65,1.6) -- (16.65,1.25) -- (16.9,1.25); \jd{(16.65,1.6)}
-  \draw (13.3,1.6) -- (16.65,1.6);
-  \node at (16.55,0.75) {4}; \draw[->] (16.65,0.75) -- (16.9,0.75);
-  % mux do resultado
-  \mux{18.9}{1.3}{-1.0}
-  \draw[->] (17.4,1.0) -- (18.9,1.0); \node[lbl,above] at (18.5,1.0) {PC+4};
-  \draw[->] (15.3,-0.15) -- (18.9,-0.15); \node[lbl,above] at (18.5,-0.15) {ALU};
-  \draw[->] (15.9,-3.17) -- (18.6,-3.17) -- (18.6,-0.7) -- (18.9,-0.7); \node[lbl,above] at (18.75,-0.7) {M};
-  \draw[->] (19.22,0.15) -- (20.2,0.15); \node[lbl,above] at (19.75,0.15) {result};
-  % dado do store
-  \draw[->] (13.1,-1.65) -- (20.2,-1.65); \jd{(13.1,-1.65)} \node[lbl,above] at (19.7,-1.65) {rs2 (store)};
-  % sinais que seguem
-  \draw[->] (11.62,2.62) -- (20.2,2.62); \node[lbl,above] at (19.75,2.62) {ctrl};
-  \draw[->] (11.62,-3.75) -- (20.2,-3.75); \node[lbl,above] at (19.85,-3.75) {rd};
-  % unidade de encaminhamento
-  \draw[fill=dpHaz,rounded corners=2pt] (12.35,-4.05) rectangle (16.0,-4.75);
-  \node[med] at (14.17,-4.27) {Encaminhamento}; \node[lbl] at (14.17,-4.55) {rs1, rs2 (ID/EX) $=$ rd (EX/MEM, MEM/WB)?};
-  \draw[->] (12.45,-3.75) -- (12.45,-4.05); \jd{(12.45,-3.75)}
-  \draw[ctl,->] (12.61,-4.05) -- (12.61,-1.38);
-  \draw[ctl,->] (12.35,-4.4) -- (11.75,-4.4) -- (11.75,1.0) -- (12.61,1.0) -- (12.61,0.63);
-  \draw[ctl,<-] (16.0,-4.3) -- (20.2,-4.3); \node[ctllbl,above] at (18.0,-4.3) {rd, RegWrite (EX/MEM)};
-  \draw[ctl,<-] (16.0,-4.6) -- (25.2,-4.6); \node[ctllbl,above] at (23.3,-4.6) {rd, RegWrite (MEM/WB)};
+  \draw[fill=dpALU] (19.2,0.4) -- (20.0,0.0) -- (20.0,-1.6) -- (19.2,-2.0) -- (19.2,-1.0) -- (19.45,-0.8) -- (19.2,-0.6) -- cycle;
+  \node[big,rotate=90] at (19.75,-0.8) {\textbf{ALU}};
+  \node[lbl] at (19.32,0.0) {A$_\mathrm{i}$}; \node[lbl] at (19.32,-1.6) {B$_\mathrm{i}$};
+  \draw (18.82,-0.03) -- (18.95,-0.03) -- (18.95,0.0) -- (19.2,0.0);
+  \draw (18.82,-1.6) -- (19.2,-1.6);
+  \hup{19.6}{0.2}{ALU$_\mathrm{control}$}
+  \draw (20.0,-0.8) -- (24.2,-0.8); \jd{(20.6,-0.8)}
+  % unidade M e comparador de desvios, alimentados pelos operandos encaminhados
+  \tg{20.1}{-1.67}{1.2}{opA} \tg{20.1}{-2.03}{1.2}{opB}
+  \draw[fill=dpALU] (21.3,-1.45) rectangle (23.0,-2.25); \node[big] at (22.3,-1.85) {MulDiv};
+  \node[lbl,right] at (21.3,-1.67) {A$_\mathrm{i}$}; \node[lbl,right] at (21.3,-2.03) {B$_\mathrm{i}$};
+  \draw (23.0,-1.85) -- (24.2,-1.85);
+  \tg{20.1}{-2.6}{1.2}{opA} \tg{20.1}{-2.96}{1.2}{opB}
+  \draw[fill=dpALU] (21.3,-2.42) rectangle (22.4,-3.12); \node[big] at (22.0,-2.77) {BR};
+  \node[lbl,right] at (21.3,-2.6) {A$_\mathrm{i}$}; \node[lbl,right] at (21.3,-2.96) {B$_\mathrm{i}$};
+  \draw (22.4,-2.77) -- (22.6,-2.77); \tg{22.6}{-2.77}{1.0}{tomado}
+  % alvo de EX: 0 = desvio (alvo de ID), 1 = jalr (resultado da ULA com o bit 0 zerado)
+  \draw (15.2,1.4) -- (22.4,1.4);
+  \draw (20.6,-0.8) -- (20.6,1.0) -- (22.4,1.0); \node[lbl,above] at (21.0,1.0) {\& $\sim$1};
+  \mux{22.4}{1.7}{0.7} \node[lbl] at (22.56,1.4) {0}; \node[lbl] at (22.56,1.0) {1};
+  \hup{22.56}{1.63}{JALR}
+  \draw (22.72,1.2) -- (22.95,1.2); \tg{22.95}{1.2}{1.2}{alvo$_\mathrm{EX}$}
+  % PC + 4: endereço de retorno do jal e do jalr
+  \tg{22.05}{0.35}{1.2}{pc (ID/EX)}
+  \adder{23.25}{0.55} \node at (22.95,-0.35) {4}; \draw (23.05,-0.35) -- (23.25,-0.35);
+  % resultado de EX
+  \draw (23.75,0.0) -- (24.2,0.0);
+  \mux{24.2}{0.3}{-2.15} \foreach \y/\n in {0.0/00,-0.8/01,-1.85/10} \node[lbl] at (24.36,\y) {\n};
+  \hup{24.36}{0.23}{RES$_\mathrm{sel}$}
+  \draw (24.52,-0.92) -- (24.8,-0.92);
+  \draw (15.2,2.5) -- (24.8,2.5);
+  \tg{23.6}{-2.45}{1.2}{opB}
+  \draw (15.2,-3.2) -- (24.8,-3.2);
 
   % ================================================================ MEM
-  % LSU / porta de dados
-  \draw[fill=dpMem] (21.3,0.45) rectangle (23.5,-1.95);
-  \node[big] at (22.4,-0.6) {DMem}; \node[med] at (22.4,-0.95) {(LSU)};
-  \node[lbl,right] at (21.3,0.15) {Addr}; \node[lbl,right] at (21.3,-1.65) {WD};
-  \node[lbl,left] at (23.5,-0.25) {LD};
-  \node[lbl,text=black!55] at (22.4,-1.35) {sem rdy: stall};
-  \draw[->] (20.62,0.15) -- (21.3,0.15); \jf{(20.9,0.15)}
-  \draw[->] (20.62,-1.65) -- (21.3,-1.65);
-  \draw[->] (23.5,-0.25) -- (25.2,-0.25); \node[lbl,above] at (24.75,-0.25) {load};
-  \draw[->] (20.9,0.15) -- (20.9,0.75) -- (25.2,0.75); \node[lbl,above] at (24.75,0.75) {result};
-  % CSRs e unidade de trap: o ponto de commit
-  \draw[fill=dpTrap,rounded corners=2pt] (21.0,3.0) rectangle (24.3,1.3);
-  \node[med] at (22.65,2.73) {CSRs e traps}; \node[lbl] at (22.65,2.42) {ponto de commit: exceções,};
-  \node[lbl] at (22.65,2.18) {interrupções, mret, wfi};
-  \node[lbl] at (22.65,1.55) {irq: mip $\wedge$ mie};
-  \draw[->] (20.62,2.62) -- (21.0,2.62);
-  \draw[->] (24.3,1.95) -- (25.2,1.95); \node[lbl,above] at (24.75,1.95) {csr};
-  \draw (22.65,3.0) -- (22.65,3.3) -- (22.8,3.3); \tagr{22.8}{3.42}{mtvec / mepc}
-  \draw[ctl,->] (21.6,3.0) -- (21.6,4.6) -- (4.95,4.6) -- (4.95,3.05);
-  \draw[ctl,->] (11.27,4.6) -- (11.27,3.05);
-  \draw[ctl,->] (20.41,4.6) -- (20.41,3.05);
-  \node[ctllbl,above] at (15.0,4.6) {flush no trap e no mret: IF/ID, ID/EX e EX/MEM};
-  \draw[->] (20.62,-3.75) -- (25.2,-3.75); \node[lbl,above] at (24.85,-3.75) {rd};
+  % CSRs e traps (ponto de commit)
+  \draw[fill=dpRF] (27.0,2.75) rectangle (29.6,1.35); \node[big] at (28.3,2.15) {CSR File};
+  \node[lbl] at (28.3,1.75) {traps no \textit{commit}};
+  \node[lbl,right] at (27.0,2.5) {PC$_\mathrm{i}$}; \draw (25.6,2.5) -- (27.0,2.5);
+  \node[lbl,left] at (29.6,1.6) {RD$_\mathrm{o}$}; \draw (29.6,1.6) -- (31.4,1.6); \node[lbl,above] at (31.0,1.6) {csr};
+  \draw (29.6,2.4) -- (29.8,2.4); \tg{29.8}{2.4}{1.3}{mtvec / mepc}
+  \hup{27.6}{2.75}{exceção, irq} \hup{28.9}{2.75}{CSR$_\mathrm{op}$, mret};
+  % LSU
+  \draw[fill=dpMem] (27.4,0.3) rectangle (29.6,-2.75); \node[big] at (28.55,-1.0) {DMem}; \node[big] at (28.55,-1.4) {(LSU)};
+  \node[lbl,right] at (27.4,-0.92) {Addr$_\mathrm{i}$}; \node[lbl,right] at (27.4,-2.45) {WD$_\mathrm{i}$};
+  \node[lbl] at (28.5,0.16) {MW$_\mathrm{i}$}; \hup{28.5}{0.3}{MEM$_\mathrm{write}$};
+  \node[lbl,left] at (29.6,-0.6) {LD$_\mathrm{o}$}; \draw (29.6,-0.6) -- (31.4,-0.6); \node[lbl,above] at (31.0,-0.6) {load};
+  \node[lbl,left] at (29.6,-2.3) {rdy$_\mathrm{o}$}; \draw (29.6,-2.3) -- (29.8,-2.3); \tg{29.8}{-2.3}{1.3}{stall$_\mathrm{MEM}$}
+  \draw (25.6,-0.92) -- (27.4,-0.92); \jd{(26.0,-0.92)} \node[lbl,above] at (26.6,-0.92) {result};
+  \draw (26.0,-0.92) -- (26.0,0.95) -- (31.4,0.95); \node[lbl,above] at (31.0,0.95) {result};
+  \draw (26.0,-0.92) -- (26.0,-1.45) -- (26.2,-1.45); \tg{26.2}{-1.45}{1.15}{result$_\mathrm{EX/MEM}$}
+  \draw (25.6,-2.45) -- (27.4,-2.45); \node[lbl,above] at (26.5,-2.45) {dado do store};
+  \draw (25.6,-3.2) -- (31.4,-3.2); \node[lbl,above] at (31.0,-3.2) {rd};
 
   % ================================================================ WB
-  \mux{25.95}{2.2}{-0.55}
-  \foreach \y/\n in {1.95/11,0.75/00,-0.25/01} \node[lbl] at (26.12,\y) {\n};
-  \node[lbl] at (26.12,2.4) {WB$_\mathrm{sel}$};
-  \draw[->] (25.62,1.95) -- (25.95,1.95);
-  \draw[->] (25.62,0.75) -- (25.95,0.75);
-  \draw[->] (25.62,-0.25) -- (25.95,-0.25);
-  \draw[fwd] (26.27,0.82) -- (26.6,0.82) -- (26.6,-5.65) -- (6.4,-5.65) -- (6.4,-0.85);
-  \draw[fwd,->] (6.4,-0.85) -- (6.75,-0.85);
-  \draw[->] (25.62,-3.75) -- (26.3,-3.75) -- (26.3,-5.65); \jf{(26.3,-5.65)}
-  \node[fwdlbl,below] at (19.0,-5.65) {escrita no banco (rd, dado, WE) e encaminhamento MEM/WB $\to$ EX};
-
-  % ================================================================ encaminhamento
-  % EX/MEM.result -> EX (seletor 10)
-  \draw[fwd] (20.9,0.15) -- (20.9,-5.25) -- (11.95,-5.25); \jf{(20.9,-5.25)}
-  \draw[fwd,->] (11.95,-5.25) -- (11.95,-1.2) -- (12.45,-1.2);
-  \draw[fwd,->] (11.95,-1.2) -- (11.95,-0.1) -- (12.45,-0.1); \jf{(11.95,-1.2)}
-  \node[fwdlbl,above] at (17.0,-5.25) {encaminhamento EX/MEM $\to$ EX};
-  % MEM/WB -> EX (seletor 01)
-  \draw[fwd,->] (12.15,-5.65) -- (12.15,-0.95) -- (12.45,-0.95); \jf{(12.15,-5.65)}
-  \draw[fwd,->] (12.15,-0.95) -- (12.15,0.15) -- (12.45,0.15); \jf{(12.15,-0.95)}
-
-  % ================================================================ legenda
-  \begin{scope}[shift={(-2.3,-3.6)}]
-    \draw[fill=dpReg,rounded corners=1pt] (0,0) rectangle (0.3,-0.3); \node[lbl,right] at (0.35,-0.15) {registrador de pipeline};
-    \draw[fill=dpHaz,rounded corners=1pt] (0,-0.45) rectangle (0.3,-0.75); \node[lbl,right] at (0.35,-0.6) {controle de hazards};
-    \draw[fill=dpTrap,rounded corners=1pt] (0,-0.9) rectangle (0.3,-1.2); \node[lbl,right] at (0.35,-1.05) {commit (CSRs e traps)};
-    \draw[fwd] (0,-1.5) -- (0.3,-1.5); \node[lbl,right] at (0.35,-1.5) {encaminhamento e escrita};
-    \draw[ctl] (0,-1.8) -- (0.3,-1.8); \node[lbl,right] at (0.35,-1.8) {stall, bolha, flush, seletores};
-  \end{scope}
+  \mux{32.7}{1.9}{-0.9} \foreach \y/\n in {1.6/10,0.95/00,-0.6/01} \node[lbl] at (32.86,\y) {\n};
+  \hup{32.86}{1.83}{WB$_\mathrm{sel}$}
+  \draw (32.2,1.6) -- (32.7,1.6); \draw (32.2,0.95) -- (32.7,0.95); \draw (32.2,-0.6) -- (32.7,-0.6);
+  \draw (33.02,0.5) -- (33.3,0.5); \tg{33.3}{0.5}{1.0}{dado$_\mathrm{WB}$}
+  \draw (32.2,-3.2) -- (33.3,-3.2); \tg{33.3}{-3.2}{1.3}{rd (MEM/WB)}
 \end{tikzpicture}
