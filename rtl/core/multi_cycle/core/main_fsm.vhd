@@ -66,6 +66,8 @@ entity main_fsm is
             soc_en_i         : in  std_logic;
             is_fetch_stage_o : out std_logic;
             Dbg_Wake_i       : in  std_logic := '0';                 -- Depurador quer o núcleo na busca (acorda o WFI)
+            Dbg_Ebreak_En_i  : in  std_logic := '0';                 -- EBREAK para no depurador em vez de gerar trap
+            Dbg_Ebreak_o     : out std_logic;                        -- Pulso: EBREAK executado com Dbg_Ebreak_En_i
 
         ----------------------------------------------------------------------------------------------------------
         -- Status de Interrupção
@@ -173,6 +175,9 @@ architecture rtl of main_fsm is
     signal s_sys_trap          : std_logic;
     signal s_mem_fault : std_logic;                                -- Load/store terminou com erro de acesso
 
+    -- EBREAK com o depurador conectado: não gera trap; o núcleo volta à busca e o depurador o congela lá
+    signal s_dbg_ebreak : std_logic;
+
     ---------------------------------------------------------------------------------------------------------------
 
 begin
@@ -207,6 +212,12 @@ begin
     -- Uma instrução é concluída no ciclo em que a FSM volta ao Fetch a partir de um estado de execução, memória
     -- ou write-back. Não contam: a saída de S_ID (interrupção aceita ou opcode ilegal, a instrução não executa)
     -- nem as instruções de sistema que geram trap (ECALL e EBREAK não se consideram concluídas). MRET conta.
+
+    s_dbg_ebreak <= '1' when current_state = S_EX_SYSTEM and Funct3_i = "000" and Funct12_i = x"001" and
+                             Dbg_Ebreak_En_i = '1'
+                    else '0';
+
+    Dbg_Ebreak_o <= s_dbg_ebreak and soc_en_i;
 
     s_sys_trap <= '1' when current_state = S_EX_SYSTEM and
                            ((Funct3_i = "000" and Funct12_i /= x"302" and s_is_wfi = '0') or (Funct3_i /= "000" and Csr_Valid_i = '0'))
@@ -405,7 +416,7 @@ begin
 
     process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, imem_err_i, dmem_err_i, s_br_wait_q, 
             s_take_irq, s_irq_timer_pending, s_irq_ext_pending, s_irq_soft_pending, soc_en_i,
-            s_is_muldiv, Csr_Valid_i, s_is_wfi)
+            s_is_muldiv, Csr_Valid_i, s_is_wfi, s_dbg_ebreak)
     begin
         
         -- Default Outputs (por segurança)
@@ -583,6 +594,11 @@ begin
 
                 if s_is_wfi = '1' then
                     -- WFI: nenhuma escrita; o PC já aponta para a próxima instrução
+                    null;
+
+                elsif s_dbg_ebreak = '1' then
+                    -- EBREAK com o depurador conectado: nenhuma escrita (o PC fica em EBREAK + 4, e o
+                    -- depurador o corrige); o depurador congela o núcleo na busca seguinte
                     null;
 
                 elsif Funct3_i = "000" then -- Privileged

@@ -114,7 +114,12 @@ def auto_reset(ser):
     ser.write(b'\xCA\xFE\xBA\xBE')
     time.sleep(0.05)
     
-    # 3. Configura Boot para 0x00000000 (ROM)
+    # 3. Desfaz o que uma sessão do GDB tenha deixado: apaga os breakpoints e devolve o EBREAK ao programa
+    #    (num bitstream sem o comando 0x17, os dois bytes são ignorados)
+    ser.write(b'\x06\x17\x00')
+    time.sleep(0.01)
+
+    # 4. Configura Boot para 0x00000000 (ROM)
     ser.write(b'\x09\x00\x00\x00\x00')
     time.sleep(0.01)
     
@@ -125,7 +130,7 @@ def auto_reset(ser):
     # Limpa o buffer ANTES de soltar o processador!
     ser.reset_input_buffer()
     
-    # 4. Devolve a UART para o SoC e dá "Play" instantâneo abrindo o canal do TX
+    # 5. Devolve a UART para o SoC e dá "Play" instantâneo abrindo o canal do TX
     ser.rts = True
     
     Log.success("Placa resetada remotamente e em sincronia!")

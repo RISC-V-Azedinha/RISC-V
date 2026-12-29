@@ -94,8 +94,17 @@ entity processor_top is
     soc_en_i            : in  std_logic;                          -- 1 = Roda normal, 0 = Congela CPU
     is_fetch_stage_o    : out std_logic;                          -- Avisa o Debugger que está no Fetch
     dbg_wake_i          : in  std_logic := '0';                   -- Debugger quer o núcleo na busca (acorda o WFI)
-    debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);      -- Endereço do reg para leitura out-of-band
-    debug_reg_data_o    : out std_logic_vector(31 downto 0)       -- Dado lido do reg
+    debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);      -- Registrador lido (e escrito) pelo Debugger
+    debug_reg_data_o    : out std_logic_vector(31 downto 0);      -- Dado lido do reg
+    -- Com o núcleo parado na busca (soc_en_i = 0):
+    debug_wdata_i       : in  std_logic_vector(31 downto 0) := (others => '0'); -- Dado para o registrador ou o PC
+    debug_reg_we_i      : in  std_logic := '0';                   -- Escreve no registrador debug_reg_addr_i
+    debug_pc_we_i       : in  std_logic := '0';                   -- Escreve no PC
+    debug_csr_sel_i     : in  std_logic := '0';                   -- Lê o CSR debug_csr_addr_i
+    debug_csr_addr_i    : in  std_logic_vector(11 downto 0) := (others => '0');
+    debug_csr_data_o    : out std_logic_vector(31 downto 0);
+    dbg_ebreak_en_i     : in  std_logic := '0';                   -- EBREAK para no Debugger em vez de gerar trap
+    dbg_ebreak_o        : out std_logic                           -- Pulso: EBREAK executado (com dbg_ebreak_en_i)
 
   );
 
@@ -165,6 +174,8 @@ begin
                     soc_en_i           => soc_en_i,
                     is_fetch_stage_o   => is_fetch_stage_o,
                     dbg_wake_i         => dbg_wake_i,
+                    dbg_ebreak_en_i    => dbg_ebreak_en_i,
+                    dbg_ebreak_o       => dbg_ebreak_o,
 
                     -- Interface de dados
                     Instruction_i      => s_instruction,  -- Instrução buscada na memória
@@ -189,6 +200,12 @@ begin
                     dbg_reg_clr_i      => dbg_reg_clr_i,
                     debug_reg_addr_i   => debug_reg_addr_i,
                     debug_reg_data_o   => debug_reg_data_o,
+                    debug_wdata_i      => debug_wdata_i,
+                    debug_reg_we_i     => debug_reg_we_i,
+                    debug_pc_we_i      => debug_pc_we_i,
+                    debug_csr_sel_i    => debug_csr_sel_i,
+                    debug_csr_addr_i   => debug_csr_addr_i,
+                    debug_csr_data_o   => debug_csr_data_o,
                     IMem_addr_o        => IMem_addr_o,
                     IMem_data_i        => IMem_data_i,
                     DMem_addr_o        => DMem_addr_o,

@@ -161,11 +161,32 @@ architecture rtl of soc_top is
     signal s_uart_rx_debug            : std_logic;
     signal s_uart_tx_soc              : std_logic;
     signal s_uart_tx_debug            : std_logic;
+    signal s_uart_tx_busy             : std_logic;      -- UART do SoC no meio de um byte
+    signal s_dbg_tx_sel               : std_logic;      -- A linha TX está com o depurador
 
     signal s_debug_reg_addr           : std_logic_vector(4 downto 0);
     signal s_debug_reg_data           : std_logic_vector(31 downto 0);
     signal s_dbg_boot_addr            : std_logic_vector(31 downto 0);
     signal s_dbg_reg_clr              : std_logic;
+    signal s_dbg_wdata                : std_logic_vector(31 downto 0);
+    signal s_dbg_reg_we               : std_logic;
+    signal s_dbg_pc_we                : std_logic;
+    signal s_dbg_csr_sel              : std_logic;
+    signal s_dbg_csr_addr             : std_logic_vector(11 downto 0);
+    signal s_dbg_csr_data             : std_logic_vector(31 downto 0);
+    signal s_dbg_ebreak_en            : std_logic;
+    signal s_dbg_ebreak               : std_logic;
+
+    -- Acesso do depurador à memória pela porta de dados do núcleo (com o núcleo parado)
+    signal s_dbg_mem_sel              : std_logic;
+    signal s_dbg_mem_vld              : std_logic;
+    signal s_dbg_mem_addr             : std_logic_vector(31 downto 0);
+    signal s_dbg_mem_wdata            : std_logic_vector(31 downto 0);
+    signal s_dbg_mem_we               : std_logic_vector( 3 downto 0);
+    signal s_rt_dmem_addr             : std_logic_vector(31 downto 0);
+    signal s_rt_dmem_wdata            : std_logic_vector(31 downto 0);
+    signal s_rt_dmem_we               : std_logic_vector( 3 downto 0);
+    signal s_rt_dmem_vld              : std_logic;
 
 begin
 
@@ -201,8 +222,10 @@ begin
     s_uart_rx_soc   <= UART_RX_i when UART_RTS_i = '0' else '1';
     s_uart_rx_debug <= UART_RX_i when UART_RTS_i = '1' else '1';
     
-    -- O TX usa o sinal system-level pipelined para prevenir timing violations na board
-    UART_TX_o       <= s_uart_tx_debug when (UART_RTS_i = '1' or s_soc_en_sys = '0') else s_uart_tx_soc;
+    -- O TX fica com o SoC, a não ser quando o depurador vai falar (resposta a um comando ou aviso de parada):
+    -- assim a saída do programa não se perde com o núcleo rodando e o RTS ainda no depurador, e o depurador
+    -- só toma a linha entre dois bytes do SoC (ver tx_sel_o no debug_controller)
+    UART_TX_o       <= s_uart_tx_debug when s_dbg_tx_sel = '1' else s_uart_tx_soc;
 
     -- ============================================================================================================
     -- DEBUG CONTROLLER
@@ -224,10 +247,39 @@ begin
             soc_en_o         => s_soc_en,
             dbg_wake_o       => s_dbg_wake,
             debug_rst_o      => s_debug_rst,
+            soc_tx_busy_i    => s_uart_tx_busy,
+            tx_sel_o         => s_dbg_tx_sel,
+            ebreak_en_o      => s_dbg_ebreak_en,
+            ebreak_i         => s_dbg_ebreak,
+            dmem_addr_i      => s_cpu_dmem_addr,
+            dmem_we_i        => s_cpu_dmem_we,
+            dmem_vld_i       => s_cpu_dmem_vld,
+            dmem_rdy_i       => s_cpu_dmem_rdy,
             reg_addr_o       => s_debug_reg_addr,
             reg_data_i       => s_debug_reg_data,
-            pc_i             => s_cpu_imem_addr
+            pc_i             => s_cpu_imem_addr,
+            wdata_o          => s_dbg_wdata,
+            reg_we_o         => s_dbg_reg_we,
+            pc_we_o          => s_dbg_pc_we,
+            csr_sel_o        => s_dbg_csr_sel,
+            csr_addr_o       => s_dbg_csr_addr,
+            csr_data_i       => s_dbg_csr_data,
+            mem_sel_o        => s_dbg_mem_sel,
+            mem_vld_o        => s_dbg_mem_vld,
+            mem_addr_o       => s_dbg_mem_addr,
+            mem_wdata_o      => s_dbg_mem_wdata,
+            mem_we_o         => s_dbg_mem_we,
+            mem_rdata_i      => s_cpu_dmem_rdata,
+            mem_rdy_i        => s_cpu_dmem_rdy,
+            mem_err_i        => s_cpu_dmem_err
         );
+
+    -- Com o núcleo parado (na busca, sem acesso a dados), o depurador usa a porta de dados dele: vê o mesmo mapa
+    -- de memória, pelo mesmo roteador. As respostas vão aos dois; o núcleo congelado as ignora.
+    s_rt_dmem_addr  <= s_dbg_mem_addr  when s_dbg_mem_sel = '1' else s_cpu_dmem_addr;
+    s_rt_dmem_wdata <= s_dbg_mem_wdata when s_dbg_mem_sel = '1' else s_cpu_dmem_wdata;
+    s_rt_dmem_we    <= s_dbg_mem_we    when s_dbg_mem_sel = '1' else s_cpu_dmem_we;
+    s_rt_dmem_vld   <= s_dbg_mem_vld   when s_dbg_mem_sel = '1' else s_cpu_dmem_vld;
 
     -- ============================================================================================================
     -- NÚCLEO PROCESSADOR (CPU)
@@ -243,6 +295,14 @@ begin
             dbg_wake_i          => s_dbg_wake,
             debug_reg_addr_i    => s_debug_reg_addr,
             debug_reg_data_o    => s_debug_reg_data,
+            debug_wdata_i       => s_dbg_wdata,
+            debug_reg_we_i      => s_dbg_reg_we,
+            debug_pc_we_i       => s_dbg_pc_we,
+            debug_csr_sel_i     => s_dbg_csr_sel,
+            debug_csr_addr_i    => s_dbg_csr_addr,
+            debug_csr_data_o    => s_dbg_csr_data,
+            dbg_ebreak_en_i     => s_dbg_ebreak_en,
+            dbg_ebreak_o        => s_dbg_ebreak,
             IMem_addr_o         => s_cpu_imem_addr,
             IMem_data_i         => s_cpu_imem_data,
             IMem_vld_o          => s_cpu_imem_vld, 
@@ -308,10 +368,10 @@ begin
             imem_data_o => s_cpu_imem_data,
             imem_rdy_o  => s_cpu_imem_rdy,
             imem_err_o  => s_cpu_imem_err,
-            dmem_addr_i => s_cpu_dmem_addr,
-            dmem_data_i => s_cpu_dmem_wdata,
-            dmem_we_i   => s_cpu_dmem_we,
-            dmem_vld_i  => s_cpu_dmem_vld,
+            dmem_addr_i => s_rt_dmem_addr,
+            dmem_data_i => s_rt_dmem_wdata,
+            dmem_we_i   => s_rt_dmem_we,
+            dmem_vld_i  => s_rt_dmem_vld,
             dmem_data_o => s_cpu_dmem_rdata,
             dmem_rdy_o  => s_cpu_dmem_rdy,
             dmem_err_o  => s_cpu_dmem_err,
@@ -410,7 +470,8 @@ begin
         port map (
             clk_i => CLK_i, rst_i => s_sys_rst,
             psel_i => s_apb_req(APS_UART).psel, penable_i => s_apb_req(APS_UART).penable, pwrite_i => s_apb_req(APS_UART).pwrite, paddr_i => s_apb_req(APS_UART).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART).pwdata, prdata_o => s_apb_rsp(APS_UART).prdata, pready_o => s_apb_rsp(APS_UART).pready, pslverr_o => s_apb_rsp(APS_UART).pslverr,
-            uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
+            uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq,
+            tx_busy_o => s_uart_tx_busy
         );
 
     GEN_UART2: if C_EN_UART2 generate

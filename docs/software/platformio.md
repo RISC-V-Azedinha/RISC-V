@@ -120,4 +120,4 @@ platform_packages = framework-azedinha @ file:///caminho/para/RISC-V/build/pio/f
 
 ## Depuração
 
-A depuração com o GDB (`pio debug`) depende do suporte do depurador do SoC ao protocolo do GDB, em andamento na [#80](https://github.com/RISC-V-Azedinha/RISC-V/issues/80). Por enquanto, o [depurador pela UART](../soc/depuracao.md) pausa o núcleo, executa passo a passo e lê os registradores.
+O `pio debug` e o botão de depuração do VS Code já vêm configurados: a placa declara o [`gdbserver.py`](../soc/depuracao.md#depuracao-com-o-gdb) do pacote como servidor do GDB (`riscv-none-elf-gdb`, que vem no compilador). O PlatformIO compila com `-Og -g`, grava o programa pelo depurador (`load`), reinicia o SoC parado no início dele e para no `main()`. O passo a passo para usuários de firmware está na [documentação da plataforma](https://risc-v-azedinha.github.io/platform-azedinha/depuracao/).

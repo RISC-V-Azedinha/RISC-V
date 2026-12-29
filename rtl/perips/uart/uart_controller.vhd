@@ -62,7 +62,11 @@ entity uart_controller is
 
         -- Habilitação (registrador EN, 0x8): quem instancia decide o que ela liga
 
-        en_o        : out std_logic
+        en_o        : out std_logic;
+
+        -- Transmitindo um byte (ou prestes a começar): o depurador só toma a linha TX entre dois bytes
+
+        tx_busy_o   : out std_logic
     
     );
 end entity;
@@ -293,6 +297,7 @@ begin
     pslverr_o <= '0';
     prdata_o  <= r_prdata;
     en_o      <= r_en;
+    tx_busy_o <= s_tx_busy;
 
     s_wr      <= psel_i and penable_i and pwrite_i;
     s_tx_busy <= tx_busy_flag or tx_start_pulse;
