@@ -176,6 +176,10 @@ jobs:
         if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
         run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_wfi
 
+      - name: Programa de teste das exceções de acesso (Multi Cycle, E2E)
+        if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
+        run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_acesso
+
   # ================================================
   # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)
   # ================================================

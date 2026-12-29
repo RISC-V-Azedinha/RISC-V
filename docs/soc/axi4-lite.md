@@ -1,7 +1,7 @@
 # Projeto: barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
-    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). Enquanto elas não forem concluídas, o SoC usa o barramento descrito em [Interconexão](interconexao.md).
+    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, com as transações pendentes do DMA da #50, já está implementada: veja [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
@@ -223,7 +223,7 @@ Na energização, o controlador calibra a interface. O *bootloader* espera o sin
 
 ### 6. DMA: AXI4-Lite com transações pendentes, não rajadas
 
-O DMA continua **AXI4-Lite**, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (**até 4 transações pendentes por motor**). Rajadas AXI4 ficam de fora nesta versão:
+O DMA continua **AXI4-Lite**, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (**até 8 transações pendentes por motor**; o projeto previa 4, mas a medida na placa mostrou que 8 são necessárias para cobrir a latência dos *slices*). Rajadas AXI4 ficam de fora nesta versão:
 
 - A vazão que as rajadas trariam já existe: a pré-busca da porta B da RAM e a FIFO do DMA sustentam 0,916 palavra por ciclo hoje. Com transações pendentes suficientes para cobrir a latência dos *slices*, o AXI4-Lite também chega perto de 1 palavra por ciclo.
 - Rajadas exigiriam AXI4 completo em todo escravo que o DMA alcança, ou conversores na frente deles. Elas entram junto com a DDR2 (decisão 5), onde fazem diferença.
@@ -276,7 +276,7 @@ A **#49** troca a interconexão e liga todos os periféricos assim, sem alterar 
 
 ### 9. Verificação: `cocotbext-axi`
 
-Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), como o `bus_interconnect_wrapper.vhd` de hoje.
+Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 importa sem erro com o cocotb 2.0.1 da CI (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), em `sim/soc/wrappers/`.
 
 | Teste | O que confere |
 |---|---|

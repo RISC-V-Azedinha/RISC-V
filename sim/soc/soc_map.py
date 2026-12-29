@@ -40,3 +40,31 @@ ENABLED = {
     'sd': True,
     'uart2': True,
 }
+
+BUS = {
+    'rom': 'axi',
+    'ram': 'axi',
+    'uart': 'apb',
+    'gpio': 'apb',
+    'vga': 'axi',
+    'npu': 'axi',
+    'dma': 'apb',
+    'clint': 'apb',
+    'plic': 'apb',
+    'sd': 'apb',
+    'uart2': 'apb',
+}
+
+PMA = {
+    'rom': ('exec', 'cacheable', 'idempotent'),
+    'ram': ('exec', 'cacheable', 'idempotent'),
+    'uart': (),
+    'gpio': (),
+    'vga': (),
+    'npu': (),
+    'dma': (),
+    'clint': (),
+    'plic': (),
+    'sd': (),
+    'uart2': (),
+}

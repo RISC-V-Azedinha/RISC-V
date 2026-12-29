@@ -50,8 +50,10 @@ entity control is
         -- Estes sinais passam direto para a Main FSM
 
             imem_rdy_i     : in  std_logic;
+            imem_err_i     : in  std_logic := '0';
             imem_vld_o     : out std_logic;
             dmem_rdy_i     : in  std_logic;
+            dmem_err_i     : in  std_logic := '0';
             dmem_vld_o     : out std_logic;
 
         ----------------------------------------------------------------------------------------------------------
@@ -175,8 +177,10 @@ begin
 
         -- Conexão do Handshake
         imem_rdy_i       => imem_rdy_i,
+        imem_err_i       => imem_err_i,
         imem_vld_o       => imem_vld_o,
         dmem_rdy_i       => dmem_rdy_i,
+        dmem_err_i       => dmem_err_i,
         dmem_vld_o       => dmem_vld_o,
 
         -- Saídas de Controle de Escrita/Enable

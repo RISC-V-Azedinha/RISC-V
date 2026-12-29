@@ -38,7 +38,7 @@ package soc_map_pkg is
     constant C_BASE_SD    : std_logic_vector(31 downto 0) := x"70000000";
     constant C_BASE_UART2 : std_logic_vector(31 downto 0) := x"A0000000";
 
-    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde zero na hora)
+    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação)
     constant C_EN_ROM   : boolean := true;
     constant C_EN_RAM   : boolean := true;
     constant C_EN_UART  : boolean := true;
@@ -62,8 +62,27 @@ package soc_map_pkg is
     constant C_UART_BAUD  : integer := 921600;
     constant C_UART2_BAUD : integer := 115200;
 
+    -- Escravos do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)
+    type axi_slave_t is (AXS_NONE, AXS_ROM, AXS_RAM, AXS_VGA, AXS_NPU, AXS_APB);
+    subtype valid_axi_slave_t is axi_slave_t range AXS_ROM to AXS_APB;
+
+    -- Escravos do APB, atrás da ponte (APS_NONE = DECERR na ponte)
+    type apb_slave_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2);
+    subtype valid_apb_slave_t is apb_slave_t range APS_UART to APS_UART2;
+
     -- Escravo que atende um endereço
     function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;
+
+    -- Escravo do crossbar: regiões do APB vão à ponte; escravo AXI desabilitado ou região livre dá AXS_NONE
+    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t;
+
+    -- Escravo do APB: periférico desabilitado ou região fora do APB dá APS_NONE
+    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t;
+
+    -- Atributos de região (PMA)
+    function regiao_exec(addr : std_logic_vector(31 downto 0)) return boolean;   -- executável: aceita busca de instruções
+    function regiao_cacheable(addr : std_logic_vector(31 downto 0)) return boolean;   -- pode ficar em cache
+    function regiao_idempotent(addr : std_logic_vector(31 downto 0)) return boolean;   -- leitura sem efeito colateral: pode ser repetida ou antecipada
 
 end package;
 
@@ -84,6 +103,62 @@ package body soc_map_pkg is
             when x"9" => return SLV_NPU;
             when x"A" => return SLV_UART2;
             when others => return SLV_NONE;
+        end case;
+    end function;
+
+    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t is
+    begin
+        case addr(31 downto 28) is
+            when x"0" => return AXS_ROM;
+            when x"1" => return AXS_APB;
+            when x"2" => return AXS_APB;
+            when x"3" => return AXS_VGA;
+            when x"4" => return AXS_APB;
+            when x"5" => return AXS_APB;
+            when x"6" => return AXS_APB;
+            when x"7" => return AXS_APB;
+            when x"8" => return AXS_RAM;
+            when x"9" => return AXS_NPU;
+            when x"A" => return AXS_APB;
+            when others => return AXS_NONE;
+        end case;
+    end function;
+
+    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t is
+    begin
+        case addr(31 downto 28) is
+            when x"1" => return APS_UART;
+            when x"2" => return APS_GPIO;
+            when x"4" => return APS_DMA;
+            when x"5" => return APS_CLINT;
+            when x"6" => return APS_PLIC;
+            when x"7" => return APS_SD;
+            when x"A" => return APS_UART2;
+            when others => return APS_NONE;
+        end case;
+    end function;
+
+    function regiao_exec(addr : std_logic_vector(31 downto 0)) return boolean is
+    begin
+        case addr(31 downto 28) is
+            when x"0" | x"8" => return true;
+            when others => return false;
+        end case;
+    end function;
+
+    function regiao_cacheable(addr : std_logic_vector(31 downto 0)) return boolean is
+    begin
+        case addr(31 downto 28) is
+            when x"0" | x"8" => return true;
+            when others => return false;
+        end case;
+    end function;
+
+    function regiao_idempotent(addr : std_logic_vector(31 downto 0)) return boolean is
+    begin
+        case addr(31 downto 28) is
+            when x"0" | x"8" => return true;
+            when others => return false;
         end case;
     end function;
 

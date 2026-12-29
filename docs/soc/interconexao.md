@@ -1,141 +1,139 @@
 # Interconexão
 
-!!! info "Versão 2.0"
-    A interconexão vai migrar para AXI4-Lite, com os periféricos de controle num barramento APB. As decisões estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o barramento atual.
+A interconexão liga os mestres (a CPU e o DMA) aos escravos (as memórias e os periféricos). A partir da versão 2.0, ela tem três partes:
 
-Em um SoC (System on Chip), o barramento é a infraestrutura de comunicação que permite que diferentes blocos funcionais troquem informações. Imagine-o como uma rodovia com regras de trânsito bem definidas (o protocolo).
+- **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à RAM não passam por barramento compartilhado.
+- **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da RAM) e os escravos que recebem esses dados (as portas B da ROM e da RAM, a NPU e a VGA).
+- **Barramento APB:** os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC), atrás de uma ponte.
 
-<figure class="ax-figura" markdown>
-  ![Diagrama de blocos do SoC](../assets/figuras/soc.svg){ width="720" }
-  <figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): a CPU e o DMA são os mestres; memórias e periféricos são escravos mapeados em memória, ligados pela interconexão <em>crossbar</em>.</figcaption>
-</figure>
-
-## Mestres e escravos
-
-### Mestres (Masters)
-Os **Mestres** são os componentes que possuem "iniciativa". Eles são responsáveis por iniciar uma transação no barramento (seja um pedido de leitura ou de escrita).
-
-* **Core RISC-V:** É o mestre principal. Ele solicita instruções para executar (via interface `IMem`) e solicita leitura/escrita de dados (via interface `DMem`).
-* **DMA (Direct Memory Access):** Um mestre especializado que pode mover grandes blocos de dados entre memórias ou periféricos de forma autônoma, sem sobrecarregar o processador.
-
-### Escravos (Slaves)
-Os **Escravos** são componentes "reativos". Eles nunca iniciam uma conversa; apenas respondem quando um mestre envia uma solicitação para o seu endereço específico.
-
-* **Memórias (RAM/ROM):** Armazenam dados e instruções. Respondem com o conteúdo solicitado ou confirmam a gravação de um dado.
-* **Periféricos (UART, GPIO, VGA, cartão microSD, NPU):** Permitem a interação com o mundo exterior. Agem como escravos para que o mestre possa ler status ou configurar seus registradores internos (ex: definir um pino como saída).
-
----
-
-## Interconectador de Barramento (Bus Interconnect)
-O `bus_interconnect` funciona como o "sistema circulatório" do SoC, sendo responsável por conectar o processador aos diversos componentes (memórias e periféricos).
-
-### O Papel do Interconectador
-!!! info "Guarda de Trânsito"
-    O arquivo `bus_interconnect.vhd` atua como o "guarda de trânsito". Ele analisa o endereço enviado pelo Mestre e decide para qual Escravo aquela mensagem deve ser entregue, garantindo que a resposta volte corretamente para quem a solicitou.
-
----
-
-## Crossbar e Arbitragem
+Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
-  ![Crossbar com arbitragem por escravo](../assets/figuras/crossbar.svg){ width="560" }
-  <figcaption>O <em>crossbar</em>: os mestres são as linhas e os escravos, as colunas. Cada ponto é uma chave, e o árbitro de cada escravo fecha no máximo uma por coluna; por isso CPU → UART, RAM → DMA (leitura) e DMA (escrita) → NPU acontecem no mesmo ciclo. A prioridade é: transação em curso, DMA leitura, DMA escrita e CPU.</figcaption>
+  ![Arquitetura do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>O SoC na versão 2.0 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos mestres, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
 </figure>
 
-O `bus_interconnect.vhd` é um **crossbar**: cada escravo tem a sua própria arbitragem, então mestres que acessam escravos diferentes são atendidos **no mesmo ciclo** (a CPU lê a UART enquanto o DMA copia da RAM para a NPU, por exemplo). Só quando dois mestres querem o **mesmo** escravo é que um deles espera.
+## O caminho de cada acesso
 
-### Mestres e Interfaces
+| Acesso | Caminho | Ciclos no estado de memória (medido) |
+|---|---|:-:|
+| Busca de instrução | Roteador → porta A da ROM ou da RAM | 1 |
+| *Load* na RAM | Roteador → porta B da RAM, direto | 2 |
+| *Store* na RAM | Roteador → porta B da RAM, direto | 1 |
+| *Load* na ROM (dados, ex.: constantes do *bootloader*) | Mestre AXI da CPU → *crossbar* → adaptador da porta B da ROM | 7 |
+| *Store* num periférico APB (ex.: UART) | Mestre AXI da CPU → *crossbar* → ponte → APB | 9 |
+| DMA | Mestres AXI do DMA → *crossbar* → escravo | Até 1 palavra por ciclo |
 
-| Interface | Mestre | Acesso | Observação |
-| --- | --- | --- | --- |
-| `imem_*` | CPU (busca de instruções) | Leitura | Caminho próprio, fora do crossbar: vai direto à porta A da ROM ou da RAM |
-| `cpu_*` | CPU (dados) | Leitura e escrita | `we` de 4 bits (escrita por byte) |
-| `dma_rd_*` | DMA (leitura) | Só leitura | Lê a origem da cópia |
-| `dma_wr_*` | DMA (escrita) | Só escrita | `we` de 1 bit, replicado para os 4 bytes |
+Os ciclos foram medidos na simulação do `soc_top` (do `vld` ao `rdy` da porta de dados do núcleo, que fica parado nesse estado). A CPU acessa a RAM com a mesma latência de antes; os acessos a periféricos ficam mais lentos, o que é o preço da divisão: eles são poucos e espaçados.
 
-O DMA aparece duas vezes como mestre (uma porta de leitura e uma de escrita, que trabalham em paralelo) e uma vez como escravo (`0x4000_0000`), por onde a CPU programa os seus registradores.
+## Roteador das portas do núcleo
 
-### Decodificação de Endereços
+O núcleo tem duas portas de memória independentes, uma de instruções e uma de dados, com a mesma interface: o pedido (`vld`, endereço, dado e máscara de bytes) fica estável até `rdy = 1`, e `err = 1` junto com o `rdy` marca um erro. O `cpu_mem_router.vhd` decide o caminho:
 
-O escravo é escolhido pelos 4 bits mais altos do endereço (`addr[31:28]`), e cada escravo recebe só os bits de endereço de que precisa:
+- **Instruções:** vão à porta A da Boot ROM ou da RAM. Uma busca fora de região executável (atributo `exec` do `soc_config.yml`) termina na hora com erro: *instruction access fault*.
+- **Dados na RAM** (região `0x8`): vão à porta B da RAM, direto. É a organização de memória local de latência fixa (TCM) dos Cortex-M7 e de muitos núcleos RISC-V de microcontrolador.
+- **Demais dados:** viram transações AXI4-Lite no mestre da CPU, um acesso por vez. A resposta de erro (`DECERR` ou `SLVERR`) volta como `err`.
 
-| `addr[31:28]` | Escravo | Bits de endereço repassados |
-| --- | --- | --- |
-| `0x0` | Boot ROM | 32 (porta B; a porta A é da busca de instruções) |
-| `0x1` | UART | 4 |
-| `0x2` | GPIO | 10 |
-| `0x3` | VGA | 17 |
-| `0x4` | DMA (configuração) | 4 |
-| `0x5` | CLINT | 5 |
-| `0x6` | PLIC | 24 |
-| `0x7` | Cartão SD (SPI) | 4 |
-| `0x8` | RAM | 32 (porta B; a porta A é da busca de instruções) |
-| `0x9` | NPU | 32 |
-| `0xA` | UART2 (Pmod JA) | 4 |
+A porta B da RAM tem dois usuários: a CPU, direto, e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. O `bus_mux2.vhd` arbitra os dois com a prioridade de antes da migração (DMA primeiro) e posse travada até o fim do acesso.
 
-!!! warning "Endereço não mapeado (*bus fault*)"
-    Um acesso a uma região sem escravo (`0xB` a `0xF`) é respondido na hora pelo próprio crossbar, com `rdy = '1'` e dado zero. Assim, um ponteiro errado não trava o mestre esperando um `rdy` que nunca viria.
+## Crossbar AXI4-Lite
 
-### Política de Arbitragem
+O `axil_crossbar.vhd` liga três mestres aos cinco escravos do AXI4-Lite. O índice do mestre é a sua prioridade:
 
-Para cada escravo, o crossbar escolhe o dono da transação nesta ordem:
+| Índice | Mestre | Canais |
+|:-:|---|---|
+| 0 | DMA, motor de leitura | AR, R |
+| 1 | DMA, motor de escrita | AW, W, B |
+| 2 | CPU (dados fora da RAM) | AR, R, AW, W, B |
 
-1. **Trava (*sticky lock*)**: se o escravo está no meio de uma transação (ainda não respondeu `rdy`), o mestre que a começou continua com ele;
-2. **DMA de leitura**;
-3. **DMA de escrita**;
-4. **CPU**.
+| Escravo | Regiões | Adaptador (até a #51) |
+|---|---|---|
+| Boot ROM (porta B) | `0x0` | `axil_to_bus` |
+| RAM (porta B, para o DMA) | `0x8` | `axil_to_bus` sem pausa, para a pré-busca |
+| VGA | `0x3` | `axil_to_bus` |
+| NPU | `0x9` | `axil_to_bus` |
+| Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
 
-O DMA tem prioridade porque as suas transferências são longas e sequenciais (alimentam a NPU e a VGA), e a CPU, que normalmente faz poucos acessos espaçados, só perde ciclos quando disputa o mesmo escravo. A trava garante que um mestre de maior prioridade nunca "roube" um escravo lento no meio de uma transação de outro mestre: ela é registrada a cada ciclo em que o escravo ainda está com `rdy = '0'` e é liberada no ciclo em que ele responde.
+**Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o escravo pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem escravo, ou de um escravo AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito.
 
-!!! tip "Por que arbitrar por escravo"
-    A arbitragem é escrita com o escravo como índice fixo de um laço (desenrolado na elaboração). Assim, a lógica de posse de um escravo não depende da de outro, e o sintetizador não cria caminhos combinacionais artificiais entre escravos sem relação (por exemplo, entre o contador do DMA e a posse do PLIC), o que antes prejudicava o *timing*.
+**Arbitragem.** Cada escravo tem um árbitro de leitura e um de escrita, independentes. Mestres que miram escravos diferentes andam em paralelo (a CPU lendo a ROM enquanto o DMA copia da RAM para a NPU), e a leitura e a escrita do mesmo escravo também. Quando dois mestres disputam o mesmo escravo, ganha o de menor índice; o *generic* `G_ROUND_ROBIN` troca a prioridade fixa por rotativa.
 
----
+**Transações pendentes e ordem das respostas.** Um mestre pode emitir até 8 transações (`G_MAX_PEND`) sem esperar as respostas. São 8 porque a ida e volta de uma leitura do DMA (*slices* do mestre e do escravo, adaptador e RAM) leva cerca de 7 ciclos: com 4, o DMA esgotava o limite e esperava, e a vazão caía para 4/7 ≈ 0,57 palavra por ciclo. Como o AXI4-Lite não tem IDs, as respostas precisam voltar na ordem dos pedidos, e o *crossbar* garante isso com duas regras:
 
-## Protocolo de Sincronização (Handshake)
+1. cada mestre guarda o escravo atual e quantas transações tem pendentes nele, e só troca de escravo com o contador em zero;
+2. o escravo fica preso ao mestre enquanto houver transação dele pendente.
 
-Todas as interfaces usam o mesmo protocolo *ready/valid*:
+Assim, cada escravo atende um mestre por vez, e cada mestre recebe as respostas na ordem em que pediu. O DMA nunca troca de escravo no meio de uma transferência, então a regra não lhe custa nada.
 
-* **`vld` (Valid)**: o mestre indica que endereço, dado e `we` são válidos e os mantém estáveis;
-* **`rdy` (Ready)**: o escravo indica que concluiu a transação (e, numa leitura, que o dado está em `data`).
+**Escrita.** O AW e o W de uma escrita vão ao mesmo escravo e podem ser aceitos em ciclos diferentes. A escrita fica comprometida com o escravo no primeiro dos dois aceites; a outra metade segue para ele, e a próxima escrita do mestre espera.
 
-> Mais informações do protocolo em [Ready/Valid](../processador/multiciclo.md#protocolo-de-sincronizacao-handshake-readyvalid)
+**Register slices.** O `axil_slice.vhd` é um registrador com *skid buffer*: corta o caminho combinacional nos dois sentidos e mantém uma transferência por ciclo. O *crossbar* os coloca nos pedidos de cada mestre (AR, AW e W, `G_SLICE_REQ`) e nas respostas (R e B, `G_SLICE_RSP`); `G_SLICE_SLV` acrescenta os cinco canais de cada escravo. O `soc_top` liga os três: sem os *slices* dos escravos, a arbitragem do *crossbar* chegava em lógica combinacional ao multiplexador da porta B da RAM e dali ao `rdy` da CPU, um caminho de 16 níveis de lógica que deixava a folga de *setup* em -1,989 ns. Cada *slice* custa um ciclo de latência, que as transações pendentes cobrem no DMA; na CPU, só os acessos fora da RAM ficam dois ciclos mais lentos.
 
-### Fluxo de uma Transação
+## Ponte AXI4-Lite → APB
 
-1. O mestre coloca endereço e dados e sobe `vld`;
-2. O crossbar decodifica o endereço, arbitra e liga o mestre ao escravo (ida: endereço, dado, `we`, `vld`; volta: dado, `rdy`);
-3. O escravo processa no seu tempo (a RAM em um ciclo; periféricos podem levar vários) e sobe `rdy`;
-4. O mestre vê `rdy`, captura o dado e baixa `vld` no ciclo seguinte; a trava do escravo é liberada.
+A `axil_to_apb_bridge.vhd` é um escravo do *crossbar* e o único mestre do APB. Ela atende uma transação por vez, com a leitura primeiro quando as duas chegam juntas:
 
-!!! success "Sem dupla escrita"
-    Os periféricos respondem com um pulso de `rdy` de um ciclo e só aceitam uma nova transação quando `vld` está alto **e** ainda não responderam (`vld_i = '1' and r_rdy = '0'`). Como o mestre baixa `vld` logo depois de ver `rdy`, o escravo nunca interpreta o mesmo `vld` como duas transações.
+1. captura o AR (ou o AW e o W, em qualquer ordem) e decodifica o periférico (`decodifica_apb`);
+2. **preparação:** liga o `PSEL` do periférico, com endereço, dado, `PWRITE` e `PSTRB` = `WSTRB`;
+3. **acesso:** liga o `PENABLE` e espera o `PREADY` do periférico;
+4. responde em R ou B, com `SLVERR` se o periférico respondeu `PSLVERR`.
 
----
+Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.yml`) é respondido com `DECERR`, sem passar pelo APB.
 
-## Integração no SoC
+## Migração: adaptadores para o barramento legado
 
-No `soc_top.vhd`, o `U_BUS` liga:
+Na #49 a interconexão mudou sem alterar nenhum periférico. Os que ainda falam o protocolo `vld`/`rdy` (descrito em `bus_pkg.vhd`) entram por adaptadores, que a #51 vai removendo à medida que cada periférico ganha a sua interface nativa:
 
-* a busca de instruções da CPU (`s_cpu_imem_*`) às portas A da ROM e da RAM;
-* a porta de dados da CPU (`s_cpu_dmem_*`) e as duas portas de mestre do DMA (`s_dma_m_rd_*` e `s_dma_m_wr_*`);
-* os onze escravos do crossbar: ROM e RAM (portas B), UART, GPIO, VGA, DMA (configuração), CLINT, PLIC, cartão SD, NPU e UART2.
+- **`apb_to_bus.vhd`**, combinacional, um por periférico de controle: `vld = PSEL and PENABLE`, `PREADY = rdy` e `PSLVERR = 0`. O `vld` só existe na fase de acesso, então cai entre dois acessos seguidos, como os periféricos esperam.
+- **`axil_to_bus.vhd`**, para a ROM, a RAM, a NPU e a VGA: o pedido vai direto dos canais AR (ou AW e W) para o escravo, e o READY do canal é o `rdy` dele. Um escravo que responde no mesmo ciclo (as portas de dados da NPU, a escrita e a pré-busca da RAM) atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, o adaptador baixa o `vld` por um ciclo (`G_BUBBLE`), porque os registradores de controle da NPU só distinguem dois pedidos seguidos assim; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa.
 
-Os escravos não têm portas próprias na interconexão. Os tipos do barramento ficam em `rtl/soc/bus_pkg.vhd`: um pedido `bus_req_t` (`addr`, `data`, `we`, `vld`) e uma resposta `bus_rsp_t` (`data`, `rdy`). A interconexão entrega os pedidos no array `s_slv_req` e recebe as respostas em `s_slv_rsp`, os dois indexados pelo tipo `slave_t` de `rtl/soc/soc_map_pkg.vhd`, que também tem a função `decodifica`. No `soc_top`, cada periférico se liga à sua posição:
+## Erros e exceções
 
-```vhdl
-U_UART : entity work.uart_controller
-    port map (
-        addr_i => s_slv_req(SLV_UART).addr(3 downto 0),   -- offset dentro da região
-        data_i => s_slv_req(SLV_UART).data,
-        we_i   => s_slv_we(SLV_UART),                     -- '1' se algum byte é escrito
-        vld_i  => s_slv_req(SLV_UART).vld,
-        data_o => s_slv_rsp(SLV_UART).data,
-        rdy_o  => s_slv_rsp(SLV_UART).rdy,
-        ...
-```
+| Situação | Quem responde | Na CPU | No DMA |
+|---|---|---|---|
+| Endereço sem escravo | *Crossbar* (`DECERR`) | Exceção de acesso | Para e sinaliza erro |
+| Periférico desabilitado no `soc_config.yml` | *Crossbar* ou ponte (`DECERR`) | Exceção de acesso | Para e sinaliza erro |
+| Erro do próprio periférico | Ponte (`PSLVERR` → `SLVERR`) | Exceção de acesso | Para e sinaliza erro |
+| Busca fora de região executável | Roteador | *Instruction access fault* | — |
 
-Adicionar um periférico novo é localizado: um valor no tipo `slave_t` e uma linha em `decodifica` (`soc_map_pkg.vhd`) e a instância no `soc_top` ligada a `s_slv_req`/`s_slv_rsp`. A arbitragem e a trava valem automaticamente para ele.
+Na CPU, o erro vira as exceções do RISC-V: *instruction access fault* (`mcause` = 1), *load access fault* (5) e *store access fault* (7). O `mtval` recebe o endereço; na falha de busca, o `mepc` também. Um *load* com erro não escreve no registrador de destino, e nenhum dos dois conta no `minstret`. Antes da versão 2.0, esses acessos eram respondidos com zero, em silêncio.
 
-!!! note "Teste unitário"
-    O Cocotb não acessa portas do tipo record pela VPI do GHDL; por isso o teste da interconexão usa `sim/soc/wrappers/bus_interconnect_wrapper.vhd`, que expõe cada escravo em portas planas.
+No *software*, o despachante de traps da HAL chama `hal_irq_exception()` numa exceção síncrona. A versão padrão escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja `fpga/sw/tests/acesso_test.c`).
+
+No DMA, um erro para a transferência: nenhum endereço novo é emitido, as transações pendentes terminam e o bit 3 do registrador de controle (`DMA_CTRL_ERROR`) acende, com a interrupção de fim. `hal_dma_memcpy` e `hal_dma_drain` devolvem `HAL_DMA_ERRO` nesse caso.
+
+## Adicionar um periférico
+
+1. Acrescente o periférico ao `soc_config.yml`, com `bus: apb` para registradores de controle ou `bus: axi` para quem recebe dados em volume, e rode `make soc-config`. O gerador cria o valor no tipo `apb_slave_t` (ou `axi_slave_t`) e a linha na decodificação.
+2. No `soc_top.vhd`, ligue o periférico às posições `s_apb_req(APS_X)` e `s_apb_rsp(APS_X)`. Um periférico ainda no protocolo `vld`/`rdy` entra por um `apb_to_bus`, como os atuais.
+
+A arbitragem, a ponte e as respostas de erro valem automaticamente para ele.
+
+## Verificação
+
+Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes do [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi) (`sim/soc/wrappers/`). Os testes usam o `AxiLiteMaster` e o `AxiLiteRam` da biblioteca:
+
+| Teste | O que confere |
+|---|---|
+| `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR`, transações pendentes em ordem (inclusive trocando de escravo), concorrência dos três mestres e tráfego aleatório com máscara de bytes contra um modelo |
+| `test_axil_to_apb_bridge.py` | Leitura e escrita em cada periférico, fases do APB, `PSTRB` byte a byte, estados de espera, `PSLVERR` → `SLVERR`, `DECERR` sem acesso ao APB e pedidos concorrentes |
+| `test_axil_to_bus.py` | Escravo rápido (uma transação por ciclo) e escravo lento (pausa entre pedidos), um acesso por transação |
+| `test_dma_controller.py` | Cópias, destino e origem fixos, vazão (0,996 palavra por ciclo em 1024 palavras), no máximo 8 pendentes, erro na leitura e na escrita, CPU congelada |
+| `test_acesso.c` (E2E do núcleo) | As três exceções de acesso, com `mcause`, `mtval` e `mepc`, e o `minstret` |
+| `test_soc_top.py` | O SoC inteiro: *boot* pela ROM, cópia do programa para a RAM e execução |
+
+Na placa (`fpga/sw/tests/`), o `acesso_test.c` confere as exceções de acesso, o `dma_test.c` inclui uma cópia para um endereço sem escravo, e o `dma_vazao_test.c` mede a vazão do DMA da RAM para a NPU.
+
+## Custo e desempenho
+
+Medidos na Nexys A7 (Vivado 2025.2), antes e depois da migração:
+
+| | Barramento antigo | Versão 2.0 |
+|---|--:|--:|
+| LUTs | 12.633 | 12.665 |
+| *Flip-flops* | 7.984 | 9.674 |
+| Folga de *setup* (WNS) a 100 MHz | +0,006 ns | +0,082 ns |
+| Vazão do DMA, RAM → NPU (1024 palavras) | 0,916 palavra/ciclo | 0,996 palavra/ciclo |
+| CPU: *load*/*store* na RAM | 2/1 ciclos | 2/1 ciclos |
+
+Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou e o DMA ficou mais rápido.

@@ -76,8 +76,10 @@ entity processor_top is
     -- Handshake 
     
     IMem_rdy_i          : in  std_logic;
+    IMem_err_i          : in  std_logic := '0';                   -- Com IMem_rdy_i: busca com erro (instruction access fault)
     IMem_vld_o          : out std_logic;
     DMem_rdy_i          : in  std_logic;                          -- Barramento indica que dado está pronto/escrito
+    DMem_err_i          : in  std_logic := '0';                   -- Com DMem_rdy_i: acesso com erro (load/store access fault)
     DMem_vld_o          : out std_logic;                          -- Processador indica intenção de transação
 
     -- Interface de Interrupções
@@ -147,8 +149,10 @@ begin
 
                     -- Interface de Handshake 
                     imem_rdy_i         => IMem_rdy_i,
+                    imem_err_i         => IMem_err_i,
                     imem_vld_o         => IMem_vld_o,
                     dmem_rdy_i         => DMem_rdy_i,
+                    dmem_err_i         => DMem_err_i,
                     dmem_vld_o         => DMem_vld_o,
 
                     -- Interface de CSR / Interrupção

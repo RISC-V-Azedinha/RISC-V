@@ -6,7 +6,7 @@ A verificação do SoC usa testes **Cocotb**, escritos em Python, sobre o simula
 
 | Nível | Alvo | O que verifica | Exemplos |
 |---|---|---|---|
-| Unitário | `make test-unit-<bloco>` | Um bloco isolado, contra um modelo de referência | `alu`, `reg_file`, `imm_gen`, `lsu`, `main_fsm`, `csr_file`, `clint`, `plic`, `dma_controller`, `uart_controller`, `sd_spi` |
+| Unitário | `make test-unit-<bloco>` | Um bloco isolado, contra um modelo de referência | `alu`, `reg_file`, `imm_gen`, `lsu`, `main_fsm`, `csr_file`, `clint`, `plic`, `dma_controller`, `axil_crossbar`, `axil_to_apb_bridge`, `uart_controller`, `sd_spi` |
 | Integração | `make test-int-<bloco>` | Vários blocos do núcleo juntos | `datapath`, `control` |
 | *End-to-end* | `make test-e2e-<topo>` | Um programa em C compilado e executado | `processor_top` (núcleo + memória), `soc_top` (SoC com o bootloader) |
 | Sistema operacional | `make test-rtos-all` (só local) | O FreeRTOS no SoC completo, carregado pelo bootloader pela UART | `rtos_teste` (preempção, contexto, *tick*, filas, mutex, interrupção externa) e `rtos_hal` (UART e DMA compartilhados por tarefas, com as linhas conferidas pelo testbench) |
@@ -80,7 +80,7 @@ O teste não traz respostas prontas: um modelo em Python, escrito a partir da es
 
 - `test_alu.py` implementa a ULA em Python (soma, deslocamentos, comparações com e sem sinal) e confere cada operação.
 - `test_dual_port_ram.py` mantém uma memória espelho (`golden_mem`), atualizada a cada escrita, para conferir cada leitura.
-- `test_dma_controller.py` simula a RAM num dicionário e confere o conteúdo depois de cada cópia.
+- `test_dma_controller.py` liga o DMA a uma memória AXI4-Lite do `cocotbext-axi` e confere o conteúdo depois de cada cópia; `test_axil_crossbar.py` compara o tráfego aleatório dos três mestres com um modelo da memória de cada escravo.
 - `test_gpio_controller.py` compara leituras e escritas aleatórias com um modelo das portas.
 
 A independência é o que dá valor à técnica: se o modelo fosse uma tradução do VHDL, os dois errariam juntos.
@@ -90,8 +90,8 @@ A independência é o que dá valor à técnica: se o modelo fosse uma traduçã
 Em vez de poucos casos escolhidos, o teste sorteia muitos e confere todos com o modelo:
 
 - `test_alu.py::test_randomized`: 1.000 operações com operandos aleatórios de 32 bits;
-- `test_bus_interconnect.py::test_fuzzing_map`: 1.000 endereços sorteados em todo o espaço de 32 bits, conferindo se cada um chega ao escravo certo (ou a nenhum);
-- `test_dma_controller.py::test_fuzzing`: 50 cópias com origem, destino e tamanho aleatórios;
+- `test_axil_crossbar.py::test_trafego_aleatorio`: leituras e escritas sorteadas dos três mestres, com máscara de bytes, em todos os escravos;
+- `test_dma_controller.py::test_fuzzing`: 40 cópias com origem, destino e tamanho aleatórios, com o escravo parando os canais AXI ao acaso;
 - `test_dual_port_ram.py::test_random_stress`, `test_gpio_controller.py::test_random_stress` e `test_sd_spi.py::test_random_stream` (bytes aleatórios com vários divisores de relógio).
 
 Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (`Seeding Python random module with ...`) e no `results.xml`. Para reproduzir exatamente uma execução que falhou:
@@ -105,20 +105,23 @@ COCOTB_RANDOM_SEED=1796163403 make test-unit-alu
 Complementam o *fuzzing* nos pontos onde a chance de erro é maior e a chance de um sorteio acertá-los é pequena:
 
 - `test_alu.py::test_shifts` e `test_slt_logic`: deslocamento de um número negativo nas três variantes (SLL, SRL e SRA), onde a extensão de sinal faz diferença, e comparações entre os mesmos valores com e sem sinal (SLT e SLTU);
-- `test_dma_controller.py::test_edge_cases`: uma cópia com `COUNT = 0` não pode escrever nada, e com `COUNT = 1` escreve exatamente uma palavra.
+- `test_dma_controller.py::test_tamanho_zero_e_ocupado` e `test_memcpy`: uma cópia com `COUNT = 0` não pode acessar nada, e os tamanhos em volta da profundidade da FIFO (31, 32 e 33 palavras) são conferidos;
+- `test_dma_controller.py::test_erro_leitura` e `test_erro_escrita`: um erro de barramento no meio da cópia para o DMA, acende o bit de erro e gera a interrupção; o início seguinte apaga o bit;
+- `test_acesso.c` (E2E do núcleo): *load*, *store* e busca em endereços sem escravo geram as exceções de acesso, com `mcause`, `mtval` e `mepc` certos, sem escrever no registrador de destino e sem contar no `minstret`.
 
 ### Concorrência e arbitragem
 
 Testam o que acontece quando vários mestres agem ao mesmo tempo, onde estão os erros mais difíceis de achar à mão:
 
-- `test_bus_interconnect.py`: CPU e DMA em escravos diferentes no mesmo ciclo (`test_crossbar_parallelism`, `test_harvard_concurrency`), os três mestres no mesmo escravo (`test_three_way_collision`) e a trava que mantém o escravo com um mestre até o fim da transação (`test_sticky_arbitration_and_handoff`);
+- `test_axil_crossbar.py`: os três mestres ao mesmo tempo, em escravos diferentes e no mesmo escravo (`test_concorrencia`), e as transações pendentes de um mestre que troca de escravo, com as respostas na ordem dos pedidos (`test_pendentes_em_ordem`);
+- `test_axil_to_apb_bridge.py`: leitura e escrita chegando juntas à ponte, atendidas uma por vez;
 - `test_plic.py::test_plic_arbitration`: interrupções simultâneas resolvidas pela prioridade.
 
 ### Robustez a uso indevido (*chaos monkey*)
 
 Simulam um *software* mal-comportado: durante uma operação, o teste faz exatamente o que não deveria, e verifica que o *hardware* se protege.
 
-- `test_dma_controller.py::test_busy_protection`: com uma cópia em andamento, o teste reescreve o endereço de destino; o DMA precisa ignorar a escrita e terminar no destino original;
+- `test_dma_controller.py::test_tamanho_zero_e_ocupado`: com uma cópia em andamento, o teste reescreve o endereço de origem; o DMA precisa ignorar a escrita;
 - `test_sd_spi.py::test_write_while_busy`: uma escrita no registrador de dados durante uma transferência é ignorada;
 - na NPU, `test_chaos_monkey_mmio` escreve lixo em registradores críticos enquanto ela calcula (ver a [documentação da NPU](https://risc-v-azedinha.github.io/NPU/)).
 
@@ -179,5 +182,5 @@ O *workflow* do GitHub Actions (`.github/workflows/ci.yml`) roda a cada *push* e
 
 1. **Detecção de mudanças:** um filtro de caminhos verifica se o RTL, os testes ou os *scripts* mudaram; se não, a simulação não roda.
 2. **Testes seletivos:** o `scripts/smart_test.py` compara os arquivos alterados com o grafo de dependências de `soc_deps.yml` (gerado por `scripts/gera_deps.py`) e executa apenas os testes afetados.
-3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` rodam no multiciclo.
+3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina`, `test_wfi` e `test_acesso` rodam no multiciclo.
 4. **Software:** o bootloader e todos os programas da FPGA (`fpga/sw/`) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.

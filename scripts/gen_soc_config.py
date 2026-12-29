@@ -34,6 +34,7 @@ DOC_END = '<!-- END soc_config -->'
 
 REGION_BITS = 28            # cada escravo ocupa 2^28 bytes (256 MB), escolhido pelo nibble superior
 PLIC_SOURCES = 32           # fontes da PLIC (0 = nenhuma)
+PMA_ATTRS = ('exec', 'cacheable', 'idempotent')   # atributos de região (PMA)
 
 
 class ConfigError(Exception):
@@ -88,8 +89,19 @@ def load_config(path):
                 raise ConfigError(f"{name}: a IRQ {irq} já pertence a {irqs[irq]}")
             irqs[irq] = name
 
+        bus = s.get('bus', 'apb')
+        if bus not in ('axi', 'apb'):
+            raise ConfigError(f"{name}: bus precisa ser 'axi' ou 'apb'")
+        pma = s.get('pma', []) or []
+        if not isinstance(pma, list) or any(a not in PMA_ATTRS for a in pma):
+            raise ConfigError(f"{name}: pma aceita só {', '.join(PMA_ATTRS)}")
+        if 'exec' in pma and bus != 'axi':
+            raise ConfigError(f"{name}: região executável precisa estar no AXI4-Lite (a busca usa a porta direta)")
+
         slaves.append({
             'name': name,
+            'bus': bus,
+            'pma': pma,
             'description': s.get('description', ''),
             'base': base,
             'size': s.get('size'),
@@ -102,6 +114,9 @@ def load_config(path):
     for must in ('rom', 'ram', 'uart', 'clint'):
         if must not in names:
             raise ConfigError(f"o escravo '{must}' é obrigatório na lista")
+    for s in slaves:
+        if s['name'] in ('rom', 'ram') and (s['bus'] != 'axi' or 'exec' not in s['pma']):
+            raise ConfigError(f"{s['name']}: precisa de 'bus: axi' e 'pma: [exec, ...]' (as instruções vêm dela)")
 
     return {'clock_hz': clock, 'slaves': slaves}
 
@@ -151,7 +166,7 @@ def gen_vhdl(cfg):
     for s in slaves:
         w(f"    constant C_BASE_{s['name'].upper():<{nw}} : std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
     w('')
-    w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde zero na hora)')
+    w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação)')
     for s in slaves:
         w(f"    constant C_EN_{s['name'].upper():<{nw}} : boolean := {'true' if s['enabled'] else 'false'};")
     w('')
@@ -166,8 +181,29 @@ def gen_vhdl(cfg):
         for s, k, v in params:
             w(f"    constant {'C_' + (s['name'] + '_' + k).upper():<{nw + 7}} : integer := {int(v)};")
     w('')
+    axi = [s for s in slaves if s['bus'] == 'axi']
+    apb = [s for s in slaves if s['bus'] == 'apb']
+    w('    -- Escravos do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)')
+    w(f"    type axi_slave_t is ({', '.join(['AXS_NONE'] + ['AXS_' + s['name'].upper() for s in axi] + ['AXS_APB'])});")
+    w(f"    subtype valid_axi_slave_t is axi_slave_t range AXS_{axi[0]['name'].upper()} to AXS_APB;")
+    w('')
+    w('    -- Escravos do APB, atrás da ponte (APS_NONE = DECERR na ponte)')
+    w(f"    type apb_slave_t is ({', '.join(['APS_NONE'] + ['APS_' + s['name'].upper() for s in apb])});")
+    w(f"    subtype valid_apb_slave_t is apb_slave_t range APS_{apb[0]['name'].upper()} to APS_{apb[-1]['name'].upper()};")
+    w('')
     w('    -- Escravo que atende um endereço')
     w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;')
+    w('')
+    w('    -- Escravo do crossbar: regiões do APB vão à ponte; escravo AXI desabilitado ou região livre dá AXS_NONE')
+    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t;')
+    w('')
+    w('    -- Escravo do APB: periférico desabilitado ou região fora do APB dá APS_NONE')
+    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t;')
+    w('')
+    w('    -- Atributos de região (PMA)')
+    for a, txt in (('exec', 'executável: aceita busca de instruções'), ('cacheable', 'pode ficar em cache'),
+                   ('idempotent', 'leitura sem efeito colateral: pode ser repetida ou antecipada')):
+        w(f"    function regiao_{a}(addr : std_logic_vector(31 downto 0)) return boolean;   -- {txt}")
     w('')
     w('end package;')
     w('')
@@ -181,6 +217,42 @@ def gen_vhdl(cfg):
     w('            when others => return SLV_NONE;')
     w('        end case;')
     w('    end function;')
+    w('')
+    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t is')
+    w('    begin')
+    w('        case addr(31 downto 28) is')
+    for s in sorted(slaves, key=lambda s: s['base']):
+        if s['bus'] == 'apb':
+            dest = 'AXS_APB'
+        elif s['enabled']:
+            dest = 'AXS_' + s['name'].upper()
+        else:
+            continue
+        w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return {dest};")
+    w('            when others => return AXS_NONE;')
+    w('        end case;')
+    w('    end function;')
+    w('')
+    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t is')
+    w('    begin')
+    w('        case addr(31 downto 28) is')
+    for s in sorted(apb, key=lambda s: s['base']):
+        if s['enabled']:
+            w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return APS_{s['name'].upper()};")
+    w('            when others => return APS_NONE;')
+    w('        end case;')
+    w('    end function;')
+    for a in PMA_ATTRS:
+        w('')
+        w(f'    function regiao_{a}(addr : std_logic_vector(31 downto 0)) return boolean is')
+        w('    begin')
+        w('        case addr(31 downto 28) is')
+        regs = [s for s in sorted(slaves, key=lambda s: s['base']) if a in s['pma']]
+        if regs:
+            w(f"            when {' | '.join(chr(120) + chr(34) + format(s['base'] >> REGION_BITS, 'X') + chr(34) for s in regs)} => return true;")
+        w('            when others => return false;')
+        w('        end case;')
+        w('    end function;')
     w('')
     w('end package body;')
     return '\n'.join(L) + '\n'
@@ -198,7 +270,8 @@ def gen_c(cfg):
     w(' * "make soc-config".')
     w(' *')
     w(' * Mapa de memória, fontes de interrupção da PLIC e periféricos presentes no bitstream.')
-    w(' * SOC_HAS_<X> = 0 indica um periférico fora da síntese: o endereço continua reservado, mas lê zero.')
+    w(' * SOC_HAS_<X> = 0 indica um periférico fora da síntese: o endereço continua reservado, e um acesso a ele')
+    w(' * gera exceção de acesso (load/store access fault).')
     w(' */')
     w('')
     w('#ifndef SOC_CONFIG_H')
@@ -260,11 +333,22 @@ def gen_py(cfg):
     for s in slaves:
         w(f"    {s['name']!r}: {s['enabled']},")
     w('}')
+    w('')
+    w('BUS = {')
+    for s in slaves:
+        w(f"    {s['name']!r}: {s['bus']!r},")
+    w('}')
+    w('')
+    w('PMA = {')
+    for s in slaves:
+        w(f"    {s['name']!r}: {tuple(s['pma'])!r},")
+    w('}')
     return '\n'.join(L) + '\n'
 
 
 def gen_doc_table(cfg):
-    L = ['| Base | Escravo | Descrição | IRQ da PLIC | Na síntese |', '| :--- | :--- | :--- | :---: | :---: |']
+    L = ['| Base | Escravo | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |',
+         '| :--- | :--- | :--- | :---: | :--- | :---: | :---: |']
     for s in sorted(cfg['slaves'], key=lambda s: s['base']):
         base = f"`0x{s['base'] >> 16:04X}_{s['base'] & 0xFFFF:04X}`"
         irq = str(s['irq']) if s['irq'] is not None else '—'
@@ -272,7 +356,9 @@ def gen_doc_table(cfg):
             en = 'sempre'
         else:
             en = 'sim' if s['enabled'] else 'não'
-        L.append(f"| {base} | `{s['name']}` | {s['description']} | {irq} | {en} |")
+        bus = 'AXI4-Lite' if s['bus'] == 'axi' else 'APB'
+        pma = ', '.join(s['pma']) if s['pma'] else '—'
+        L.append(f"| {base} | `{s['name']}` | {s['description']} | {bus} | {pma} | {irq} | {en} |")
     return '\n'.join(L)
 
 

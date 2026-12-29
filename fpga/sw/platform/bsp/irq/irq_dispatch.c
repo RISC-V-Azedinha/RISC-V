@@ -1,5 +1,6 @@
 #include "../hal/hal_irq.h"
 #include "../hal/hal_plic.h"
+#include "../hal/hal_uart.h"
 #include <stddef.h>
 
 // Tabela de Vetores de Interrupção (RAM)
@@ -18,8 +19,46 @@ void __attribute__((interrupt("machine"))) irq_dispatch_handler(void) {
     // O bit mais significativo é 1 (interrupt), então MCAUSE = 0x8000000B
     if (mcause == 0x8000000B) {
         hal_irq_dispatch_external();
+    } else if ((mcause & 0x80000000u) == 0) {
+        // Exceção síncrona: o tratador decide onde continuar
+        uint32_t mepc, mtval;
+        asm volatile ("csrr %0, mepc" : "=r"(mepc));
+        asm volatile ("csrr %0, mtval" : "=r"(mtval));
+        mepc = hal_irq_exception(mcause, mepc, mtval);
+        asm volatile ("csrw mepc, %0" :: "r"(mepc));
     }
     // Aqui poderíamos tratar Timer (0x80000007) ou Software (0x80000003) no futuro
+}
+
+// ----------------------------------------------------------------------------
+// EXCEÇÃO PADRÃO: informa na UART e para
+// ----------------------------------------------------------------------------
+
+static void puthex(uint32_t v) {
+    static const char dig[] = "0123456789ABCDEF";
+    hal_uart_puts("0x");
+    for (int i = 28; i >= 0; i -= 4) hal_uart_putc(dig[(v >> i) & 0xF]);
+}
+
+__attribute__((weak)) uint32_t hal_irq_exception(uint32_t mcause, uint32_t mepc, uint32_t mtval) {
+    static const char *const nomes[] = {
+        [1] = "erro de acesso na busca", [2] = "instrucao ilegal", [3] = "breakpoint",
+        [5] = "erro de acesso no load", [7] = "erro de acesso no store", [11] = "ecall",
+    };
+    const char *nome = (mcause < sizeof(nomes) / sizeof(nomes[0]) && nomes[mcause]) ? nomes[mcause] : "excecao";
+    hal_uart_puts("\r\n*** EXCECAO: ");
+    hal_uart_puts(nome);
+    hal_uart_puts(" (mcause ");
+    puthex(mcause);
+    hal_uart_puts(") em mepc ");
+    puthex(mepc);
+    hal_uart_puts(", mtval ");
+    puthex(mtval);
+    hal_uart_puts(". Nucleo parado.\r\n");
+    for (;;) {
+        asm volatile ("wfi");
+    }
+    return mepc;
 }
 
 // ----------------------------------------------------------------------------

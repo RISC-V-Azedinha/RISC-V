@@ -19,6 +19,8 @@ O RISC-V define três categorias principais de interrupções no modo de máquin
 | **Timer** | 7 (0x7) | Interrupção de temporizador | CLINT (MTIP) |
 | **External** | 11 (0xB) | Interrupção externa | PLIC (periféricos) |
 
+As exceções síncronas que o núcleo gera são a instrução ilegal (`mcause` = 2), o `ecall` (11) e, a partir da versão 2.0, as três exceções de acesso: busca (1), *load* (5) e *store* (7), quando o barramento responde com erro. O endereço do acesso vai para o `mtval`; veja [Erros e exceções](../soc/interconexao.md#erros-e-excecoes).
+
 Cada tipo de interrupção possui um bit dedicado no registrador **MIP** (*Machine Interrupt Pending*) e um bit correspondente em **MIE** (*Machine Interrupt Enable*) para habilitação individual.
 
 ### Mecânica de Desvio de Fluxo (Trap Entry)
@@ -26,7 +28,7 @@ Cada tipo de interrupção possui um bit dedicado no registrador **MIP** (*Machi
 Quando o hardware aceita uma interrupção, ele executa automaticamente uma sequência de ações determinísticas, sem a intervenção do software:
 
 1.  **Salvamento do PC de retorno:** O endereço da instrução que seria executada a seguir é salvo no registrador **MEPC** (*Machine Exception Program Counter*). Para interrupções, este é o endereço da próxima instrução sequencial.
-2.  **Registro da causa:** O registrador **MCAUSE** (*Machine Cause*) é atualizado com um valor codificado que identifica o tipo de evento. O bit mais significativo indica se é uma interrupção (1) ou exceção (0), e os bits inferiores contêm o código específico. O **MTVAL** recebe a informação extra do trap: a própria instrução, numa instrução ilegal, e zero nos demais casos.
+2.  **Registro da causa:** O registrador **MCAUSE** (*Machine Cause*) é atualizado com um valor codificado que identifica o tipo de evento. O bit mais significativo indica se é uma interrupção (1) ou exceção (0), e os bits inferiores contêm o código específico. O **MTVAL** recebe a informação extra do trap: a própria instrução, numa instrução ilegal; o endereço, numa exceção de acesso ([erro de barramento](../soc/interconexao.md#erros-e-excecoes)); e zero nos demais casos.
 3.  **Desabilitação global:** O bit **MIE** (*Machine Interrupt Enable*) em **MSTATUS** é automaticamente zerado, impedindo que outras interrupções ocorram (aninhamento) durante o tratamento inicial.
 4.  **Desvio para o vetor:** O contador de programa (PC) é carregado com o valor de **MTVEC** (*Machine Trap Vector*), que contém o endereço base da rotina de tratamento de interrupções.
 
@@ -170,24 +172,23 @@ Como o `mip` é só um espelho das linhas, o software não "limpa" uma interrup�
 
 O fluxo de software começa no arquivo `fpga/sw/platform/bsp/irq/irq_dispatch.c`. A função principal utiliza o atributo de compilador `interrupt("machine")`, que instrui o GCC a gerar código de salvamento de contexto seguro e a instrução `mret` no final.
 
-O despachante lê o `MCAUSE` para rotear o fluxo:
+O despachante lê o `MCAUSE` para rotear o fluxo (versão simplificada):
 
 ```c
 void __attribute__((interrupt("machine"))) irq_dispatch_handler(void) {
     uint32_t mcause;
     asm volatile ("csrr %0, mcause" : "=r"(mcause));
 
-    // Interrupção Externa do PLIC (Bit 31 em '1' e código 0xB)
-    if (mcause == 0x8000000B) { 
-        uint32_t source = hal_plic_claim();  // Lê o ID vencedor
-        
-        if (source > 0 && source < PLIC_MAX_SOURCES) {
-            if (g_isr_table[source] != NULL) {
-                g_isr_table[source]();       // Executa o driver do periférico
-            }
-        }
-        
-        hal_plic_complete(source);           // Libera o PLIC
+    if (mcause == 0x8000000B) {
+        // Interrupção externa do PLIC: claim -> callback registrado -> complete
+        hal_irq_dispatch_external();
+    } else if ((mcause & 0x80000000u) == 0) {
+        // Exceção síncrona: o tratador devolve onde continuar
+        uint32_t mepc  = read_csr(mepc);
+        uint32_t mtval = read_csr(mtval);
+        write_csr(mepc, hal_irq_exception(mcause, mepc, mtval));
     }
 }
 ```
+
+A `hal_irq_exception()` padrão é fraca (`__attribute__((weak))`): escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo, porque voltar para a mesma instrução repetiria o erro para sempre. Um programa pode definir a sua versão para tratar a exceção e devolver o endereço de retorno; o `fpga/sw/tests/acesso_test.c` faz isso para conferir as exceções de acesso na placa.

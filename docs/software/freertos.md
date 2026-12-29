@@ -244,7 +244,7 @@ O programa é compilado com `-DRTOS_SIM`, que o `rtos_hal` usa para reduzir o n�
 3. O FreeRTOS sobe e roda os testes; ao ver `PRONTO`, o testbench digita `ok`.
 4. O teste passa com `RTOS PASS`.
 
-Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 8 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.
+Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 16 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`; com 8, o laço de recepção do *bootloader*, que lê a UART pela ponte APB, não acompanha a chegada dos bytes). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.
 
 Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa no núcleo multiciclo, no SoC, na HAL ou em `fpga/sw/rtos/`, rode os dois localmente:
 

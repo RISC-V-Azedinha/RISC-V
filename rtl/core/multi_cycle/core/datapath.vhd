@@ -181,6 +181,8 @@ architecture rtl of datapath is
     signal s_csr_rdata     : std_logic_vector(31 downto 0);
     signal s_csr_mtvec     : std_logic_vector(31 downto 0);                               -- Endereço do tratador de trap
     signal s_csr_mepc      : std_logic_vector(31 downto 0);                               -- Endereço de retorno
+    signal s_trap_pc       : std_logic_vector(31 downto 0);                               -- Valor do MEPC no trap
+    signal s_trap_val      : std_logic_vector(31 downto 0);                               -- Valor do MTVAL no trap
     signal s_csr_wdata_mux : std_logic_vector(31 downto 0);
     signal s_csr_src_zero  : std_logic;  -- Campo rs1/uimm = 0 (CSRRS/CSRRC com x0 só leem o CSR)
 
@@ -213,9 +215,9 @@ begin
             -- Hardware Trap
             Trap_Enter_i    => Control_i.trap_enter,
             Trap_Return_i   => Control_i.trap_return,
-            Trap_PC_i       => r_OldPC,                 
+            Trap_PC_i       => s_trap_pc,               -- PC da instrução (o da busca, na falha de busca)
             Trap_Cause_i    => Control_i.trap_cause,
-            Trap_Instr_i    => r_IR,                    -- Vai para o MTVAL na instrução ilegal
+            Trap_Instr_i    => s_trap_val,              -- Vai para o MTVAL: instrução ou endereço
             Csr_Src_Zero_i  => s_csr_src_zero,          -- rs1/uimm = 0: CSRRS/CSRRC só leem
 
             -- Contadores
@@ -433,6 +435,15 @@ begin
 
         -- Mux final que alimenta o registrador do PC no próximo ciclo de clock
         -- - A prioridade é: Jumps têm precedência sobre Branches, que têm precedência sobre PC+4.
+
+            -- Valores salvos num trap. Na falha de busca (causa 1) a instrução nem chegou: o MEPC e o MTVAL
+            -- recebem o PC da busca. Nas falhas de load/store (5 e 7), o MTVAL recebe o endereço, que está
+            -- no registrador da ULA. Nos demais, o MTVAL recebe a instrução (o csr_file só a guarda na
+            -- instrução ilegal).
+            s_trap_pc  <= r_PC when Control_i.trap_cause(3 downto 0) = "0001" else r_OldPC;
+            s_trap_val <= r_PC        when Control_i.trap_cause(3 downto 0) = "0001" else
+                          r_ALUResult when Control_i.trap_cause(3 downto 0) = "0101" or Control_i.trap_cause(3 downto 0) = "0111" else
+                          r_IR;
 
             process(Control_i, s_pc_plus_4, s_branch_or_jal_addr, r_ALUResult, s_csr_mtvec, s_csr_mepc)
             begin

@@ -306,13 +306,13 @@ Boas práticas, seguidas pelos testes do projeto:
 
 ### *Wrappers*: quando o bloco tem portas que o Cocotb não alcança
 
-A VPI do GHDL não dá acesso a portas do tipo *record* ou *array* de *records*. Se o bloco tiver essas portas (como o `bus_interconnect`, com `slv_req_o`), crie um *wrapper* com portas planas:
+A VPI do GHDL não dá acesso a portas do tipo *record* ou *array* de *records*. Se o bloco tiver essas portas (como o `axil_crossbar`, com `m_req_i` e `s_req_o`), crie um *wrapper* com portas planas:
 
 - arquivo `sim/<área>/wrappers/<bloco>_wrapper.vhd`, entidade `<bloco>_wrapper`;
 - o *wrapper* instancia o bloco e liga cada campo a uma porta simples;
 - o teste continua sendo `test_<bloco>.py` e acessa as portas do *wrapper*.
 
-O `scripts/gera_deps.py` encontra o *wrapper* pelo nome e o registra no `soc_deps.yml`; o `make` o usa como topo automaticamente. Exemplos: `sim/soc/wrappers/bus_interconnect_wrapper.vhd` e `sim/perips/wrappers/gpio_controller_wrapper.vhd`.
+O `scripts/gera_deps.py` encontra o *wrapper* pelo nome e o registra no `soc_deps.yml`; o `make` o usa como topo automaticamente. Exemplos: `sim/soc/wrappers/axil_crossbar_wrapper.vhd` (portas no padrão do `cocotbext-axi`) e `sim/perips/wrappers/gpio_controller_wrapper.vhd`.
 
 ### Atualizando o grafo de dependências
 

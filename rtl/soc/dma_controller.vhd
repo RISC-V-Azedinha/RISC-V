@@ -9,8 +9,29 @@
 -- ██████╔╝██║ ╚═╝ ██║██║  ██║
 -- ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═╝
 --                            
--- Descrição : Controlador DMA Avançado 1D (Mem-to-Mem / Mem-to-IP)
---             [ATUALIZADO: FIFO 32-words / Decoupled Burst de Escrita]
+-- Descrição : Controlador de DMA 1D (memória → memória e memória → periférico), mestre AXI4-Lite.
+--
+--             Dois motores independentes, cada um com até G_MAX_PEND transações pendentes (sem rajadas):
+--               - leitura (AR/R): lê da origem e enche uma FIFO de 32 palavras;
+--               - escrita (AW/W/B): esvazia a FIFO no destino.
+--             Com transações pendentes, a latência dos register slices do crossbar fica escondida e a vazão
+--             chega perto de uma palavra por ciclo.
+--
+--             A leitura só emite um endereço se houver lugar reservado na FIFO para o dado (r_space conta as
+--             posições livres menos as leituras em andamento), então o R é sempre aceito (RREADY = 1).
+--
+--             Registradores de configuração (barramento legado, pela ponte APB):
+--               0x0 SRC   endereço de origem
+--               0x4 DST   endereço de destino
+--               0x8 LEN   número de palavras; lido, dá as palavras que faltam escrever
+--               0xC CTRL  escrita: bit 0 inicia, bit 1 destino fixo, bit 2 origem fixa
+--                         leitura: bit 0 ocupado, bits 1 e 2 como escritos, bit 3 erro
+--
+--             Erro: um RRESP ou BRESP de erro (DECERR ou SLVERR) para a transferência: nenhum endereço novo é
+--             emitido, as transações pendentes terminam, e o DMA acende o bit de erro e gera a interrupção de
+--             fim. O bit de erro se apaga no próximo início.
+--
+--             soc_en_i = 0 (CPU congelada pelo depurador): nenhum endereço novo é emitido.
 --
 -- Autor     : André Maiolini
 --
@@ -19,8 +40,12 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.bus_pkg.all;
 
 entity dma_controller is
+    generic (
+        G_MAX_PEND : positive := 8      -- Cobre a ida e volta pelo crossbar (~7 ciclos com os slices)
+    );
     port (
         clk_i       : in  std_logic;
         rst_i       : in  std_logic;
@@ -33,121 +58,122 @@ entity dma_controller is
         cfg_vld_i   : in  std_logic;
         cfg_rdy_o   : out std_logic;
 
-        m_rd_addr_o : out std_logic_vector(31 downto 0);
-        m_rd_vld_o  : out std_logic;
-        m_rd_data_i : in  std_logic_vector(31 downto 0);
-        m_rd_rdy_i  : in  std_logic;
+        -- Mestre AXI4-Lite de leitura (só AR e R) e de escrita (só AW, W e B)
+        m_rd_o      : out axil_req_t;
+        m_rd_i      : in  axil_rsp_t;
+        m_wr_o      : out axil_req_t;
+        m_wr_i      : in  axil_rsp_t;
 
-        m_wr_addr_o : out std_logic_vector(31 downto 0);
-        m_wr_data_o : out std_logic_vector(31 downto 0);
-        m_wr_we_o   : out std_logic;
-        m_wr_vld_o  : out std_logic;
-        m_wr_rdy_i  : in  std_logic;
-        
         irq_done_o  : out std_logic
     );
 end entity;
 
 architecture rtl of dma_controller is
 
-    signal r_src_addr       : unsigned(31 downto 0);
-    signal r_dst_addr       : unsigned(31 downto 0);
-    signal r_rd_count       : unsigned(31 downto 0);
-    signal r_wr_count       : unsigned(31 downto 0);
-    signal r_ctrl_fixed_dst : std_logic;
-    signal r_ctrl_fixed_src : std_logic;                       -- Origem fixa (ex.: leitura da FIFO de saída da NPU)
-    signal r_busy           : std_logic;
+    subtype pend_t is integer range 0 to G_MAX_PEND;
 
-    -- Aumento da profundidade da FIFO para 32 posições
+    -- Configuração
+    signal r_src_addr       : unsigned(31 downto 0) := (others => '0');
+    signal r_dst_addr       : unsigned(31 downto 0) := (others => '0');
+    signal r_ctrl_fixed_dst : std_logic := '0';
+    signal r_ctrl_fixed_src : std_logic := '0';
+    signal r_busy           : std_logic := '0';
+    signal r_err            : std_logic := '0';
+    signal r_cfg_rdy        : std_logic := '0';
+
+    -- Contadores: leituras e escritas a emitir, escritas a confirmar (LEN lido) e pendentes
+    signal r_rd_left    : unsigned(31 downto 0) := (others => '0');
+    signal r_rd_left_nz : std_logic := '0';                    -- r_rd_left /= 0, pré-calculado
+    signal r_wr_left    : unsigned(31 downto 0) := (others => '0');
+    signal r_wr_left_nz : std_logic := '0';
+    signal r_wr_count   : unsigned(31 downto 0) := (others => '0');
+    signal r_rd_out     : pend_t := 0;
+    signal r_wr_out     : pend_t := 0;
+
+    -- FIFO (memória distribuída, leitura assíncrona)
     type fifo_t is array (0 to 31) of std_logic_vector(31 downto 0);
     signal r_fifo       : fifo_t;
-    signal r_fifo_wr    : unsigned(4 downto 0); -- 2^5 = 32 posições
-    signal r_fifo_rd    : unsigned(4 downto 0);
-    signal r_fifo_count : unsigned(5 downto 0); -- Necessita de 6 bits para contar de 0 até 32
+    signal r_fifo_wr    : unsigned(4 downto 0) := (others => '0');
+    signal r_fifo_rd    : unsigned(4 downto 0) := (others => '0');
+    signal r_fifo_count : unsigned(5 downto 0) := (others => '0');
+    signal r_space      : unsigned(5 downto 0) := to_unsigned(32, 6);   -- Livres e não reservadas
 
-    signal s_rd_req : std_logic;
+    -- Estágio de entrada do dado lido (corta o caminho R → FIFO)
+    signal r_in_valid : std_logic := '0';
+    signal r_in_data  : std_logic_vector(31 downto 0) := (others => '0');
 
-    -- Espelha "r_fifo_count < 30", atualizado junto com o contador. A comparação saía do contador
-    -- direto para s_rd_req, que seleciona o dono do crossbar: o caminho contador -> comparação ->
-    -- arbitragem -> escravo -> CPU/NPU/DMA era o pior do SoC (WNS negativo a 100 MHz). O limite é
-    -- uma posição mais conservador que "< 31" porque o flag reflete o contador do próprio ciclo, e
-    -- mais uma palavra pode estar no estágio de entrada: a FIFO chega no máximo a 31 de 32 posições.
-    signal r_fifo_room : std_logic := '1';
+    -- Canais de escrita registrados
+    signal r_awvalid : std_logic := '0';
+    signal r_awaddr  : std_logic_vector(31 downto 0) := (others => '0');
+    signal r_wvalid  : std_logic := '0';
+    signal r_wdata   : std_logic_vector(31 downto 0) := (others => '0');
 
-    -- Estágio de saída registrado do lado de escrita: desacopla a leitura da FIFO
-    -- interna (armazenamento distribuído, leitura assíncrona indexada) do mesmo ciclo
-    -- em que o dado atravessa o crossbar até o escravo de destino. A vazão sustentada
-    -- não muda (o estágio é realimentado a cada ciclo livre); só a latência da
-    -- primeira palavra de cada rajada aumenta em 1 ciclo.
-    signal r_wr_valid_reg : std_logic := '0';
-    signal r_wr_data_reg  : std_logic_vector(31 downto 0) := (others => '0');
-
-    -- Edge Guard (Interface de Configuração)
-    signal r_cfg_rdy : std_logic := '0';
-
-    -- Espelha "r_rd_count /= 0", atualizado apenas nos dois eventos que mudam
-    -- r_rd_count (carga de config e decremento por leitura). Existe para tirar
-    -- a comparação de 32 bits do caminho combinacional que vai até a
-    -- arbitragem do crossbar: s_rd_req selecionava o dono do barramento (e,
-    -- por consequência, todo o barramento de endereço/WE do escravo) a cada
-    -- ciclo, então esse comparador dominava quase todo o top de piores
-    -- caminhos de setup do design. Com o flag pré-computado, os consumidores
-    -- só leem um bit já pronto no registrador.
-    signal r_rd_pending : std_logic := '0';
-
-    -- Estágio de entrada do dado lido: quebra o caminho combinacional mestre -> crossbar ->
-    -- escravo -> FIFO (BRAM) do DMA. O dado entra na FIFO no ciclo seguinte ao handshake.
-    signal r_in_valid   : std_logic := '0';
-    signal r_in_data    : std_logic_vector(31 downto 0) := (others => '0');
+    signal s_arvalid : std_logic;
+    signal s_ar_hs   : std_logic;
+    signal s_r_hs    : std_logic;
+    signal s_b_hs    : std_logic;
 
 begin
 
     cfg_rdy_o <= r_cfg_rdy;
 
-    -- Requisições de Barramento ativas continuamente baseadas no estado da FIFO interna
-    -- Limite de leitura alterado para < 32
-    -- Reserva uma posição da FIFO para o dado que está no estágio de entrada
-    s_rd_req <= '1' when (r_busy = '1' and r_rd_pending = '1' and r_fifo_room = '1' and soc_en_i /= '0') else '0';
+    -- Leitura: um endereço por ciclo enquanto houver o que ler, lugar na FIFO e transações livres
+    s_arvalid <= '1' when r_busy = '1' and r_err = '0' and r_rd_left_nz = '1' and r_rd_out < G_MAX_PEND and
+                          r_space /= 0 and soc_en_i = '1' else '0';
+    s_ar_hs   <= s_arvalid and m_rd_i.arready;
+    s_r_hs    <= m_rd_i.rvalid;                                 -- RREADY = 1: o lugar já está reservado
+    s_b_hs    <= m_wr_i.bvalid;                                 -- BREADY = 1
 
-    m_rd_vld_o  <= s_rd_req;
-    m_rd_addr_o <= std_logic_vector(r_src_addr);
+    m_rd_o <= (araddr => std_logic_vector(r_src_addr), arprot => "000", arvalid => s_arvalid, rready => '1',
+               awaddr => (others => '0'), awprot => "000", awvalid => '0',
+               wdata => (others => '0'), wstrb => "0000", wvalid => '0', bready => '0');
 
-    m_wr_vld_o  <= r_wr_valid_reg;
-    m_wr_we_o   <= r_wr_valid_reg;
-    m_wr_addr_o <= std_logic_vector(r_dst_addr);
-    m_wr_data_o <= r_wr_data_reg;
+    m_wr_o <= (awaddr => r_awaddr, awprot => "000", awvalid => r_awvalid,
+               wdata => r_wdata, wstrb => "1111", wvalid => r_wvalid, bready => '1',
+               araddr => (others => '0'), arprot => "000", arvalid => '0', rready => '0');
 
     process(clk_i)
-        variable v_fifo_push : boolean;
-        variable v_fifo_pull : boolean;
+        variable v_push, v_pop : boolean;
+        variable v_aw_free     : boolean;
+        variable v_w_free      : boolean;
+        variable v_rd_out      : integer;
+        variable v_wr_out      : integer;
+        variable v_space       : unsigned(5 downto 0);
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
                 r_src_addr       <= (others => '0');
                 r_dst_addr       <= (others => '0');
-                r_rd_count       <= (others => '0');
-                r_wr_count       <= (others => '0');
                 r_ctrl_fixed_dst <= '0';
                 r_ctrl_fixed_src <= '0';
                 r_busy           <= '0';
+                r_err            <= '0';
+                r_cfg_rdy        <= '0';
+                r_rd_left        <= (others => '0');
+                r_rd_left_nz     <= '0';
+                r_wr_left        <= (others => '0');
+                r_wr_left_nz     <= '0';
+                r_wr_count       <= (others => '0');
+                r_rd_out         <= 0;
+                r_wr_out         <= 0;
                 r_fifo_wr        <= (others => '0');
                 r_fifo_rd        <= (others => '0');
                 r_fifo_count     <= (others => '0');
-                r_fifo_room      <= '1';
-                r_wr_valid_reg   <= '0';
-                r_wr_data_reg    <= (others => '0');
-                r_cfg_rdy        <= '0';
-                r_rd_pending     <= '0';
+                r_space          <= to_unsigned(32, 6);
                 r_in_valid       <= '0';
+                r_awvalid        <= '0';
+                r_wvalid         <= '0';
                 irq_done_o       <= '0';
             else
-                v_fifo_push := false;
-                v_fifo_pull := false;
-                irq_done_o  <= '0';
+                v_push     := false;
+                v_pop      := false;
+                v_rd_out   := r_rd_out;
+                v_wr_out   := r_wr_out;
+                v_space    := r_space;
+                irq_done_o <= '0';
 
-                -- 1. ESCRITA DE CONFIGURAÇÃO (Edge Guard para a CPU)
+                -- 1. Configuração (Edge Guard: um acesso por pedido)
                 r_cfg_rdy <= '0';
-                
                 if cfg_vld_i = '1' and r_cfg_rdy = '0' then
                     r_cfg_rdy <= '1';
                     if cfg_we_i = '1' and r_busy = '0' then
@@ -155,16 +181,19 @@ begin
                             when x"0" => r_src_addr <= unsigned(cfg_data_i);
                             when x"4" => r_dst_addr <= unsigned(cfg_data_i);
                             when x"8" =>
-                                r_rd_count   <= unsigned(cfg_data_i);
+                                r_rd_left    <= unsigned(cfg_data_i);
+                                r_wr_left    <= unsigned(cfg_data_i);
                                 r_wr_count   <= unsigned(cfg_data_i);
-                                r_rd_pending <= '1' when unsigned(cfg_data_i) /= 0 else '0';
+                                r_rd_left_nz <= '1' when unsigned(cfg_data_i) /= 0 else '0';
+                                r_wr_left_nz <= '1' when unsigned(cfg_data_i) /= 0 else '0';
                             when x"C" =>
                                 if cfg_data_i(0) = '1' then
                                     r_busy       <= '1';
+                                    r_err        <= '0';
                                     r_fifo_wr    <= (others => '0');
                                     r_fifo_rd    <= (others => '0');
                                     r_fifo_count <= (others => '0');
-                                    r_fifo_room  <= '1';
+                                    v_space      := to_unsigned(32, 6);
                                 end if;
                                 r_ctrl_fixed_dst <= cfg_data_i(1);
                                 r_ctrl_fixed_src <= cfg_data_i(2);
@@ -173,79 +202,102 @@ begin
                     end if;
                 end if;
 
-                if r_busy = '1' and r_rd_pending = '0' and r_wr_count = 0 and r_fifo_count = 0 then
-                    r_busy <= '0';
-                end if;
-
-                -- 2. READ ENGINE (Estágio 1 - Produtor em True Burst)
-                -- Estágio de entrada: o dado do handshake anterior entra na FIFO agora. O dado é
-                -- capturado em todo ciclo (sem clock enable dependente do rdy do escravo) e só é
-                -- usado quando r_in_valid indica que houve handshake.
-                r_in_valid <= '0';
-                r_in_data  <= m_rd_data_i;
+                -- 2. Motor de leitura
                 if r_in_valid = '1' then
                     r_fifo(to_integer(r_fifo_wr)) <= r_in_data;
-                    r_fifo_wr    <= r_fifo_wr + 1;
-                    v_fifo_push  := true;
+                    r_fifo_wr <= r_fifo_wr + 1;
+                    v_push    := true;
                 end if;
+                r_in_valid <= '0';
+                r_in_data  <= m_rd_i.rdata;
 
-                if s_rd_req = '1' and m_rd_rdy_i = '1' then
-                    r_in_valid   <= '1';
+                if s_ar_hs = '1' then
                     if r_ctrl_fixed_src = '0' then
                         r_src_addr <= r_src_addr + 4;
                     end if;
-                    r_rd_count   <= r_rd_count - 1;
-                    r_rd_pending <= '0' when r_rd_count = 1 else '1';
+                    r_rd_left    <= r_rd_left - 1;
+                    r_rd_left_nz <= '0' when r_rd_left = 1 else '1';
+                    v_rd_out     := v_rd_out + 1;
+                    v_space      := v_space - 1;
                 end if;
 
-                -- 3. WRITE ENGINE (Estágio 2 - Buffer de Saída Registrado)
+                if s_r_hs = '1' then
+                    v_rd_out := v_rd_out - 1;
+                    if m_rd_i.rresp(1) = '1' then
+                        r_err <= '1';                           -- O dado com erro não entra na FIFO
+                    else
+                        r_in_valid <= '1';
+                    end if;
+                end if;
 
-                -- 3a. Dreno: o barramento consome a palavra que já está no registrador de saída
-                if r_wr_valid_reg = '1' and m_wr_rdy_i = '1' then
+                -- 3. Motor de escrita: AW e W saem juntos; cada um fica válido até o seu aceite
+                v_aw_free := r_awvalid = '0' or m_wr_i.awready = '1';
+                v_w_free  := r_wvalid  = '0' or m_wr_i.wready  = '1';
+                if v_aw_free and v_w_free and r_busy = '1' and r_err = '0' and r_wr_left_nz = '1' and
+                   r_fifo_count /= 0 and r_wr_out < G_MAX_PEND and soc_en_i = '1' then
+                    r_awvalid <= '1';
+                    r_wvalid  <= '1';
+                    r_awaddr  <= std_logic_vector(r_dst_addr);
+                    r_wdata   <= r_fifo(to_integer(r_fifo_rd));
+                    r_fifo_rd <= r_fifo_rd + 1;
+                    v_pop     := true;
+                    v_space   := v_space + 1;
                     if r_ctrl_fixed_dst = '0' then
                         r_dst_addr <= r_dst_addr + 4;
                     end if;
-                    r_wr_count <= r_wr_count - 1;
+                    r_wr_left    <= r_wr_left - 1;
+                    r_wr_left_nz <= '0' when r_wr_left = 1 else '1';
+                    v_wr_out     := v_wr_out + 1;
+                else
+                    if m_wr_i.awready = '1' then
+                        r_awvalid <= '0';
+                    end if;
+                    if m_wr_i.wready = '1' then
+                        r_wvalid <= '0';
+                    end if;
+                end if;
 
-                    if r_wr_count = 1 then
-                        r_busy <= '0';
+                if s_b_hs = '1' then
+                    v_wr_out   := v_wr_out - 1;
+                    r_wr_count <= r_wr_count - 1;
+                    if m_wr_i.bresp(1) = '1' then
+                        r_err <= '1';
+                    elsif r_wr_count = 1 and r_err = '0' then
+                        r_busy     <= '0';                      -- Última escrita confirmada
                         irq_done_o <= '1';
                     end if;
                 end if;
 
-                -- 3b. Pré-busca: alimenta o registrador de saída quando ele está livre
-                -- (ou ficando livre neste ciclo, por causa do dreno acima) e há dado
-                -- disponível na FIFO interna. Mantém a FIFO cheia sempre que possível,
-                -- então em streaming contínuo a vazão continua 1 palavra/ciclo.
-                if (r_wr_valid_reg = '0') or (m_wr_rdy_i = '1') then
-                    if r_busy = '1' and r_wr_count > 0 and r_fifo_count > 0 and soc_en_i /= '0' then
-                        r_wr_valid_reg <= '1';
-                        r_wr_data_reg  <= r_fifo(to_integer(r_fifo_rd));
-                        r_fifo_rd      <= r_fifo_rd + 1;
-                        v_fifo_pull    := true;
-                    else
-                        r_wr_valid_reg <= '0';
-                    end if;
+                -- 4. Fim por erro: espera as transações pendentes
+                if r_busy = '1' and r_err = '1' and r_rd_out = 0 and r_wr_out = 0 and
+                   r_awvalid = '0' and r_wvalid = '0' and s_r_hs = '0' and s_b_hs = '0' then
+                    r_busy     <= '0';
+                    irq_done_o <= '1';
                 end if;
 
-                -- 4. ATUALIZAÇÃO DO ESTADO DA FIFO (armazenamento interno apenas; o
-                -- registrador de saída acima não entra nessa contagem)
-                if v_fifo_push and not v_fifo_pull then
+                -- Transferência de tamanho zero: termina sem interrupção, como antes
+                if r_busy = '1' and r_wr_count = 0 and r_wr_out = 0 and r_err = '0' then
+                    r_busy <= '0';
+                end if;
+
+                -- 5. Estado da FIFO
+                if v_push and not v_pop then
                     r_fifo_count <= r_fifo_count + 1;
-                    r_fifo_room  <= '1' when r_fifo_count + 1 < 30 else '0';
-                elsif v_fifo_pull and not v_fifo_push then
+                elsif v_pop and not v_push then
                     r_fifo_count <= r_fifo_count - 1;
-                    r_fifo_room  <= '1' when r_fifo_count - 1 < 30 else '0';
                 end if;
-
+                r_rd_out <= v_rd_out;
+                r_wr_out <= v_wr_out;
+                r_space  <= v_space;
             end if;
         end if;
     end process;
 
     cfg_data_o <= std_logic_vector(r_src_addr) when cfg_addr_i = x"0" else
                   std_logic_vector(r_dst_addr) when cfg_addr_i = x"4" else
-                  std_logic_vector(r_wr_count) when cfg_addr_i = x"8" else 
-                  (0 => r_busy, 1 => r_ctrl_fixed_dst, 2 => r_ctrl_fixed_src, others => '0') when cfg_addr_i = x"C" else
+                  std_logic_vector(r_wr_count) when cfg_addr_i = x"8" else
+                  (0 => r_busy, 1 => r_ctrl_fixed_dst, 2 => r_ctrl_fixed_src, 3 => r_err, others => '0')
+                      when cfg_addr_i = x"C" else
                   (others => '0');
 
 end architecture;

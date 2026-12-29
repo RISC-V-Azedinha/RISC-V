@@ -35,6 +35,7 @@ MMIO_INT_ADDR         = 0x10000004  # Escrita de int:  Imprime valor numérico (
 MMIO_HALT_ADDR        = 0x10000008  # Escrita de flag: Encerra a simulação com sucesso (HALT)
 MMIO_FAIL_ADDR        = 0x1000000C  # Escrita de código: o programa detectou um erro; encerra e reprova o teste
 MMIO_IRQ_TRIGGER_ADDR = 0x20000000  # Endereço para solicitar disparo de Interrupção
+ERR_REGION_BASE       = 0xF0000000  # Daqui para cima, as duas portas respondem com erro (exceções de acesso)
 
 # ================================================================================================================
 # 1. CARREGADOR DE PROGRAMA (HEX LOADER)
@@ -194,8 +195,10 @@ async def memory_and_mmio_controller(dut, mem_data, halt_event):
             # O processador requisitou a instrução. Devolvemos no mesmo ciclo para ele capturar na próxima borda.
             dut.IMem_data_i.value = mem_data.get(i_addr & 0xFFFFFFFC, 0)
             dut.IMem_rdy_i.value = 1
+            dut.IMem_err_i.value = 1 if i_addr >= ERR_REGION_BASE else 0
         else:
             dut.IMem_rdy_i.value = 0
+            dut.IMem_err_i.value = 0
 
         # ----------------------------------------------------------------------
         # [FASE 2] DATA MEMORY & MMIO (Handshake de Dados)
@@ -211,8 +214,14 @@ async def memory_and_mmio_controller(dut, mem_data, halt_event):
             d_we   = 0
             d_data = 0
 
-        if d_vld == 1:
+        if d_vld == 1 and d_addr >= ERR_REGION_BASE:
+            # Região de erro: responde com erro; leitura dá zero e escrita não tem efeito
             dut.DMem_rdy_i.value = 1
+            dut.DMem_err_i.value = 1
+            dut.DMem_data_i.value = 0
+        elif d_vld == 1:
+            dut.DMem_rdy_i.value = 1
+            dut.DMem_err_i.value = 0
             
             # Leitura (Loads)
             dut.DMem_data_i.value = mem_data.get(d_addr & 0xFFFFFFFC, 0)
@@ -251,6 +260,7 @@ async def memory_and_mmio_controller(dut, mem_data, halt_event):
                     mem_data[aligned_addr] = new_word
         else:
             dut.DMem_rdy_i.value = 0
+            dut.DMem_err_i.value = 0
 
 # ================================================================================================================
 # 3. TESTE PRINCIPAL (Main Test)
@@ -306,6 +316,8 @@ async def test_processor_execution(dut):
     dut.DMem_data_i.value = 0
     dut.IMem_rdy_i.value = 0
     dut.DMem_rdy_i.value = 0
+    dut.IMem_err_i.value = 0
+    dut.DMem_err_i.value = 0
     
     # Inicializa as portas do Debug Controller de forma dinâmica via env
     boot_addr_str = os.environ.get("SIM_BOOT_ADDR", "0")

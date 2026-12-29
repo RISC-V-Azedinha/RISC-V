@@ -106,6 +106,19 @@ int main() {
     if (erros == 0) hal_uart_puts(" -> SUCESSO TOTAL: Todos os 1024 words foram copiados.\n\r");
     else hal_uart_puts(" -> FALHA CRITICA: Dados corrompidos.\n\r");
 
+    // 7. Erro de barramento: destino sem escravo. O DMA para, acende o bit de erro e a HAL devolve
+    //    HAL_DMA_ERRO; a cópia seguinte, válida, funciona e apaga o bit.
+    hal_uart_puts(" -> Erro de barramento (destino 0xB0000000, sem escravo)...\n\r");
+    int r = hal_dma_memcpy(RAM_SRC, 0xB0000000u, 16, 0);
+    if (r == HAL_DMA_ERRO && (DMA->CTRL & DMA_CTRL_ERROR)) hal_uart_puts("    erro detectado: OK\n\r");
+    else { hal_uart_puts("    [ERRO] o DMA nao sinalizou o erro\n\r"); erros++; }
+
+    r = hal_dma_memcpy(RAM_SRC, RAM_DST, 16, 0);
+    if (r == HAL_DMA_OK && !(DMA->CTRL & DMA_CTRL_ERROR) && dst[15] == 0xCAFE000F) hal_uart_puts("    copia seguinte: OK\n\r");
+    else { hal_uart_puts("    [ERRO] a copia depois do erro falhou\n\r"); erros++; }
+
+    hal_uart_puts(erros == 0 ? " -> DMA TEST PASS\n\r" : " -> DMA TEST FAIL\n\r");
+
     return 0;
 
 }
