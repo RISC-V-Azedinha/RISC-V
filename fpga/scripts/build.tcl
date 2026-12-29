@@ -35,6 +35,12 @@ set_msg_config -severity STATUS -suppress
 # Define o caminho do HEX de produção (FPGA)
 set bootHex "build/fpga/boot/bootloader.hex"
 
+# Commit do bitstream, lido pelo software no registrador BUILD do sysid (0 fora de um repositório git)
+if {[catch {exec git rev-parse --short=8 HEAD} buildId] || ![regexp {^[0-9a-f]{8}$} $buildId]} {
+    set buildId "00000000"
+}
+puts "    + Commit do bitstream (sysid BUILD): $buildId"
+
 # ==========================================================================================
 #                             LEITURA DE FONTES
 # ==========================================================================================
@@ -99,7 +105,7 @@ puts "\n------------------------------------------------------------------------
 puts ">>> [3/6] Executando Sintese do Projeto...\n"
 
 if {[catch {
-    synth_design -top $topEntity -part $targetPart -generic "INIT_FILE=$bootHex" -flatten_hierarchy rebuilt -retiming -quiet
+    synth_design -top $topEntity -part $targetPart -generic "INIT_FILE=$bootHex" -generic "BUILD_ID=32'h$buildId" -flatten_hierarchy rebuilt -retiming -quiet
 } err]} {
     puts "\n!!! FALHA NA SINTESE !!!"
     puts "$err"

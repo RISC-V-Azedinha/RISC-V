@@ -26,6 +26,10 @@ use ieee.numeric_std.all;         -- Biblioteca para operações aritméticas co
 
 package riscv_uarch_pkg is
 
+    -- Identificação do núcleo, lida pelo software no registrador CORE do sysid (1 monociclo, 2 multiciclo,
+    -- 3 pipeline). Cada núcleo tem a própria cópia deste pacote, então o valor acompanha o núcleo sintetizado.
+    constant C_CORE_ID : natural := 1;   -- monociclo
+
     -- === TIPO DE REGISTRO PARA OS SINAIS DO DECODIFICADOR (DECODER) ===
 
     -- Agrupa todas as saídas do decodificador (decoder.vhd)

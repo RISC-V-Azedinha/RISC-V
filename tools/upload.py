@@ -103,6 +103,26 @@ else:
 # LÓGICA DO PROTOCOLO
 # ==============================================================================
 
+def identifica(ser):
+    """Com o depurador no controle e o núcleo parado, lê o sysid (v2.3+) pela porta de dados.
+    Retorna o texto da identificação, ou None num bitstream sem o sysid (erro de barramento ou, antes da v2.1,
+    nenhuma resposta ao comando READ_MEM)."""
+    ser.reset_input_buffer()
+    ser.write(b'\x13' + (0xB0000000).to_bytes(4, 'little') + (6).to_bytes(2, 'little'))
+    antigo, ser.timeout = ser.timeout, 0.3
+    try:
+        d = ser.read(25)
+    finally:
+        ser.timeout = antigo
+    if len(d) != 25 or d[24] != 0:
+        return None
+    ident, versao, clk, _, nucleo, build = (int.from_bytes(d[i:i + 4], 'little') for i in range(0, 24, 4))
+    if ident != 0x44455A41:
+        return None
+    nome = {1: "monociclo", 2: "multiciclo", 3: "pipeline"}.get(nucleo, f"núcleo {nucleo}")
+    return f"SoC v{versao >> 16}.{(versao >> 8) & 0xFF}.{versao & 0xFF} ({nome}, {clk // 1000000} MHz, build {build:08x})"
+
+
 def auto_reset(ser):
     Log.info("Acionando Reset de Hardware via Debug Controller...")
     
@@ -126,6 +146,10 @@ def auto_reset(ser):
     # CORREÇÃO CRÍTICA: Envia 0x08 (Reset Halt). Reseta e segura o processador congelado.
     ser.write(b'\x08')
     time.sleep(0.05)
+
+    # Com o núcleo parado, diz o que está na placa (v2.3+)
+    ident = identifica(ser)
+    Log.info(f"Placa: {ident}" if ident else "Placa: bitstream sem identificação (anterior à v2.3)")
     
     # Limpa o buffer ANTES de soltar o processador!
     ser.reset_input_buffer()
