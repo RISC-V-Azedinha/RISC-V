@@ -992,6 +992,56 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#por-que-um-periferico-de-identificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que um periférico de identificação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Por que um periférico de identificação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-mesma-ideia-em-outros-sistemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A mesma ideia em outros sistemas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decisoes-de-projeto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões de projeto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ele-nao-faz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que ele não faz
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#registradores" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1798,6 +1848,56 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#por-que-um-periferico-de-identificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que um periférico de identificação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Por que um periférico de identificação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-mesma-ideia-em-outros-sistemas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A mesma ideia em outros sistemas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#decisoes-de-projeto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões de projeto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-ele-nao-faz" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que ele não faz
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#registradores" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1841,7 +1941,60 @@
 
 <h1 id="identificacao-do-soc">Identificação do SoC<a class="headerlink" href="#identificacao-do-soc" title="Permanent link">&para;</a></h1>
 <p>O <code>sysid</code> (<code>rtl/soc/sysid.vhd</code>) é um escravo APB pequeno e somente leitura que diz qual SoC está na placa: a versão, o relógio, o núcleo, os periféricos presentes e o commit de que o bitstream foi sintetizado. Ele existe desde a v2.3.</p>
-<p>O software é compilado para uma configuração: o <code>soc_config.h</code>, gerado do <code>soc_config.yml</code>, diz a versão e os periféricos com que ele conta. O bitstream na placa pode ser de outra, porque foi sintetizado com um periférico desligado ou porque é de uma release antiga. Sem o <code>sysid</code>, a diferença só aparece como um defeito estranho. Com ele, o software, o bootloader, o <code>upload.py</code> e o servidor do GDB conferem a placa e avisam.</p>
+<h2 id="por-que-um-periferico-de-identificacao">Por que um periférico de identificação<a class="headerlink" href="#por-que-um-periferico-de-identificacao" title="Permanent link">&para;</a></h2>
+<p>Um SoC em FPGA muda o tempo todo: o mesmo projeto vira bitstreams diferentes conforme a release, os periféricos ligados no <code>soc_config.yml</code> e o núcleo escolhido. O software, por outro lado, é compilado para <strong>uma</strong> configuração: o <code>soc_config.h</code>, gerado do mesmo <code>soc_config.yml</code>, diz a versão e os periféricos com que o programa conta. Não há nada que garanta que o bitstream gravado na placa seja o que o programa espera.</p>
+<p>Sem um jeito de perguntar ao hardware quem ele é, a diferença aparece como defeito, e longe da causa:</p>
+<table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>O que se vê sem o <code>sysid</code></th>
+<th>O que se vê com ele</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Programa novo, que usa o cartão SD, num bitstream sintetizado com o SD desligado</td>
+<td>Um acesso a uma região sem escravo e uma exceção de acesso (<code>mcause</code> 5 ou 7) no meio da inicialização</td>
+<td><code>hal_soc_check()</code> avisa que o bit <code>SOC_FEATURE_SD</code> está faltando</td>
+</tr>
+<tr>
+<td>Bitstream de uma release antiga, depois de uma mudança no mapa de memória</td>
+<td>Periférico que "não responde", ou responde errado</td>
+<td>A versão maior.menor não bate, e o aviso diz qual é qual</td>
+</tr>
+<tr>
+<td>Placa gravada com o núcleo errado (multiciclo × pipeline)</td>
+<td>Diferenças de desempenho sem explicação; ferramentas que contam com um comportamento do depurador</td>
+<td>O <code>upload.py</code> e o GDB mostram o núcleo ao conectar</td>
+</tr>
+<tr>
+<td>Relatório de defeito de outra pessoa</td>
+<td>"Na minha placa não funciona", sem saber o que está gravado</td>
+<td>O <em>build</em> diz o commit exato do bitstream</td>
+</tr>
+</tbody>
+</table>
+<p>O problema cresce com o projeto. A partir da v2.3 coexistem o multiciclo, que é a última versão compatível com o GUI-TCC, e o pipeline, em desenvolvimento; e o SoC deve passar a outras equipes, que vão gerar os próprios bitstreams com periféricos diferentes. Cada combinação é um par software-bitstream que pode não casar. O <code>sysid</code> torna essa checagem automática: custa seis registradores e uma leitura no começo do programa, e transforma um defeito difícil de achar numa mensagem.</p>
+<h3 id="a-mesma-ideia-em-outros-sistemas">A mesma ideia em outros sistemas<a class="headerlink" href="#a-mesma-ideia-em-outros-sistemas" title="Permanent link">&para;</a></h3>
+<p>Identificar o hardware por registradores é prática comum:</p>
+<ul>
+<li><strong>Ferramentas de FPGA:</strong> o Platform Designer, da Intel (antiga Altera), tem o <em>System ID Peripheral</em>, com um identificador e a data da geração do sistema, que as ferramentas de software conferem antes de gravar um programa. O LiteX grava no SoC uma string de identificação com a data e a configuração.</li>
+<li><strong>RISC-V:</strong> a especificação privilegiada define <code>mvendorid</code>, <code>marchid</code> e <code>mimpid</code>, que identificam o fabricante, a microarquitetura e a implementação do núcleo. Aqui eles existem e leem zero (ver <a href="../../processador/csrs/">CSRs</a>): dizem algo do núcleo, não do SoC em volta dele, e valores diferentes de zero pediriam números registrados na RISC-V International.</li>
+<li><strong>SoCs comerciais:</strong> os chips trazem registradores de ID de peça e revisão (no ARM, os <code>PIDR</code>/<code>CIDR</code> dos componentes CoreSight), e o software de inicialização escolhe o caminho conforme o que lê.</li>
+</ul>
+<p>O <code>sysid</code> segue o modelo do <em>System ID Peripheral</em>: poucos registradores fixos na síntese, num endereço conhecido, lidos sem efeito colateral.</p>
+<h3 id="decisoes-de-projeto">Decisões de projeto<a class="headerlink" href="#decisoes-de-projeto" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Somente leitura, valores fixos na síntese.</strong> Nada no <code>sysid</code> muda em execução; ele é uma tabela de constantes. Isso o deixa pequeno e impossível de corromper por software.</li>
+<li><strong>No APB, numa região própria (<code>0xB</code>).</strong> Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos escravos lentos e raros. A leitura acontece uma vez por programa.</li>
+<li><strong>Um número mágico (<code>AZED</code>) antes de tudo.</strong> Permite distinguir "SoC sem <code>sysid</code>" (exceção de acesso ou um valor qualquer) de "<code>sysid</code> com outra versão". Por isso a HAL lê o <code>ID</code> primeiro, com um tratador de exceção temporário.</li>
+<li><strong>Valores tirados da mesma fonte do software.</strong> <code>VERSION</code>, <code>CLK_HZ</code> e <code>FEATURES</code> vêm do <code>soc_config.yml</code>, como o <code>soc_config.h</code>. Não há uma segunda lista para manter em dia, e a comparação usa as mesmas máscaras dos dois lados.</li>
+<li><strong>O commit no bitstream.</strong> O <code>BUILD</code> amarra a placa a um ponto exato do histórico, o que nenhum número de versão faz entre duas releases.</li>
+<li><strong>Escrita é erro, não silêncio.</strong> Uma escrita responde com <code>PSLVERR</code>; um ponteiro perdido que caia no <code>sysid</code> aparece na hora, em vez de passar despercebido.</li>
+</ul>
+<h3 id="o-que-ele-nao-faz">O que ele não faz<a class="headerlink" href="#o-que-ele-nao-faz" title="Permanent link">&para;</a></h3>
+<p>O <code>sysid</code> diz o que foi sintetizado, não se o hardware funciona: um periférico presente em <code>FEATURES</code> pode estar com defeito, e os testes de <code>sw/tests/</code> continuam sendo o jeito de verificá-lo. Ele também não descreve parâmetros finos de cada periférico, como o tamanho de uma FIFO; se um dia isso for necessário, o caminho é estender os registradores em posições novas, sem mudar as existentes.</p>
 <h2 id="registradores">Registradores<a class="headerlink" href="#registradores" title="Permanent link">&para;</a></h2>
 <p>Base <code>0xB000_0000</code>. Todos são somente leitura; uma escrita responde com erro (<code>PSLVERR</code>), e a CPU recebe uma exceção de acesso no <em>store</em>. As posições livres leem 0.</p>
 <table>
@@ -1940,7 +2093,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 17:40:01 UTC">29 de dezembro de 2026 17:40:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 19:21:51 UTC">29 de dezembro de 2026 19:21:51</span>
   </span>
 
     
