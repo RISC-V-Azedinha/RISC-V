@@ -410,6 +410,12 @@ void main() {
         } while (program_size == 0);              // Só apagou o cartão: volta a esperar um programa
     }
 
+    // fence.i: o programa acabou de ser escrito na RAM pela porta de dados; antes de executá-lo, a busca de
+    // instruções precisa enxergar essas escritas. Hoje é um NOP (sem cache de instruções), mas a sequência
+    // fica certa para quando houver uma (docs/soc/axi4-lite.md, decisão 5). Codificado direto (0x0000100F)
+    // para não depender da extensão Zifencei no -march.
+    asm volatile (".word 0x0000100f" ::: "memory");
+
     // JUMP PARA O APP DO USUÁRIO
     // Converte o endereço base em um ponteiro de função e o executa
     void (*user_app)() = (void (*)())USER_APP_BASE;

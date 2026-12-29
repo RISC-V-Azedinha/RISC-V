@@ -1,5 +1,6 @@
 # Dependências Python da simulação e dos scripts (CI e devcontainer)
 cocotb==2.0.1          # fixado: com o Cocotb 2.1 + GHDL 5 a simulação do multiciclo não termina
+cocotbext-axi==0.1.28  # mestres e escravos AXI4-Lite dos testes do barramento
 pytest
 pyyaml
 pyserial

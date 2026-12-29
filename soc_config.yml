@@ -16,8 +16,13 @@
 #   - Cada escravo ocupa uma região de 256 MB: a base precisa ter os 28 bits inferiores em zero.
 #   - Endereços e IRQs são fixos, mesmo com o periférico desabilitado: um binário compilado para
 #     uma configuração continua com os mesmos endereços em outra.
-#   - "enabled: false" tira o periférico da síntese. Um acesso a ele responde na hora, lendo zero,
-#     e as suas saídas ficam em repouso. Os pinos da entidade de topo continuam existindo.
+#   - "enabled: false" tira o periférico da síntese. Um acesso a ele responde com erro de decodificação
+#     (DECERR): a CPU recebe uma exceção de acesso e o DMA para com erro. As saídas do periférico ficam
+#     em repouso, e os pinos da entidade de topo continuam existindo.
+#   - "bus" diz onde o escravo fica: "axi" (crossbar AXI4-Lite: memórias e quem recebe dados em volume)
+#     ou "apb" (atrás da ponte: registradores de controle). O padrão é "apb".
+#   - "pma" lista os atributos da região: "exec" (aceita busca de instruções), "cacheable" (pode ficar
+#     em cache) e "idempotent" (leitura sem efeito colateral). Só a ROM e a RAM têm atributos.
 #   - "required: true" marca os blocos sem os quais o SoC não inicializa; não podem ser desabilitados.
 #   - A ordem da lista é a ordem do tipo slave_t no VHDL.
 # ==================================================================================================
@@ -28,18 +33,23 @@ slaves:
   - name: rom
     description: Boot ROM (bootloader)
     base: 0x00000000
+    bus: axi
+    pma: [exec, cacheable, idempotent]
     size: 4096
     required: true
 
   - name: ram
     description: RAM principal
     base: 0x80000000
+    bus: axi
+    pma: [exec, cacheable, idempotent]
     size: 262144
     required: true
 
   - name: uart
     description: UART do console (USB)
     base: 0x10000000
+    bus: apb
     irq: 1
     required: true
     params:
@@ -48,44 +58,52 @@ slaves:
   - name: gpio
     description: GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB)
     base: 0x20000000
+    bus: apb
     irq: 4
     enabled: true
 
   - name: vga
     description: Controlador VGA 320x240
     base: 0x30000000
+    bus: axi
     enabled: true
 
   - name: npu
     description: Unidade de Processamento Neural
     base: 0x90000000
+    bus: axi
     irq: 3
     enabled: true
 
   - name: dma
     description: Controlador de DMA (configuração)
     base: 0x40000000
+    bus: apb
     irq: 2
     enabled: true
 
   - name: clint
     description: CLINT (temporizador e interrupção de software)
     base: 0x50000000
+    bus: apb
     required: true
 
   - name: plic
     description: PLIC (interrupções externas)
     base: 0x60000000
+    bus: apb
     enabled: true
 
   - name: sd
     description: Cartão microSD (mestre SPI)
     base: 0x70000000
+    bus: apb
     enabled: true
 
   - name: uart2
     description: UART2 no Pmod JA
     base: 0xA0000000
+    bus: apb
     irq: 5
     enabled: true
     params:

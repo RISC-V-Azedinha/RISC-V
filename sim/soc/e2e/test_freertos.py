@@ -16,7 +16,7 @@
 #     6. Para os programas em FORMATOS, toda linha impressa depois do cabeçalho precisa ter um dos formatos
 #        esperados: uma linha misturada com a de outra tarefa reprova o teste.
 #
-#     A UART roda acelerada (generic BAUD_RATE do soc_top), com 8 ciclos por bit.
+#     A UART roda acelerada (generic BAUD_RATE do soc_top), com 16 ciclos por bit.
 #
 # ============================================================================================================
 
@@ -30,7 +30,7 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer, with_timeout, SimTim
 import sim.core.single_cycle.include.test_utils as tu
 
 CLK_NS       = 10                                       # 100 MHz
-BIT_NS       = int(os.environ.get("UART_BIT_NS", "80"))  # 8 ciclos por bit (BAUD_RATE = 12,5 Mbaud)
+BIT_NS       = int(os.environ.get("UART_BIT_NS", "160"))  # 16 ciclos por bit (BAUD_RATE = 6,25 Mbaud)
 PROGRAMA     = os.environ["RTOS_BIN"]
 TEMPO_MAX_MS = int(os.environ.get("RTOS_TIMEOUT_MS", "200"))
 

@@ -26,6 +26,9 @@ void main() {
         dest[i] = app_payload[i];
     }
 
+    // fence.i (0x0000100F): as escritas na RAM ficam visíveis para a busca de instruções (NOP sem cache)
+    asm volatile (".word 0x0000100f" ::: "memory");
+
     // Salta para a execução na RAM
     void (*app_entry)() = (void (*)())RAM_START;
     app_entry();

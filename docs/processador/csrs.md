@@ -46,7 +46,7 @@ Qualquer endereço fora desta tabela gera instrução ilegal, assim como uma esc
 | `mscratch` | `0x340` | RW | Livre para o software (os sistemas operacionais o usam na troca de pilha) |
 | `mepc` | `0x341` | RW | PC de retorno do trap |
 | `mcause` | `0x342` | RW | Causa do trap |
-| `mtval` | `0x343` | RW | Instrução que gerou a instrução ilegal; zero nos demais traps |
+| `mtval` | `0x343` | RW | Instrução que gerou a instrução ilegal; endereço de uma exceção de acesso; zero nos demais traps |
 | `mip` | `0x344` | RO (escrita ignorada) | Interrupções pendentes (veja [Exceções e interrupções](interrupcoes.md#construcao-dinamica-do-vetor-mip)) |
 | `mcycle`, `mcycleh` | `0xB00`, `0xB80` | RW | Ciclos de *clock* desde o *reset* (64 bits) |
 | `minstret`, `minstreth` | `0xB02`, `0xB82` | RW | Instruções concluídas (64 bits) |
@@ -60,7 +60,7 @@ Qualquer endereço fora desta tabela gera instrução ilegal, assim como uma esc
 Na entrada de um trap, no mesmo ciclo, o banco:
 
 - salva o PC em `mepc` e a causa em `mcause`;
-- grava em `mtval` a instrução, se a causa for instrução ilegal, ou zero;
+- grava em `mtval` a instrução, numa instrução ilegal; o endereço, numa exceção de acesso (busca, *load* ou *store* respondidos com erro pelo barramento, `mcause` = 1, 5 ou 7); zero nos demais casos;
 - copia `MIE` para `MPIE` e zera `MIE`, desligando as interrupções durante o tratador.
 
 O `mret` faz o caminho de volta: `MIE` recebe `MPIE`, e `MPIE` vai para 1. Como o SoC só tem o modo de máquina, o campo `MPP` fica fixo em `11`. O fluxo completo, com os controladores CLINT e PLIC, está em [Exceções e interrupções](interrupcoes.md).
@@ -95,7 +95,7 @@ Até a versão 1.5, o núcleo tinha só os CSRs do tratamento de traps e interru
 |---|---|
 | `misa` | O software (e o depurador) descobre a ISA: RV32IM |
 | `mscratch` | Livre para o software: os tratadores de traps de sistemas operacionais o usam para trocar de pilha |
-| `mtval` | Diagnóstico: a instrução que gerou instrução ilegal |
+| `mtval` | Diagnóstico: a instrução que gerou instrução ilegal (na versão 2.0, também o endereço de uma exceção de acesso) |
 | `mvendorid`, `marchid`, `mimpid`, `mhartid` | Identificação exigida pela especificação; o `mhartid` = 0 identifica o único núcleo |
 | `mcycle`, `minstret` (64 bits) e as cópias `cycle`, `time`, `instret` | Medição de desempenho e do tempo sem acessar o barramento |
 | Instrução ilegal para CSR inexistente e para escrita em CSR somente leitura | Comportamento da especificação; antes, o acesso era ignorado |

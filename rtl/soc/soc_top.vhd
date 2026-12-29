@@ -11,7 +11,14 @@
 -- 
 -- Descrição : Top-level do SoC RISC-V.
 --             Integra o núcleo processador com memórias e periféricos reais.
---             Arquitetura: Harvard Modificada com Crossbar e DMA Dual-Master.
+--
+--             Interconexão (v2.0, docs/soc/axi4-lite.md):
+--               - o roteador leva as buscas à porta A da ROM ou da RAM e os dados da RAM à porta B dela, direto;
+--               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (mestres: DMA leitura, DMA
+--                 escrita e CPU, nessa ordem de prioridade);
+--               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
+--               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT e PLIC).
+--             Os periféricos ainda sem interface nativa entram pelos adaptadores axil_to_bus e apb_to_bus.
 -- 
 ------------------------------------------------------------------------------------------------------------------
 
@@ -80,6 +87,7 @@ architecture rtl of soc_top is
     signal s_cpu_imem_data   : std_logic_vector(31 downto 0);
     signal s_cpu_imem_vld    : std_logic;
     signal s_cpu_imem_rdy    : std_logic;
+    signal s_cpu_imem_err    : std_logic;
 
     signal s_cpu_dmem_addr   : std_logic_vector(31 downto 0);
     signal s_cpu_dmem_wdata  : std_logic_vector(31 downto 0);
@@ -87,26 +95,30 @@ architecture rtl of soc_top is
     signal s_cpu_dmem_we     : std_logic_vector( 3 downto 0);
     signal s_cpu_dmem_vld    : std_logic;
     signal s_cpu_dmem_rdy    : std_logic;
+    signal s_cpu_dmem_err    : std_logic;
 
-    -- === Sinais do DMA ==========================================================================================
-    signal s_dma_m_rd_addr   : std_logic_vector(31 downto 0);
-    signal s_dma_m_rd_data   : std_logic_vector(31 downto 0);
-    signal s_dma_m_rd_vld    : std_logic;
-    signal s_dma_m_rd_rdy    : std_logic;
+    -- === Memórias: porta A (instruções) e porta B da RAM (CPU direta × adaptador AXI) =========================
+    signal s_rom_a_req, s_ram_a_req   : bus_req_t;
+    signal s_rom_a_rsp, s_ram_a_rsp   : bus_rsp_t;
+    signal s_ram_b_cpu_req            : bus_req_t;
+    signal s_ram_b_cpu_rsp            : bus_rsp_t;
+    signal s_ram_b_axi_req            : bus_req_t;
+    signal s_ram_b_axi_rsp            : bus_rsp_t;
 
-    signal s_dma_m_wr_addr   : std_logic_vector(31 downto 0);
-    signal s_dma_m_wr_data   : std_logic_vector(31 downto 0);
-    signal s_dma_m_wr_we     : std_logic;
-    signal s_dma_m_wr_vld    : std_logic;
-    signal s_dma_m_wr_rdy    : std_logic;
+    -- === AXI4-Lite: mestres (0 = DMA leitura, 1 = DMA escrita, 2 = CPU) e escravos =============================
+    constant C_M_DMA_RD               : natural := 0;
+    constant C_M_DMA_WR               : natural := 1;
+    constant C_M_CPU                  : natural := 2;
+    signal s_axm_req                  : axil_req_vec_t(0 to 2);
+    signal s_axm_rsp                  : axil_rsp_vec_t(0 to 2);
+    signal s_axs_req                  : axil_req_arr_t;
+    signal s_axs_rsp                  : axil_rsp_arr_t;
 
-    -- === Barramento: porta A das memórias (busca de instruções) ===============================================
-    signal s_rom_addr_a, s_rom_data_a : std_logic_vector(31 downto 0);
-    signal s_rom_vld_a, s_rom_rdy_a   : std_logic;
-    signal s_ram_addr_a, s_ram_data_a : std_logic_vector(31 downto 0);
-    signal s_ram_vld_a, s_ram_rdy_a   : std_logic;
+    -- === APB ====================================================================================================
+    signal s_apb_req                  : apb_req_arr_t;
+    signal s_apb_rsp                  : apb_rsp_arr_t;
 
-    -- === Barramento: um pedido e uma resposta por escravo do mapa de memória ===================================
+    -- === Barramento legado: um pedido e uma resposta por escravo (saída dos adaptadores) ======================
     signal s_slv_req                  : bus_req_arr_t;
     signal s_slv_rsp                  : bus_rsp_arr_t;
     signal s_slv_we                   : bus_sl_arr_t;    -- '1' se o pedido ao escravo é uma escrita
@@ -233,11 +245,13 @@ begin
             IMem_data_i         => s_cpu_imem_data,
             IMem_vld_o          => s_cpu_imem_vld, 
             IMem_rdy_i          => s_cpu_imem_rdy,
+            IMem_err_i          => s_cpu_imem_err,
             DMem_addr_o         => s_cpu_dmem_addr,
             DMem_data_o         => s_cpu_dmem_wdata,
             DMem_data_i         => s_cpu_dmem_rdata,
             DMem_we_o           => s_cpu_dmem_we,
             DMem_rdy_i          => s_cpu_dmem_rdy,
+            DMem_err_i          => s_cpu_dmem_err,
             DMem_vld_o          => s_cpu_dmem_vld,
             Irq_External_i      => s_irq_external,
             Irq_Timer_i         => s_irq_timer,
@@ -264,77 +278,117 @@ begin
                 cfg_rdy_o   => s_slv_rsp(SLV_DMA).rdy,
             
                 -- Master Read (Source)
-                m_rd_addr_o => s_dma_m_rd_addr,
-                m_rd_vld_o  => s_dma_m_rd_vld,
-                m_rd_data_i => s_dma_m_rd_data,
-                m_rd_rdy_i  => s_dma_m_rd_rdy,
-
-                -- Master Write (Destino)
-                m_wr_addr_o => s_dma_m_wr_addr,
-                m_wr_data_o => s_dma_m_wr_data,
-                m_wr_we_o   => s_dma_m_wr_we,
-                m_wr_vld_o  => s_dma_m_wr_vld,
-                m_wr_rdy_i  => s_dma_m_wr_rdy,
-            
+                m_rd_o      => s_axm_req(C_M_DMA_RD),
+                m_rd_i      => s_axm_rsp(C_M_DMA_RD),
+                m_wr_o      => s_axm_req(C_M_DMA_WR),
+                m_wr_i      => s_axm_rsp(C_M_DMA_WR),
                 irq_done_o  => s_dma_irq
             );
     end generate;
     GEN_DMA_OFF: if not C_EN_DMA generate
-        s_slv_rsp(SLV_DMA) <= C_BUS_RSP_NONE;
-        s_dma_m_rd_addr    <= (others => '0');
-        s_dma_m_rd_vld     <= '0';
-        s_dma_m_wr_addr    <= (others => '0');
-        s_dma_m_wr_data    <= (others => '0');
-        s_dma_m_wr_we      <= '0';
-        s_dma_m_wr_vld     <= '0';
-        s_dma_irq          <= '0';
+        s_slv_rsp(SLV_DMA)       <= C_BUS_RSP_NONE;
+        s_axm_req(C_M_DMA_RD)    <= C_AXIL_REQ_IDLE;
+        s_axm_req(C_M_DMA_WR)    <= C_AXIL_REQ_IDLE;
+        s_dma_irq                <= '0';
     end generate;
 
     -- ============================================================================================================
-    -- HUB DE INTERCONEXÃO (CROSSBAR INTERCONNECT)
+    -- ROTEADOR DAS PORTAS DO NÚCLEO
     -- ============================================================================================================
-    U_BUS: entity work.bus_interconnect
+    U_ROUTER: entity work.cpu_mem_router
         port map (
-            -- Sinais Globais
-            clk_i => CLK_i,
-            rst_i => s_sys_rst,
-
-            -- Interface Core: IMem (CPU Direto)
+            clk_i       => CLK_i,
+            rst_i       => s_sys_rst,
             imem_addr_i => s_cpu_imem_addr,
+            imem_vld_i  => s_cpu_imem_vld,
             imem_data_o => s_cpu_imem_data,
-            imem_vld_i  => s_cpu_imem_vld, 
             imem_rdy_o  => s_cpu_imem_rdy,
+            imem_err_o  => s_cpu_imem_err,
+            dmem_addr_i => s_cpu_dmem_addr,
+            dmem_data_i => s_cpu_dmem_wdata,
+            dmem_we_i   => s_cpu_dmem_we,
+            dmem_vld_i  => s_cpu_dmem_vld,
+            dmem_data_o => s_cpu_dmem_rdata,
+            dmem_rdy_o  => s_cpu_dmem_rdy,
+            dmem_err_o  => s_cpu_dmem_err,
+            rom_a_req_o => s_rom_a_req,
+            rom_a_rsp_i => s_rom_a_rsp,
+            ram_a_req_o => s_ram_a_req,
+            ram_a_rsp_i => s_ram_a_rsp,
+            ram_b_req_o => s_ram_b_cpu_req,
+            ram_b_rsp_i => s_ram_b_cpu_rsp,
+            m_axil_o    => s_axm_req(C_M_CPU),
+            m_axil_i    => s_axm_rsp(C_M_CPU)
+        );
 
-            -- Master 0: CPU DMem 
-            cpu_addr_i  => s_cpu_dmem_addr,
-            cpu_data_i  => s_cpu_dmem_wdata,
-            cpu_we_i    => s_cpu_dmem_we,
-            cpu_vld_i   => s_cpu_dmem_vld,
-            cpu_data_o  => s_cpu_dmem_rdata,
-            cpu_rdy_o   => s_cpu_dmem_rdy,
+    -- ============================================================================================================
+    -- CROSSBAR AXI4-LITE
+    -- ============================================================================================================
+    -- Slices também nos escravos: sem eles, a arbitragem do crossbar chegava em lógica combinacional ao
+    -- multiplexador da porta B da RAM e dali ao rdy da CPU (caminho crítico de 16 níveis, WNS -1,989 ns).
+    U_XBAR: entity work.axil_crossbar
+        generic map (G_NM => 3, G_SLICE_SLV => true)
+        port map (
+            clk_i   => CLK_i,
+            rst_i   => s_sys_rst,
+            m_req_i => s_axm_req,
+            m_rsp_o => s_axm_rsp,
+            s_req_o => s_axs_req,
+            s_rsp_i => s_axs_rsp
+        );
 
-            -- Master 1: DMA Read
-            dma_rd_addr_i => s_dma_m_rd_addr,
-            dma_rd_vld_i  => s_dma_m_rd_vld,
-            dma_rd_data_o => s_dma_m_rd_data,
-            dma_rd_rdy_o  => s_dma_m_rd_rdy,
+    -- ============================================================================================================
+    -- PONTE AXI4-LITE → APB
+    -- ============================================================================================================
+    U_APB_BRIDGE: entity work.axil_to_apb_bridge
+        port map (
+            clk_i    => CLK_i,
+            rst_i    => s_sys_rst,
+            s_axil_i => s_axs_req(AXS_APB),
+            s_axil_o => s_axs_rsp(AXS_APB),
+            apb_o    => s_apb_req,
+            apb_i    => s_apb_rsp
+        );
 
-            -- Master 2: DMA Write
-            dma_wr_addr_i => s_dma_m_wr_addr,
-            dma_wr_data_i => s_dma_m_wr_data,
-            dma_wr_we_i   => s_dma_m_wr_we,
-            dma_wr_vld_i  => s_dma_m_wr_vld,
-            dma_wr_rdy_o  => s_dma_m_wr_rdy,
+    -- Periféricos de controle: APB → barramento legado (até ganharem interface APB nativa, #51)
+    U_APB_UART:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_UART),  apb_o => s_apb_rsp(APS_UART),  bus_req_o => s_slv_req(SLV_UART),  bus_rsp_i => s_slv_rsp(SLV_UART));
+    U_APB_UART2: entity work.apb_to_bus port map (apb_i => s_apb_req(APS_UART2), apb_o => s_apb_rsp(APS_UART2), bus_req_o => s_slv_req(SLV_UART2), bus_rsp_i => s_slv_rsp(SLV_UART2));
+    U_APB_GPIO:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_GPIO),  apb_o => s_apb_rsp(APS_GPIO),  bus_req_o => s_slv_req(SLV_GPIO),  bus_rsp_i => s_slv_rsp(SLV_GPIO));
+    U_APB_SD:    entity work.apb_to_bus port map (apb_i => s_apb_req(APS_SD),    apb_o => s_apb_rsp(APS_SD),    bus_req_o => s_slv_req(SLV_SD),    bus_rsp_i => s_slv_rsp(SLV_SD));
+    U_APB_DMA:   entity work.apb_to_bus port map (apb_i => s_apb_req(APS_DMA),   apb_o => s_apb_rsp(APS_DMA),   bus_req_o => s_slv_req(SLV_DMA),   bus_rsp_i => s_slv_rsp(SLV_DMA));
+    U_APB_CLINT: entity work.apb_to_bus port map (apb_i => s_apb_req(APS_CLINT), apb_o => s_apb_rsp(APS_CLINT), bus_req_o => s_slv_req(SLV_CLINT), bus_rsp_i => s_slv_rsp(SLV_CLINT));
+    U_APB_PLIC:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_PLIC),  apb_o => s_apb_rsp(APS_PLIC),  bus_req_o => s_slv_req(SLV_PLIC),  bus_rsp_i => s_slv_rsp(SLV_PLIC));
 
-            -- Porta A das memórias (busca de instruções)
-            rom_addr_a_o => s_rom_addr_a, rom_data_a_i => s_rom_data_a,
-            rom_vld_a_o  => s_rom_vld_a,  rom_rdy_a_i  => s_rom_rdy_a,
-            ram_addr_a_o => s_ram_addr_a, ram_data_a_i => s_ram_data_a,
-            ram_vld_a_o  => s_ram_vld_a,  ram_rdy_a_i  => s_ram_rdy_a,
+    -- Escravos do AXI4-Lite ainda no barramento legado: AXI4-Lite → vld/rdy (a NPU e a VGA até a #51)
+    U_AXI_ROM: entity work.axil_to_bus
+        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
+                  bus_req_o => s_slv_req(SLV_ROM), bus_rsp_i => s_slv_rsp(SLV_ROM));
 
-            -- Escravos do crossbar
-            slv_req_o    => s_slv_req,
-            slv_rsp_i    => s_slv_rsp
+    -- RAM: sem a pausa entre acessos, para a pré-busca da porta B sustentar uma palavra por ciclo
+    U_AXI_RAM: entity work.axil_to_bus
+        generic map (G_BUBBLE => false)
+        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_RAM), s_axil_o => s_axs_rsp(AXS_RAM),
+                  bus_req_o => s_ram_b_axi_req, bus_rsp_i => s_ram_b_axi_rsp);
+
+    U_AXI_NPU: entity work.axil_to_bus
+        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_NPU), s_axil_o => s_axs_rsp(AXS_NPU),
+                  bus_req_o => s_slv_req(SLV_NPU), bus_rsp_i => s_slv_rsp(SLV_NPU));
+
+    U_AXI_VGA: entity work.axil_to_bus
+        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_VGA), s_axil_o => s_axs_rsp(AXS_VGA),
+                  bus_req_o => s_slv_req(SLV_VGA), bus_rsp_i => s_slv_rsp(SLV_VGA));
+
+    -- Porta B da RAM: o adaptador AXI (DMA) tem prioridade sobre a CPU, como antes
+    U_RAM_B_MUX: entity work.bus_mux2
+        port map (
+            clk_i   => CLK_i,
+            rst_i   => s_sys_rst,
+            a_req_i => s_ram_b_axi_req,
+            a_rsp_o => s_ram_b_axi_rsp,
+            b_req_i => s_ram_b_cpu_req,
+            b_rsp_o => s_ram_b_cpu_rsp,
+            s_req_o => s_slv_req(SLV_RAM),
+            s_rsp_i => s_slv_rsp(SLV_RAM)
         );
 
     -- Escrita = qualquer byte habilitado (os periféricos recebem um único bit de escrita)
@@ -352,16 +406,16 @@ begin
         generic map ( INIT_FILE => INIT_FILE )
         port map (
             clk_i      => CLK_i,
-            vld_a_i  => s_rom_vld_a, rdy_a_o  => s_rom_rdy_a, addr_a_i => s_rom_addr_a, data_a_o => s_rom_data_a,
+            vld_a_i  => s_rom_a_req.vld, rdy_a_o  => s_rom_a_rsp.rdy, addr_a_i => s_rom_a_req.addr, data_a_o => s_rom_a_rsp.data,
             vld_b_i  => s_slv_req(SLV_ROM).vld, addr_b_i => s_slv_req(SLV_ROM).addr,
             data_b_o => s_slv_rsp(SLV_ROM).data, rdy_b_o  => s_slv_rsp(SLV_ROM).rdy
         );
 
     U_RAM: entity work.dual_port_ram
-        generic map (ADDR_WIDTH => 16)  
+        generic map (ADDR_WIDTH => 16)
         port map (
             clk_i      => CLK_i,
-            vld_a_i  => s_ram_vld_a, rdy_a_o => s_ram_rdy_a, we_a => (others => '0'), addr_a => s_ram_addr_a(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_data_a,
+            vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
             vld_b_i  => s_slv_req(SLV_RAM).vld, we_b => s_slv_req(SLV_RAM).we, addr_b => s_slv_req(SLV_RAM).addr(17 downto 2),
             data_b_i => s_slv_req(SLV_RAM).data, data_b_o => s_slv_rsp(SLV_RAM).data, rdy_b_o => s_slv_rsp(SLV_RAM).rdy
         );

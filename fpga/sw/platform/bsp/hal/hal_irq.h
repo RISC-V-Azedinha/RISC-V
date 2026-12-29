@@ -36,6 +36,18 @@ void hal_irq_register(uint32_t source_id, irq_handler_t handler);
  */
 void hal_irq_dispatch_external(void);
 
+/**
+ * @brief Chamada pelo despachante do BSP numa exceção síncrona (mcause com o bit 31 em 0): acesso a endereço
+ *        sem escravo ou a periférico fora da síntese (mcause 1, 5 e 7), instrução ilegal (2), ECALL (11) etc.
+ *
+ * A versão padrão (fraca) escreve a causa, o mepc e o mtval na UART e para o núcleo: voltar para a mesma
+ * instrução repetiria o erro para sempre. Um programa pode definir a sua para tratar a exceção; para continuar
+ * depois da instrução que falhou, ela devolve o endereço de retorno (ex.: mepc + 4).
+ *
+ * @return Endereço onde a execução continua (vai para o mepc antes do mret).
+ */
+uint32_t hal_irq_exception(uint32_t mcause, uint32_t mepc, uint32_t mtval);
+
 
 // ============================================================================
 // API DE CONTROLE DE INTERRUPÇÕES (INLINE)

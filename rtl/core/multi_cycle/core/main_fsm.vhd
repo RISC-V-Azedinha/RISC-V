@@ -50,11 +50,13 @@ entity main_fsm is
         -- Para Memória de Instruções (IMem)
 
             imem_rdy_i     : in  std_logic; 
+            imem_err_i     : in  std_logic := '0';                   -- Com imem_rdy_i: busca com erro (fora de região executável)
             imem_vld_o     : out std_logic;
 
         -- Para Memória de DADOS (Load/Store)
 
             dmem_rdy_i   : in  std_logic; 
+            dmem_err_i   : in  std_logic := '0';                     -- Com dmem_rdy_i: acesso com erro (DECERR/SLVERR)
             dmem_vld_o   : out std_logic;  
 
         ----------------------------------------------------------------------------------------------------------
@@ -169,6 +171,7 @@ architecture rtl of main_fsm is
 
     -- Instrução de sistema que termina em trap (ECALL, EBREAK, SYSTEM desconhecida, CSR inválido)
     signal s_sys_trap          : std_logic;
+    signal s_mem_fault : std_logic;                                -- Load/store terminou com erro de acesso
 
     ---------------------------------------------------------------------------------------------------------------
 
@@ -209,8 +212,13 @@ begin
                            ((Funct3_i = "000" and Funct12_i /= x"302" and s_is_wfi = '0') or (Funct3_i /= "000" and Csr_Valid_i = '0'))
                   else '0';
 
+    -- Exceção de acesso na memória de dados: o load/store não se conclui
+    s_mem_fault <= '1' when (current_state = S_MEM_RD or current_state = S_MEM_WR) and
+                            dmem_rdy_i = '1' and dmem_err_i = '1'
+                   else '0';
+
     Instret_o <= '1' when soc_en_i = '1' and next_state = S_IF and current_state /= S_IF and
-                          current_state /= S_ID and s_sys_trap = '0'
+                          current_state /= S_ID and s_sys_trap = '0' and s_mem_fault = '0'
                  else '0';
 
     ---------------------------------------------------------------------------------------------------------------
@@ -248,7 +256,7 @@ begin
     -- Lógica de Próximo Estado (Combinacional) 
     ---------------------------------------------------------------------------------------------------------------
 
-    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, s_take_irq,
+    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, imem_err_i, dmem_err_i, s_br_wait_q, s_take_irq,
             s_is_muldiv, MulDiv_Done_i, Csr_Valid_i, s_is_wfi, s_wfi_wake)
     begin
 
@@ -258,8 +266,11 @@ begin
         case current_state is
             -- FETCH: Busca Instrução
             when S_IF =>
-                -- STALL DE INSTRUÇÃO: Só avança se a memória entregar a instrução
-                if imem_rdy_i = '1' then
+                -- STALL DE INSTRUÇÃO: Só avança se a memória entregar a instrução. Com erro (instruction
+                -- access fault), o trap é tomado aqui e a busca recomeça no tratador.
+                if imem_rdy_i = '1' and imem_err_i = '1' then
+                    next_state <= S_IF;
+                elsif imem_rdy_i = '1' then
                     next_state <= S_ID;
                 else
                     next_state <= S_IF;
@@ -357,7 +368,9 @@ begin
 
             -- MEMORY READ (HANDSHAKE)
             when S_MEM_RD   => 
-                if dmem_rdy_i = '1' then
+                if dmem_rdy_i = '1' and dmem_err_i = '1' then
+                    next_state <= S_IF;     -- Load access fault: trap, sem write-back
+                elsif dmem_rdy_i = '1' then
                     next_state <= S_WB_REG; -- Sucesso, avança
                 else
                     next_state <= S_MEM_RD; -- STALL: Fica esperando
@@ -390,9 +403,9 @@ begin
 
     -- 3. Lógica de Saída (Combinacional - Moore) -----------------------------------------------------------------
 
-    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, s_br_wait_q, 
+    process(current_state, Opcode_i, Funct3_i, Funct12_i, dmem_rdy_i, imem_rdy_i, imem_err_i, dmem_err_i, s_br_wait_q, 
             s_take_irq, s_irq_timer_pending, s_irq_ext_pending, s_irq_soft_pending, soc_en_i,
-            s_is_muldiv, Csr_Valid_i)
+            s_is_muldiv, Csr_Valid_i, s_is_wfi)
     begin
         
         -- Default Outputs (por segurança)
@@ -403,6 +416,8 @@ begin
         IRWrite_o     <= '0';
         MemWrite_o    <= '0';
         RegWrite_o    <= '0';
+        RS1Write_o    <= '0';     -- Sem estes dois padrões, a síntese inferia uma latch aberta pelo estado da FSM,
+        RS2Write_o    <= '0';     -- fora da análise de temporização
         ALUrWrite_o   <= '0';
         MDRWrite_o    <= '0';
         dmem_vld_o    <= '0';
@@ -433,7 +448,12 @@ begin
             when S_IF =>
                 imem_vld_o     <= '1';
                 -- Só atualiza o registrador de instrução e PC quando o dado chega
-                if imem_rdy_i = '1' then
+                if imem_rdy_i = '1' and imem_err_i = '1' then
+                    -- Instruction access fault: mepc e mtval recebem o PC da busca (o datapath escolhe pela causa)
+                    TrapEnter_o <= '1';
+                    PCWrite_o   <= '1';
+                    TrapCause_o <= x"00000001";
+                elsif imem_rdy_i = '1' then
                     IRWrite_o  <= '1';
                     PCWrite_o  <= '1';
                     OPCWrite_o <= '1';
@@ -617,7 +637,12 @@ begin
                 dmem_vld_o <= '1';
                 
                 -- Só grava no MDR quando o dado estiver PRONTO (Ready=1)
-                if dmem_rdy_i = '1' then
+                if dmem_rdy_i = '1' and dmem_err_i = '1' then
+                    -- Load access fault: mtval recebe o endereço (registrador da ULA)
+                    TrapEnter_o <= '1';
+                    PCWrite_o   <= '1';
+                    TrapCause_o <= x"00000005";
+                elsif dmem_rdy_i = '1' then
                     MDRWrite_o <= '1';
                 end if;
                 
@@ -625,6 +650,12 @@ begin
                 -- Validamos o pedido de escrita
                 dmem_vld_o <= '1';
                 MemWrite_o   <= '1'; -- WE Físico
+                if dmem_rdy_i = '1' and dmem_err_i = '1' then
+                    -- Store access fault: a escrita não teve efeito; mtval recebe o endereço
+                    TrapEnter_o <= '1';
+                    PCWrite_o   <= '1';
+                    TrapCause_o <= x"00000007";
+                end if;
 
             -- Estados de WRITE-BACK
             when S_WB_REG =>

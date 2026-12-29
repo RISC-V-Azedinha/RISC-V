@@ -23,6 +23,11 @@ typedef struct {
 #define DMA_CTRL_BUSY       (1 << 0) // Leitura: 1 = Ocupado
 #define DMA_CTRL_FIXED_DST  (1 << 1) // 1 = Destino Fixo (Útil para NPU/FIFO)
 #define DMA_CTRL_FIXED_SRC  (1 << 2) // 1 = Origem Fixa (ex.: esvaziar a FIFO de saída da NPU)
+#define DMA_CTRL_ERROR      (1 << 3) // Leitura: 1 = a última transferência parou num erro de barramento
+
+// Retorno de hal_dma_memcpy e hal_dma_drain
+#define HAL_DMA_OK     0
+#define HAL_DMA_ERRO  (-1)           // Erro de barramento (endereço sem escravo ou periférico fora da síntese)
 
 // =============================================================================
 // PROTÓTIPOS
@@ -40,8 +45,10 @@ int hal_dma_is_busy(void);
  * @param dst Endereço de destino (físico).
  * @param size_words Número de palavras de 32 bits.
  * @param fixed_dst Se 1, não incrementa o endereço de destino (ex: escrita em FIFO).
+ * @return HAL_DMA_OK, ou HAL_DMA_ERRO se a transferência parou num erro de barramento (a cópia fica
+ *         incompleta).
  */
-void hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_dst);
+int hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_dst);
 
 /**
  * @brief Cópia com origem fixa: lê sempre o mesmo endereço (ex.: a FIFO de saída da NPU,
@@ -50,7 +57,7 @@ void hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_d
  * @param dst Endereço de destino (incrementa).
  * @param size_words Número de palavras de 32 bits.
  */
-void hal_dma_drain(uint32_t src, uint32_t dst, uint32_t size_words);
+int hal_dma_drain(uint32_t src, uint32_t dst, uint32_t size_words);   /* Retorno como hal_dma_memcpy */
 
 /**
  * @brief Liga a interrupção de fim de transferência (PLIC). A partir daí, quem chama hal_dma_memcpy/drain

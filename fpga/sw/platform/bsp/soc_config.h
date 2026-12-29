@@ -5,7 +5,8 @@
  * "make soc-config".
  *
  * Mapa de memória, fontes de interrupção da PLIC e periféricos presentes no bitstream.
- * SOC_HAS_<X> = 0 indica um periférico fora da síntese: o endereço continua reservado, mas lê zero.
+ * SOC_HAS_<X> = 0 indica um periférico fora da síntese: o endereço continua reservado, e um acesso a ele
+ * gera exceção de acesso (load/store access fault).
  */
 
 #ifndef SOC_CONFIG_H

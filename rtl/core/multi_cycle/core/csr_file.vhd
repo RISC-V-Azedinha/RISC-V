@@ -28,7 +28,8 @@
 --  - mie      (0x304): Máscara de habilitação de interrupções individuais.
 --  - mtvec    (0x305): Endereço base para onde o processador salta em caso de Trap.
 --  - mscratch (0x340): Registrador auxiliar para o kernel (uso livre do SO).
---  - mtval    (0x343): Informação extra do trap: a própria instrução, na instrução ilegal; zero nos demais.
+--  - mtval    (0x343): Informação extra do trap: a própria instrução, na instrução ilegal; o endereço, nas exceções
+--                      de acesso (busca, load e store); zero nos demais.
 --  - misa     (0x301): ISA implementada (RV32IM), somente leitura (escritas são ignoradas: WARL).
 --  - mvendorid, marchid, mimpid (0xF11-0xF13) e mhartid (0xF14): somente leitura, zero.
 --  - mcycle/mcycleh (0xB00/0xB80) e minstret/minstreth (0xB02/0xB82): contadores de 64 bits de ciclos e
@@ -90,7 +91,7 @@ entity csr_file is
         Trap_Return_i   : in  std_logic;                     -- Sinal de retorno (instrução MRET)
         Trap_PC_i       : in  std_logic_vector(31 downto 0); -- PC atual (para salvar no MEPC)
         Trap_Cause_i    : in  std_logic_vector(31 downto 0); -- Causa do Trap (para salvar no MCAUSE)
-        Trap_Instr_i    : in  std_logic_vector(31 downto 0) := (others => '0'); -- Instrução (vai para o MTVAL)
+        Trap_Instr_i    : in  std_logic_vector(31 downto 0) := (others => '0'); -- Valor do MTVAL: instrução (ilegal) ou endereço (acesso)
         -- =======================================================================================================
         -- Contadores
         -- =======================================================================================================
@@ -158,6 +159,9 @@ architecture rtl of csr_file is
 
     -- Causa da instrução ilegal (o MTVAL recebe a instrução)
     constant c_CAUSE_ILLEGAL : std_logic_vector(31 downto 0) := x"00000002";
+    constant c_CAUSE_FETCH_FAULT : std_logic_vector(31 downto 0) := x"00000001";   -- Instruction access fault
+    constant c_CAUSE_LOAD_FAULT  : std_logic_vector(31 downto 0) := x"00000005";   -- Load access fault
+    constant c_CAUSE_STORE_FAULT : std_logic_vector(31 downto 0) := x"00000007";   -- Store access fault
 
     -- Índices de Bits importantes no mstatus --------------------------------------------------------------------
 
@@ -341,8 +345,10 @@ begin
                 if Trap_Enter_i = '1' then
                     r_mepc   <= Trap_PC_i;    -- Salva PC atual
                     r_mcause <= Trap_Cause_i; -- Salva o motivo do erro
-                    -- MTVAL: a instrução que causou a exceção de instrução ilegal; zero nos demais traps
-                    if Trap_Cause_i = c_CAUSE_ILLEGAL then
+                    -- MTVAL: a instrução, na instrução ilegal; o endereço, nas exceções de acesso (busca, load
+                    -- e store); zero nos demais traps
+                    if Trap_Cause_i = c_CAUSE_ILLEGAL or Trap_Cause_i = c_CAUSE_FETCH_FAULT or
+                       Trap_Cause_i = c_CAUSE_LOAD_FAULT or Trap_Cause_i = c_CAUSE_STORE_FAULT then
                         r_mtval <= Trap_Instr_i;
                     else
                         r_mtval <= (others => '0');

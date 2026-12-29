@@ -38,7 +38,7 @@ void hal_dma_lock(void)   { cria(); hal_os_mutex_lock(&g_mutex); }
 void hal_dma_unlock(void) { hal_os_mutex_unlock(&g_mutex); }
 
 /* Programa e dispara uma transferência e espera o fim (pela IRQ, quando possível) */
-static void transfere(uint32_t src, uint32_t dst, uint32_t size_words, uint32_t modo) {
+static int transfere(uint32_t src, uint32_t dst, uint32_t size_words, uint32_t modo) {
     hal_dma_lock();
 
     // 1. Segurança: aguarda o DMA estar livre
@@ -67,13 +67,17 @@ static void transfere(uint32_t src, uint32_t dst, uint32_t size_words, uint32_t 
         }
     }
 
+    // 5. Erro de barramento: o DMA parou antes do fim (o bit se apaga no próximo início)
+    int r = (DMA->CTRL & DMA_CTRL_ERROR) ? HAL_DMA_ERRO : HAL_DMA_OK;
+
     hal_dma_unlock();
+    return r;
 }
 
-void hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_dst) {
-    transfere(src, dst, size_words, fixed_dst ? DMA_CTRL_FIXED_DST : 0);
+int hal_dma_memcpy(uint32_t src, uint32_t dst, uint32_t size_words, int fixed_dst) {
+    return transfere(src, dst, size_words, fixed_dst ? DMA_CTRL_FIXED_DST : 0);
 }
 
-void hal_dma_drain(uint32_t src, uint32_t dst, uint32_t size_words) {
-    transfere(src, dst, size_words, DMA_CTRL_FIXED_SRC);
+int hal_dma_drain(uint32_t src, uint32_t dst, uint32_t size_words) {
+    return transfere(src, dst, size_words, DMA_CTRL_FIXED_SRC);
 }
