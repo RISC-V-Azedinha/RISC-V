@@ -68,14 +68,14 @@ make soc-config         # regenera depois de editar soc_config.yml
 make soc-config-check   # o que a CI roda: falha se algo estiver desatualizado
 ```
 
-Regras: endereços e IRQs nunca mudam conforme a habilitação; um periférico desabilitado continua com o endereço reservado e responde zero na hora. ROM, RAM, UART e CLINT são obrigatórios.
+Regras: endereços e IRQs nunca mudam conforme a habilitação; um periférico desabilitado continua com o endereço reservado, e um acesso a ele responde com erro de decodificação (DECERR), que vira *access fault* na CPU. ROM, RAM, UART e CLINT são obrigatórios.
 
 ## Como adicionar um periférico
 
-1. **RTL** em `rtl/perips/<nome>/`, com a interface de escravo dos demais: `vld_i`, `we_i` (um bit), `addr_i` (só os bits de offset), `data_i`, `data_o`, `rdy_o` e, se houver, `irq_o`. O protocolo está em `rtl/soc/bus_pkg.vhd`: `rdy_o` sobe por um ciclo quando o pedido termina, e só se aceita um pedido novo com `vld_i = '1'` e `rdy` ainda não dado.
-2. **Teste unitário** Cocotb em `sim/perips/unit/test_<nome>.py`. Se a entidade tiver portas que o Cocotb não acessa (records), crie um wrapper com portas planas em `sim/perips/wrappers/<nome>_wrapper.vhd`; o `gera_deps.py` o encontra sozinho.
-3. **Configuração**: uma entrada em `soc_config.yml` (nome, base livre múltipla de `0x1000_0000`, `irq` se houver, `enabled`) e `make soc-config`. O escravo `SLV_<NOME>` passa a existir em `slave_t` e na decodificação.
-4. **Topo** (`rtl/soc/soc_top.vhd`): a instância dentro de `GEN_<NOME>: if C_EN_<NOME> generate`, ligada a `s_slv_req(SLV_<NOME>)`, `s_slv_we(SLV_<NOME>)` e `s_slv_rsp(SLV_<NOME>)`, e o bloco complementar `GEN_<NOME>_OFF: if not C_EN_<NOME> generate` com `s_slv_rsp(SLV_<NOME>) <= C_BUS_RSP_NONE` e as saídas em repouso. Se houver interrupção, uma linha `s_plic_sources(C_IRQ_<NOME>) <= ...` no processo das fontes da PLIC.
+1. **RTL** em `rtl/perips/<nome>/`, como escravo APB, com as portas dos demais periféricos de controle: `psel_i`, `penable_i`, `pwrite_i`, `paddr_i` (só os bits de offset), `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o` e, se houver, `irq_o`. O padrão do SoC é responder sem estados de espera (`pready_o = '1'`): o dado de leitura é registrado na fase SETUP (`PSEL = 1`, `PENABLE = 0`) e a escrita acontece na fase ACCESS (`PSEL = PENABLE = 1`), uma vez por transação. Um periférico de dados com vazão alta (como a VGA e a NPU) pode ser escravo AXI4-Lite, com `bus: axi` no `soc_config.yml`. O tutorial no fim do [guia de contribuição](docs/desenvolvimento/contribuindo.md) mostra um periférico completo.
+2. **Teste unitário** Cocotb em `sim/perips/unit/test_<nome>.py`, com o mestre APB de `sim/soc/apb.py` (`ApbMaster`). Se a entidade tiver portas que o Cocotb não acessa (records), crie um wrapper com portas planas em `sim/perips/wrappers/<nome>_wrapper.vhd`; o `gera_deps.py` o encontra sozinho.
+3. **Configuração**: uma entrada em `soc_config.yml` (nome, base livre múltipla de `0x1000_0000`, `irq` se houver, `enabled`) e `make soc-config`. O escravo `APS_<NOME>` passa a existir em `apb_slave_t` e na decodificação da ponte.
+4. **Topo** (`rtl/soc/soc_top.vhd`): a instância dentro de `GEN_<NOME>: if C_EN_<NOME> generate`, ligada a `s_apb_req(APS_<NOME>)` e `s_apb_rsp(APS_<NOME>)`, e o bloco complementar `GEN_<NOME>_OFF: if not C_EN_<NOME> generate` com `s_apb_rsp(APS_<NOME>) <= C_APB_RSP_IDLE` e as saídas em repouso. Se houver interrupção, uma linha `s_plic_sources(C_IRQ_<NOME>) <= ...` no processo das fontes da PLIC.
 5. **Pinos** em `fpga/constraints/*.xdc`, para as duas placas.
 6. **Software**: registradores em `fpga/sw/platform/bsp/memory_map.h` (a base vem de `soc_config.h`) e uma HAL em `fpga/sw/platform/bsp/hal/`; se o periférico puder ter várias instâncias, siga o modelo da UART (`hal_uart_t` com o endereço base). Um programa de teste em `fpga/sw/tests/` ajuda a validar na placa.
 7. **Documentação**: página em `docs/perifericos/` e entrada no `mkdocs.yml`.

@@ -23,6 +23,18 @@ def parse_vhdl_dependencies(filepath):
 
     return [p.lower() for p in provides], sorted(set(d.lower() for d in depends))
 
+def python_imports(filepath):
+    """Módulos do próprio repositório importados pelo teste (from sim.x.y import ... / import sim.x.y)."""
+    with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
+        content = f.read()
+    modulos = re.findall(r'^\s*(?:from|import)\s+(sim(?:\.\w+)+)', content, re.MULTILINE)
+    caminhos = []
+    for m in modulos:
+        caminho = m.replace('.', '/') + '.py'
+        if os.path.exists(caminho) and caminho not in caminhos:
+            caminhos.append(caminho)
+    return caminhos
+
 def scan_rtl():
     """Varre o diretório RTL e cria um banco de dados de módulos."""
     db = {}
@@ -120,6 +132,9 @@ def main():
                 # 3. Adiciona arquivos Python
                 test_utils_path = f"{SIM_DIR}/{domain}/{subdomain}/include/test_utils.py" if subdomain else f"{SIM_DIR}/{domain}/include/test_utils.py"
                 python_files = [test_utils_path, filepath] if os.path.exists(test_utils_path) else [filepath]
+                for modulo in python_imports(filepath):
+                    if modulo not in python_files:
+                        python_files.insert(-1, modulo)
 
                 # 4. Formatação final (Se tiver wrapper cria dicionário, senão, lista)
                 if wrapper_node:

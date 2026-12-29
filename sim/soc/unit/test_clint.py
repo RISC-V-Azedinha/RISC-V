@@ -2,6 +2,7 @@ import os
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly
+from sim.soc.apb import ApbMaster
 
 # -----------------------------------------------------------------------------
 # Endereços do CLINT (Mapeamento de 5 bits)
@@ -34,40 +35,12 @@ def log_error(msg):
 # Utilitários de Barramento
 # -----------------------------------------------------------------------------
 async def bus_write(dut, addr, data):
-    """Escrita de 1 ciclo exato no barramento (MMIO)."""
-    dut.addr_i.value = addr
-    dut.data_i.value = data
-    dut.we_i.value = 1
-    dut.vld_i.value = 1
-    
-    await RisingEdge(dut.clk_i)
-    
-    while dut.rdy_o.value == 0:
-        await RisingEdge(dut.clk_i)
-        
-    dut.vld_i.value = 0
-    dut.we_i.value = 0
-    await RisingEdge(dut.clk_i)
+    """Escrita pelo APB (SETUP + ACCESS)."""
+    await ApbMaster(dut).write(addr, data)
 
 async def bus_read(dut, addr):
-    """Leitura de 1 ciclo exato no barramento (MMIO)."""
-    dut.addr_i.value = addr
-    dut.we_i.value = 0
-    dut.vld_i.value = 1
-    
-    await RisingEdge(dut.clk_i)
-    
-    while dut.rdy_o.value == 0:
-        await RisingEdge(dut.clk_i)
-        
-    # No CLINT, data_o é um registrador síncrono. O valor já está 
-    # cravado e estável após a borda. Zero necessidade de ReadOnly!
-    data = int(dut.data_o.value)
-    
-    dut.vld_i.value = 0
-    await RisingEdge(dut.clk_i)
-    
-    return data
+    """Leitura pelo APB (SETUP + ACCESS)."""
+    return await ApbMaster(dut).read(addr)
 
 # -----------------------------------------------------------------------------
 # Reset e Setup
@@ -78,10 +51,9 @@ async def setup_dut(dut):
     
     dut.rst_i.value = 1
     dut.soc_en_i.value = 0  
-    dut.addr_i.value = 0
-    dut.data_i.value = 0
-    dut.we_i.value = 0
-    dut.vld_i.value = 0
+    ApbMaster(dut).ocioso()
+    dut.paddr_i.value = 0
+    dut.pwdata_i.value = 0
     
     for _ in range(3):
         await RisingEdge(dut.clk_i)

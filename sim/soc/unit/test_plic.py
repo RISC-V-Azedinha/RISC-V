@@ -2,6 +2,7 @@ import os
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly
+from sim.soc.apb import ApbMaster
 
 # -----------------------------------------------------------------------------
 # Utilitários de Log
@@ -22,45 +23,15 @@ def log_error(msg):
     cocotb.log.info(f"❌ {msg}")
 
 # -----------------------------------------------------------------------------
-# Utilitários de Barramento (CORRIGIDOS)
+# Utilitários de Barramento
 # -----------------------------------------------------------------------------
 async def bus_write(dut, addr, data):
-    """Realiza uma escrita de 1 ciclo exato no barramento."""
-    dut.Addr_i.value = addr
-    dut.Data_i.value = data
-    dut.We_i.value = 1
-    dut.Vld_i.value = 1
-    
-    # Borda 1: O PLIC enxerga Vld_i=1 e processa a escrita internamente
-    await RisingEdge(dut.clk_i)
-    
-    # Abaixa Vld_i IMEDIATAMENTE para não disparar a escrita 2 vezes!
-    dut.Vld_i.value = 0
-    dut.We_i.value = 0
-    
-    # Borda 2: Sincroniza e libera o simulador para o próximo comando
-    await RisingEdge(dut.clk_i)
+    """Escrita pelo APB (SETUP + ACCESS)."""
+    await ApbMaster(dut).write(addr, data)
 
 async def bus_read(dut, addr):
-    """Realiza uma leitura de 1 ciclo exato no barramento."""
-    dut.Addr_i.value = addr
-    dut.We_i.value = 0
-    dut.Vld_i.value = 1
-    
-    # Borda 1: O PLIC enxerga Vld_i=1 e processa o Claim
-    await RisingEdge(dut.clk_i)
-    
-    # Abaixa Vld_i IMEDIATAMENTE para não dar um "Double Claim" nas interrupções!
-    dut.Vld_i.value = 0
-    
-    # Espera os delta-cycles do GHDL atualizarem os pinos de saída
-    await ReadOnly()
-    data = int(dut.Data_o.value)
-    
-    # Borda 2: Avança o clock para sair do modo ReadOnly (evita crash do Python)
-    await RisingEdge(dut.clk_i)
-    
-    return data
+    """Leitura pelo APB (SETUP + ACCESS)."""
+    return await ApbMaster(dut).read(addr)
 
 # -----------------------------------------------------------------------------
 # Reset e Setup
@@ -70,10 +41,9 @@ async def setup_dut(dut):
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     
     dut.rst_i.value = 1
-    dut.Addr_i.value = 0
-    dut.Data_i.value = 0
-    dut.We_i.value = 0
-    dut.Vld_i.value = 0
+    ApbMaster(dut).ocioso()
+    dut.paddr_i.value = 0
+    dut.pwdata_i.value = 0
     dut.Irq_Sources_i.value = 0
     
     for _ in range(3):
@@ -118,7 +88,9 @@ async def test_plic_basic_flow(dut):
     log_success(f"Claim bem sucedido (ID {claimed_id}).")
     
     await RisingEdge(dut.clk_i)     # Irq_Req_o registrado: cai 1 ciclo depois do claim
+    await ReadOnly()
     assert dut.Irq_Req_o.value == 0, "❌ Irq_Req_o não caiu após o Claim!"
+    await RisingEdge(dut.clk_i)
     
     log_info("Simulando ISR apagando a flag de interrupção do periférico...")
     dut.Irq_Sources_i.value = 0

@@ -10,6 +10,10 @@
 --   ╚═══╝   ╚═════╝ ╚═╝  ╚═╝
 -- 
 -- Descrição : Controlador do Periférico VGA para o SoC RISC-V.
+--             Escravo AXI4-Lite: aceita uma escrita por ciclo (AW e W juntos) e responde em B e R pelos
+--             próprios registradores. Escrita de um byte na VRAM, escolhido por addr[1:0]; a única leitura é o
+--             VSYNC (palavra 0x1FFFC, bit 0 e byte 3, para a leitura de byte em 0x1FFFF).
+--             WSTRB e PROT são ignorados e a resposta é sempre OKAY.
 -- 
 -- Autor     : [André Maiolini]
 -- Data      : [02/01/2026]    
@@ -35,15 +39,27 @@ entity vga_peripheral is
         clk_i         : in  std_logic;                       -- Clock de entrada (100MHz)
         rst_i         : in  std_logic;                       -- Sinal de reset
         
-        -- === Interface com o Processador (CPU) === --------------------------------------------------------------
-        
-        we_i    : in  std_logic;                       -- Sinal de escrita 
-        addr_i  : in  std_logic_vector(16 downto 0);   -- Endereço de 17 bits (320x240 = 76800 endereços)
-        data_i  : in  std_logic_vector(31 downto 0);   -- Dados de 32 bits para escrita
-        data_o  : out std_logic_vector(31 downto 0);   -- Dados de 32 bits lidos
-        vld_i   : in  std_logic;
-        rdy_o   : out std_logic;
-        
+        -- === AXI4-Lite (escravo) === -----------------------------------------------------------------------------
+        s_axil_awaddr   : in  std_logic_vector(31 downto 0);
+        s_axil_awprot   : in  std_logic_vector(2 downto 0) := "000";
+        s_axil_awvalid  : in  std_logic;
+        s_axil_awready  : out std_logic;
+        s_axil_wdata    : in  std_logic_vector(31 downto 0);
+        s_axil_wstrb    : in  std_logic_vector(3 downto 0) := "1111";
+        s_axil_wvalid   : in  std_logic;
+        s_axil_wready   : out std_logic;
+        s_axil_bresp    : out std_logic_vector(1 downto 0);
+        s_axil_bvalid   : out std_logic;
+        s_axil_bready   : in  std_logic;
+        s_axil_araddr   : in  std_logic_vector(31 downto 0);
+        s_axil_arprot   : in  std_logic_vector(2 downto 0) := "000";
+        s_axil_arvalid  : in  std_logic;
+        s_axil_arready  : out std_logic;
+        s_axil_rdata    : out std_logic_vector(31 downto 0);
+        s_axil_rresp    : out std_logic_vector(1 downto 0);
+        s_axil_rvalid   : out std_logic;
+        s_axil_rready   : in  std_logic;
+
         -- === Interface Física (VGA Monitor) === -----------------------------------------------------------------
 
         vga_hs_o    : out std_logic;                       -- Sinal de sincronismo horizontal
@@ -79,13 +95,17 @@ architecture rtl of vga_peripheral is
     -- Sinal para o dado alinhado
 
     signal s_data_aligned : std_logic_vector(7 downto 0);  -- Dado alinhado para escrita na VRAM
-    signal r_rdy          : std_logic := '0';              -- Sinal de Ready interno para handshake
+    -- AXI4-Lite
+    signal s_wr_acc       : std_logic;                     -- AW e W aceitos neste ciclo
+    signal s_rd_acc       : std_logic;                     -- AR aceito neste ciclo
+    signal r_bvalid       : std_logic := '0';
+    signal r_rvalid       : std_logic := '0';
+    signal r_rdata        : std_logic_vector(31 downto 0) := (others => '0');
 
     -- Estágio de escrita registrado: desacopla a decodificação de qual tile de BRAM
     -- escrever (video_ram é grande o bastante para ser inferida em várias primitivas
     -- BRAM, cuja seleção depende do endereço) do mesmo ciclo do pedido no barramento.
-    -- rdy_o continua tendo o mesmo timing de antes (não afeta a banda do mestre);
-    -- só a escrita física na VRAM passa a ocorrer 1 ciclo depois do aceite.
+    -- A escrita física na VRAM ocorre 1 ciclo depois do aceite, sem afetar a vazão.
     signal r_we_a   : std_logic := '0';
     signal r_addr_a : std_logic_vector(16 downto 0) := (others => '0');
     signal r_data_a : std_logic_vector(31 downto 0) := (others => '0');
@@ -103,13 +123,53 @@ architecture rtl of vga_peripheral is
 
 begin
 
-    -- Atribuição contínua para a saída do barramento
-    rdy_o <= r_rdy;
+    -- AXI4-Lite -----------------------------------------------------------------------------------------------
+    -- Escrita: AW e W aceitos juntos, desde que a resposta B anterior já tenha saído (ou saia neste ciclo).
+    -- Leitura: AR aceito com o R livre (ou sendo consumido). Uma transação de cada tipo por ciclo.
+    s_wr_acc <= s_axil_awvalid and s_axil_wvalid and (not r_bvalid or s_axil_bready);
+    s_rd_acc <= s_axil_arvalid and (not r_rvalid or s_axil_rready);
 
-    -- ESTÁGIO DE CAPTURA: registra o pedido de escrita aceito neste ciclo -----------------------------------------
-    -- (mesma condição de aceite do Edge Guard original; só passou a alimentar registradores
-    -- em vez de ir direto para a VRAM)
+    s_axil_awready <= s_wr_acc;
+    s_axil_wready  <= s_wr_acc;
+    s_axil_bvalid  <= r_bvalid;
+    s_axil_bresp   <= "00";
+    s_axil_arready <= s_rd_acc;
+    s_axil_rvalid  <= r_rvalid;
+    s_axil_rdata   <= r_rdata;
+    s_axil_rresp   <= "00";
 
+    process(clk_i)
+    begin
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
+                r_bvalid <= '0';
+                r_rvalid <= '0';
+                r_rdata  <= (others => '0');
+            else
+                if s_wr_acc = '1' then
+                    r_bvalid <= '1';
+                elsif s_axil_bready = '1' then
+                    r_bvalid <= '0';
+                end if;
+
+                if s_rd_acc = '1' then
+                    r_rvalid <= '1';
+                    r_rdata  <= (others => '0');
+                    -- VSYNC na palavra 0x1FFFC-0x1FFFF, no bit 0 e no byte 3: atende o lw alinhado e o lbu em
+                    -- 0x1FFFF (o compilador divide o lw desalinhado da HAL em leituras de byte, e a do 0x1FFFF
+                    -- pega o byte 3 da palavra)
+                    if s_axil_araddr(16 downto 2) = "111111111111111" then
+                        r_rdata(0)  <= s_vsync;
+                        r_rdata(24) <= s_vsync;
+                    end if;
+                elsif s_axil_rready = '1' then
+                    r_rvalid <= '0';
+                end if;
+            end if;
+        end if;
+    end process;
+
+    -- ESTÁGIO DE CAPTURA: registra a escrita aceita neste ciclo ---------------------------------------------------
         process(clk_i)
         begin
             if rising_edge(clk_i) then
@@ -118,13 +178,12 @@ begin
                     r_addr_a <= (others => '0');
                     r_data_a <= (others => '0');
                 else
-                    r_we_a   <= we_i and vld_i and not r_rdy;
-                    r_addr_a <= addr_i;
-                    r_data_a <= data_i;
+                    r_we_a   <= s_wr_acc;
+                    r_addr_a <= s_axil_awaddr(16 downto 0);
+                    r_data_a <= s_axil_wdata;
                 end if;
             end if;
         end process;
-
     s_vram_we <= r_we_a;
 
     -- LÓGICA DE ALINHAMENTO (MUX) --------------------------------------------------------------------------------
@@ -198,37 +257,6 @@ begin
                     vga_r_o <= (others => '0');
                     vga_g_o <= (others => '0');
                     vga_b_o <= (others => '0');
-                end if;
-            end if;
-        end process;
-
-    -- Interface de Leitura e Handshake (RDY/VLD) -----------------------------------------------------------------
-
-        process(clk_i)
-        begin
-            if rising_edge(clk_i) then
-                if rst_i = '1' then
-                    r_rdy  <= '0';
-                    data_o <= (others => '0');
-                else
-                    -- Default (Pulso de 1 ciclo)
-                    r_rdy  <= '0';
-                    data_o <= (others => '0');
-
-                    -- EDGE GUARD: Executa se for válido E ainda não foi respondido
-                    if vld_i = '1' and r_rdy = '0' then
-                        -- Handshake Atômico
-                        r_rdy <= '1';
-                        
-                        -- Leitura de Registradores (Ex: VSYNC)
-                        if we_i = '0' then
-                            if addr_i = "11111111111111111" then -- Endereço 0x1FFFF
-                                data_o <= (0 => s_vsync, others => '0'); 
-                            end if;
-                        end if;
-                        
-                        -- Escritas na VRAM são tratadas pelo s_vram_we combinacional.
-                    end if;
                 end if;
             end if;
         end process;

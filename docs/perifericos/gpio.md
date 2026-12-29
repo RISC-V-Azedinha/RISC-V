@@ -18,7 +18,7 @@ A interrupção do GPIO é a **fonte 4 do PLIC** (`PLIC_SOURCE_GPIO`): o OU das 
 
 | Arquivo | Função |
 | --- | --- |
-| `gpio_controller.vhd` | Decodifica o endereço, instancia os blocos e registra a leitura (handshake de latência 1) |
+| `gpio_controller.vhd` | Escravo APB: decodifica o endereço, instancia os blocos e registra a leitura na fase SETUP |
 | `gpio_port.vhd` | Uma porta: registradores, sincronização dos pinos, filtro de repique e detecção de borda |
 | `seg7_controller.vhd` | Multiplexação dos 8 dígitos, decodificador hexadecimal |
 | `rgb_pwm.vhd` | Contador de PWM e comparação com o brilho de cada cor |
@@ -115,20 +115,14 @@ A referência completa das funções e dois programas de exemplo estão em [HAL 
 
 O programa `fpga/sw/tests/gpio_test.c` testa todos os blocos na placa (com autoverificação pela UART) e depois serve de demonstração: os LEDs seguem as chaves, os botões geram interrupções contadas no display e mudam a cor dos LEDs RGB.
 
-## Protocolo de Handshake
+## Interface de barramento
 
-O GPIO Controller implementa um protocolo **handshake com latência 1** para comunicação com o barramento do SoC:
+O GPIO é um escravo APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-escravos)):
 
-<figure class="ax-figura" markdown>
-  ![Handshake do GPIO](../assets/figuras/gpio_handshake.svg){ width="720" }
-  <figcaption>Acesso a um registrador do GPIO: o <code>rdy_o</code> é registrado na borda seguinte ao <code>vld_i</code>, junto com a atualização da saída (leitura) ou do registrador (escrita).</figcaption>
-</figure>
-
-| Ciclo | `vld_i` | `we_i` | `rdy_o` | Ação |
-|-------|---------|--------|---------|------|
-| N     | 1       | 0/1    | 0       | CPU inicia a transação; numa escrita, o registrador é atualizado na borda seguinte |
-| N+1   | 0       | -      | 1       | GPIO responde (numa leitura, com o dado registrado) |
-| N+2   | -       | -      | 0       | Idle novamente |
+| Ciclo | `psel_i` | `penable_i` | Ação |
+|-------|----------|-------------|------|
+| N (SETUP) | 1 | 0 | Numa leitura, o GPIO registra o dado do registrador endereçado |
+| N+1 (ACCESS) | 1 | 1 | `pready_o = 1`: a leitura devolve o dado registrado; a escrita atualiza o registrador na borda que fecha o ciclo |
 
 ## Verificação
 

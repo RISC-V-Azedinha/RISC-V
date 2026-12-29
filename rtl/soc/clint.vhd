@@ -9,7 +9,7 @@
 --   ╚═════╝╚══════╝╚═╝╚═╝  ╚═══╝   ╚═╝   
 --
 -- Descrição : Core Local Interruptor (Compacto) para RISC-V Single Core
---             [ATUALIZADO: Edge Guard para Barramento MMIO Seguro]
+--             Escravo APB sem estados de espera.
 --
 -- Autor     : [André Maiolini]
 -- Data      : [31/01/2026]   
@@ -29,12 +29,15 @@ entity clint is
         rst_i       : in  std_logic;
         soc_en_i    : in  std_logic;
         
-        addr_i      : in  std_logic_vector(4 downto 0); 
-        data_i      : in  std_logic_vector(31 downto 0);
-        data_o      : out std_logic_vector(31 downto 0);
-        we_i        : in  std_logic;
-        vld_i       : in  std_logic;
-        rdy_o       : out std_logic;
+        -- APB (escravo, sem estados de espera)
+        psel_i      : in  std_logic;
+        penable_i   : in  std_logic;
+        pwrite_i    : in  std_logic;
+        paddr_i     : in  std_logic_vector(4 downto 0);
+        pwdata_i    : in  std_logic_vector(31 downto 0);
+        prdata_o    : out std_logic_vector(31 downto 0);
+        pready_o    : out std_logic;
+        pslverr_o   : out std_logic;
 
         irq_timer_o : out std_logic;
         irq_soft_o  : out std_logic;
@@ -52,8 +55,7 @@ architecture rtl of clint is
     signal r_mtimecmp : unsigned(63 downto 0);
     signal r_msip     : std_logic;
 
-    -- Edge Guard
-    signal r_rdy      : std_logic := '0';
+    signal r_prdata   : std_logic_vector(31 downto 0) := (others => '0');
 
 begin
 
@@ -61,7 +63,9 @@ begin
     irq_soft_o  <= r_msip;
     mtime_o     <= std_logic_vector(r_mtime);
     
-    rdy_o       <= r_rdy;
+    pready_o    <= '1';
+    pslverr_o   <= '0';
+    prdata_o    <= r_prdata;
 
     process(clk_i)
     begin
@@ -70,41 +74,35 @@ begin
                 r_mtime    <= (others => '0');
                 r_mtimecmp <= (others => '1');
                 r_msip     <= '0';
-                r_rdy      <= '0';
-                data_o     <= (others => '0');
+                r_prdata   <= (others => '0');
             else
 
                 if soc_en_i = '1' then
                     r_mtime <= r_mtime + 1;
                 end if;
 
-                -- Handshake de Barramento Seguro
-                r_rdy  <= '0'; 
-                data_o <= (others => '0');
+                -- APB: o dado de leitura é registrado na fase SETUP; a escrita acontece na fase ACCESS
+                -- (depois do incremento acima, para prevalecer sobre ele)
+                if psel_i = '1' and penable_i = '0' and pwrite_i = '0' then
+                    case paddr_i is
+                        when "00000" => r_prdata <= (0 => r_msip, others => '0');
+                        when "01000" => r_prdata <= std_logic_vector(r_mtimecmp(31 downto 0));
+                        when "01100" => r_prdata <= std_logic_vector(r_mtimecmp(63 downto 32));
+                        when "10000" => r_prdata <= std_logic_vector(r_mtime(31 downto 0));
+                        when "10100" => r_prdata <= std_logic_vector(r_mtime(63 downto 32));
+                        when others  => r_prdata <= (others => '0');
+                    end case;
+                end if;
 
-                if vld_i = '1' and r_rdy = '0' then
-
-                    r_rdy <= '1';
-                    
-                    if we_i = '1' then
-                        case addr_i is
-                            when "00000" => r_msip <= data_i(0);
-                            when "01000" => r_mtimecmp(31 downto 0)  <= unsigned(data_i);
-                            when "01100" => r_mtimecmp(63 downto 32) <= unsigned(data_i);
-                            when "10000" => r_mtime(31 downto 0)     <= unsigned(data_i);
-                            when "10100" => r_mtime(63 downto 32)    <= unsigned(data_i);
-                            when others => null;
-                        end case;
-                    else
-                        case addr_i is
-                            when "00000" => data_o <= (0 => r_msip, others => '0');
-                            when "01000" => data_o <= std_logic_vector(r_mtimecmp(31 downto 0));
-                            when "01100" => data_o <= std_logic_vector(r_mtimecmp(63 downto 32));
-                            when "10000" => data_o <= std_logic_vector(r_mtime(31 downto 0));
-                            when "10100" => data_o <= std_logic_vector(r_mtime(63 downto 32));
-                            when others => data_o <= (others => '0');
-                        end case;
-                    end if;
+                if psel_i = '1' and penable_i = '1' and pwrite_i = '1' then
+                    case paddr_i is
+                        when "00000" => r_msip <= pwdata_i(0);
+                        when "01000" => r_mtimecmp(31 downto 0)  <= unsigned(pwdata_i);
+                        when "01100" => r_mtimecmp(63 downto 32) <= unsigned(pwdata_i);
+                        when "10000" => r_mtime(31 downto 0)     <= unsigned(pwdata_i);
+                        when "10100" => r_mtime(63 downto 32)    <= unsigned(pwdata_i);
+                        when others  => null;
+                    end case;
                 end if;
             end if;
         end if;

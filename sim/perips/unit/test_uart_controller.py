@@ -18,12 +18,9 @@
 #    - Testa a integridade da FIFO exigindo que a CPU envie o comando de POP (escrita em 0x4) 
 #      para limpar a flag, validando a separação entre leitura destrutiva e não-destrutiva.
 # 
-# 3. Cobertura do Bug de Double Write (Edge Guard):
-#    - Focado na correção da anomalia temporal do barramento onde a CPU mantém o 'vld_i' 
-#      por um ciclo extra após receber o 'rdy_o' (latência de pipeline).
-#    - O teste força esse ciclo "cego". Se a UART for sensível a nível, ela acusará 'rdy_o' = 1 
-#      no segundo ciclo e gravará lixo duplicado na FIFO.
-#    - A simulação falha estritamente se o pulso de Ready não for atômico (exato 1 ciclo de clock).
+# 3. Cobertura do protocolo APB:
+#    - Cada transação leva 2 ciclos (SETUP + ACCESS), sem estados de espera.
+#    - Uma escrita no registrador de dados dispara exatamente uma transmissão.
 # 
 # =====================================================================================================
 
@@ -31,6 +28,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer, ReadOnly, FallingEdge
 from sim.core.single_cycle.include.test_utils import log_header, log_info, log_success, log_error, log_console
+from sim.soc.apb import ApbMaster
 
 # =====================================================================================================
 # CONFIGURAÇÕES GLOBAIS
@@ -56,10 +54,9 @@ async def setup_dut(dut):
     
     # Inicializa entradas ANTES de qualquer borda de clock
     dut.rst_i.value = 1
-    dut.vld_i.value = 0
-    dut.we_i.value = 0
-    dut.addr_i.value = 0
-    dut.data_i.value = 0
+    ApbMaster(dut).ocioso()
+    dut.paddr_i.value = 0
+    dut.pwdata_i.value = 0
     dut.uart_rx_pin.value = 1 # Idle High
     
     # Espera Reset
@@ -68,49 +65,12 @@ async def setup_dut(dut):
     await RisingEdge(dut.clk_i)
 
 async def cpu_write(dut, addr, data):
-    """Simula escrita no barramento aguardando o handshake (rdy_o)"""
-    dut.addr_i.value = addr
-    dut.data_i.value = data
-    dut.vld_i.value  = 1
-    dut.we_i.value   = 1
-    
-    # Aguarda a borda de clock até que o VHDL sinalize rdy_o = 1
-    while True:
-        await RisingEdge(dut.clk_i)
-        await ReadOnly() # Entra na fase de leitura segura (sinais estabilizados)
-        if int(dut.rdy_o.value) == 1:
-            break
-            
-    # Precisamos sair da fase ReadOnly aguardando o próximo clock 
-    # ou usando um trigger como 'NextTimeStep' (vamos usar o clock para manter o ciclo)
-    await RisingEdge(dut.clk_i)
-    
-    # Agora é seguro alterar os sinais
-    dut.vld_i.value  = 0
-    dut.we_i.value   = 0
+    """Escrita pelo APB"""
+    await ApbMaster(dut).write(addr, data)
 
 async def cpu_read(dut, addr):
-    """Simula leitura no barramento aguardando o handshake (rdy_o)"""
-    dut.addr_i.value = addr
-    dut.vld_i.value  = 1
-    dut.we_i.value   = 0
-    
-    # Aguarda a borda de clock até que o VHDL sinalize rdy_o = 1
-    while True:
-        await RisingEdge(dut.clk_i)
-        await ReadOnly() # Entra na fase de leitura segura
-        if int(dut.rdy_o.value) == 1:
-            # Capturamos o dado ENQUANTO estamos na fase ReadOnly (seguro)
-            val = int(dut.data_o.value)
-            break
-            
-    # Saímos da fase ReadOnly
-    await RisingEdge(dut.clk_i)
-    
-    # Agora é seguro alterar os sinais de controle
-    dut.vld_i.value = 0
-    
-    return val
+    """Leitura pelo APB"""
+    return await ApbMaster(dut).read(addr)
 
 async def sniff_tx_pin(dut):
     """Monitora passivamente o pino TX físico e decodifica os bits"""
@@ -230,56 +190,35 @@ async def test_uart_rx_path(dut):
     log_success("Caminho RX verificado com sucesso.")
 
 # =====================================================================================================
-# TESTE 3: VALIDAÇÃO DO HANDSHAKE ATÔMICO (TDD)
+# TESTE 3: PROTOCOLO APB
 # =====================================================================================================
 
 @cocotb.test()
-async def test_uart_double_write_bug(dut):
-    """
-    TDD: Verifica se a UART escreve duas vezes na FIFO de TX
-    devido à falta do Edge Guard no handshake.
-    """
-    log_header("Teste 3: Double Write na FIFO de TX (UART)")
-    
-    # Inicializa perfeitamente o DUT (Relógio e Reset)
+async def test_uart_apb_uma_escrita(dut):
+    """Transações de 2 ciclos (sem estados de espera) e exatamente uma transmissão por escrita"""
+    log_header("Teste 3: protocolo APB (UART)")
     await setup_dut(dut)
-    
-    # 1. CPU inicia a transação de escrita (TX) - Offset 0x0
-    dut.addr_i.value = 0x0
-    dut.data_i.value = 0xAA
-    dut.we_i.value   = 1
-    dut.vld_i.value  = 1
-    
-    # 2. CPU aguarda a UART responder
-    while True:
+
+    pulsos = 0
+    async def conta_pulsos():
+        nonlocal pulsos
+        while True:
+            await RisingEdge(dut.clk_i)
+            await ReadOnly()
+            pulsos += int(dut.tx_start_pulse.value)
+    monitor = cocotb.start_soon(conta_pulsos())
+
+    apb = ApbMaster(dut)
+    await apb.write(ADDR_DATA, 0xAA)
+    assert apb.ciclos == 2, f"A escrita levou {apb.ciclos} ciclos (esperado: 2)"
+    assert (await apb.read(ADDR_STAT)) & 1 == 1, "TX_BUSY deveria estar em 1 logo após a escrita"
+    assert apb.ciclos == 2, f"A leitura levou {apb.ciclos} ciclos (esperado: 2)"
+    for _ in range(20):
         await RisingEdge(dut.clk_i)
-        await ReadOnly()
-        if int(dut.rdy_o.value) == 1:
-            break
-            
-    # 3. CICLO CEGO: CPU viu RDY=1 nesta borda, mas só vai baixar o VLD no próximo ciclo.
-    await RisingEdge(dut.clk_i)
-    await ReadOnly()
-    
-    # Verifica o tempo que o rdy_o ficou em alto no ciclo "fantasma"
-    rdy_no_ciclo_cego = int(dut.rdy_o.value)
-    
-    await FallingEdge(dut.clk_i)
-    
-    # CPU finalmente abaixa o VLD
-    dut.vld_i.value = 0
-    dut.we_i.value  = 0
-    
-    # Espera alguns ciclos para a lógica interna acomodar
-    for _ in range(3):
-        await RisingEdge(dut.clk_i)
-        
-    # 4. VERIFICAÇÃO DO BUG
-    if rdy_no_ciclo_cego == 1:
-        log_error("BUG DETECTADO: O rdy_o durou 2 ciclos seguidos! A FIFO deve ter ingerido 0xAA duplicado.")
-        assert False, "Violação de Handshake: rdy_o estendido indevidamente (Level-sensitive)."
-        
-    log_success("Edge Guard validado na UART! Pulso atômico de 1 ciclo confirmado.")
+    monitor.cancel()
+
+    assert pulsos == 1, f"A escrita disparou {pulsos} transmissões (esperado: 1)"
+    log_success("APB sem estados de espera e uma transmissão por escrita.")
 
 # =====================================================================================================
 # TESTE 4: REGISTRADOR EN
