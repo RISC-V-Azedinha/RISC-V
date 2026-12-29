@@ -1280,6 +1280,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2120,7 +2148,7 @@
 </tbody>
 </table>
 <p>Com <code>hal_dma_irq_enable()</code> (depois de <code>hal_irq_init()</code> ou <code>freertos_plataforma_init()</code>), quem chama <code>hal_dma_memcpy</code> espera o fim <strong>bloqueado</strong> sob o FreeRTOS, liberando a CPU para as outras tarefas, ou dormindo com <code>wfi</code> em <em>bare-metal</em>. Sob o FreeRTOS, cada transferência é exclusiva: duas tarefas que usam o DMA esperam a vez em vez de reprogramar o controlador no meio da transferência da outra (ver <a href="../sincronizacao/">Sincronização e RTOS</a>).</p>
-<p>Os endereços são físicos, em bytes, e a quantidade é em <strong>palavras</strong>. Para disparar uma transferência sem esperar e ser avisado por interrupção (<code>PLIC_SOURCE_DMA</code>), o programa escreve diretamente nos registradores da estrutura <code>DMA</code> (<code>DMA-&gt;SRC</code>, <code>DMA-&gt;DST</code>, <code>DMA-&gt;CNT</code> e, por último, <code>DMA-&gt;CTRL = DMA_CTRL_START</code>), como faz o teste <code>fpga/sw/tests/dma_irq_test.c</code>.</p>
+<p>Os endereços são físicos, em bytes, e a quantidade é em <strong>palavras</strong>. Para disparar uma transferência sem esperar e ser avisado por interrupção (<code>PLIC_SOURCE_DMA</code>), o programa escreve diretamente nos registradores da estrutura <code>DMA</code> (<code>DMA-&gt;SRC</code>, <code>DMA-&gt;DST</code>, <code>DMA-&gt;CNT</code> e, por último, <code>DMA-&gt;CTRL = DMA_CTRL_START</code>), como faz o teste <code>sw/tests/dma_irq_test.c</code>.</p>
 <h2 id="exemplo-cpu-contra-dma">Exemplo: CPU contra DMA<a class="headerlink" href="#exemplo-cpu-contra-dma" title="Permanent link">&para;</a></h2>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;hal/hal_uart.h&quot;</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;hal/hal_dma.h&quot;</span>
@@ -2157,7 +2185,7 @@
 </span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Na CPU multiciclo, cada palavra copiada custa um <em>load</em>, um <em>store</em> e o controle do laço, mais de uma dezena de ciclos; o DMA copia perto de uma palavra por ciclo, e, numa transferência assíncrona, a CPU fica livre durante a cópia.</p>
-<p>Para executar, salve o programa em <code>fpga/sw/apps/demo_dma.c</code> e envie-o com <code>make upload SW=demo_dma</code>.</p>
+<p>Para executar, salve o programa em <code>sw/apps/demo_dma.c</code> e envie-o com <code>make upload SW=demo_dma</code>.</p>
 
 
 
@@ -2178,7 +2206,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:52:06 UTC">28 de dezembro de 2026 19:52:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

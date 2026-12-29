@@ -1280,6 +1280,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -3061,7 +3089,7 @@
 </tbody>
 </table>
 <p><strong>Documentação:</strong> a porta 8000 é repassada, então <code>mkdocs serve -a 0.0.0.0:8000</code> dentro do container abre a documentação em <code>http://localhost:8000</code> no navegador do hospedeiro.</p>
-<p><strong>Placa:</strong> para enviar programas de dentro do container, a porta serial precisa ser repassada a ele. Descomente a linha <code>runArgs</code> em <code>.devcontainer/devcontainer.json</code>, ajuste a porta (normalmente <code>/dev/ttyUSB1</code> na Nexys A7) e reconstrua o container (<strong>Dev Containers: Rebuild Container</strong>). A placa precisa estar ligada quando o container sobe. A gravação da FPGA continua sendo feita pelo Vivado no hospedeiro.</p>
+<p><strong>Placa:</strong> para enviar programas de dentro do container, a porta serial precisa ser repassada a ele. Descomente a linha <code>runArgs</code> em <code>.devcontainer/devcontainer.json</code>, ajuste a porta (normalmente <code>/dev/ttyUSB0</code> na Nexys A7) e reconstrua o container (<strong>Dev Containers: Rebuild Container</strong>). A placa precisa estar ligada quando o container sobe. A gravação da FPGA continua sendo feita pelo Vivado no hospedeiro.</p>
 <div class="admonition note">
 <p class="admonition-title">Mudou uma dependência?</p>
 <p>Ao acrescentar um pacote Python, coloque-o em <code>requirements.txt</code> (simulação e scripts) ou em <code>docs/requirements.txt</code> (documentação). O devcontainer e a CI instalam a partir desses arquivos, então todos ficam com o mesmo ambiente. Depois, reconstrua o container.</p>
@@ -3143,7 +3171,7 @@
 <td>Suíte oficial de conformidade, compartilhada pelos núcleos</td>
 </tr>
 <tr>
-<td><code>fpga/sw/</code></td>
+<td><code>sw/</code></td>
 <td>Software da placa: <code>platform/</code> (bootloader, BSP, HAL, <em>linker</em>, <em>startup</em>), <code>apps/</code>, <code>tests/</code> e <code>server/</code></td>
 </tr>
 <tr>
@@ -3167,7 +3195,7 @@
 <p>Duas regras de organização valem a pena guardar:</p>
 <ul>
 <li><strong>Os núcleos são cópias independentes.</strong> Arquivos como <code>alu.vhd</code> se repetem entre <code>single_cycle</code> e <code>multi_cycle</code> de propósito: uma mudança num núcleo não precisa manter os outros funcionando. Um núcleo novo começa como uma cópia de outro e segue sozinho.</li>
-<li><strong>Arquivos gerados não se editam à mão.</strong> <code>rtl/soc/soc_map_pkg.vhd</code>, <code>fpga/sw/platform/bsp/soc_config.h</code>, <code>sim/soc/soc_map.py</code>, a tabela do mapa de memória e o <code>soc_deps.yml</code> saem de scripts. Edite a fonte e regenere.</li>
+<li><strong>Arquivos gerados não se editam à mão.</strong> <code>rtl/soc/soc_map_pkg.vhd</code>, <code>sw/platform/bsp/soc_config.h</code>, <code>sim/soc/soc_map.py</code>, a tabela do mapa de memória e o <code>soc_deps.yml</code> saem de scripts. Edite a fonte e regenere.</li>
 </ul>
 <hr />
 <h2 id="configurando-o-soc">Configurando o SoC<a class="headerlink" href="#configurando-o-soc" title="Permanent link">&para;</a></h2>
@@ -3251,7 +3279,7 @@
 <td>O RTL: <code>slave_t</code>, <code>decodifica</code>, <code>C_BASE_*</code>, <code>C_IRQ_*</code>, <code>C_EN_*</code>, <code>C_CLK_FREQ</code> e parâmetros</td>
 </tr>
 <tr>
-<td><code>fpga/sw/platform/bsp/soc_config.h</code></td>
+<td><code>sw/platform/bsp/soc_config.h</code></td>
 <td>O software: <code>SOC_*_BASE</code>, <code>SOC_*_IRQ</code>, <code>SOC_HAS_*</code>, <code>SOC_CLK_HZ</code></td>
 </tr>
 <tr>
@@ -3324,7 +3352,7 @@
 <tr>
 <td>Na placa</td>
 <td><code>make upload SW=&lt;teste&gt;</code></td>
-<td>Os programas de <code>fpga/sw/tests/</code> no hardware</td>
+<td>Os programas de <code>sw/tests/</code> no hardware</td>
 </tr>
 </tbody>
 </table>
@@ -3438,11 +3466,11 @@
 </span></code></pre></div>
 <p>e inclua o <code>soc_deps.yml</code> atualizado no commit.</p>
 <h3 id="testes-na-placa">Testes na placa<a class="headerlink" href="#testes-na-placa" title="Permanent link">&para;</a></h3>
-<p>Para o que só se verifica no hardware, escreva um programa em <code>fpga/sw/tests/&lt;nome&gt;.c</code> que se autoverifique e imprima o resultado pela UART, no padrão dos testes existentes:</p>
+<p>Para o que só se verifica no hardware, escreva um programa em <code>sw/tests/&lt;nome&gt;.c</code> que se autoverifique e imprima o resultado pela UART, no padrão dos testes existentes:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">hal_uart_puts</span><span class="p">(</span><span class="n">got</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">expected</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">&quot; [ OK ] &quot;</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">&quot; [FAIL] &quot;</span><span class="p">);</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">hal_uart_puts</span><span class="p">(</span><span class="s">&quot;descrição do que foi verificado</span><span class="se">\r\n</span><span class="s">&quot;</span><span class="p">);</span>
 </span></code></pre></div>
-<p>Ele roda com <code>make upload SW=&lt;nome&gt; COM=/dev/ttyUSB1</code>. O <code>make sw-all</code> (e a CI) garantem que ele continue compilando.</p>
+<p>Ele roda com <code>make upload SW=&lt;nome&gt; COM=/dev/ttyUSB0</code>. O <code>make sw-all</code> (e a CI) garantem que ele continue compilando.</p>
 <hr />
 <h2 id="escrevendo-software-para-a-placa">Escrevendo software para a placa<a class="headerlink" href="#escrevendo-software-para-a-placa" title="Permanent link">&para;</a></h2>
 <table>
@@ -3454,41 +3482,41 @@
 </thead>
 <tbody>
 <tr>
-<td><code>fpga/sw/apps/</code></td>
+<td><code>sw/apps/</code></td>
 <td>Aplicações e demonstrações</td>
 </tr>
 <tr>
-<td><code>fpga/sw/tests/</code></td>
+<td><code>sw/tests/</code></td>
 <td>Testes do hardware que se autoverificam</td>
 </tr>
 <tr>
-<td><code>fpga/sw/server/</code></td>
+<td><code>sw/server/</code></td>
 <td>Servidores da NPU, que conversam com os clientes de <code>tools/</code></td>
 </tr>
 <tr>
-<td><code>fpga/sw/rtos/</code></td>
-<td>Programas com o <a href="../../software/freertos/">FreeRTOS</a>, ligados ao <em>kernel</em> do submódulo <code>fpga/sw/third_party/FreeRTOS-Kernel</code></td>
+<td><code>sw/rtos/</code></td>
+<td>Programas com o <a href="../../software/freertos/">FreeRTOS</a>, ligados ao <em>kernel</em> do submódulo <code>sw/third_party/FreeRTOS-Kernel</code></td>
 </tr>
 <tr>
-<td><code>fpga/sw/platform/bsp/hal/</code></td>
+<td><code>sw/platform/bsp/hal/</code></td>
 <td>A HAL: uma API por periférico (<a href="../../hal/">HAL</a>)</td>
 </tr>
 <tr>
-<td><code>fpga/sw/platform/bsp/memory_map.h</code></td>
+<td><code>sw/platform/bsp/memory_map.h</code></td>
 <td>Endereços dos registradores (as bases vêm do <code>soc_config.h</code>)</td>
 </tr>
 </tbody>
 </table>
 <p>Para criar um programa, basta um arquivo <code>.c</code> com <code>main()</code> numa dessas pastas; o nome do arquivo é o nome do programa:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>make<span class="w"> </span>sw-fpga<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>meu_programa<span class="w">                   </span><span class="c1"># só compila (build/fpga/bin/meu_programa.bin)</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>meu_programa<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB1<span class="w">   </span><span class="c1"># compila, envia e abre o monitor serial</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>meu_programa<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB0<span class="w">   </span><span class="c1"># compila, envia e abre o monitor serial</span>
 </span></code></pre></div>
 <p>O <code>upload</code> reinicia o SoC pelo controlador de depuração, envia o binário ao bootloader e abre um monitor serial (<code>Esc</code> sai). Detalhes em <a href="../../software/build/">Compilação e build</a> e <a href="../../software/boot/">Boot</a>.</p>
 <p>Use sempre os nomes de <code>memory_map.h</code> e da HAL em vez de endereços fixos: assim o programa acompanha mudanças no <code>soc_config.yml</code>. Para um periférico com várias instâncias, siga o modelo da UART: uma estrutura com o endereço base (<code>hal_uart_t</code>) e funções que a recebem (<code>hal_uart_dev_putc(&amp;hal_uart2, c)</code>).</p>
 <h3 id="programas-com-freertos">Programas com FreeRTOS<a class="headerlink" href="#programas-com-freertos" title="Permanent link">&para;</a></h3>
-<p>Um arquivo em <code>fpga/sw/rtos/</code> é compilado com o <em>kernel</em> e com <code>-DHAL_OS_FREERTOS</code>, que liga a <a href="../../hal/sincronizacao/">sincronização da HAL</a> ao FreeRTOS. O esqueleto, com o tratador de traps, o <em>tick</em> e as interrupções da PLIC já resolvidos, está em <a href="../../software/freertos/#um-programa-com-freertos">FreeRTOS</a>. Antes de compilar, o submódulo precisa estar presente:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>git<span class="w"> </span>submodule<span class="w"> </span>update<span class="w"> </span>--init<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>fpga/sw/third_party/FreeRTOS-Kernel
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>rtos_demo<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB1
+<p>Um arquivo em <code>sw/rtos/</code> é compilado com o <em>kernel</em> e com <code>-DHAL_OS_FREERTOS</code>, que liga a <a href="../../hal/sincronizacao/">sincronização da HAL</a> ao FreeRTOS. O esqueleto, com o tratador de traps, o <em>tick</em> e as interrupções da PLIC já resolvidos, está em <a href="../../software/freertos/#um-programa-com-freertos">FreeRTOS</a>. Antes de compilar, o submódulo precisa estar presente:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>git<span class="w"> </span>submodule<span class="w"> </span>update<span class="w"> </span>--init<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>sw/third_party/FreeRTOS-Kernel
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>rtos_demo<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB0
 </span></code></pre></div>
 <p>Ao escrever um driver da HAL que <strong>espera</strong> o hardware (o fim de uma transferência, a chegada de um dado), use a camada <code>hal/hal_os.h</code> em vez de um laço de <em>polling</em>:</p>
 <ol>
@@ -3729,7 +3757,7 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>make<span class="w"> </span>test-e2e-soc_top<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>soc
 </span></code></pre></div>
 <h3 id="5-o-software">5. O software<a class="headerlink" href="#5-o-software" title="Permanent link">&para;</a></h3>
-<p>Para um periférico simples, os registradores podem ficar no próprio programa ou, se ele for usado por vários programas, em <code>memory_map.h</code> com uma HAL em <code>fpga/sw/platform/bsp/hal/hal_countdown.{h,c}</code>. Um teste para a placa, em <code>fpga/sw/tests/countdown_test.c</code>:</p>
+<p>Para um periférico simples, os registradores podem ficar no próprio programa ou, se ele for usado por vários programas, em <code>memory_map.h</code> com uma HAL em <code>sw/platform/bsp/hal/hal_countdown.{h,c}</code>. Um teste para a placa, em <code>sw/tests/countdown_test.c</code>:</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdint.h&gt;</span>
 </span><span id="__span-23-2"><a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;memory_map.h&quot;</span><span class="c1">          /* MMIO32 e soc_config.h (SOC_COUNTDOWN_BASE, SOC_HAS_COUNTDOWN) */</span>
 </span><span id="__span-23-3"><a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;hal/hal_uart.h&quot;</span>
@@ -3754,7 +3782,7 @@
 <p>Para usar a interrupção, registre um <em>handler</em> para <code>SOC_COUNTDOWN_IRQ</code> com a API de <a href="../../hal/interrupcoes/">interrupções</a> (<code>hal_irq_register</code>, <code>hal_plic_enable</code>), como o <code>plic_test.c</code> faz com a UART.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>make<span class="w"> </span>sw-all<span class="w">                                          </span><span class="c1"># tudo continua compilando?</span>
 </span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>make<span class="w"> </span>fpga-prog<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>countdown_test<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB1
+</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>countdown_test<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB0
 </span></code></pre></div>
 <h3 id="6-a-documentacao">6. A documentação<a class="headerlink" href="#6-a-documentacao" title="Permanent link">&para;</a></h3>
 <p>Crie <code>docs/perifericos/countdown.md</code> (registradores, comportamento e um exemplo de uso), acrescente-a ao <code>nav</code> do <code>mkdocs.yml</code> e confira com <code>mkdocs build --strict</code>.</p>
@@ -3798,6 +3826,7 @@
 </tr>
 </tbody>
 </table>
+<p>Ao publicar a release, o <em>workflow</em> <code>pio-pacote</code> anexa a ela o pacote <code>framework-azedinha</code> do <a href="../../software/platformio/">PlatformIO</a>, gerado da tag.</p>
 <p>O apelido <code>latest</code> aponta para a release mais recente e é a versão que abre em <code>https://risc-v-azedinha.github.io/RISC-V/</code>; o <code>docs-release</code> o move para a versão nova. Os endereços antigos, de antes do versionamento (como <code>/RISC-V/processador/multiciclo/</code>), redirecionam para a mesma página na versão <code>1.5</code>.</p>
 <div class="admonition danger">
 <p class="admonition-title">Não use <code>mkdocs gh-deploy</code></p>
@@ -3864,7 +3893,7 @@
 <li>[ ] <code>make soc-config-check</code> passa, se mexeu no <code>soc_config.yml</code>.</li>
 <li>[ ] <code>python3 scripts/gera_deps.py</code> foi rodado, se criou ou moveu arquivos VHDL ou de teste.</li>
 <li>[ ] A síntese fecha a temporização (WNS ≥ 0), se mexeu em RTL.</li>
-<li>[ ] <code>make test-rtos-all</code> passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em <code>fpga/sw/rtos/</code> (cerca de 30 minutos; esse teste não roda na CI).</li>
+<li>[ ] <code>make test-rtos-all</code> passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em <code>sw/rtos/</code> (cerca de 30 minutos; esse teste não roda na CI).</li>
 <li>[ ] A documentação foi atualizada e <code>mkdocs build --strict</code> passa.</li>
 </ul>
 <h3 id="a-integracao-continua">A integração contínua<a class="headerlink" href="#a-integracao-continua" title="Permanent link">&para;</a></h3>
@@ -3890,7 +3919,7 @@
 </tr>
 <tr>
 <td>FPGA Software Build</td>
-<td><code>fpga/sw/</code>, <code>soc_config.yml</code> e arquivos gerados</td>
+<td><code>sw/</code>, <code>soc_config.yml</code> e arquivos gerados</td>
 <td><code>make soc-config-check</code> e <code>make sw-all</code></td>
 </tr>
 <tr>
@@ -3940,12 +3969,12 @@
 <td>Um arquivo gerado foi editado à mão ou o YAML mudou sem regenerar: rode <code>make soc-config</code>.</td>
 </tr>
 <tr>
-<td><code>Permission denied: '/dev/ttyUSB1'</code></td>
+<td><code>Permission denied: '/dev/ttyUSB0'</code></td>
 <td>Seu usuário não está no grupo <code>dialout</code> (ou, no container, a porta não foi repassada).</td>
 </tr>
 <tr>
 <td>O <code>upload</code> não encontra o bootloader</td>
-<td>A FPGA não está gravada com o SoC, ou a porta está errada (na Nexys A7, a UART costuma ser <code>/dev/ttyUSB1</code>; a <code>ttyUSB0</code> é o JTAG).</td>
+<td>A FPGA não está gravada com o SoC, ou a porta está errada. O padrão é <code>/dev/ttyUSB0</code>; em alguns sistemas, o cabo da placa cria duas portas e a UART é a <code>/dev/ttyUSB0</code> (passe <code>COM=/dev/ttyUSB1</code>). Compare <code>ls /dev/ttyUSB*</code> com a placa ligada e desligada.</td>
 </tr>
 <tr>
 <td>A placa inicia um programa antigo</td>
@@ -3961,7 +3990,7 @@
 </tr>
 <tr>
 <td><code>❌ FreeRTOS ausente</code> ao compilar um programa de <code>rtos/</code></td>
-<td>Falta o submódulo do <em>kernel</em>: <code>git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel</code>.</td>
+<td>Falta o submódulo do <em>kernel</em>: <code>git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel</code>.</td>
 </tr>
 <tr>
 <td><code>make fpga-prog</code> diz <code>nenhum cabo JTAG encontrado</code> com a placa ligada</td>
@@ -3989,7 +4018,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:44:54 UTC">29 de dezembro de 2026 04:44:54</span>
   </span>
 
     

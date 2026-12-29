@@ -1439,6 +1439,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2271,17 +2299,17 @@
 </tr>
 <tr>
 <td>Bootloader</td>
-<td><code>fpga/sw/platform/bootloader/boot.c</code></td>
+<td><code>sw/platform/bootloader/boot.c</code></td>
 <td>Inicializa o cartão, grava e carrega o programa</td>
 </tr>
 <tr>
 <td>Uploader</td>
-<td><code>fpga/upload.py</code></td>
+<td><code>tools/upload.py</code></td>
 <td><code>--save</code> grava o programa no cartão; <code>--erase-sd</code> apaga</td>
 </tr>
 <tr>
 <td>Gravação pelo computador</td>
-<td><code>fpga/sd_image.py</code></td>
+<td><code>tools/sd_image.py</code></td>
 <td>Grava o mesmo formato com o cartão num leitor USB</td>
 </tr>
 </tbody>
@@ -2338,8 +2366,8 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>make<span class="w"> </span>sd-erase<span class="w">                      </span><span class="c1"># apaga: a placa volta a esperar pela UART no boot</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>sudo<span class="w"> </span>python3<span class="w"> </span>fpga/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sudo<span class="w"> </span>python3<span class="w"> </span>fpga/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>--erase
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>--erase
 </span></code></pre></div>
 <p>Gravar de novo o mesmo programa não reescreve o cartão (<code>SD: ja gravado</code>).</p>
 <h2 id="formato-no-cartao">Formato no Cartão<a class="headerlink" href="#formato-no-cartao" title="Permanent link">&para;</a></h2>
@@ -2559,7 +2587,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de dezembro de 2026 21:23:20 UTC">1 de dezembro de 2026 21:23:20</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

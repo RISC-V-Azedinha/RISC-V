@@ -1423,6 +1423,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2272,15 +2300,15 @@
 <tbody>
 <tr>
 <td><code>make boot-fpga</code></td>
-<td>Compila o bootloader (<code>fpga/sw/platform/bootloader/boot.c</code>) com <code>boot.ld</code> e gera <code>build/fpga/boot/bootloader.hex</code>, embutido na Boot ROM durante a síntese</td>
+<td>Compila o bootloader (<code>sw/platform/bootloader/boot.c</code>) com <code>boot.ld</code> e gera <code>build/fpga/boot/bootloader.hex</code>, embutido na Boot ROM durante a síntese</td>
 </tr>
 <tr>
 <td><code>make sw-fpga SW=&lt;programa&gt;</code></td>
-<td>Compila um programa de <code>fpga/sw/apps/</code>, <code>tests/</code>, <code>server/</code> ou <code>rtos/</code> com <code>link.ld</code> e gera <code>build/fpga/bin/&lt;programa&gt;.{elf,bin,hex}</code>; os de <code>rtos/</code> são ligados ao <a href="../freertos/">FreeRTOS</a></td>
+<td>Compila um programa de <code>sw/apps/</code>, <code>tests/</code>, <code>server/</code> ou <code>rtos/</code> com <code>link.ld</code> e gera <code>build/fpga/bin/&lt;programa&gt;.{elf,bin,hex}</code>; os de <code>rtos/</code> são ligados ao <a href="../freertos/">FreeRTOS</a></td>
 </tr>
 <tr>
 <td><code>make upload SW=&lt;programa&gt;</code></td>
-<td>Compila e envia o programa pela UART com o <code>fpga/upload.py</code>; <code>SAVE=1</code> também o grava no cartão microSD</td>
+<td>Compila e envia o programa pela UART com o <code>tools/upload.py</code>; <code>SAVE=1</code> também o grava no cartão microSD</td>
 </tr>
 <tr>
 <td><code>make sd-erase</code></td>
@@ -2292,7 +2320,7 @@
 </tr>
 </tbody>
 </table>
-<p>Cada programa é ligado com o código de inicialização (<code>fpga/sw/platform/startup/start.s</code>) e com todos os arquivos da BSP (<code>fpga/sw/platform/bsp/</code>), que reúne o mapa de memória, a HAL de cada periférico e o despacho de interrupções. As otimizações diferem:</p>
+<p>Cada programa é ligado com o código de inicialização (<code>sw/platform/startup/start.s</code>) e com todos os arquivos da BSP (<code>sw/platform/bsp/</code>), que reúne o mapa de memória, a HAL de cada periférico e o despacho de interrupções. As otimizações diferem:</p>
 <ul>
 <li><strong>Bootloader:</strong> <code>-Os</code> e remoção das funções não usadas (<code>--gc-sections</code>), porque a Boot ROM tem só 4 KB.</li>
 <li><strong>Programas:</strong> <code>-O2</code>, com <code>-fno-tree-loop-distribute-patterns</code>, que impede o GCC de trocar laços por chamadas a <code>memset</code>/<code>memcpy</code>, inexistentes sem a libc.</li>
@@ -2360,7 +2388,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>BOARD</code> aceita <code>nexys4</code> (padrão) e <code>nexys_a7</code>. O Vivado roda em modo <em>batch</em>, sem interface gráfica, e os registros ficam em <code>build/fpga/&lt;placa&gt;/logs/</code>. O fluxo está detalhado em <a href="../../desenvolvimento/sintese/">Síntese em FPGA</a>.</p>
+<p><code>BOARD</code> aceita <code>nexys_a7</code> (padrão) e <code>nexys4</code>. O Vivado roda em modo <em>batch</em>, sem interface gráfica, e os registros ficam em <code>build/fpga/&lt;placa&gt;/logs/</code>. O fluxo está detalhado em <a href="../../desenvolvimento/sintese/">Síntese em FPGA</a>.</p>
 <h3 id="variaveis">Variáveis<a class="headerlink" href="#variaveis" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2388,7 +2416,7 @@
 </tr>
 <tr>
 <td><code>COM</code></td>
-<td><code>/dev/ttyUSB1</code></td>
+<td><code>/dev/ttyUSB0</code></td>
 <td>Porta serial da placa</td>
 </tr>
 <tr>
@@ -2429,7 +2457,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 22:07:46 UTC">28 de dezembro de 2026 22:07:46</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

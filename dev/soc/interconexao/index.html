@@ -1433,6 +1433,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2436,7 +2464,7 @@
 </tbody>
 </table>
 <p>Na CPU, o erro vira as exceções do RISC-V: <em>instruction access fault</em> (<code>mcause</code> = 1), <em>load access fault</em> (5) e <em>store access fault</em> (7). O <code>mtval</code> recebe o endereço; na falha de busca, o <code>mepc</code> também. Um <em>load</em> com erro não escreve no registrador de destino, e nenhum dos dois conta no <code>minstret</code>. Antes da versão 2.0, esses acessos eram respondidos com zero, em silêncio.</p>
-<p>No <em>software</em>, o despachante de traps da HAL chama <code>hal_irq_exception()</code> numa exceção síncrona. A versão padrão escreve a causa, o <code>mepc</code> e o <code>mtval</code> na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja <code>fpga/sw/tests/acesso_test.c</code>).</p>
+<p>No <em>software</em>, o despachante de traps da HAL chama <code>hal_irq_exception()</code> numa exceção síncrona. A versão padrão escreve a causa, o <code>mepc</code> e o <code>mtval</code> na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja <code>sw/tests/acesso_test.c</code>).</p>
 <p>No DMA, um erro para a transferência: nenhum endereço novo é emitido, as transações pendentes terminam e o bit 3 do registrador de controle (<code>DMA_CTRL_ERROR</code>) acende, com a interrupção de fim. <code>hal_dma_memcpy</code> e <code>hal_dma_drain</code> devolvem <code>HAL_DMA_ERRO</code> nesse caso.</p>
 <h2 id="adicionar-um-periferico">Adicionar um periférico<a class="headerlink" href="#adicionar-um-periferico" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2489,7 +2517,7 @@
 </tr>
 </tbody>
 </table>
-<p>Na placa (<code>fpga/sw/tests/</code>), o <code>acesso_test.c</code> confere as exceções de acesso, o <code>dma_test.c</code> inclui uma cópia para um endereço sem escravo, e o <code>dma_vazao_test.c</code> mede a vazão do DMA da RAM para a NPU.</p>
+<p>Na placa (<code>sw/tests/</code>), o <code>acesso_test.c</code> confere as exceções de acesso, o <code>dma_test.c</code> inclui uma cópia para um endereço sem escravo, e o <code>dma_vazao_test.c</code> mede a vazão do DMA da RAM para a NPU.</p>
 <h2 id="custo-e-desempenho">Custo e desempenho<a class="headerlink" href="#custo-e-desempenho" title="Permanent link">&para;</a></h2>
 <p>Medidos na Nexys A7 (Vivado 2025.2), com os mesmos programas nas três versões:</p>
 <table>
@@ -2589,6 +2617,7 @@
 </table>
 <p>Com a correção do <code>hal_os_sem_take</code>, que deixou de ler o relógio em esperas sem prazo, a versão 2.0 com interrupção cai para 697.583 ciclos.</p>
 <p>Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (<code>irq_dispatch_handler</code>) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no <em>claim</em> e no <em>complete</em> do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.</p>
+<p>Medido na placa com uma cópia de 1 palavra pelo DMA: consultando o registrador, a CPU vê o fim em 99 ciclos; por interrupção, chega à primeira instrução do <em>callback</em> em 248 ciclos e volta ao programa em 487. Com o <em>claim</em> e o <em>complete</em> <code>inline</code> no despachante, o tratador ficou 20 ciclos mais curto. Um tratador em <em>assembly</em> não ganharia muito mais: o código que o GCC gera já salva só os 16 registradores que um <em>callback</em> em C pode alterar, o mínimo exigido pela convenção de chamada. O que pesa é o número de ciclos por instrução do núcleo multiciclo; o núcleo com <em>pipeline</em> (#58) é o que reduz esse custo.</p>
 <p>A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador <code>axil_to_bus</code> já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.</p>
 <p><strong>Periféricos com interface nativa (#51).</strong> Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do <code>hal_os_sem_take</code>):</p>
 <table>
@@ -2654,7 +2683,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

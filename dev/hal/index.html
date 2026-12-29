@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/dev/hal/">
       
       
-        <link rel="prev" href="../software/freertos/">
+        <link rel="prev" href="../software/platformio/">
       
       
         <link rel="next" href="uart/">
@@ -1280,6 +1280,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2109,7 +2137,7 @@
 
 
 <h1 id="visao-geral-da-hal">Visão geral da HAL<a class="headerlink" href="#visao-geral-da-hal" title="Permanent link">&para;</a></h1>
-<p>A <strong>HAL</strong> (<em>Hardware Abstraction Layer</em>) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como <code>0x2000_0104</code>, o programa chama <code>hal_leds_write(0x00FF)</code>. Ela fica em <code>fpga/sw/platform/bsp/</code> e é ligada a todo programa compilado para a FPGA.</p>
+<p>A <strong>HAL</strong> (<em>Hardware Abstraction Layer</em>) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como <code>0x2000_0104</code>, o programa chama <code>hal_leds_write(0x00FF)</code>. Ela fica em <code>sw/platform/bsp/</code> e é ligada a todo programa compilado para a FPGA.</p>
 <h2 id="organizacao">Organização<a class="headerlink" href="#organizacao" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2171,7 +2199,7 @@
 <h2 id="como-usar">Como usar<a class="headerlink" href="#como-usar" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Inclua o cabeçalho do periférico (<code>#include "hal/hal_uart.h"</code>); o diretório da BSP já está no caminho de busca do compilador.</li>
-<li>Escreva o programa em <code>fpga/sw/apps/</code>, <code>fpga/sw/tests/</code> ou <code>fpga/sw/server/</code>.</li>
+<li>Escreva o programa em <code>sw/apps/</code>, <code>sw/tests/</code> ou <code>sw/server/</code>.</li>
 <li>Compile e envie com <code>make upload SW=&lt;programa&gt;</code>. O <code>makefile</code> liga automaticamente todos os arquivos da BSP (ver <a href="../software/build/">Compilação e build</a>).</li>
 </ol>
 <p>Cada página desta seção traz a referência das funções e um programa de demonstração completo, compilado com as mesmas <em>flags</em> do <code>makefile</code>.</p>
@@ -2195,7 +2223,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:52:06 UTC">28 de dezembro de 2026 19:52:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     
@@ -2233,7 +2261,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
         
           
-          <a href="../software/freertos/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: FreeRTOS">
+          <a href="../software/platformio/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: PlatformIO">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -2243,7 +2271,7 @@
                 Anterior
               </span>
               <div class="md-ellipsis">
-                FreeRTOS
+                PlatformIO
               </div>
             </div>
           </a>

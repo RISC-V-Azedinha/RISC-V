@@ -1280,6 +1280,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2141,11 +2169,11 @@
 </thead>
 <tbody>
 <tr>
-<td><code>fpga/upload.py</code></td>
+<td><code>tools/upload.py</code></td>
 <td>Envia um programa ao bootloader pela UART; opcionalmente o grava no cartão microSD</td>
 </tr>
 <tr>
-<td><code>fpga/sd_image.py</code></td>
+<td><code>tools/sd_image.py</code></td>
 <td>Grava um programa no cartão microSD direto pelo computador</td>
 </tr>
 <tr>
@@ -2164,9 +2192,9 @@
 </table>
 <h2 id="envio-de-programas-uploadpy">Envio de programas (<code>upload.py</code>)<a class="headerlink" href="#envio-de-programas-uploadpy" title="Permanent link">&para;</a></h2>
 <p>O <code>upload.py</code> reinicia o SoC no bootloader pelo <a href="../../soc/depuracao/">controlador de depuração</a>, envia o binário e, ao final, passa a mostrar o que o programa escreve na UART. É chamado pelo <code>make upload</code>, mas também pode ser usado diretamente:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>fpga/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB1<span class="w"> </span>-f<span class="w"> </span>build/fpga/bin/blink.bin<span class="w">           </span><span class="c1"># envia e executa</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python3<span class="w"> </span>fpga/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB1<span class="w"> </span>-f<span class="w"> </span>build/fpga/bin/blink.bin<span class="w"> </span>--save<span class="w">    </span><span class="c1"># e grava no cartão</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python3<span class="w"> </span>fpga/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB1<span class="w"> </span>--erase-sd<span class="w">                            </span><span class="c1"># apaga o cartão</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>tools/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB0<span class="w"> </span>-f<span class="w"> </span>build/fpga/bin/blink.bin<span class="w">           </span><span class="c1"># envia e executa</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>python3<span class="w"> </span>tools/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB0<span class="w"> </span>-f<span class="w"> </span>build/fpga/bin/blink.bin<span class="w"> </span>--save<span class="w">    </span><span class="c1"># e grava no cartão</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python3<span class="w"> </span>tools/upload.py<span class="w"> </span>-p<span class="w"> </span>/dev/ttyUSB0<span class="w"> </span>--erase-sd<span class="w">                            </span><span class="c1"># apaga o cartão</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2207,7 +2235,7 @@
 <p>O protocolo (palavra mágica <code>0xCAFEBABE</code>, tamanho, blocos de 64 bytes e confirmação) está descrito em <a href="../../software/boot/">Boot</a>.</p>
 <h2 id="gravacao-do-cartao-pelo-computador-sd_imagepy">Gravação do cartão pelo computador (<code>sd_image.py</code>)<a class="headerlink" href="#gravacao-do-cartao-pelo-computador-sd_imagepy" title="Permanent link">&para;</a></h2>
 <p>O caminho alternativo ao <code>make upload SAVE=1</code>: grava o programa no cartão microSD inserido no computador, no mesmo formato que o bootloader lê. O cabeçalho (<code>"RVSD"</code>, tamanho e <em>checksum</em>) vai no bloco 1 e o programa a partir do bloco 2, no espaço livre entre o MBR e a primeira partição; o cartão continua funcionando normalmente no computador.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>python3<span class="w"> </span>fpga/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin<span class="w">   </span><span class="c1"># o cartão inteiro, não uma partição</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin<span class="w">   </span><span class="c1"># o cartão inteiro, não uma partição</span>
 </span></code></pre></div>
 <h2 id="depurador-debuggerpy">Depurador (<code>debugger.py</code>)<a class="headerlink" href="#depurador-debuggerpy" title="Permanent link">&para;</a></h2>
 <p>O depurador conversa com o <a href="../../soc/depuracao/">controlador de depuração</a>, que compartilha a UART do USB com o SoC: o sinal RTS escolhe quem está na linha. A tela mostra os 32 registradores e o PC, e aceita os comandos:</p>
@@ -2288,7 +2316,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 22:56:14 UTC">24 de novembro de 2026 22:56:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

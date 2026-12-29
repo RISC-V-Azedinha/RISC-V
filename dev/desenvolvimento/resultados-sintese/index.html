@@ -1278,6 +1278,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2355,7 +2383,7 @@
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
-<td>Ponte AXI4-Lite → APB</td>
+<td>Ponte AXI4-Lite → APB (com a decodificação dos periféricos)</td>
 <td style="text-align: right;">806 (6,4%)</td>
 <td style="text-align: right;">107</td>
 <td style="text-align: right;">—</td>
@@ -2464,8 +2492,8 @@
 <ul>
 <li><strong>A NPU domina a lógica:</strong> metade das LUTs e 16 dos 20 DSPs.</li>
 <li><strong>A interconexão nova custa cerca de 2.100 LUTs e 1.500 <em>flip-flops</em></strong> (<em>crossbar</em>, <em>slices</em> e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.</li>
-<li><strong>A ponte APB é maior do que deveria:</strong> 806 LUTs para multiplexar 7 periféricos e decodificar o endereço. É a candidata óbvia a otimização.</li>
-<li><strong>Os periféricos de controle são baratos:</strong> UART, SD, PLIC e CLINT ficam abaixo de 100 LUTs cada; um SPI ou um I²C novo deve custar o mesmo.</li>
+<li><strong>A ponte APB não é tão grande quanto parece.</strong> Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (<code>-flatten_hierarchy rebuilt</code>): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no <code>mtime</code> do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no <em>checkpoint</em>.</li>
+<li><strong>Os periféricos de controle são baratos:</strong> mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.</li>
 <li><strong>A memória está em dois blocos:</strong> a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.</li>
 </ul>
 <h2 id="temporizacao">Temporização<a class="headerlink" href="#temporizacao" title="Permanent link">&para;</a></h2>
@@ -2651,7 +2679,7 @@
 <h2 id="como-reproduzir">Como reproduzir<a class="headerlink" href="#como-reproduzir" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7
 </span></code></pre></div>
-<p>A tabela por bloco sai de <code>report_utilization -hierarchical -hierarchical_depth 2</code>, executado no Vivado sobre o <em>checkpoint</em> <code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>. Os relatórios saem em <code>build/fpga/nexys_a7/reports/</code>, e o registro completo do Vivado, em <code>build/fpga/nexys_a7/logs/build.log</code>. Para a Nexys 4, use <code>BOARD=nexys4</code>; o dispositivo é o mesmo, e os números são praticamente iguais (na última síntese, 11.912 LUTs e os mesmos 107,5 blocos de RAM). O fluxo está descrito em <a href="../sintese/">Síntese em FPGA</a>.</p>
+<p>A tabela por bloco sai de <code>report_utilization -hierarchical -hierarchical_depth 2</code>, executado no Vivado sobre o <em>checkpoint</em> <code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>. Os relatórios saem em <code>build/fpga/nexys_a7/reports/</code>, e o registro completo do Vivado, em <code>build/fpga/nexys_a7/logs/build.log</code>. Para a Nexys 4, use <code>BOARD=nexys4</code>; o dispositivo é o mesmo, e os números são praticamente iguais (na síntese da v2.0, 12.565 LUTs, os mesmos 107,5 blocos de RAM e WNS de +0,093 ns). O fluxo está descrito em <a href="../sintese/">Síntese em FPGA</a>.</p>
 
 
 
@@ -2672,7 +2700,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:30:54 UTC">29 de dezembro de 2026 04:30:54</span>
   </span>
 
     

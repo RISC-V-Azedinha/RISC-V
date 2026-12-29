@@ -1395,6 +1395,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2202,11 +2230,11 @@
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>make<span class="w"> </span>fpga-prog<span class="w">  </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7<span class="w">    </span><span class="c1"># programa a FPGA pelo JTAG (volátil)</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>make<span class="w"> </span>fpga-flash<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7<span class="w">    </span><span class="c1"># grava a flash: a placa passa a iniciar com o SoC sozinha</span>
 </span></code></pre></div>
-<p><code>BOARD</code> aceita <code>nexys4</code> (padrão) e <code>nexys_a7</code>. O bootloader é compilado e embutido na Boot ROM durante a síntese. O fluxo está descrito em <a href="../desenvolvimento/sintese/">Síntese em FPGA</a>.</p>
+<p><code>BOARD</code> aceita <code>nexys_a7</code> (padrão) e <code>nexys4</code>. O bootloader é compilado e embutido na Boot ROM durante a síntese. O fluxo está descrito em <a href="../desenvolvimento/sintese/">Síntese em FPGA</a>.</p>
 <h3 id="enviar-um-programa">Enviar um programa<a class="headerlink" href="#enviar-um-programa" title="Permanent link">&para;</a></h3>
-<p>Com a placa programada, o bootloader espera um programa pela UART. Para compilar e enviar um programa de <code>fpga/sw/apps/</code>, <code>fpga/sw/tests/</code> ou <code>fpga/sw/server/</code>:</p>
+<p>Com a placa programada, o bootloader espera um programa pela UART. Para compilar e enviar um programa de <code>sw/apps/</code>, <code>sw/tests/</code> ou <code>sw/server/</code>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>list-apps<span class="w">                              </span><span class="c1"># lista os programas disponíveis</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>fibonacci<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB1<span class="w">   </span><span class="c1"># compila e envia pela UART</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>fibonacci<span class="w"> </span><span class="nv">COM</span><span class="o">=</span>/dev/ttyUSB0<span class="w">   </span><span class="c1"># compila e envia pela UART</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>demo<span class="w"> </span><span class="nv">SAVE</span><span class="o">=</span><span class="m">1</span><span class="w">                  </span><span class="c1"># envia e grava também no cartão microSD</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>make<span class="w"> </span>sd-erase<span class="w">                               </span><span class="c1"># apaga o programa do cartão</span>
 </span></code></pre></div>
@@ -2236,7 +2264,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 15:34:45 UTC">28 de dezembro de 2026 15:34:45</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     

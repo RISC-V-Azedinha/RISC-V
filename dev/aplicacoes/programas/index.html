@@ -1280,6 +1280,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1763,10 +1791,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#programas-de-exemplo-fpgaswapps" class="md-nav__link">
+  <a href="#programas-de-exemplo-swapps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Programas de exemplo (fpga/sw/apps/)
+        Programas de exemplo (sw/apps/)
       
     </span>
   </a>
@@ -1774,10 +1802,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#testes-na-placa-fpgaswtests" class="md-nav__link">
+  <a href="#testes-na-placa-swtests" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Testes na placa (fpga/sw/tests/)
+        Testes na placa (sw/tests/)
       
     </span>
   </a>
@@ -1785,10 +1813,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#programas-com-freertos-fpgaswrtos" class="md-nav__link">
+  <a href="#programas-com-freertos-swrtos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Programas com FreeRTOS (fpga/sw/rtos/)
+        Programas com FreeRTOS (sw/rtos/)
       
     </span>
   </a>
@@ -1796,10 +1824,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#servidores-da-npu-fpgaswserver" class="md-nav__link">
+  <a href="#servidores-da-npu-swserver" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Servidores da NPU (fpga/sw/server/)
+        Servidores da NPU (sw/server/)
       
     </span>
   </a>
@@ -2089,10 +2117,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#programas-de-exemplo-fpgaswapps" class="md-nav__link">
+  <a href="#programas-de-exemplo-swapps" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Programas de exemplo (fpga/sw/apps/)
+        Programas de exemplo (sw/apps/)
       
     </span>
   </a>
@@ -2100,10 +2128,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#testes-na-placa-fpgaswtests" class="md-nav__link">
+  <a href="#testes-na-placa-swtests" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Testes na placa (fpga/sw/tests/)
+        Testes na placa (sw/tests/)
       
     </span>
   </a>
@@ -2111,10 +2139,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#programas-com-freertos-fpgaswrtos" class="md-nav__link">
+  <a href="#programas-com-freertos-swrtos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Programas com FreeRTOS (fpga/sw/rtos/)
+        Programas com FreeRTOS (sw/rtos/)
       
     </span>
   </a>
@@ -2122,10 +2150,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#servidores-da-npu-fpgaswserver" class="md-nav__link">
+  <a href="#servidores-da-npu-swserver" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Servidores da NPU (fpga/sw/server/)
+        Servidores da NPU (sw/server/)
       
     </span>
   </a>
@@ -2153,7 +2181,7 @@
 
 
 <h1 id="programas-e-testes">Programas e testes<a class="headerlink" href="#programas-e-testes" title="Permanent link">&para;</a></h1>
-<p>Os programas do SoC executam em <strong><em>bare-metal</em></strong>: não há sistema operacional, e cada programa controla diretamente a memória e os periféricos, pelos registradores mapeados em memória. O acesso é feito pela HAL de <code>fpga/sw/platform/bsp/hal/</code>, uma camada fina de funções que encapsula os registradores de cada periférico (<code>hal_uart_puts</code>, <code>hal_vga_plot</code>, <code>hal_leds_write</code>...).</p>
+<p>Os programas do SoC executam em <strong><em>bare-metal</em></strong>: não há sistema operacional, e cada programa controla diretamente a memória e os periféricos, pelos registradores mapeados em memória. O acesso é feito pela HAL de <code>sw/platform/bsp/hal/</code>, uma camada fina de funções que encapsula os registradores de cada periférico (<code>hal_uart_puts</code>, <code>hal_vga_plot</code>, <code>hal_leds_write</code>...).</p>
 <h2 id="estrutura-de-um-programa">Estrutura de um programa<a class="headerlink" href="#estrutura-de-um-programa" title="Permanent link">&para;</a></h2>
 <p>O código de inicialização (<code>start.s</code>) prepara a pilha, zera a <code>.bss</code> e chama a <code>main</code>; o programa, então, inicializa os periféricos que usa e entra num laço infinito (<em>superloop</em>):</p>
 <div class="language-c highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;hal/hal_uart.h&quot;</span>
@@ -2171,7 +2199,7 @@
 <p>O programa é ligado a partir de <code>0x8000_0800</code>, depois da área reservada ao bootloader na RAM (ver <a href="../../software/linker/">Linker scripts</a>), e enviado à placa com:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>&lt;programa&gt;
 </span></code></pre></div>
-<h2 id="programas-de-exemplo-fpgaswapps">Programas de exemplo (<code>fpga/sw/apps/</code>)<a class="headerlink" href="#programas-de-exemplo-fpgaswapps" title="Permanent link">&para;</a></h2>
+<h2 id="programas-de-exemplo-swapps">Programas de exemplo (<code>sw/apps/</code>)<a class="headerlink" href="#programas-de-exemplo-swapps" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -2218,7 +2246,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="testes-na-placa-fpgaswtests">Testes na placa (<code>fpga/sw/tests/</code>)<a class="headerlink" href="#testes-na-placa-fpgaswtests" title="Permanent link">&para;</a></h2>
+<h2 id="testes-na-placa-swtests">Testes na placa (<code>sw/tests/</code>)<a class="headerlink" href="#testes-na-placa-swtests" title="Permanent link">&para;</a></h2>
 <p>Cada teste exercita um bloco do SoC no hardware real e informa o resultado pela UART:</p>
 <table>
 <thead>
@@ -2266,7 +2294,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="programas-com-freertos-fpgaswrtos">Programas com FreeRTOS (<code>fpga/sw/rtos/</code>)<a class="headerlink" href="#programas-com-freertos-fpgaswrtos" title="Permanent link">&para;</a></h2>
+<h2 id="programas-com-freertos-swrtos">Programas com FreeRTOS (<code>sw/rtos/</code>)<a class="headerlink" href="#programas-com-freertos-swrtos" title="Permanent link">&para;</a></h2>
 <p>Compilados junto com o <em>kernel</em> do FreeRTOS; veja <a href="../../software/freertos/">FreeRTOS</a>.</p>
 <table>
 <thead>
@@ -2290,7 +2318,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="servidores-da-npu-fpgaswserver">Servidores da NPU (<code>fpga/sw/server/</code>)<a class="headerlink" href="#servidores-da-npu-fpgaswserver" title="Permanent link">&para;</a></h2>
+<h2 id="servidores-da-npu-swserver">Servidores da NPU (<code>sw/server/</code>)<a class="headerlink" href="#servidores-da-npu-swserver" title="Permanent link">&para;</a></h2>
 <p>Os servidores mantêm o SoC atendendo um cliente no computador: recebem modelos e dados pela UART, executam na NPU e devolvem os resultados. Eles estão descritos em <a href="../servidores-npu/">Servidores da NPU</a>.</p>
 
 
@@ -2312,7 +2340,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 19:52:06 UTC">28 de dezembro de 2026 19:52:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
   </span>
 
     
