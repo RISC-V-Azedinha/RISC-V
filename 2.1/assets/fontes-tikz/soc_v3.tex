@@ -1,0 +1,220 @@
+% Arquitetura do SoC na v3 (planejada): a v2.0 (soc_v2.tex) mais a hierarquia de memória (caches L1, TLBs
+% e PTW), a DDR2 e os periféricos novos do roteiro, tracejados. Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.6mm,width=2mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  ctrl/.style   = {draw,fill=green!16,align=center},
+  cmd/.style    = {draw,fill=yellow!22,align=center},
+  sub/.style    = {draw,fill=blue!5,align=center},
+  arr/.style    = {draw,fill=red!16,align=center},
+  ppu/.style    = {draw,fill=orange!20,align=center},
+  fifo/.style   = {draw,fill=violet!14,align=center},
+  fut/.style    = {draw,dashed,fill=gray!6,text=gray!55!black,align=center},
+  slv/.style    = {minimum width=3.60cm,minimum height=0.90cm},
+  aslv/.style   = {minimum width=3.80cm,minimum height=1.20cm},
+  slice/.style  = {draw,fill=white,minimum width=0.30cm,minimum height=0.80cm,inner sep=0pt},
+  plane/.style  = {draw,dashed,thick,gray!70!black},
+  planelbl/.style = {font=\bfseries,gray!60!black},
+  sig/.style    = {->,thick},
+  bus/.style    = {<->,thick},
+  futbus/.style = {<->,thick,dashed,gray!60!black},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt,fill=white}
+]
+
+% ==================================================================== %
+%  MESTRES E INTERRUPÇÕES
+% ==================================================================== %
+\draw[plane] (-0.70,0.45) rectangle (9.60,-14.45);
+\node[planelbl,rotate=90] at (-0.35,-7.00) {Mestres e interrupções};
+
+% ------------------------ Controlador de depuração ------------------ %
+\node[cmd,minimum width=9.20cm,minimum height=1.90cm] (dbg) at (4.60,-1.35) {};
+\node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
+\node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.20)
+      {comandos pela UART (RTS): pausa, passo a passo, \emph{breakpoint},\\
+       registradores, reset, endereço de boot e despertar do WFI};
+\draw[sig] (4.60,0.95) -- (4.60,-0.40);
+\node[anchor=west,font=\footnotesize] at (4.75,0.70) {UART (USB)};
+
+% ----------------------------------- CPU ----------------------------- %
+\node[blk,minimum width=5.00cm,minimum height=4.40cm] (cpu) at (6.60,-6.00) {};
+\node[anchor=north,align=center] at (6.60,-4.05)
+      {\textbf{CPU}\\ (\texttt{processor\_top})};
+\node[anchor=north,align=center] at (6.60,-5.25)
+      {RV32IM + Zicsr\\ multiciclo (\emph{pipeline}\\ no roteiro)};
+\node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
+      {portas de instrução e de\\ dados independentes};
+
+% depuração <-> CPU
+\draw[sig] (4.80,-3.80) -- (4.80,-2.30);
+\node[anchor=west,font=\footnotesize] at (4.85,-3.05) {registradores};
+\draw[sig] (6.60,-2.30) -- (6.60,-3.80);
+\node[anchor=west,font=\footnotesize] at (6.65,-3.05) {pausa};
+\draw[sig] (8.40,-2.30) -- (8.40,-3.80);
+\node[anchor=west,font=\footnotesize] at (8.45,-3.05) {reset};
+
+% ------------------------------- PLIC e CLINT ------------------------ %
+\node[ctrl,minimum width=2.40cm,minimum height=1.30cm] (plic) at (1.30,-4.60)
+      {\textbf{PLIC}};
+\node[anchor=south,align=center,font=\footnotesize] at (1.30,-3.70)
+      {fontes: UART, UART2,\\ DMA, NPU e GPIO};
+\draw[sig] (1.30,-3.70) -- (1.30,-3.95);
+
+\node[ctrl,minimum width=2.40cm,minimum height=1.80cm] (clint) at (1.30,-7.00)
+      {\textbf{CLINT}\\ \footnotesize temporizador};
+
+\draw[sig] (2.50,-4.60) -- (4.10,-4.60);
+\node[above,font=\footnotesize] at (3.30,-4.55) {externa};
+\draw[sig] (2.50,-6.55) -- (4.10,-6.55);
+\node[above,font=\footnotesize] at (3.30,-6.50) {timer};
+\draw[sig] (2.50,-7.45) -- (4.10,-7.45);
+\node[below,font=\footnotesize] at (3.30,-7.50) {software};
+
+\node[align=center,font=\footnotesize,text=gray!40!black] at (1.30,-9.20)
+      {interrupções por fios\\ diretos, fora do\\ barramento};
+
+% ----------------------------------- DMA ----------------------------- %
+\node[fifo,minimum width=5.00cm,minimum height=3.00cm] (dma) at (6.60,-11.60) {};
+\node[anchor=north,align=center] at (6.60,-10.30) {\textbf{DMA}\\ (\texttt{dma\_controller})};
+\node[anchor=north,align=center,font=\footnotesize] at (6.60,-11.45)
+      {leitura e escrita em paralelo,\\ até 4 transações pendentes};
+
+% ==================================================================== %
+%  HIERARQUIA DE MEMÓRIA (FUTURA)
+% ==================================================================== %
+% caminhos de hoje (as caixas tracejadas ficam por cima: hoje a ligação é direta)
+\draw[thick] (9.10,-4.60) -- (13.60,-4.60);           % instruções
+\draw[thick] (9.10,-7.20) -- (13.60,-7.20);           % dados
+\node[lbl,above] at (9.85,-4.55) {instr.};
+\node[lbl,above] at (9.85,-7.15) {dados};
+
+\draw[plane] (10.25,-3.30) rectangle (13.30,-8.55);
+\node[planelbl,anchor=north,align=center,font=\footnotesize\bfseries] at (11.775,-8.60)
+      {MMU e \emph{caches}\\ (futuras)};
+
+% TLBs ao lado das caches (consulta em paralelo com o índice da cache, que usa os 12 bits da página)
+% e o percorredor de tabelas (PTW), que preenche as TLBs lendo a tabela de páginas pela D$
+\node[fut,minimum width=2.60cm,minimum height=0.70cm] (icache) at (11.80,-4.60) {\textbf{L1 I\$}};
+\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (itlb) at (11.80,-5.33) {I-TLB};
+\node[fut,minimum width=2.60cm,minimum height=0.46cm,font=\footnotesize] (ptw) at (11.80,-5.92) {\textbf{PTW} (Sv32)};
+\node[fut,minimum width=2.60cm,minimum height=0.42cm,font=\footnotesize] (dtlb) at (11.80,-6.51) {D-TLB};
+\node[fut,minimum width=2.60cm,minimum height=0.70cm] (dcache) at (11.80,-7.20) {\textbf{L1 D\$}};
+
+% ==================================================================== %
+%  MEMÓRIA LOCAL (TCM)
+% ==================================================================== %
+\draw[plane] (13.95,0.45) rectangle (18.75,-8.55);
+\node[planelbl,anchor=north] at (16.35,0.35) {Memória local};
+
+\node[sub,minimum width=4.00cm,minimum height=1.50cm] (rom) at (16.40,-1.40)
+      {\textbf{Boot ROM} (4 KB)\\ \footnotesize bootloader};
+\node[sub,minimum width=4.00cm,minimum height=4.10cm] (ram) at (16.40,-5.85) {};
+\node[anchor=north] at (16.40,-3.85) {\textbf{RAM} (256 KB)};
+\node[align=center,font=\footnotesize,text=gray!40!black] at (16.40,-5.75) {latência fixa,\\ fora do barramento};
+\node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
+\node[anchor=west,font=\footnotesize,align=left] at (14.45,-6.90) {porta B: dados da CPU\\ ou DMA (AXI)};
+
+% instruções: porta A da ROM e da RAM
+\draw[sig] (13.60,-4.60) -- (14.40,-4.60);
+\draw[sig] (13.60,-4.60) -- (13.60,-1.40) -- (14.40,-1.40);
+% dados: RAM direta (0x8) ou mestre AXI (demais endereços)
+\draw[bus] (13.60,-7.20) -- (14.40,-7.20);
+\node[font=\footnotesize,above] at (14.00,-7.15) {\texttt{0x8}};
+\draw[thick] (13.60,-7.20) -- (13.60,-9.60);
+
+% ==================================================================== %
+%  INTERCONEXÃO AXI4-LITE
+% ==================================================================== %
+\draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-14.45);
+\node[rotate=90,align=center] at (20.025,-7.00)
+      {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por escravo; DMA antes da CPU; \texttt{DECERR})};
+
+% mestres AXI, com register slices
+\draw[sig] (13.60,-9.60) -- (19.40,-9.60);
+\node[lbl,above,align=center] at (16.00,-9.55) {mestre AXI da CPU: dados fora\\ da RAM e \emph{refill} das \emph{caches}};
+\draw[bus] (9.10,-11.00) -- (19.40,-11.00);
+\node[lbl,above] at (14.00,-10.95) {leitura (AR, R)};
+\draw[sig] (9.10,-12.20) -- (19.40,-12.20);
+\node[lbl,above] at (14.00,-12.15) {escrita (AW, W, B)};
+\foreach \y in {-9.60,-11.00,-12.20}
+  \node[slice] at (18.90,\y) {};
+
+% escravos à esquerda: dados da ROM e porta do DMA na RAM
+\draw[bus] (19.40,-1.40) -- (18.40,-1.40);
+\node[font=\footnotesize,above] at (18.95,-1.35) {\texttt{0x0}};
+\draw[bus] (19.40,-6.60) -- (18.40,-6.60);
+\node[font=\footnotesize,above] at (18.95,-6.55) {\texttt{0x8}};
+
+% ==================================================================== %
+%  ESCRAVOS AXI4-LITE
+% ==================================================================== %
+\draw[plane] (21.10,0.45) rectangle (25.85,-14.45);
+\node[planelbl,anchor=north] at (23.475,0.35) {Escravos AXI4-Lite};
+
+\node[arr,aslv] (npu) at (23.60,-1.40) {\textbf{NPU}\\ \footnotesize arranjo sistólico $4\times4$};
+\draw[bus] (20.65,-1.40) -- (npu.west);
+\node[font=\footnotesize,above] at (21.20,-1.35) {\texttt{0x9}};
+
+\node[ppu,aslv] (vga) at (23.60,-3.10) {\textbf{VGA}\\ \footnotesize memória de vídeo};
+\draw[bus] (20.65,-3.10) -- (vga.west);
+\node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x3}};
+
+\node[fut,aslv] (ddr) at (23.60,-4.80) {\textbf{DDR2} (128 MB)\\ \footnotesize controlador MIG, AXI4};
+\draw[futbus] (20.65,-4.80) -- (ddr.west);
+\node[font=\footnotesize,above,text=gray!55!black] at (21.20,-4.75) {\texttt{0xC}};
+
+\node[cmd,aslv,minimum height=1.60cm] (ponte) at (23.60,-7.50)
+      {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
+\draw[bus] (20.65,-7.50) -- (ponte.west);
+
+% ==================================================================== %
+%  PERIFÉRICOS (APB)
+% ==================================================================== %
+\draw[very thick,fill=gray!8] (26.35,0.45) rectangle (27.35,-14.45);
+\node[rotate=90,align=center] at (26.85,-7.00)
+      {\textbf{Barramento APB} (um acesso por vez; estados de espera com \texttt{PREADY})};
+\draw[bus] (ponte.east) -- (26.35,-7.50);
+
+\draw[plane] (27.85,0.45) rectangle (35.60,-14.45);
+\node[planelbl,rotate=-90] at (35.25,-7.00) {Periféricos (APB)};
+
+\foreach \i/\addr/\sty/\name/\ext in {
+    0/0x1/ppu/{\textbf{UART}}/{USB-UART},
+    1/0xA/ppu/{\textbf{UART2}}/{Pmod JA},
+    2/0x2/ppu/{\textbf{GPIO}}/{LEDs, chaves, botões,\\ 7 seg., RGB, Pmods},
+    3/0x7/ppu/{\textbf{Cartão SD} (SPI)}/{slot microSD},
+    4/0x4/fifo/{\textbf{DMA} (configuração)}/{},
+    5/0x5/ctrl/{\textbf{CLINT}}/{},
+    6/0x6/ctrl/{\textbf{PLIC}}/{}} {
+  \pgfmathsetmacro{\y}{-0.85-1.25*\i}
+  \node[\sty,slv] at (30.10,\y) {\name};
+  \draw[bus] (27.35,\y) -- (28.30,\y);
+  \node[font=\footnotesize,above] at (27.80,\y+0.05) {\texttt{\addr}};
+  \node[anchor=west,align=left,font=\footnotesize] at (32.00,\y) {\ext};
+}
+\foreach \i/\name/\ext in {
+    7/{\textbf{SPI} mestre}/{\#53},
+    8/{\textbf{I\textsuperscript{2}C} mestre}/{\#54},
+    9/{\textbf{Timers}, PWM, \emph{watchdog}}/{\#55},
+    10/{\textbf{ID do SoC}}/{\#56}} {
+  \pgfmathsetmacro{\y}{-0.85-1.25*\i}
+  \node[fut,slv] at (30.10,\y) {\name};
+  \draw[futbus] (27.35,\y) -- (28.30,\y);
+  \node[anchor=west,align=left,font=\footnotesize,text=gray!55!black] at (32.00,\y) {\ext};
+}
+
+% ==================================================================== %
+%  LEGENDA
+% ==================================================================== %
+\node[sub,minimum width=1.00cm,minimum height=0.50cm] at (0.00,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (0.65,-15.30) {existe hoje};
+\node[fut,minimum width=1.00cm,minimum height=0.50cm] at (3.60,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (4.25,-15.30) {preparado para o futuro};
+\node[slice] at (8.60,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (8.90,-15.30) {registrador entre mestre e interconexão (\emph{register slice})};
+\node[anchor=west,font=\footnotesize] at (19.40,-15.30)
+      {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
+
+\end{tikzpicture}
