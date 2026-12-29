@@ -19,16 +19,20 @@ from cocotb.triggers import RisingEdge, Combine, Timer
 from cocotbext.axi import AxiLiteBus, AxiLiteMaster, AxiLiteRam
 from cocotbext.axi.constants import AxiResp
 
+import sim.soc.soc_map as soc
+
 # Base de cada escravo do crossbar (a ponte APB atende as regiões dos periféricos de controle)
 SLAVES = {
     'rom': 0x00000000,
     'ram': 0x80000000,
     'vga': 0x30000000,
     'npu': 0x90000000,
-    'apb': 0x10000000,      # UART; 0x2, 0x4..0x7 e 0xA também vão à ponte
+    'apb': 0x10000000,      # UART; as demais regiões APB (APB_REGIONS) também vão à ponte
 }
-APB_REGIONS = [0x1, 0x2, 0x4, 0x5, 0x6, 0x7, 0xA]
-UNMAPPED = [0xB0000000, 0xC0000000, 0xF0000000]
+# Regiões da ponte e regiões livres, tiradas do soc_config.yml (via sim/soc/soc_map.py)
+_BASES = {n: getattr(soc, n.upper() + '_BASE') for n in soc.BUS}
+APB_REGIONS = sorted(_BASES[n] >> 28 for n, b in soc.BUS.items() if b == 'apb')
+UNMAPPED = [r << 28 for r in range(16) if r not in {v >> 28 for v in _BASES.values()}]
 REGION = 1 << 28
 
 
