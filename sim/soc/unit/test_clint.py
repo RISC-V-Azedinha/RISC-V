@@ -113,19 +113,20 @@ async def test_clint_timer_irq(dut):
     log_info(f"Ativando soc_en_i. Aguardando {TARGET_TICKS} ciclos de clock...")
     dut.soc_en_i.value = 1
     
-    # Loop de avanço do tempo
-    for i in range(TARGET_TICKS):
+    # Loop de avanço do tempo. A comparação é registrada: a interrupção sobe um ciclo depois de
+    # mtime alcançar o mtimecmp.
+    for i in range(TARGET_TICKS + 1):
         await RisingEdge(dut.clk_i)
         
         # Sincroniza para checar a lógica combinacional de > e <
         await ReadOnly()
         
-        if i < (TARGET_TICKS - 1):
+        if i < TARGET_TICKS:
             assert dut.irq_timer_o.value == 0, f"❌ Interrupção disparou prematuramente no tick {i}!"
         else:
             assert dut.irq_timer_o.value == 1, "❌ irq_timer_o não disparou após atingir o target!"
             
-    log_success(f"irq_timer_o disparado no tick exato ({TARGET_TICKS}).")
+    log_success(f"irq_timer_o disparado um ciclo depois do tick {TARGET_TICKS}, como esperado.")
     
     # IMPORTANTE: Destrava o ReadOnly da última iteração do loop
     await RisingEdge(dut.clk_i)
@@ -134,7 +135,8 @@ async def test_clint_timer_irq(dut):
     dut.soc_en_i.value = 0 
     await bus_write(dut, ADDR_MTIMECMP_L, 0xFFFFFFFF)
     dut.soc_en_i.value = 1
-    
+
+    await RisingEdge(dut.clk_i)   # comparação registrada: um ciclo para a interrupção descer
     await ReadOnly()
     assert dut.irq_timer_o.value == 0, "❌ irq_timer_o não baixou após estender o MTIMECMP!"
     log_success("Fluxo de Timer validado com sucesso!")

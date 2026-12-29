@@ -35,7 +35,7 @@ Extraído com `report_utilization -hierarchical` do *checkpoint* pós-roteamento
 | NPU (`npu_axil`) | 6.376 (50,7%) | 4.205 | 10 (4 + 12 × ½) | 16 | sim |
 | Núcleo RV32IM multiciclo | 2.858 (22,7%) | 1.889 | — | 4 | não |
 | *Crossbar* AXI4-Lite (com os *register slices*) | 1.275 (10,1%) | 1.402 | — | — | não |
-| Ponte AXI4-Lite → APB | 806 (6,4%) | 107 | — | — | não |
+| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 806 (6,4%) | 107 | — | — | não |
 | GPIO (portas, displays, LEDs RGB) | 302 | 827 | — | — | sim |
 | DMA | 235 | 292 | 0,5 | — | sim |
 | Depurador (UART) | 167 | 158 | — | — | não |
@@ -53,8 +53,8 @@ O que a tabela mostra:
 
 * **A NPU domina a lógica:** metade das LUTs e 16 dos 20 DSPs.
 * **A interconexão nova custa cerca de 2.100 LUTs e 1.500 *flip-flops*** (*crossbar*, *slices* e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.
-* **A ponte APB é maior do que deveria:** 806 LUTs para multiplexar 7 periféricos e decodificar o endereço. É a candidata óbvia a otimização.
-* **Os periféricos de controle são baratos:** UART, SD, PLIC e CLINT ficam abaixo de 100 LUTs cada; um SPI ou um I²C novo deve custar o mesmo.
+* **A ponte APB não é tão grande quanto parece.** Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no `mtime` do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no *checkpoint*.
+* **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.
 * **A memória está em dois blocos:** a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.
 
 ## Temporização

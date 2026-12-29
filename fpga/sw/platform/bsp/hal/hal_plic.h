@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "soc_config.h"
+#include "memory_map.h"
 
 // ============================================================================
 // DEFINIÇÕES E CONSTANTES
@@ -60,13 +61,17 @@ void hal_plic_set_threshold(uint32_t threshold);
  * DEVE ser chamado no início do Handler de Interrupção Externa.
  * @return ID da fonte vencedora. Se retornar 0, não há interrupção pendente.
  */
-uint32_t hal_plic_claim(void);
+static inline uint32_t hal_plic_claim(void) {
+    return PLIC_CLAIM;   /* inline: o despachante chama a cada interrupção, e cada chamada custa ~25 ciclos */
+}
 
 /**
  * @brief Finaliza (Complete) o tratamento da interrupção.
  * DEVE ser chamado no final do Handler, após tratar o dispositivo.
  * @param source_id O ID que foi retornado pelo hal_plic_claim().
  */
-void hal_plic_complete(uint32_t source_id);
+static inline void hal_plic_complete(uint32_t source_id) {
+    PLIC_CLAIM = source_id;
+}
 
 #endif // HAL_PLIC_H

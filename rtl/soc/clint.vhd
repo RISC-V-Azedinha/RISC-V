@@ -56,10 +56,14 @@ architecture rtl of clint is
     signal r_msip     : std_logic;
 
     signal r_prdata   : std_logic_vector(31 downto 0) := (others => '0');
+    signal r_irq_timer: std_logic := '0';
 
 begin
 
-    irq_timer_o <= '1' when (r_mtime >= r_mtimecmp) else '0';
+    -- Comparação registrada: tira o comparador de 64 bits do caminho até o PC do núcleo. A interrupção sobe e
+    -- desce um ciclo depois do mtime/mtimecmp, o que o software não percebe: a resposta da escrita no
+    -- mtimecmp leva mais que isso para voltar à CPU.
+    irq_timer_o <= r_irq_timer;
     irq_soft_o  <= r_msip;
     mtime_o     <= std_logic_vector(r_mtime);
     
@@ -75,7 +79,9 @@ begin
                 r_mtimecmp <= (others => '1');
                 r_msip     <= '0';
                 r_prdata   <= (others => '0');
+                r_irq_timer <= '0';
             else
+                r_irq_timer <= '1' when r_mtime >= r_mtimecmp else '0';
 
                 if soc_en_i = '1' then
                     r_mtime <= r_mtime + 1;
