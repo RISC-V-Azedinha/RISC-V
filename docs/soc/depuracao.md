@@ -176,7 +176,7 @@ A leitura de um periférico pelo depurador tem os mesmos efeitos da leitura pela
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do controlador de depuração](../assets/figuras/debugger.svg){ width="680" }
-  <figcaption>Caminho da depuração: o <code>debugger.py</code> envia comandos pela UART; o controlador de depuração pausa a CPU (<code>soc_en_o</code>), reinicia o SoC, lê os registradores e o PC e compara o PC com o <em>breakpoint</em>.</figcaption>
+  <figcaption>Caminho da depuração: o GDB fala com o <code>gdbserver.py</code>, que traduz cada pedido nos comandos do controlador pela UART. O controlador pausa e avança o núcleo, lê e escreve registradores e CSRs, compara o PC com os <em>breakpoints</em> e vigia a porta de dados (<em>watchpoints</em>). A memória e os periféricos ele acessa pela mesma porta de dados da CPU, por um multiplexador antes do roteador.</figcaption>
 </figure>
 
 ---

@@ -1,21 +1,50 @@
-% Depuração: do debugger.py ao núcleo.
+% Depuração na v2.1: do GDB (pelo tools/gdbserver.py) ao núcleo e à porta de dados (debug_controller.vhd).
 \begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.6mm]},
   b/.style={draw,thick,align=center,inner sep=3pt},
-  sig/.style={font=\tiny\ttfamily}]
-  \node[b,fill=gray!10,minimum width=26mm,minimum height=16mm] (py) at (0,0) {\texttt{debugger.py}\\[-1pt]{\tiny no computador}};
-  \node[font=\tiny,align=left,anchor=north west,text=corpo] at (-1.3,-0.95) {%
-    \texttt{h}: \texttt{CAFEBABE} + \texttt{01} (pausa)\\
-    \texttt{r}: \texttt{02} (retoma)\quad \texttt{s}: \texttt{03} (passo)\\
-    \texttt{b <end>}: \texttt{05} + 4 bytes\quad \texttt{c}: \texttt{06}\\
-    \texttt{p}: \texttt{10} $\to$ 32 registradores + PC\\
-    \texttt{rst}: \texttt{04}\quad \texttt{boot}: \texttt{09} + \texttt{08}\quad \texttt{cr}: \texttt{0A}};
-  \node[b,fill=yellow!22,minimum width=56mm,minimum height=30mm,anchor=north] (dc) at (6.2,1.5) {};
+  sig/.style={font=\tiny\ttfamily},
+  nota/.style={font=\tiny,align=left,text=gray!35!black}]
+  % ------------------------------- computador ------------------------------- %
+  \node[b,fill=gray!10,minimum width=27mm,minimum height=10mm] (gdb) at (0,1.6)
+       {\texttt{riscv-none-elf-gdb}\\[-1pt]{\tiny ou IDE (VS Code, GUI)}};
+  \node[b,fill=gray!10,minimum width=27mm,minimum height=10mm] (srv) at (0,-0.6)
+       {\texttt{gdbserver.py}\\[-1pt]{\tiny no computador}};
+  \draw[<->,thick] (gdb) -- node[sig,right]{RSP (TCP :3333)} (srv);
+  \node[nota,anchor=north] at (0,-1.25) {%
+    \texttt{hbreak}/\texttt{break} $\to$ \texttt{18} / \texttt{17}\\
+    \texttt{watch} $\to$ \texttt{1A}\quad \texttt{stepi} $\to$ \texttt{03}\\
+    \texttt{continue} $\to$ \texttt{02}\quad Ctrl-C $\to$ \texttt{01}\\
+    \texttt{info reg} $\to$ \texttt{10}, \texttt{12} (CSR)\\
+    \texttt{x}, \texttt{load} $\to$ \texttt{13}, \texttt{14}\\
+    \texttt{monitor reset halt} $\to$ \texttt{08}};
+  \node[nota,anchor=north] at (0,-3.45) {o \texttt{debugger.py} (terminal)\\fala o mesmo protocolo};
+
+  % ------------------------- controlador de depuração ------------------------ %
+  \node[b,fill=yellow!22,minimum width=62mm,minimum height=36mm,anchor=north] (dc) at (6.6,2.3) {};
   \node[font=\footnotesize\bfseries,anchor=north] at (dc.north) {Controlador de depuração};
-  \foreach \t [count=\i from 0] in {FSM de recepção (UART),FSM de transmissão (UART),FSM de depuração,comparador de \emph{breakpoint}}
-    \node[draw,fill=white,minimum width=44mm,inner sep=1.5pt,font=\tiny] at (6.2,{0.85-\i*0.52}) {\t};
-  \draw[<->,thick] (py.east) -- node[sig,above]{UART 921.600 bit/s} node[sig,below]{(RTS = 1)} (dc.west |- py.east);
-  \node[b,fill=blue!14,minimum width=56mm,minimum height=16mm] (cpu) at (6.2,-3.9) {Núcleo (\texttt{processor\_top})\\[2pt]{\tiny banco de registradores e PC}};
-  \foreach \x/\n/\d in {4.0/soc\_en\_o/->,5.1/debug\_rst\_o/->,6.2/reg\_addr\_o/->,7.3/reg\_data\_i/<-,8.4/pc\_i/<-}
-    \draw[\d,thick] (\x,-1.5) -- node[sig,fill=fundo,inner sep=1pt,rotate=90]{\n} (\x,-3.1);
-  \node[font=\tiny,text=corpo,align=left,anchor=west] at (9.5,-2.3) {também: endereço de boot\\(\texttt{dbg\_boot\_addr\_o}) e\\limpeza dos registradores};
+  \foreach \t [count=\i from 0] in {{FSM de recepção e de transmissão (UART)},
+                                    {FSM de comandos (pausa, passo, reset, boot)},
+                                    {4 \emph{breakpoints} de hardware (PC) e \texttt{ebreak}},
+                                    {2 \emph{watchpoints} (porta de dados, leitura ou escrita)},
+                                    {acesso a registradores, CSRs e memória}}
+    \node[draw,fill=white,minimum width=54mm,inner sep=1.5pt,font=\tiny] at (6.6,{1.65-\i*0.50}) {\t};
+  \draw[<->,thick] (srv.east) -- node[sig,above]{UART 921.600 bit/s} node[sig,below]{(RTS = 1)} (dc.west |- srv.east);
+
+  % ---------------------------------- núcleo --------------------------------- %
+  \node[b,fill=blue!14,minimum width=62mm,minimum height=13mm] (cpu) at (6.6,-4.2)
+       {Núcleo (\texttt{processor\_top})\\[2pt]{\tiny banco de registradores, PC e CSRs}};
+  \foreach \x/\n/\d in {4.0/soc\_en\_o/->,4.85/debug\_rst\_o/->,5.7/reg\_addr\_o/->,6.55/wdata\_o/->,
+                        7.4/reg\_data\_i/<-,8.25/csr\_data\_i/<-,9.1/ebreak\_i/<-}
+    \draw[\d,thick] (\x,-1.3) -- node[sig,fill=white,inner sep=1pt,rotate=90]{\n} (\x,-3.55);
+
+  % ----------------------------- porta de dados ------------------------------ %
+  \node[b,fill=yellow!10,minimum width=20mm,minimum height=13mm,align=center] (mux) at (12.0,-4.2)
+       {multiplexador\\da DMem\\[-1pt]{\tiny (\texttt{mem\_sel\_o})}};
+  \draw[->,thick] (cpu.east) -- (mux.west);
+  \node[sig,above] at (10.05,-4.2) {DMem};
+  \draw[->,thick] (mux.east) -- ++(0.8,0) node[right,align=left,font=\tiny]{roteador:\\RAM ou AXI};
+  \draw[<->,thick] (dc.east |- 0.4,0.4) -| node[sig,pos=0.25,above]{mem\_*} (mux.north);
+  \draw[->,thick,dashed] (10.45,-4.2) |- (dc.east |- 0,-0.8);
+  \node[sig,rotate=90,fill=white,inner sep=1pt] at (10.45,-2.4) {dmem\_*\_i (\emph{watch})};
+  \fill (10.45,-4.2) circle (1.4pt);
+  \node[nota,anchor=north] at (12.0,-5.0) {o depurador lê e escreve\\a memória e os periféricos\\pelo mesmo caminho da CPU};
 \end{tikzpicture}
