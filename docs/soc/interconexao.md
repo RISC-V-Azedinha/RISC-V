@@ -51,7 +51,7 @@ O `axil_crossbar.vhd` liga três mestres aos cinco escravos do AXI4-Lite. O índ
 | Boot ROM (porta B) | `0x0` | `axil_to_bus` |
 | RAM (porta B, para o DMA) | `0x8` | `axil_to_bus` sem pausa, para a pré-busca |
 | VGA | `0x3` | `axil_to_bus` |
-| NPU | `0x9` | `axil_to_bus` |
+| NPU | `0x9` | nenhum: AXI4-Lite nativa (`npu_axil`) |
 | Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
 
 **Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o escravo pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem escravo, ou de um escravo AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito.
@@ -85,7 +85,9 @@ Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.
 Na #49 a interconexão mudou sem alterar nenhum periférico. Os que ainda falam o protocolo `vld`/`rdy` (descrito em `bus_pkg.vhd`) entram por adaptadores, que a #51 vai removendo à medida que cada periférico ganha a sua interface nativa:
 
 - **`apb_to_bus.vhd`**, combinacional, um por periférico de controle: `vld = PSEL and PENABLE`, `PREADY = rdy` e `PSLVERR = 0`. O `vld` só existe na fase de acesso, então cai entre dois acessos seguidos, como os periféricos esperam.
-- **`axil_to_bus.vhd`**, para a ROM, a RAM, a NPU e a VGA: o pedido vai direto dos canais AR (ou AW e W) para o escravo, e o READY do canal é o `rdy` dele. Um escravo que responde no mesmo ciclo (as portas de dados da NPU, a escrita e a pré-busca da RAM) atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, o adaptador baixa o `vld` por um ciclo (`G_BUBBLE`), porque os registradores de controle da NPU só distinguem dois pedidos seguidos assim; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa.
+- **`axil_to_bus.vhd`**, para a ROM, a RAM e a VGA: o pedido vai direto dos canais AR (ou AW e W) para o escravo, e o READY do canal é o `rdy` dele. Um escravo que responde no mesmo ciclo (a escrita e a pré-busca da RAM) atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, o adaptador baixa o `vld` por um ciclo (`G_BUBBLE`), porque alguns escravos legados só distinguem dois pedidos seguidos assim; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa. O adaptador atende um acesso por vez: leitura e escrita nunca no mesmo ciclo.
+
+A **NPU** dispensa adaptador: o submódulo tem um topo AXI4-Lite próprio, o `npu_axil`, com leitura e escrita em canais independentes. Assim o DMA pode carregar uma porta da NPU enquanto outro mestre esvazia a `O_DATA`, no mesmo ciclo. Veja [NPU](../perifericos/npu.md).
 
 ## Erros e exceções
 
@@ -126,14 +128,23 @@ Na placa (`fpga/sw/tests/`), o `acesso_test.c` confere as exceções de acesso, 
 
 ## Custo e desempenho
 
-Medidos na Nexys A7 (Vivado 2025.2), antes e depois da migração:
+Medidos na Nexys A7 (Vivado 2025.2), com os mesmos programas nas três versões:
 
-| | Barramento antigo | Versão 2.0 |
-|---|--:|--:|
-| LUTs | 12.633 | 12.665 |
-| *Flip-flops* | 7.984 | 9.674 |
-| Folga de *setup* (WNS) a 100 MHz | +0,006 ns | +0,082 ns |
-| Vazão do DMA, RAM → NPU (1024 palavras) | 0,916 palavra/ciclo | 0,996 palavra/ciclo |
-| CPU: *load*/*store* na RAM | 2/1 ciclos | 2/1 ciclos |
+| | Barramento antigo | Versão 2.0 | Versão 2.0, NPU AXI4-Lite nativa |
+|---|--:|--:|--:|
+| LUTs | 12.633 | 12.665 | 12.647 |
+| *Flip-flops* | 7.984 | 9.674 | 9.662 |
+| Folga de *setup* (WNS) a 100 MHz | +0,006 ns | +0,082 ns | +0,140 ns |
+| Vazão do DMA, RAM → NPU, 1024 palavras (`dma_vazao_test`) | 0,991 palavra/ciclo | 0,996 palavra/ciclo | 0,996 palavra/ciclo |
+| CPU: *load*/*store* na RAM | 2/1 ciclos | 2/1 ciclos | 2/1 ciclos |
+| CPU: referência do `bench_v2` (código na RAM) | 647.787 ciclos | 647.794 ciclos | — |
+| `benchmark.c`, NPU alimentada pela CPU (PIO) | 5.904.163 ciclos | 7.215.224 ciclos (+22%) | 7.215.288 ciclos |
+| `benchmark.c`, NPU alimentada pelo DMA | 408.675 ciclos | 410.520 ciclos (+0,5%) | 410.584 ciclos |
+| `bench_v2` E1 + E5, soma das 52 configurações | 557.233 ciclos | 587.019 ciclos (+5,3%) | 584.062 ciclos (+4,8%) |
+| `bench_v2` E5, CNN completa com descritores | 1.657 ciclos | 1.774 ciclos (+7,1%) | 1.773 ciclos |
 
-Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou e o DMA ficou mais rápido.
+A CPU rodando da RAM e a vazão do DMA não mudam. O que ficou mais caro é **a CPU acessar periféricos**: um acesso atravessa o roteador do núcleo, os *register slices* do mestre e do escravo e, nos periféricos de controle, as duas fases do APB, e leva de 7 a 9 ciclos (no barramento antigo, a decodificação e a resposta eram combinacionais). Por isso pioram as configurações em que a CPU comanda a NPU registrador por registrador ou lê o resultado palavra por palavra (de 13% a 24% no E1). Com descritores, `outdma` e DMA, a CPU toca na NPU uns 15 vezes por inferência, e sobra um custo fixo de pouco mais de 100 ciclos (os disparos do DMA pela ponte APB, de 37 para 51 ciclos cada). Esse custo é o preço da folga de temporização: sem os *slices* do lado dos escravos, a síntese não fechava a 100 MHz (WNS de −1,989 ns).
+
+A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axil_to_bus` já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.
+
+Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou.
