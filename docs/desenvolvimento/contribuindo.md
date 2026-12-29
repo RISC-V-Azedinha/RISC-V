@@ -56,7 +56,7 @@ O que vem instalado:
 **Placa:** para enviar programas de dentro do container, a porta serial precisa ser repassada a ele. Descomente a linha `runArgs` em `.devcontainer/devcontainer.json`, ajuste a porta (normalmente `/dev/ttyUSB0` na Nexys A7) e reconstrua o container (**Dev Containers: Rebuild Container**). A placa precisa estar ligada quando o container sobe. A gravação da FPGA continua sendo feita pelo Vivado no hospedeiro.
 
 !!! note "Mudou uma dependência?"
-    Ao acrescentar um pacote Python, coloque-o em `requirements.txt` (simulação e scripts) ou em `docs/requirements.txt` (documentação). O devcontainer e a CI instalam a partir desses arquivos, então todos ficam com o mesmo ambiente. Depois, reconstrua o container.
+    Ao acrescentar um pacote Python, coloque-o em `requirements.txt` (simulação e scripts) ou em `docs/requirements.txt` (documentação). O devcontainer e a CI instalam a partir desses arquivos (a CI constrói uma imagem nova sozinha), então todos ficam com o mesmo ambiente. Depois, reconstrua o container.
 
 ### Opção 2: instalação local (Ubuntu 24.04)
 
@@ -722,16 +722,23 @@ Prefira commits pequenos e coerentes: um commit que muda o RTL junto com o seu t
 
 ### A integração contínua
 
-A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`, só com os jobs que os arquivos alterados afetam:
+A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`, só com os jobs que os arquivos alterados afetam. Os jobs rodam **dentro da imagem do devcontainer**, publicada em `ghcr.io/risc-v-azedinha/riscv-dev`: a CI tem exatamente o ambiente do devcontainer e não instala nada a cada execução.
+
+A *tag* da imagem é um *hash* do `.devcontainer/Dockerfile` e dos dois `requirements.txt`. O primeiro job (*Devcontainer Image*) só constrói e publica a imagem quando essa *tag* ainda não existe, ou seja, quando um desses arquivos mudou; nos outros casos ele leva segundos. Um *pull request* que acrescenta uma dependência ganha a própria imagem e é testado com ela. Na `main`, a *tag* `latest` aponta para a imagem atual, e dá para usá-la fora do VS Code:
+
+```bash
+docker run --rm -it -v "$PWD":/w -w /w ghcr.io/risc-v-azedinha/riscv-dev:latest make test-unit-alu
+```
 
 | Job | Roda quando muda | O que faz |
 |---|---|---|
-| Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
+| Devcontainer Image | sempre | Constrói e publica a imagem, se o `Dockerfile` ou os `requirements` mudaram |
+| Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml`, o ambiente | Os testes afetados, pelo `soc_deps.yml` |
 | RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` no multiciclo) |
 | FPGA Software Build | `sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 
-A síntese não roda na CI (o Vivado não está disponível lá), nem o FreeRTOS no SoC simulado (`make test-rtos-all`), que leva mais de uma hora nos *runners* do GitHub; por isso os dois ficam na lista acima. Se um job falhar por um problema da infraestrutura (um download que trava ou um *runner* sem rede), rode-o de novo pela página do *pull request*; os passos de instalação têm limite de tempo para falhar rápido nesses casos.
+A síntese não roda na CI (o Vivado não está disponível lá), nem o FreeRTOS no SoC simulado (`make test-rtos-all`), que leva mais de uma hora nos *runners* do GitHub; por isso os dois ficam na lista acima. Se um job falhar por um problema da infraestrutura (um *runner* sem rede ou o `apt` travando na construção da imagem), rode-o de novo pela página do *pull request*.
 
 ---
 

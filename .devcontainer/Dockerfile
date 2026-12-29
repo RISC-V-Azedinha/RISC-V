@@ -6,8 +6,12 @@ FROM ubuntu:24.04
 # Evitar prompts interativos durante a instalação
 ENV DEBIAN_FRONTEND=noninteractive
 
-# GHDL, toolchain RISC-V com picolibc, Python e utilitários
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# GHDL, toolchain RISC-V com picolibc, Python e utilitários. A imagem também é a da CI (ghcr.io/risc-v-azedinha/
+# riscv-dev, construída pelo .github/workflows/ci.yml quando este arquivo ou os requirements mudam): os limites e as
+# novas tentativas cobrem os mirrors lentos do Ubuntu
+RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+        > /etc/apt/apt.conf.d/80-retries \
+    && apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     git \
