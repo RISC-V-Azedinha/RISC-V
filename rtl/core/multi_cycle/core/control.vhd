@@ -76,6 +76,8 @@ entity control is
             soc_en_i          : in  std_logic;                       -- 1 = Roda normal, 0 = Congela CPU
             is_fetch_stage_o  : out std_logic;                       -- Indica se está no estágio IF
             dbg_wake_i        : in  std_logic := '0';                -- Depurador acorda o núcleo do WFI
+            dbg_ebreak_en_i   : in  std_logic := '0';                -- EBREAK para no depurador
+            dbg_ebreak_o      : out std_logic;                       -- EBREAK executado (com o depurador conectado)
 
         ----------------------------------------------------------------------------------------------------------
         -- CSR Interface 
@@ -169,6 +171,8 @@ begin
         soc_en_i         => soc_en_i,
         is_fetch_stage_o => is_fetch_stage_o,
         Dbg_Wake_i       => dbg_wake_i,
+        Dbg_Ebreak_En_i  => dbg_ebreak_en_i,
+        Dbg_Ebreak_o     => dbg_ebreak_o,
 
         -- Sinais de Interrupção
         Irq_MIE_i        => CSR_Mstatus_MIE_i,

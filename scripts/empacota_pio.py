@@ -15,6 +15,7 @@ Leiaute do pacote:
     freertos/                FreeRTOSConfig.h (substituível pelo projeto), tick no CLINT e PLIC
     FreeRTOS-Kernel/         kernel, port GCC/RISC-V e heap_4
     tools/upload.py          envio pela UART (upload_protocol = azedinha-uart)
+    tools/gdbserver.py       servidor do GDB (pio debug)
 
 Uso: python3 scripts/empacota_pio.py [--versao 2.1.0] [--saida build/pio]
 """
@@ -67,6 +68,7 @@ def conteudo():
     for a in KERNEL_ARQUIVOS:
         yield from arquivos(os.path.join(KERNEL, a), os.path.join("FreeRTOS-Kernel", a))
     yield os.path.join(RAIZ, "tools", "upload.py"), "tools/upload.py"
+    yield os.path.join(RAIZ, "tools", "gdbserver.py"), "tools/gdbserver.py"
     yield os.path.join(RAIZ, "soc_config.yml"), "soc_config.yml"
     yield os.path.join(RAIZ, "LICENSE"), "LICENSE"
 

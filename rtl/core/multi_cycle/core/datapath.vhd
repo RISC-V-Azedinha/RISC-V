@@ -113,6 +113,12 @@ entity datapath is
 
         debug_reg_addr_i   : in  std_logic_vector(4 downto 0);        -- Endereço lido pelo Debugger externo
         debug_reg_data_o   : out std_logic_vector(31 downto 0);       -- Dado devolvido ao Debugger externo
+        debug_wdata_i      : in  std_logic_vector(31 downto 0) := (others => '0'); -- Dado escrito pelo Debugger
+        debug_reg_we_i     : in  std_logic := '0';                    -- Escreve debug_wdata_i no registrador debug_reg_addr_i
+        debug_pc_we_i      : in  std_logic := '0';                    -- Escreve debug_wdata_i no PC
+        debug_csr_sel_i    : in  std_logic := '0';                    -- O CSR lido passa a ser debug_csr_addr_i
+        debug_csr_addr_i   : in  std_logic_vector(11 downto 0) := (others => '0');
+        debug_csr_data_o   : out std_logic_vector(31 downto 0);       -- Valor do CSR debug_csr_addr_i
     
         ----------------------------------------------------------------------------------------------------------
         -- Interface de DEBUG (somente observação – simulação / bring-up)
@@ -169,6 +175,11 @@ architecture rtl of datapath is
     -- Registradores de estado para o MULTI-CYCLE
 
     signal r_PC             : std_logic_vector(31 downto 0) := (others => '0');           -- Contador de Programa (PC) atual
+
+    -- Acesso do depurador (núcleo parado)
+    signal s_reg_we         : std_logic;
+    signal s_reg_waddr      : std_logic_vector( 4 downto 0);
+    signal s_reg_wdata      : std_logic_vector(31 downto 0);
     signal r_OldPC          : std_logic_vector(31 downto 0) := (others => '0');           -- Program Counter da instrução selecionada
     signal r_IR             : std_logic_vector(31 downto 0) := (others => '0');           -- Instruction Register
     signal r_MDR            : std_logic_vector(31 downto 0) := (others => '0');           -- Memory Data Register
@@ -239,6 +250,10 @@ begin
             Mip_o           => CSR_Mip_o
         );
 
+    -- Com o núcleo parado, o depurador lê os CSRs pela mesma porta: escreve o endereço do CSR no campo da
+    -- instrução (r_IR(31:20), ver abaixo), sem multiplexador no caminho do CSRR. O IR é recarregado na busca.
+    debug_csr_data_o <= s_csr_rdata;
+
     s_csr_src_zero  <= '1' when r_IR(19 downto 15) = "00000" else '0';
     s_csr_wdata_mux <= r_RS1 when r_IR(14) = '0' else std_logic_vector(resize(unsigned(r_IR(19 downto 15)), 32));
 
@@ -268,6 +283,8 @@ begin
 
                     if Control_i.ir_write = '1' then
                         r_IR <= s_instruction;         -- Registrado para ser usado em ID
+                    elsif debug_csr_sel_i = '1' then
+                        r_IR(31 downto 20) <= debug_csr_addr_i;   -- Depurador lendo um CSR (núcleo parado)
                     end if;
 
                     if Control_i.mdr_write = '1' then
@@ -302,10 +319,10 @@ begin
                 if rising_edge(CLK_i) then
                     if Reset_i = '1' then
                         r_PC <= dbg_boot_addr_i; -- Pode ser alterado via Debugger Externo
-                    else 
-                        if Control_i.pc_write = '1' then
-                            r_PC <= s_pc_next;
-                        end if;
+                    elsif debug_pc_we_i = '1' then
+                        r_PC <= debug_wdata_i;   -- Depurador, com o núcleo parado na busca
+                    elsif Control_i.pc_write = '1' then
+                        r_PC <= s_pc_next;
                     end if;
                 end if;
             end process;
@@ -325,6 +342,12 @@ begin
                 Immediate_o => s_immediate
             );
 
+        -- O depurador escreve pela mesma porta, com o núcleo parado (sem write-back da instrução)
+
+            s_reg_we    <= Control_i.reg_write or debug_reg_we_i;
+            s_reg_waddr <= debug_reg_addr_i when debug_reg_we_i = '1' else r_IR(11 downto 7);
+            s_reg_wdata <= debug_wdata_i    when debug_reg_we_i = '1' else s_write_back_data;
+
         -- Os endereços rs1 e rs2 da instrução são enviados ao Banco de Registradores,
         -- que fornece os dados dos registradores de forma combinacional.
 
@@ -332,11 +355,11 @@ begin
                 port map (
                     clk_i        => CLK_i,                            -- Clock do processador
                     clr_i        => dbg_reg_clr_i,                    -- Limpa o banco de registradores
-                    RegWrite_i   => Control_i.reg_write,              -- Habilita escrita no banco de registradores
+                    RegWrite_i   => s_reg_we,                         -- Habilita escrita no banco de registradores
                     ReadAddr1_i  => r_IR(19 downto 15),               -- rs1 (bits [19:15]) - 5 bits
                     ReadAddr2_i  => r_IR(24 downto 20),               -- rs2 (bits [24:20]) - 5 bits
-                    WriteAddr_i  => r_IR(11 downto 7),                -- rd  (bits [11: 7]) - 5 bits
-                    WriteData_i  => s_write_back_data,                -- Dados a serem escritos (da ALU ou da memória) - 32 bits
+                    WriteAddr_i  => s_reg_waddr,                      -- rd (bits [11: 7]), ou o registrador do DEBUGGER
+                    WriteData_i  => s_reg_wdata,                      -- Write-back (ALU, memória...), ou o dado do DEBUGGER
                     ReadData1_o  => s_read_data_1,                    -- Dados lidos do registrador rs1 (32 bits)
                     ReadData2_o  => s_read_data_2,                    -- Dados lidos do registrador rs2 (32 bits)
                     debug_addr_i => debug_reg_addr_i,                 -- Endereço a ser lido pelo DEBUGER
