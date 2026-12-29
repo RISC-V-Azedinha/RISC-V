@@ -1,6 +1,6 @@
 # Visão geral da HAL
 
-A **HAL** (*Hardware Abstraction Layer*) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como `0x2000_0104`, o programa chama `hal_leds_write(0x00FF)`. Ela fica em `fpga/sw/platform/bsp/` e é ligada a todo programa compilado para a FPGA.
+A **HAL** (*Hardware Abstraction Layer*) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como `0x2000_0104`, o programa chama `hal_leds_write(0x00FF)`. Ela fica em `sw/platform/bsp/` e é ligada a todo programa compilado para a FPGA.
 
 ## Organização
 
@@ -33,7 +33,7 @@ A maior parte das funções é `static inline` no próprio cabeçalho, porque se
 ## Como usar
 
 1. Inclua o cabeçalho do periférico (`#include "hal/hal_uart.h"`); o diretório da BSP já está no caminho de busca do compilador.
-2. Escreva o programa em `fpga/sw/apps/`, `fpga/sw/tests/` ou `fpga/sw/server/`.
+2. Escreva o programa em `sw/apps/`, `sw/tests/` ou `sw/server/`.
 3. Compile e envie com `make upload SW=<programa>`. O `makefile` liga automaticamente todos os arquivos da BSP (ver [Compilação e build](../software/build.md)).
 
 Cada página desta seção traz a referência das funções e um programa de demonstração completo, compilado com as mesmas *flags* do `makefile`.

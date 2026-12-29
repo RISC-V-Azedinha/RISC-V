@@ -327,8 +327,8 @@ if (hal_uart2_kbhit()) c = hal_uart2_getc();
 hal_uart2_disable();              // espera o TX terminar e devolve os pinos ao GPIO
 ```
 
-O servidor `fpga/sw/server/cnn_server_bluetooth.c` é o `cnn_server.c` atendendo pela UART2, com o mesmo protocolo; a UART do USB fica com uma mensagem de depuração por inferência (`Digito: N`).
+O servidor `sw/server/cnn_server_bluetooth.c` é o `cnn_server.c` atendendo pela UART2, com o mesmo protocolo; a UART do USB fica com uma mensagem de depuração por inferência (`Digito: N`).
 
 Na montagem testada (Nexys A7 e ESP32 DevKit em ponte Bluetooth), a ligação que funcionou foi **GPIO17 no pino 2 do JA e GPIO16 no pino 3**, com o GND no pino 5, ao contrário do que a tabela acima indica para RX2/TX2 do ESP32. A forma rápida de conferir: sem tráfego, o TX da UART2 fica parado em `1` (~3,3 V). Se o RX do módulo recebe bytes aleatórios com a linha parada, ele está no pino errado e os dois fios devem ser trocados.
 
-O teste `fpga/sw/tests/uart2_test.c` confere a troca de dono do pino (com e sem a UART2), faz um laço de retorno opcional (jumper entre os pinos 2 e 3) e depois fica como ponte entre o USB e a UART2.
+O teste `sw/tests/uart2_test.c` confere a troca de dono do pino (com e sem a UART2), faz um laço de retorno opcional (jumper entre os pinos 2 e 3) e depois fica como ponte entre o USB e a UART2.

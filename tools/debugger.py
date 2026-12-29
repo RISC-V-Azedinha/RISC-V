@@ -8,7 +8,7 @@ import threading
 # ==========================================
 # CONFIGURAÇÕES DA PORTA E MEMÓRIA
 # ==========================================
-PORTA = '/dev/ttyUSB1' 
+PORTA = '/dev/ttyUSB0' 
 BAUD_RATE = 921600
 
 # Endereços do SoC

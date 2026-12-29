@@ -1,7 +1,7 @@
 """
 Benchmark v2 da NPU: avaliação por camada e por mecanismo, autovalidada.
 
-Cada ponto é um experimento 'X' no bench_server (fpga/sw/server/bench_server.c): uma camada
+Cada ponto é um experimento 'X' no bench_server (sw/server/bench_server.c): uma camada
 (densa ou convolução) executada com um conjunto de mecanismos da NPU ligados/desligados. O SoC
 devolve a decomposição em ciclos (pesos, entradas, execução), as palavras que atravessaram o
 barramento, os MACs úteis e dos PEs, e o número de saídas que divergem da referência na CPU.
@@ -16,7 +16,7 @@ Experimentos (ver MEMORIAL_BENCH_V2.md):
   E7  Por tipo de operação: Conv2D (tamanho da imagem) e densa lote 1 (K), NPU base x otimizada
 
 Uso:
-  python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB1
+  python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB0
   python3 tools/bench_v2.py --quick            (menos pontos e repetições)
   python3 tools/bench_v2.py --irq              (fim da NPU e do DMA por interrupção, sem consultar registradores)
 """
@@ -54,8 +54,7 @@ class Bench:
         self.extra = F_IRQ if irq else 0      # --irq: todas as esperas por interrupção
 
     def upload(self, path):
-        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sys.path.insert(0, os.path.join(repo, "fpga"))
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import upload as up
         self.ser.rts = True
         up.auto_reset(self.ser)
@@ -343,7 +342,7 @@ def e7_ops(b, reps):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", default="/dev/ttyUSB1")
+    ap.add_argument("--port", default="/dev/ttyUSB0")
     ap.add_argument("--upload", help="sobe este binário do bench_server antes de medir")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--quick", action="store_true")

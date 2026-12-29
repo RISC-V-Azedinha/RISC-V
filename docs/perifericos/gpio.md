@@ -93,7 +93,7 @@ Os LEDs RGB da placa são muito fortes ligados direto, então o PWM tem 2048 pas
 
 ## Uso pelo Software
 
-A HAL fica em `fpga/sw/platform/bsp/hal/hal_gpio.h`:
+A HAL fica em `sw/platform/bsp/hal/hal_gpio.h`:
 
 ```c
 #include "hal/hal_gpio.h"
@@ -113,7 +113,7 @@ hal_gpio_irq_enable(GPIO_BTN, GPIO_BTN_LEFT, GPIO_EDGE_RISING);   // interrupç�
 
 A referência completa das funções e dois programas de exemplo estão em [HAL → GPIO](../hal/gpio.md).
 
-O programa `fpga/sw/tests/gpio_test.c` testa todos os blocos na placa (com autoverificação pela UART) e depois serve de demonstração: os LEDs seguem as chaves, os botões geram interrupções contadas no display e mudam a cor dos LEDs RGB.
+O programa `sw/tests/gpio_test.c` testa todos os blocos na placa (com autoverificação pela UART) e depois serve de demonstração: os LEDs seguem as chaves, os botões geram interrupções contadas no display e mudam a cor dos LEDs RGB.
 
 ## Interface de barramento
 

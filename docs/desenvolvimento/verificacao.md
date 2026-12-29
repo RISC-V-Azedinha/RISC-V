@@ -72,7 +72,7 @@ Os níveis acima dizem **o que** é testado; esta seção diz **como**. Cada tes
 | Ponta a ponta com *software* real | Programas em C compilados executam no RTL | Erros de integração entre *hardware* e *software* | `processor_top`, `soc_top` |
 | Conformidade com a especificação | A suíte oficial compara a memória com assinaturas de referência | Desvios da ISA RV32I e da extensão M | Os dois núcleos (o M só no multiciclo) |
 | Teste diferencial em *hardware* | Dois executores calculam a mesma coisa e os resultados são comparados | Erros que só aparecem na placa | NPU contra CPU (`bench_v2`) |
-| *Hardware-in-the-loop* | Programas autoverificados rodam na FPGA | Erros de síntese, temporização e pinagem | `fpga/sw/tests/` |
+| *Hardware-in-the-loop* | Programas autoverificados rodam na FPGA | Erros de síntese, temporização e pinagem | `sw/tests/` |
 
 ### Modelo de referência (*golden model*)
 
@@ -157,7 +157,7 @@ A [suíte oficial](#suite-de-conformidade) é um oráculo externo: as assinatura
 
 ### Teste diferencial em *hardware*
 
-Na placa, o `bench_v2` (`fpga/sw/server/bench_server.c` com `tools/bench_v2.py`) executa cada camada na NPU e recalcula o mesmo resultado na CPU, comparando byte a byte. Como os dois executores são independentes, uma divergência aponta um erro em um deles. Em todas as configurações medidas não houve divergência, e a NPU levou exatamente o mesmo número de ciclos em todas as repetições, o que também confirma o determinismo do acelerador. No estudo de caso da CNN, os resultados da FPGA também são comparados, bit a bit, com uma emulação da aritmética da NPU em Python.
+Na placa, o `bench_v2` (`sw/server/bench_server.c` com `tools/bench_v2.py`) executa cada camada na NPU e recalcula o mesmo resultado na CPU, comparando byte a byte. Como os dois executores são independentes, uma divergência aponta um erro em um deles. Em todas as configurações medidas não houve divergência, e a NPU levou exatamente o mesmo número de ciclos em todas as repetições, o que também confirma o determinismo do acelerador. No estudo de caso da CNN, os resultados da FPGA também são comparados, bit a bit, com uma emulação da aritmética da NPU em Python.
 
 ### *Hardware-in-the-loop*
 
@@ -172,7 +172,7 @@ Para registro, duas técnicas comuns na indústria **não** são usadas:
 
 ## Testes na placa
 
-Além da simulação, `fpga/sw/tests/` reúne programas que verificam cada periférico no hardware real, com autoverificação pela UART: `gpio_test`, `uart2_test`, `vga_test`, `timer_test`, `clint_test`, `plic_test`, `dma_test`, `dma_irq_test`, `npu_test`, `npu_irq_test` e `debug_test`. Eles são enviados como qualquer programa:
+Além da simulação, `sw/tests/` reúne programas que verificam cada periférico no hardware real, com autoverificação pela UART: `gpio_test`, `uart2_test`, `vga_test`, `timer_test`, `clint_test`, `plic_test`, `dma_test`, `dma_irq_test`, `npu_test`, `npu_irq_test` e `debug_test`. Eles são enviados como qualquer programa:
 
 ```bash
 make upload SW=plic_test
@@ -185,4 +185,4 @@ O *workflow* do GitHub Actions (`.github/workflows/ci.yml`) roda a cada *push* e
 1. **Detecção de mudanças:** um filtro de caminhos verifica se o RTL, os testes ou os *scripts* mudaram; se não, a simulação não roda.
 2. **Testes seletivos:** o `scripts/smart_test.py` compara os arquivos alterados com o grafo de dependências de `soc_deps.yml` (gerado por `scripts/gera_deps.py`) e executa apenas os testes afetados.
 3. **Conformidade:** a suíte oficial RV32I (`sim/compliance/`) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina`, `test_wfi` e `test_acesso` rodam no multiciclo.
-4. **Software:** o bootloader e todos os programas da FPGA (`fpga/sw/`) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.
+4. **Software:** o bootloader e todos os programas da FPGA (`sw/`) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.

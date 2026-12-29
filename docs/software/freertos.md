@@ -6,7 +6,7 @@ O porte usa o *port* oficial do FreeRTOS para RISC-V (`portable/GCC/RISC-V`), se
 
 | Item | Valor |
 |---|---|
-| Versão do *kernel* | V11.3.3 (submódulo em `fpga/sw/third_party/FreeRTOS-Kernel`) |
+| Versão do *kernel* | V11.3.3 (submódulo em `sw/third_party/FreeRTOS-Kernel`) |
 | *Port* | `portable/GCC/RISC-V`, extensões `RISCV_MTIME_CLINT_no_extensions` |
 | *Tick* | 1 kHz (1 ms), gerado pelo temporizador do CLINT (`mtime`/`mtimecmp`) |
 | Escalonamento | Preemptivo por prioridade, com divisão de tempo (*time slicing*) entre tarefas de mesma prioridade; 5 prioridades |
@@ -28,7 +28,7 @@ O leiaute do CLINT do SoC é compacto (`mtimecmp` em `+0x08` e `mtime` em `+0x10
 ## Organização
 
 ```text
-fpga/sw/
+sw/
 ├── third_party/FreeRTOS-Kernel/     # submódulo: kernel e port oficiais (não modificados)
 ├── platform/freertos/
 │   ├── FreeRTOSConfig.h             # configuração do kernel para o SoC
@@ -42,10 +42,10 @@ fpga/sw/
 O submódulo vem com o `git clone --recursive`; num clone antigo:
 
 ```bash
-git submodule update --init fpga/sw/third_party/FreeRTOS-Kernel
+git submodule update --init sw/third_party/FreeRTOS-Kernel
 ```
 
-Todo programa em `fpga/sw/rtos/` é compilado junto com o *kernel* (`tasks.c`, `queue.c`, `list.c`, `timers.c`, `event_groups.c`, `stream_buffer.c`, `heap_4.c`), o *port* (`port.c` e `portASM.S`) e a integração. Os demais diretórios de programas continuam *bare-metal*. Não há alvo novo: os mesmos comandos servem.
+Todo programa em `sw/rtos/` é compilado junto com o *kernel* (`tasks.c`, `queue.c`, `list.c`, `timers.c`, `event_groups.c`, `stream_buffer.c`, `heap_4.c`), o *port* (`port.c` e `portASM.S`) e a integração. Os demais diretórios de programas continuam *bare-metal*. Não há alvo novo: os mesmos comandos servem.
 
 ```bash
 make sw-fpga SW=rtos_demo     # compila
@@ -129,7 +129,7 @@ A mensagem traz também o `mcause`, o `mepc` e o `mtval`. Numa instrução ilega
 
 ## Configuração
 
-O `FreeRTOSConfig.h` fica em `fpga/sw/platform/freertos/`. Os pontos mais prováveis de ajuste:
+O `FreeRTOSConfig.h` fica em `sw/platform/freertos/`. Os pontos mais prováveis de ajuste:
 
 | Opção | Valor | Observação |
 |---|---|---|
@@ -230,7 +230,7 @@ O programa confere as cópias e a recepção. A integridade das linhas é confer
 
 ## Simulação
 
-`make test-rtos` roda um programa de `fpga/sw/rtos/` no SoC completo em simulação, do mesmo jeito que na placa. Por padrão, roda o `rtos_teste`; `RTOS_APP` escolhe outro:
+`make test-rtos` roda um programa de `sw/rtos/` no SoC completo em simulação, do mesmo jeito que na placa. Por padrão, roda o `rtos_teste`; `RTOS_APP` escolhe outro:
 
 ```bash
 make test-rtos                       # rtos_teste
@@ -246,7 +246,7 @@ O programa é compilado com `-DRTOS_SIM`, que o `rtos_hal` usa para reduzir o n�
 
 Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 16 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`; com 8, o laço de recepção do *bootloader*, que lê a UART pela ponte APB, não acompanha a chegada dos bytes). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.
 
-Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa no núcleo multiciclo, no SoC, na HAL ou em `fpga/sw/rtos/`, rode os dois localmente:
+Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa no núcleo multiciclo, no SoC, na HAL ou em `sw/rtos/`, rode os dois localmente:
 
 ```bash
 make test-rtos-all                   # rtos_teste e rtos_hal, cerca de 30 minutos

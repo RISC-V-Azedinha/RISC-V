@@ -38,4 +38,4 @@ int main(void) {
 }
 ```
 
-Para executar, salve o programa em `fpga/sw/apps/demo_vga.c` e envie-o com `make upload SW=demo_vga`.
+Para executar, salve o programa em `sw/apps/demo_vga.c` e envie-o com `make upload SW=demo_vga`.

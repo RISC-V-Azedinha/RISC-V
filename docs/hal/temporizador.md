@@ -83,4 +83,4 @@ int main(void) {
 }
 ```
 
-Para executar, salve o programa em `fpga/sw/apps/demo_timer.c` e envie-o com `make upload SW=demo_timer`.
+Para executar, salve o programa em `sw/apps/demo_timer.c` e envie-o com `make upload SW=demo_timer`.

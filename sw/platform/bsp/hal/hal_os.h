@@ -6,7 +6,7 @@
 /*
  * Camada de sincronização da HAL: mutex e semáforo binário que funcionam com e sem RTOS.
  *
- *   Com o FreeRTOS (programas em fpga/sw/rtos/, compilados com -DHAL_OS_FREERTOS), são objetos do kernel:
+ *   Com o FreeRTOS (programas em sw/rtos/, compilados com -DHAL_OS_FREERTOS), são objetos do kernel:
  *   uma tarefa que espera é bloqueada e libera a CPU para as outras.
  *
  *   Sem RTOS (bare-metal), o mutex não faz nada (só há um fluxo de execução) e a espera no semáforo dorme

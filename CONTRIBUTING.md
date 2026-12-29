@@ -13,7 +13,7 @@ Este guia reúne as convenções do projeto e o passo a passo das tarefas mais c
 | `sim/perips/`, `sim/soc/` | Testes Cocotb dos periféricos e do SoC |
 | `sim/compliance/` | Suíte oficial de conformidade (`riscv-arch-test`), compartilhada pelos núcleos |
 | `fpga/constraints/`, `fpga/scripts/` | XDC das placas e scripts do Vivado |
-| `fpga/sw/` | Bootloader, BSP/HAL, aplicações, testes e servidores que rodam na placa |
+| `sw/` | Bootloader, BSP/HAL, aplicações, testes e servidores que rodam na placa |
 | `tools/` | Clientes, benchmarks e depurador (Python, rodam no computador) |
 | `scripts/` | Geração de arquivos (configuração do SoC, grafo de dependências) e seleção de testes da CI |
 | `soc_config.yml` | **Fonte única** do mapa de memória, das IRQs, dos parâmetros e dos periféricos presentes na síntese |
@@ -59,7 +59,7 @@ make sw-all                                       # compila todo o software da F
 | Arquivo | Conteúdo |
 |---|---|
 | `rtl/soc/soc_map_pkg.vhd` | `slave_t`, `decodifica`, `C_BASE_*`, `C_IRQ_*`, `C_EN_*`, `C_CLK_FREQ` e parâmetros |
-| `fpga/sw/platform/bsp/soc_config.h` | `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
+| `sw/platform/bsp/soc_config.h` | `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
 | `sim/soc/soc_map.py` | Constantes para os testes |
 | `docs/soc/memoria-dma.md` | Tabela do mapa de memória (entre os marcadores) |
 
@@ -77,7 +77,7 @@ Regras: endereços e IRQs nunca mudam conforme a habilitação; um periférico d
 3. **Configuração**: uma entrada em `soc_config.yml` (nome, base livre múltipla de `0x1000_0000`, `irq` se houver, `enabled`) e `make soc-config`. O escravo `APS_<NOME>` passa a existir em `apb_slave_t` e na decodificação da ponte.
 4. **Topo** (`rtl/soc/soc_top.vhd`): a instância dentro de `GEN_<NOME>: if C_EN_<NOME> generate`, ligada a `s_apb_req(APS_<NOME>)` e `s_apb_rsp(APS_<NOME>)`, e o bloco complementar `GEN_<NOME>_OFF: if not C_EN_<NOME> generate` com `s_apb_rsp(APS_<NOME>) <= C_APB_RSP_IDLE` e as saídas em repouso. Se houver interrupção, uma linha `s_plic_sources(C_IRQ_<NOME>) <= ...` no processo das fontes da PLIC.
 5. **Pinos** em `fpga/constraints/*.xdc`, para as duas placas.
-6. **Software**: registradores em `fpga/sw/platform/bsp/memory_map.h` (a base vem de `soc_config.h`) e uma HAL em `fpga/sw/platform/bsp/hal/`; se o periférico puder ter várias instâncias, siga o modelo da UART (`hal_uart_t` com o endereço base). Um programa de teste em `fpga/sw/tests/` ajuda a validar na placa.
+6. **Software**: registradores em `sw/platform/bsp/memory_map.h` (a base vem de `soc_config.h`) e uma HAL em `sw/platform/bsp/hal/`; se o periférico puder ter várias instâncias, siga o modelo da UART (`hal_uart_t` com o endereço base). Um programa de teste em `sw/tests/` ajuda a validar na placa.
 7. **Documentação**: página em `docs/perifericos/` e entrada no `mkdocs.yml`.
 8. `python3 scripts/gera_deps.py` para atualizar o `soc_deps.yml` e, antes do *pull request*, `make sw-all`, os testes afetados e `make test-e2e-soc_top`.
 

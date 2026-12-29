@@ -9,8 +9,8 @@ Os blocos ficam no espaço livre entre o MBR e a primeira partição, então o c
 funcionando normalmente no computador. O script confere a tabela de partições antes de gravar.
 
 Uso (Linux; o dispositivo é o cartão inteiro, ex.: /dev/sdb ou /dev/mmcblk0, não uma partição):
-    sudo python3 fpga/sd_image.py /dev/sdX build/fpga/bin/blink.bin
-    sudo python3 fpga/sd_image.py /dev/sdX --erase
+    sudo python3 tools/sd_image.py /dev/sdX build/fpga/bin/blink.bin
+    sudo python3 tools/sd_image.py /dev/sdX --erase
 """
 
 import argparse

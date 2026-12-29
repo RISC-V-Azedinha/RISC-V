@@ -53,7 +53,7 @@ O que vem instalado:
 
 **Documentação:** a porta 8000 é repassada, então `mkdocs serve -a 0.0.0.0:8000` dentro do container abre a documentação em `http://localhost:8000` no navegador do hospedeiro.
 
-**Placa:** para enviar programas de dentro do container, a porta serial precisa ser repassada a ele. Descomente a linha `runArgs` em `.devcontainer/devcontainer.json`, ajuste a porta (normalmente `/dev/ttyUSB1` na Nexys A7) e reconstrua o container (**Dev Containers: Rebuild Container**). A placa precisa estar ligada quando o container sobe. A gravação da FPGA continua sendo feita pelo Vivado no hospedeiro.
+**Placa:** para enviar programas de dentro do container, a porta serial precisa ser repassada a ele. Descomente a linha `runArgs` em `.devcontainer/devcontainer.json`, ajuste a porta (normalmente `/dev/ttyUSB0` na Nexys A7) e reconstrua o container (**Dev Containers: Rebuild Container**). A placa precisa estar ligada quando o container sobe. A gravação da FPGA continua sendo feita pelo Vivado no hospedeiro.
 
 !!! note "Mudou uma dependência?"
     Ao acrescentar um pacote Python, coloque-o em `requirements.txt` (simulação e scripts) ou em `docs/requirements.txt` (documentação). O devcontainer e a CI instalam a partir desses arquivos, então todos ficam com o mesmo ambiente. Depois, reconstrua o container.
@@ -111,7 +111,7 @@ Se os quatro passarem, o ambiente está pronto.
 | `rtl/perips/<periférico>/` | Um diretório por periférico; a NPU é um submódulo Git |
 | `sim/core/<núcleo>/`, `sim/perips/`, `sim/soc/` | Testes Cocotb, separados em `unit/`, `integration/`, `e2e/` e `wrappers/` |
 | `sim/compliance/` | Suíte oficial de conformidade, compartilhada pelos núcleos |
-| `fpga/sw/` | Software da placa: `platform/` (bootloader, BSP, HAL, *linker*, *startup*), `apps/`, `tests/` e `server/` |
+| `sw/` | Software da placa: `platform/` (bootloader, BSP, HAL, *linker*, *startup*), `apps/`, `tests/` e `server/` |
 | `fpga/constraints/`, `fpga/scripts/` | XDC das placas e scripts do Vivado |
 | `tools/` | Programas Python que rodam no computador (clientes da NPU, *benchmarks*, depurador) |
 | `scripts/` | Geradores e automação da CI |
@@ -120,7 +120,7 @@ Se os quatro passarem, o ambiente está pronto.
 Duas regras de organização valem a pena guardar:
 
 - **Os núcleos são cópias independentes.** Arquivos como `alu.vhd` se repetem entre `single_cycle` e `multi_cycle` de propósito: uma mudança num núcleo não precisa manter os outros funcionando. Um núcleo novo começa como uma cópia de outro e segue sozinho.
-- **Arquivos gerados não se editam à mão.** `rtl/soc/soc_map_pkg.vhd`, `fpga/sw/platform/bsp/soc_config.h`, `sim/soc/soc_map.py`, a tabela do mapa de memória e o `soc_deps.yml` saem de scripts. Edite a fonte e regenere.
+- **Arquivos gerados não se editam à mão.** `rtl/soc/soc_map_pkg.vhd`, `sw/platform/bsp/soc_config.h`, `sim/soc/soc_map.py`, a tabela do mapa de memória e o `soc_deps.yml` saem de scripts. Edite a fonte e regenere.
 
 ---
 
@@ -162,7 +162,7 @@ make soc-config-check      # só confere (é o que a CI roda)
 | Arquivo gerado | Quem usa |
 |---|---|
 | `rtl/soc/soc_map_pkg.vhd` | O RTL: `slave_t`, `decodifica`, `C_BASE_*`, `C_IRQ_*`, `C_EN_*`, `C_CLK_FREQ` e parâmetros |
-| `fpga/sw/platform/bsp/soc_config.h` | O software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
+| `sw/platform/bsp/soc_config.h` | O software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
 | `sim/soc/soc_map.py` | Os testes Cocotb |
 | Tabela em `docs/soc/memoria-dma.md` | A documentação |
 
@@ -201,7 +201,7 @@ O ganho de recursos de cada periférico está na tabela de [Resultados da sínte
 | *End-to-end* do SoC | `make test-e2e-soc_top CORE_ARCH=soc` | O SoC inteiro, do reset, com o bootloader |
 | Conformidade | `make test-compliance CORE_ARCH=<núcleo>` | A suíte oficial `riscv-arch-test` |
 | Software | `make sw-all` | Compila o bootloader e todos os programas da placa |
-| Na placa | `make upload SW=<teste>` | Os programas de `fpga/sw/tests/` no hardware |
+| Na placa | `make upload SW=<teste>` | Os programas de `sw/tests/` no hardware |
 
 `CORE_ARCH` diz em que área o teste está:
 
@@ -316,14 +316,14 @@ e inclua o `soc_deps.yml` atualizado no commit.
 
 ### Testes na placa
 
-Para o que só se verifica no hardware, escreva um programa em `fpga/sw/tests/<nome>.c` que se autoverifique e imprima o resultado pela UART, no padrão dos testes existentes:
+Para o que só se verifica no hardware, escreva um programa em `sw/tests/<nome>.c` que se autoverifique e imprima o resultado pela UART, no padrão dos testes existentes:
 
 ```c
 hal_uart_puts(got == expected ? " [ OK ] " : " [FAIL] ");
 hal_uart_puts("descrição do que foi verificado\r\n");
 ```
 
-Ele roda com `make upload SW=<nome> COM=/dev/ttyUSB1`. O `make sw-all` (e a CI) garantem que ele continue compilando.
+Ele roda com `make upload SW=<nome> COM=/dev/ttyUSB0`. O `make sw-all` (e a CI) garantem que ele continue compilando.
 
 ---
 
@@ -331,18 +331,18 @@ Ele roda com `make upload SW=<nome> COM=/dev/ttyUSB1`. O `make sw-all` (e a CI) 
 
 | Onde | O quê |
 |---|---|
-| `fpga/sw/apps/` | Aplicações e demonstrações |
-| `fpga/sw/tests/` | Testes do hardware que se autoverificam |
-| `fpga/sw/server/` | Servidores da NPU, que conversam com os clientes de `tools/` |
-| `fpga/sw/rtos/` | Programas com o [FreeRTOS](../software/freertos.md), ligados ao *kernel* do submódulo `fpga/sw/third_party/FreeRTOS-Kernel` |
-| `fpga/sw/platform/bsp/hal/` | A HAL: uma API por periférico ([HAL](../hal/index.md)) |
-| `fpga/sw/platform/bsp/memory_map.h` | Endereços dos registradores (as bases vêm do `soc_config.h`) |
+| `sw/apps/` | Aplicações e demonstrações |
+| `sw/tests/` | Testes do hardware que se autoverificam |
+| `sw/server/` | Servidores da NPU, que conversam com os clientes de `tools/` |
+| `sw/rtos/` | Programas com o [FreeRTOS](../software/freertos.md), ligados ao *kernel* do submódulo `sw/third_party/FreeRTOS-Kernel` |
+| `sw/platform/bsp/hal/` | A HAL: uma API por periférico ([HAL](../hal/index.md)) |
+| `sw/platform/bsp/memory_map.h` | Endereços dos registradores (as bases vêm do `soc_config.h`) |
 
 Para criar um programa, basta um arquivo `.c` com `main()` numa dessas pastas; o nome do arquivo é o nome do programa:
 
 ```bash
 make sw-fpga SW=meu_programa                   # só compila (build/fpga/bin/meu_programa.bin)
-make upload SW=meu_programa COM=/dev/ttyUSB1   # compila, envia e abre o monitor serial
+make upload SW=meu_programa COM=/dev/ttyUSB0   # compila, envia e abre o monitor serial
 ```
 
 O `upload` reinicia o SoC pelo controlador de depuração, envia o binário ao bootloader e abre um monitor serial (`Esc` sai). Detalhes em [Compilação e build](../software/build.md) e [Boot](../software/boot.md).
@@ -351,11 +351,11 @@ Use sempre os nomes de `memory_map.h` e da HAL em vez de endereços fixos: assim
 
 ### Programas com FreeRTOS
 
-Um arquivo em `fpga/sw/rtos/` é compilado com o *kernel* e com `-DHAL_OS_FREERTOS`, que liga a [sincronização da HAL](../hal/sincronizacao.md) ao FreeRTOS. O esqueleto, com o tratador de traps, o *tick* e as interrupções da PLIC já resolvidos, está em [FreeRTOS](../software/freertos.md#um-programa-com-freertos). Antes de compilar, o submódulo precisa estar presente:
+Um arquivo em `sw/rtos/` é compilado com o *kernel* e com `-DHAL_OS_FREERTOS`, que liga a [sincronização da HAL](../hal/sincronizacao.md) ao FreeRTOS. O esqueleto, com o tratador de traps, o *tick* e as interrupções da PLIC já resolvidos, está em [FreeRTOS](../software/freertos.md#um-programa-com-freertos). Antes de compilar, o submódulo precisa estar presente:
 
 ```bash
-git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel
-make upload SW=rtos_demo COM=/dev/ttyUSB1
+git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
+make upload SW=rtos_demo COM=/dev/ttyUSB0
 ```
 
 Ao escrever um driver da HAL que **espera** o hardware (o fim de uma transferência, a chegada de um dado), use a camada `hal/hal_os.h` em vez de um laço de *polling*:
@@ -614,7 +614,7 @@ make test-e2e-soc_top CORE_ARCH=soc
 
 ### 5. O software
 
-Para um periférico simples, os registradores podem ficar no próprio programa ou, se ele for usado por vários programas, em `memory_map.h` com uma HAL em `fpga/sw/platform/bsp/hal/hal_countdown.{h,c}`. Um teste para a placa, em `fpga/sw/tests/countdown_test.c`:
+Para um periférico simples, os registradores podem ficar no próprio programa ou, se ele for usado por vários programas, em `memory_map.h` com uma HAL em `sw/platform/bsp/hal/hal_countdown.{h,c}`. Um teste para a placa, em `sw/tests/countdown_test.c`:
 
 ```c
 #include <stdint.h>
@@ -644,7 +644,7 @@ Para usar a interrupção, registre um *handler* para `SOC_COUNTDOWN_IRQ` com a 
 ```bash
 make sw-all                                          # tudo continua compilando?
 make fpga-build BOARD=nexys_a7 && make fpga-prog BOARD=nexys_a7
-make upload SW=countdown_test COM=/dev/ttyUSB1
+make upload SW=countdown_test COM=/dev/ttyUSB0
 ```
 
 ### 6. A documentação
@@ -715,7 +715,7 @@ Prefira commits pequenos e coerentes: um commit que muda o RTL junto com o seu t
 - [ ] `make soc-config-check` passa, se mexeu no `soc_config.yml`.
 - [ ] `python3 scripts/gera_deps.py` foi rodado, se criou ou moveu arquivos VHDL ou de teste.
 - [ ] A síntese fecha a temporização (WNS ≥ 0), se mexeu em RTL.
-- [ ] `make test-rtos-all` passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em `fpga/sw/rtos/` (cerca de 30 minutos; esse teste não roda na CI).
+- [ ] `make test-rtos-all` passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em `sw/rtos/` (cerca de 30 minutos; esse teste não roda na CI).
 - [ ] A documentação foi atualizada e `mkdocs build --strict` passa.
 
 ### A integração contínua
@@ -726,7 +726,7 @@ A CI (`.github/workflows/ci.yml`) roda a cada *push* e *pull request* na `main`,
 |---|---|---|
 | Cocotb Smart Tests | `rtl/`, `sim/`, `scripts/`, `makefile`, `soc_config.yml` | Os testes afetados, pelo `soc_deps.yml` |
 | RV32I/RV32M Compliance Suite | um núcleo ou `sim/compliance/` | A suíte de conformidade nos núcleos afetados (conjunto M e os programas E2E `test_muldiv`, `test_csrs_maquina` e `test_wfi` no multiciclo) |
-| FPGA Software Build | `fpga/sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
+| FPGA Software Build | `sw/`, `soc_config.yml` e arquivos gerados | `make soc-config-check` e `make sw-all` |
 | Documentation Build | `docs/`, `mkdocs.yml` | `mkdocs build --strict` |
 
 A síntese não roda na CI (o Vivado não está disponível lá), nem o FreeRTOS no SoC simulado (`make test-rtos-all`), que leva mais de uma hora nos *runners* do GitHub; por isso os dois ficam na lista acima. Se um job falhar por um problema da infraestrutura (um download que trava ou um *runner* sem rede), rode-o de novo pela página do *pull request*; os passos de instalação têm limite de tempo para falhar rápido nesses casos.
@@ -744,10 +744,10 @@ A síntese não roda na CI (o Vivado não está disponível lá), nem o FreeRTOS
 | `GHDL Bug occurred ... grt-avhpi` | Um `if ... else generate` foi percorrido pelo Cocotb; troque pelo par de `generate` complementares. |
 | Cocotb não encontra uma porta do DUT | A porta é um *record*; crie um *wrapper* com portas planas. |
 | `make soc-config-check` falha | Um arquivo gerado foi editado à mão ou o YAML mudou sem regenerar: rode `make soc-config`. |
-| `Permission denied: '/dev/ttyUSB1'` | Seu usuário não está no grupo `dialout` (ou, no container, a porta não foi repassada). |
-| O `upload` não encontra o bootloader | A FPGA não está gravada com o SoC, ou a porta está errada (na Nexys A7, a UART costuma ser `/dev/ttyUSB1`; a `ttyUSB0` é o JTAG). |
+| `Permission denied: '/dev/ttyUSB0'` | Seu usuário não está no grupo `dialout` (ou, no container, a porta não foi repassada). |
+| O `upload` não encontra o bootloader | A FPGA não está gravada com o SoC, ou a porta está errada. O padrão é `/dev/ttyUSB0`; em alguns sistemas, o cabo da placa cria duas portas e a UART é a `/dev/ttyUSB0` (passe `COM=/dev/ttyUSB1`). Compare `ls /dev/ttyUSB*` com a placa ligada e desligada. |
 | A placa inicia um programa antigo | O bootloader carregou o programa gravado no cartão microSD; `make sd-erase` o apaga. |
 | A síntese termina com WNS negativo | A lógica nova está num caminho crítico; veja o caminho no `timing_summary.rpt` e registre um ciclo nele. |
 | O submódulo `rtl/perips/npu` está vazio | `git submodule update --init --recursive`. |
-| `❌ FreeRTOS ausente` ao compilar um programa de `rtos/` | Falta o submódulo do *kernel*: `git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel`. |
+| `❌ FreeRTOS ausente` ao compilar um programa de `rtos/` | Falta o submódulo do *kernel*: `git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel`. |
 | `make fpga-prog` diz `nenhum cabo JTAG encontrado` com a placa ligada | O chip USB da placa travou (acontece depois de encerrar o `hw_server` à força). Desconecte e reconecte o cabo USB, ou desligue e ligue a placa. Depois disso, a UART pode voltar como `/dev/ttyUSB0`. |

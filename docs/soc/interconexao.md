@@ -107,7 +107,7 @@ Antes, o adaptador `apb_to_bus` ligava o `vld` do periférico ao `PSEL and PENAB
 
 Na CPU, o erro vira as exceções do RISC-V: *instruction access fault* (`mcause` = 1), *load access fault* (5) e *store access fault* (7). O `mtval` recebe o endereço; na falha de busca, o `mepc` também. Um *load* com erro não escreve no registrador de destino, e nenhum dos dois conta no `minstret`. Antes da versão 2.0, esses acessos eram respondidos com zero, em silêncio.
 
-No *software*, o despachante de traps da HAL chama `hal_irq_exception()` numa exceção síncrona. A versão padrão escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja `fpga/sw/tests/acesso_test.c`).
+No *software*, o despachante de traps da HAL chama `hal_irq_exception()` numa exceção síncrona. A versão padrão escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja `sw/tests/acesso_test.c`).
 
 No DMA, um erro para a transferência: nenhum endereço novo é emitido, as transações pendentes terminam e o bit 3 do registrador de controle (`DMA_CTRL_ERROR`) acende, com a interrupção de fim. `hal_dma_memcpy` e `hal_dma_drain` devolvem `HAL_DMA_ERRO` nesse caso.
 
@@ -135,7 +135,7 @@ Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper
 | `test_acesso.c` (E2E do núcleo) | As três exceções de acesso, com `mcause`, `mtval` e `mepc`, e o `minstret` |
 | `test_soc_top.py` | O SoC inteiro: *boot* pela ROM, cópia do programa para a RAM e execução |
 
-Na placa (`fpga/sw/tests/`), o `acesso_test.c` confere as exceções de acesso, o `dma_test.c` inclui uma cópia para um endereço sem escravo, e o `dma_vazao_test.c` mede a vazão do DMA da RAM para a NPU.
+Na placa (`sw/tests/`), o `acesso_test.c` confere as exceções de acesso, o `dma_test.c` inclui uma cópia para um endereço sem escravo, e o `dma_vazao_test.c` mede a vazão do DMA da RAM para a NPU.
 
 ## Custo e desempenho
 

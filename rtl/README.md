@@ -1,32 +1,36 @@
 # 📟 Register Transfer Level (RTL)
 
-Este diretório contém todo o código fonte VHDL sintetizável do projeto. A estrutura é dividida para garantir modularidade, organização e manutenibilidade.
+Código VHDL-2008 sintetizável do projeto. A documentação de cada bloco está em <https://risc-v-azedinha.github.io/RISC-V/>.
 
-## 1. Core (`rtl/core/`)
+## Núcleo (`rtl/core/`)
 
-Contém o **IP do Processador**.
+O processador, sem nada do SoC: relógio, *reset*, interrupções e duas portas de memória (instruções e dados).
 
-- Os arquivos aqui NÃO devem saber nada sobre o mundo externo (UART, RAM específica, FPGA).
-- A interface é apenas: Clock, Reset, Barramento de Instrução (Addr/Data) e Barramento de Dados (Addr/Data/We).
-- Exemplos: `alu.vhd`, `control.vhd`, `processor_top.vhd`.
-- Dividido em sub-diretórios para cada CORE (single-cycle, multi-cycle etc.) implementado.
+- `multi_cycle/`: núcleo `RV32IM_Zicsr` multiciclo, o usado no SoC.
+- `single_cycle/`: núcleo RV32I monociclo, para estudo.
 
-## 2. SoC (`rtl/soc/`)
+Cada um tem `core/` (VHDL), `pkg/` (pacotes) e `diagrams/`.
 
-Implementação de **System on a Chip** (SoC).
-- Aqui ficam os componentes que ligam o processador aos periféricos.
-- Componentes Chave:
-    - `boot_rom.vhd`: Memória de inicialização do SoC (carrega o bootloader).
-    - `bus_interconnect.vhd`: Decodifica endereços e roteia dados. Abstrai o espaço de endereçamento para o processador.
-    - `dual_port_ram.vhd`: Memória principal compatível com arquitetura Harvard.
-    - `soc_top.vhd`: O nível mais alto da hierarquia, que instancia tudo.
+## SoC (`rtl/soc/`)
 
-## 3. Perips (`rtl/perips/)`
+O que liga o núcleo às memórias e aos periféricos.
 
-Contém os **periféricos**.
+| Arquivo | Função |
+|---|---|
+| `soc_top.vhd` | Topo do SoC: instancia e liga tudo |
+| `soc_map_pkg.vhd` | Mapa de memória, gerado do `soc_config.yml` (não editar à mão) |
+| `bus_pkg.vhd` | Tipos do AXI4-Lite, do APB e do protocolo local |
+| `cpu_mem_router.vhd` | Roteador do núcleo: caminhos diretos para a RAM e a ROM, o resto em AXI4-Lite |
+| `axil_crossbar.vhd`, `axil_slice.vhd` | *Crossbar* AXI4-Lite e *register slices* |
+| `axil_to_apb_bridge.vhd` | Ponte AXI4-Lite → APB para os periféricos de controle |
+| `axil_to_bus.vhd`, `bus_mux2.vhd` | Adaptador AXI4-Lite → protocolo local (ROM e RAM) e multiplexador das portas B |
+| `boot_rom.vhd`, `dual_port_ram.vhd` | Boot ROM (4 KB) e RAM principal (256 KB) |
+| `dma_controller.vhd` | DMA: dois mestres AXI4-Lite e configuração pelo APB |
+| `clint.vhd`, `plic.vhd` | Controladores de interrupção |
+| `debug_controller.vhd` | Depurador pela UART |
 
-- Módulos escravos que respondem ao barramento.
-- Exemplos:
-    - `uart/`: Transmissor e Receptor Serial.
-    - `gpio/`: Controlador de LEDs e Botões.
-    - `vga/`: Controlador de Vídeo (VGA).
+## Periféricos (`rtl/perips/`)
+
+- `uart/`, `gpio/`, `sd/`: escravos APB.
+- `vga/`: escravo AXI4-Lite.
+- `npu/`: a [NPU](https://github.com/RISC-V-Azedinha/NPU), como submódulo; escravo AXI4-Lite.

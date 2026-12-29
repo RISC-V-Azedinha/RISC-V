@@ -10,7 +10,7 @@ def main():
     arch, target, key = sys.argv[1], sys.argv[2], sys.argv[3]
     
     try:
-        with open("soc_deps.yml", 'r', encoding='utf-8') as f:
+        with open("scripts/soc_deps.yml", 'r', encoding='utf-8') as f:
             config = yaml.safe_load(f)
             
         targets_dict = config.get("targets", {})

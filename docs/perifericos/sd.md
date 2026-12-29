@@ -6,9 +6,9 @@ O SoC usa o slot de microSD da placa (Nexys A7 ou Nexys 4) para **guardar um pro
 | Parte | Arquivo | Função |
 | --- | --- | --- |
 | Mestre SPI | `rtl/perips/sd/sd_spi.vhd` | Transfere bytes com o cartão (modo SPI do cartão, SPI modo 0) |
-| Bootloader | `fpga/sw/platform/bootloader/boot.c` | Inicializa o cartão, grava e carrega o programa |
-| Uploader | `fpga/upload.py` | `--save` grava o programa no cartão; `--erase-sd` apaga |
-| Gravação pelo computador | `fpga/sd_image.py` | Grava o mesmo formato com o cartão num leitor USB |
+| Bootloader | `sw/platform/bootloader/boot.c` | Inicializa o cartão, grava e carrega o programa |
+| Uploader | `tools/upload.py` | `--save` grava o programa no cartão; `--erase-sd` apaga |
+| Gravação pelo computador | `tools/sd_image.py` | Grava o mesmo formato com o cartão num leitor USB |
 
 **Nada muda para quem não usa o cartão.** Um upload normal (GUI-TCC, Eureka, `make upload`) só carrega na RAM, como antes; o cartão só é gravado quando o upload pede. Sem cartão no slot, a placa espera pela UART, como sempre.
 
@@ -40,8 +40,8 @@ make upload SW=blink SAVE=1        # envia, grava no cartão e executa
 make sd-erase                      # apaga: a placa volta a esperar pela UART no boot
 
 # Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)
-sudo python3 fpga/sd_image.py /dev/sdX build/fpga/bin/blink.bin
-sudo python3 fpga/sd_image.py /dev/sdX --erase
+sudo python3 tools/sd_image.py /dev/sdX build/fpga/bin/blink.bin
+sudo python3 tools/sd_image.py /dev/sdX --erase
 ```
 
 Gravar de novo o mesmo programa não reescreve o cartão (`SD: ja gravado`).
