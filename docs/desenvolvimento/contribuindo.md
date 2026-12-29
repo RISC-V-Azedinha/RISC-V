@@ -207,7 +207,8 @@ O ganho de recursos de cada periférico está na tabela de [Resultados da sínte
 
 | `CORE_ARCH` | Testes em | Exemplo |
 |---|---|---|
-| `multi_cycle` (padrão) | `sim/core/multi_cycle/` | `make test-unit-csr_file` |
+| `pipeline` (padrão) | `sim/core/pipeline/` | `make test-unit-csr_file` |
+| `multi_cycle` | `sim/core/multi_cycle/` | `make test-unit-main_fsm CORE_ARCH=multi_cycle` |
 | `single_cycle` | `sim/core/single_cycle/` | `make test-unit-alu CORE_ARCH=single_cycle` |
 | `perips` | `sim/perips/` | `make test-unit-uart_controller CORE_ARCH=perips` |
 | `soc` | `sim/soc/` | `make test-unit-plic CORE_ARCH=soc` |
@@ -217,7 +218,7 @@ Atalhos úteis:
 ```bash
 make list-tests                              # lista os testes da área de CORE_ARCH
 python3 scripts/smart_test.py                # roda só os testes afetados pelas suas mudanças
-make test-compliance CORE_ARCH=multi_cycle EXT=M   # outro conjunto da suíte (ver abaixo)
+make test-compliance CORE_ARCH=pipeline EXT=M      # outro conjunto da suíte (ver abaixo)
 ```
 
 ### Formas de onda

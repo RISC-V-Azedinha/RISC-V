@@ -1,9 +1,9 @@
 # Microarquitetura pipeline
 
 !!! info "Núcleo implementado"
-    Esta página nasceu como o **planejamento** do núcleo pipeline (issues [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58), [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) e [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60)): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em `rtl/core/pipeline` e os números medidos na placa estão em [Resultados](#resultados).
+    Esta página nasceu como o **planejamento** do núcleo pipeline: as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em `rtl/core/pipeline` e os números medidos na placa estão em [Resultados](#resultados).
 
-    O SoC usa o pipeline com `CORE_ARCH=pipeline` (`make fpga-build CORE_ARCH=pipeline`, `make test-rtos CORE_ARCH=pipeline`); o padrão continua sendo o [multiciclo](multiciclo.md), o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo.
+    Desde a v2.4, o pipeline é o **núcleo padrão do SoC**: os *bitstreams* da release, o `make fpga-build` e os testes do SoC usam este núcleo. O [multiciclo](multiciclo.md) continua disponível com `CORE_ARCH=multi_cycle` e é o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo; para ela, use os *bitstreams* da v2.3.
 
 ## Por que um pipeline
 
@@ -317,10 +317,11 @@ Por isso o pedido à memória de dados sai só de registradores (a parada do dep
 
 ## Roteiro
 
-| Etapa | Issue | Conteúdo |
+| Etapa | Conteúdo | Situação |
 |---|---|---|
-| 0 | — | *Release* v2.3.0: multiciclo estável, última compatível com o GUI-TCC |
-| 1 | [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58) | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I |
-| 2 | [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador |
-| 3 | [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60) | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página |
-| 4 | novas | Otimizações: leitura antecipada da RAM (*loads* sem *stall*) e previsão estática BTFN (desvios para trás tomados, decididos em ID) |
+| 0 | *Release* v2.3.0: multiciclo estável, última compatível com o GUI-TCC | feita |
+| 1 | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I | feita |
+| 2 | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador | feita |
+| 3 | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página | feita (v2.4.0) |
+| 4 | Otimizações: leitura antecipada da RAM (*loads* sem *stall*) e previsão estática BTFN (desvios para trás tomados, decididos em ID) | futura |
+
