@@ -903,6 +903,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#resultados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resultados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#roteiro" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2175,6 +2186,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#resultados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resultados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#roteiro" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2207,9 +2229,9 @@
 
 <h1 id="microarquitetura-pipeline">Microarquitetura pipeline<a class="headerlink" href="#microarquitetura-pipeline" title="Permanent link">&para;</a></h1>
 <div class="admonition info">
-<p class="admonition-title">Projeto em andamento</p>
-<p>Esta página é o <strong>planejamento</strong> do núcleo pipeline (issues <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a>, <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a> e <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a>): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. Quando o núcleo existir, os números medidos substituem as metas.</p>
-<p>A <strong>v2.3</strong> é a última versão só com o <a href="../multiciclo/">multiciclo</a> e a última compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo. O desenvolvimento do pipeline começa depois dela.</p>
+<p class="admonition-title">Núcleo implementado</p>
+<p>Esta página nasceu como o <strong>planejamento</strong> do núcleo pipeline (issues <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a>, <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a> e <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a>): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em <code>rtl/core/pipeline</code> e os números medidos na placa estão em <a href="#resultados">Resultados</a>.</p>
+<p>O SoC usa o pipeline com <code>CORE_ARCH=pipeline</code> (<code>make fpga-build CORE_ARCH=pipeline</code>, <code>make test-rtos CORE_ARCH=pipeline</code>); o padrão continua sendo o <a href="../multiciclo/">multiciclo</a>, o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo.</p>
 </div>
 <h2 id="por-que-um-pipeline">Por que um pipeline<a class="headerlink" href="#por-que-um-pipeline" title="Permanent link">&para;</a></h2>
 <p>O multiciclo executa uma instrução de cada vez: a próxima só é buscada quando a anterior termina. Medido na placa com o programa <code>sw/apps/cpi_bench.c</code> (contadores <code>minstret</code> e <code>mcycle</code>), ele gasta <strong>5,2 ciclos por instrução</strong> em média:</p>
@@ -2340,7 +2362,7 @@
   </p>
 <figcaption>Caminho de dados planejado do núcleo pipeline, no mesmo padrão do multiciclo. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um tem <em>enable</em> (cai no <em>stall</em>) e <em>flush</em> (zera o bit <em>valid</em>: bolha ou descarte), e carrega, além dos dados, o <em>valid</em> e a exceção que a instrução já tiver. Os túneis (setas com nome) ligam sinais distantes: um túnel com o nome de um sinal recebe o valor do ponto do diagrama que tem o mesmo nome, como <code>dado<sub>WB</sub></code> e <code>result<sub>EX/MEM</sub></code>, as fontes do encaminhamento. Os sinais de controle que seguem pelos registradores e as unidades de detecção de hazards e de encaminhamento ficam nas figuras de hazards, mais abaixo.</figcaption>
 </figure>
-<p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. O PC e o seu +4 seguem num registrador comum. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
+<p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. Uma <strong>fila de duas entradas</strong> guarda as instruções que chegam enquanto o ID está parado; o pedido de uma busca nova só depende de registradores (o espaço livre na fila), e não da lógica de <em>stall</em>, que passa pelo <code>rdy</code> da memória de dados. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
 <p><strong>ID.</strong> A instrução é decodificada (sinais de controle e as exceções de ID: instrução ilegal, <code>ecall</code>, <code>ebreak</code>), o banco de registradores é lido e o imediato é estendido. Um somador calcula <code>PC + imm</code>: no <code>jal</code>, esse é o alvo e o PC é redirecionado já aqui; nos desvios, o alvo segue para EX, onde a condição é decidida. A unidade de detecção de hazards também fica em ID.</p>
 <p><strong>EX.</strong> Dois multiplexadores de encaminhamento escolhem cada operando entre o valor lido do banco, o resultado em EX/MEM e o dado em MEM/WB. Depois deles vêm os seletores de sempre (<code>rs1</code>, PC ou zero; <code>rs2</code> ou imediato), a ULA, o comparador de desvios e a unidade M. O resultado de EX é um só (<code>result</code>): o da ULA, o da unidade M ou o PC + 4 (endereço de retorno do <code>jal</code> e do <code>jalr</code>). Assim o encaminhamento tem uma única fonte por estágio.</p>
 <p><strong>MEM.</strong> A LSU acessa a memória de dados pela interface <code>vld</code>/<code>rdy</code>, que já existe. É também aqui que ficam o banco de CSRs e a lógica de traps, porque MEM é o <strong>ponto de <em>commit</em></strong>: a instrução que passa daqui não pode mais ser desfeita (ver <a href="#excecoes-precisas-interrupcoes-e-wfi">Exceções precisas</a>).</p>
@@ -2356,7 +2378,7 @@
 <tbody>
 <tr>
 <td>IF/ID</td>
-<td><code>valid</code>, <code>pc</code>, <code>instr</code> (a própria saída da BRAM), exceção de busca</td>
+<td><code>valid</code>, <code>pc</code>, <code>instr</code> (a saída da BRAM ou a cabeça da fila), exceção de busca</td>
 </tr>
 <tr>
 <td>ID/EX</td>
@@ -2482,7 +2504,7 @@
   </p>
 <figcaption><em>Load-use</em>: o hazard é detectado no ciclo 3 (o <code>lw</code> está em EX, a <code>add</code> em ID), custa uma bolha no ciclo 4 e é resolvido pelo encaminhamento MEM/WB → EX no ciclo 5.</figcaption>
 </figure>
-<p>Os sinais <code>usa_rs1</code> e <code>usa_rs2</code> vêm da decodificação e evitam paradas falsas: no <code>lui</code>, no <code>jal</code> e nas instruções do tipo I, os bits do campo <code>rs2</code> são parte do imediato, e uma coincidência com o <code>rd</code> do <em>load</em> não é uma dependência.</p>
+<p>Os sinais <code>usa_rs1</code> e <code>usa_rs2</code> evitam paradas falsas: no <code>lui</code>, no <code>jal</code> e nas instruções do tipo I, os bits do campo <code>rs2</code> são parte do imediato, e uma coincidência com o <code>rd</code> do <em>load</em> não é uma dependência. Na implementação eles saem direto dos bits 5..2 do <em>opcode</em>, sem o decodificador completo, porque a instrução chega da BRAM e este é um dos caminhos mais longos do núcleo (da memória ao controle da fila de busca). A regra é conservadora: <code>usa_rs1</code> vale para tudo menos <code>lui</code>, <code>auipc</code>, <code>jal</code> e <code>fence</code>, e <code>usa_rs2</code>, para desvios, <em>stores</em>, instruções do tipo R e SYSTEM. Só o CSR com imediato espera um ciclo sem precisar, o que não aparece no <code>cpi_bench</code>.</p>
 <p>O mesmo mecanismo cobre a leitura de CSRs (<strong>CSR-use</strong>). O banco de CSRs fica em MEM, então o valor de um <code>csrr</code> também só existe no fim de MEM, como o de um <em>load</em>. Para a detecção, basta tratar as instruções Zicsr como <em>loads</em> (<code>idex.mem_read or idex.is_csr</code>).</p>
 <p>Um compilador que conhece o pipeline separa o <em>load</em> do uso sempre que pode. O GCC já faz isso com <code>-O2</code>, e o custo real costuma ficar abaixo de uma bolha para cada <em>load</em>.</p>
 <h3 id="hazards-de-controle">Hazards de controle<a class="headerlink" href="#hazards-de-controle" title="Permanent link">&para;</a></h3>
@@ -2590,7 +2612,7 @@
   </p>
 <figcaption>(a) Um <em>load</em> de um periférico no AXI4-Lite fica 3 ciclos em MEM; as instruções de trás esperam congeladas, e WB recebe bolhas. (b) A <code>mul</code> fica 4 ciclos em EX; MEM recebe bolhas, e o produto chega à <code>add</code> pelo encaminhamento EX/MEM → EX.</figcaption>
 </figure>
-<p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> de <code>dual_port_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. Como a saída da BRAM é o próprio IF/ID, segurar o IF/ID é desligar a habilitação da porta. Uma busca fora de uma região executável continua terminando com erro na hora (<em>instruction access fault</em>), sem esperar.</p>
+<p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> de <code>dual_port_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. O roteador também ganha o modo (<code>PIPE_IF</code>): como o endereço já é outro quando a resposta chega, ele registra de onde ela vem (ROM ou RAM) e o erro de uma busca fora de região executável, que agora também chega no ciclo seguinte. Com o ID parado, as respostas que já estavam a caminho vão para a fila da busca.</p>
 <p><strong>Memória de dados.</strong> A interface <code>vld</code>/<code>rdy</code> atual já serve: MEM apresenta o pedido e espera o <code>rdy</code>. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Na primeira versão, portanto, todo <em>load</em> da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. A segunda fase elimina o ciclo extra dos <em>loads</em> da RAM com uma <strong>leitura antecipada</strong>: o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o <em>load</em> chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.</p>
 <p><strong>Unidade M.</strong> É a mesma do multiciclo: <code>start</code> em EX, e EX parado até <code>done</code>. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no <code>result</code> de EX, ele é encaminhado como o de qualquer outra instrução.</p>
 <p><strong>CSRs.</strong> O banco de CSRs é lido e escrito em MEM, no <em>commit</em>, e só por uma instrução de cada vez. Isso serializa o acesso sem nenhum mecanismo extra: quando um <code>csrw</code> escreve, todas as instruções mais velhas já passaram do <em>commit</em>. Uma escrita em <code>mtvec</code> vale para um <code>ecall</code> logo em seguida, e uma escrita em <code>mie</code> ou <code>mstatus</code> vale para a interrupção avaliada na instrução seguinte.</p>
@@ -2610,8 +2632,10 @@
 </figure>
 <p><strong><code>mret</code></strong> também é tratado no <em>commit</em>: o PC recebe <code>mepc</code>, <code>MIE</code> ← <code>MPIE</code>, e as três instruções mais novas são descartadas.</p>
 <p><strong>Interrupções.</strong> Uma interrupção pendente e habilitada (<code>mip &amp; mie ≠ 0</code> e <code>mstatus.MIE = 1</code>) é tratada como uma exceção da instrução que chega a MEM: essa instrução não executa (um <em>store</em> não escreve, um <em>load</em> não lê), <code>mepc</code> recebe o PC dela, e o resto é igual ao trap de uma exceção. Ela é aceita só no ciclo em que a instrução <strong>entra</strong> em MEM, e nunca no meio de um acesso que já começou (um <em>load</em> esperando o AXI termina antes). Depois de um <em>flush</em> o pipeline fica vazio por alguns ciclos; a interrupção espera a próxima instrução válida, o que custa no máximo três ciclos de latência.</p>
+<p>Na implementação, a decisão de tomar a interrupção usa valores registrados no ciclo anterior (<code>mip &amp; mie</code> e <code>MIE</code>), porque ela também decide se o pedido à memória de dados sai, e esse pedido não pode depender de lógica longa. Para que um <code>csrc mie</code>, um <code>csrc mstatus</code> ou o <em>claim</em> do PLIC (um <em>load</em>) valha para a instrução seguinte, a interrupção fica dois ciclos sem ser tomada depois do <em>commit</em> de um CSR, <em>load</em> ou <em>store</em>. O efeito é só alguns ciclos a mais de latência.</p>
+<p><strong>Falha de acesso.</strong> Um acesso que termina com erro (<code>rdy</code> com <code>err</code>) fica mais um ciclo em MEM, com a falha registrada, e o trap é tomado no ciclo seguinte. Assim o <code>rdy</code> da memória não chega à lógica de trap, aos CSRs e ao PC.</p>
 <p><strong>WFI.</strong> O <code>wfi</code> espera em MEM, como um acesso à memória sem <code>rdy</code>: congela os estágios de trás, que não buscam nada, e deixa o barramento livre para o DMA. Ele termina quando alguma interrupção está pendente e habilitada em <code>mie</code> (com qualquer valor de <code>mstatus.MIE</code>) ou quando o depurador pede uma parada. Com <code>MIE = 1</code>, a interrupção é tomada na instrução seguinte, e o <code>mepc</code> aponta para ela, como no multiciclo (<a href="../interrupcoes/#espera-por-interrupcao-wfi">WFI</a>).</p>
-<p><strong>Contadores.</strong> O <code>minstret</code> conta as instruções que passam do <em>commit</em> sem exceção; o <code>mcycle</code> conta todos os ciclos.</p>
+<p><strong>Contadores.</strong> O <code>minstret</code> conta as instruções que passam do <em>commit</em> sem exceção; o <code>mcycle</code> conta todos os ciclos. Os <em>loads</em> e <em>stores</em> são somados ao <code>minstret</code> um ciclo depois (pelo mesmo motivo: o <code>rdy</code> da memória fica fora do contador de 64 bits), e a leitura do contador soma o pendente, então o software sempre vê o valor exato.</p>
 <p><strong><code>fence.i</code>.</strong> Com várias instruções já buscadas, um programa que escreve código na memória (o <em>bootloader</em>, por exemplo) precisa garantir que as próximas buscas vejam o código novo. O <code>fence.i</code> faz isso: no <em>commit</em>, ele redireciona o PC para a instrução seguinte e descarta as três mais novas, que serão buscadas de novo. O <code>fence</code> comum é um NOP, porque o núcleo tem um só <em>hart</em>, executa os acessos em ordem e não tem <em>caches</em>.</p>
 <h2 id="o-depurador-no-pipeline">O depurador no pipeline<a class="headerlink" href="#o-depurador-no-pipeline" title="Permanent link">&para;</a></h2>
 <p>O <a href="../../soc/depuracao/">controlador de depuração</a> para o multiciclo <strong>na busca</strong>: espera o núcleo chegar ao estado de busca e congela a FSM (<code>soc_en_i = 0</code>). Nesse ponto a instrução anterior terminou, a próxima ainda não começou, e o PC aponta para ela. No pipeline esse ponto não existe, porque sempre há várias instruções em andamento. O equivalente é parar no <strong><em>commit</em></strong>, como numa interrupção que não desvia para o tratador.</p>
@@ -2623,13 +2647,13 @@
 <ul>
 <li><strong>Pausa.</strong> Com a parada pedida, a próxima instrução que chega a MEM não executa; o PC recebe o endereço dela, os estágios de trás são descartados e a busca fica bloqueada. Um ciclo depois, a instrução em WB termina e o núcleo está vazio, com o PC apontando para a próxima instrução.</li>
 <li><strong>Passo a passo.</strong> O núcleo sai da parada com a permissão de fazer o <em>commit</em> de <strong>uma</strong> instrução; a seguinte que chega a MEM é tratada como uma nova parada. Um passo sobre uma instrução que gera trap para na primeira instrução do tratador, como hoje.</li>
-<li><strong><em>Breakpoints</em> de <em>hardware</em>.</strong> Os comparadores passam para dentro do núcleo, no estágio IF: uma instrução cujo PC coincide é <strong>anotada</strong> e para quando chega ao <em>commit</em>. Uma instrução buscada no caminho errado nunca chega lá, então não há paradas falsas atrás de um desvio tomado. O controlador escreve os endereços nos comparadores do núcleo.</li>
+<li><strong><em>Breakpoints</em> de <em>hardware</em>.</strong> O núcleo expõe o PC da instrução em EX (<code>dbg_pc_o</code>), e o controlador o compara com os <em>breakpoints</em>; o resultado (<code>dbg_bkp_i</code>) segue com a instrução para MEM, onde ela para sem fazer o <em>commit</em>. Comparar um estágio antes tira a comparação do caminho crítico do <em>stall</em>. Uma instrução buscada no caminho errado nunca chega a MEM, então não há paradas falsas atrás de um desvio tomado.</li>
 <li><strong><code>ebreak</code>.</strong> Com <code>CMD_SET_EBREAK 01</code>, o <code>ebreak</code> faz o <em>commit</em> como um NOP e a instrução seguinte para, com o PC em <code>ebreak + 4</code>. É o mesmo contrato do multiciclo, e o servidor do GDB continua corrigindo o PC do mesmo jeito.</li>
 <li><strong><em>Watchpoints</em>.</strong> Os comparadores continuam olhando a porta de dados. Quando um acesso vigiado termina em MEM, o controlador pede a parada, e a instrução seguinte para no <em>commit</em>: o acesso aconteceu e o GDB vê o valor novo.</li>
 <li><strong><code>wfi</code>.</strong> O pedido de parada acorda um <code>wfi</code> em espera, como no multiciclo.</li>
 <li><strong>Registradores, PC e memória.</strong> Com o núcleo vazio, nada muda: o depurador escreve pela porta do banco e no PC, e empresta a porta de dados. Os <strong>CSRs</strong> ganham um endereço próprio do depurador no banco de CSRs, porque o truque do multiciclo (escrever o endereço no campo do IR) não serve para um banco que fica em MEM.</li>
 </ul>
-<p>A interface com o controlador muda pouco: a saída <code>is_fetch_stage_o</code> dá lugar a <code>dbg_halted_o</code> (núcleo parado e vazio), e o pedido de parada, que hoje é o <code>dbg_wake_o</code> somado ao congelamento por <code>soc_en_i</code>, vira um par explícito <code>dbg_halt_req_i</code> / <code>dbg_step_i</code>. Os endereços dos <em>breakpoints</em> entram como portas do núcleo. O controlador escolhe o protocolo pelo núcleo do SoC (o <code>C_CORE_ID</code> do <a href="../../soc/identificacao/">registrador de identificação</a>), e o multiciclo continua com o atual.</p>
+<p>A interface com o controlador continua a mesma, com outro significado em cada sinal. <code>dbg_wake_i</code> é o <strong>pedido de parada</strong>; o controlador o mantém em pausa e passo a passo (como hoje) e também com um <em>breakpoint</em> em MEM, um <code>ebreak</code> ou um <em>watchpoint</em>. <code>is_fetch_stage_o</code> indica o núcleo <strong>parado e vazio</strong>, e só então o controlador o congela com <code>soc_en_i = 0</code>. Ao ser solto, o núcleo deixa a primeira instrução que chega a MEM fazer o <em>commit</em>: com o pedido ainda ativo, é um passo; sem ele, é a retomada, que não para de novo no mesmo <em>breakpoint</em>. As portas novas são <code>dbg_pc_o</code> e <code>dbg_bkp_i</code>. O controlador escolhe o modo por um <em>generic</em> (<code>PIPELINE</code>), que o <code>soc_top</code> liga pelo <code>C_CORE_ID</code> do núcleo, e o multiciclo continua com o protocolo atual.</p>
 <h2 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h2>
 <h3 id="testes">Testes<a class="headerlink" href="#testes" title="Permanent link">&para;</a></h3>
 <p>O pipeline herda <strong>todos</strong> os testes do multiciclo, e cada um precisa passar sem mudanças:</p>
@@ -2683,6 +2707,144 @@
 <li><code>cpi_bench</code> com CPI total <strong>≤ 1,5</strong> e as mesmas saídas de conferência (<code>chk</code>) do multiciclo.</li>
 <li>SoC fechando a 100 MHz com o pipeline; núcleo isolado (síntese fora de contexto) a 125 MHz.</li>
 </ul>
+<h2 id="resultados">Resultados<a class="headerlink" href="#resultados" title="Permanent link">&para;</a></h2>
+<p>Medidos na Nexys A7 a 100 MHz com o <code>cpi_bench</code>, nos dois núcleos e nos dois conjuntos de instruções. As saídas de conferência (<code>chk</code>) e o número de instruções são idênticos nos dois núcleos, e os números da placa batem, ciclo a ciclo, com a simulação do SoC.</p>
+<table>
+<thead>
+<tr>
+<th>Núcleo de teste</th>
+<th style="text-align: right;">Instruções (rv32im)</th>
+<th style="text-align: right;">Ciclos multiciclo</th>
+<th style="text-align: right;">CPI multiciclo</th>
+<th style="text-align: right;">Ciclos pipeline</th>
+<th style="text-align: right;">CPI pipeline</th>
+<th style="text-align: right;">Aceleração</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ula</code></td>
+<td style="text-align: right;">16.010</td>
+<td style="text-align: right;">80.042</td>
+<td style="text-align: right;">5,00</td>
+<td style="text-align: right;">20.012</td>
+<td style="text-align: right;"><strong>1,25</strong></td>
+<td style="text-align: right;">4,0×</td>
+</tr>
+<tr>
+<td><code>memoria</code></td>
+<td style="text-align: right;">10.276</td>
+<td style="text-align: right;">55.468</td>
+<td style="text-align: right;">5,40</td>
+<td style="text-align: right;">16.414</td>
+<td style="text-align: right;"><strong>1,60</strong></td>
+<td style="text-align: right;">3,4×</td>
+</tr>
+<tr>
+<td><code>desvios</code></td>
+<td style="text-align: right;">4.554</td>
+<td style="text-align: right;">24.348</td>
+<td style="text-align: right;">5,35</td>
+<td style="text-align: right;">7.498</td>
+<td style="text-align: right;"><strong>1,65</strong></td>
+<td style="text-align: right;">3,2×</td>
+</tr>
+<tr>
+<td><code>chamadas</code></td>
+<td style="text-align: right;">19.256</td>
+<td style="text-align: right;">102.372</td>
+<td style="text-align: right;">5,32</td>
+<td style="text-align: right;">27.995</td>
+<td style="text-align: right;"><strong>1,45</strong></td>
+<td style="text-align: right;">3,7×</td>
+</tr>
+<tr>
+<td><code>mul</code></td>
+<td style="text-align: right;">4.540</td>
+<td style="text-align: right;">26.788</td>
+<td style="text-align: right;">5,90</td>
+<td style="text-align: right;">9.276</td>
+<td style="text-align: right;"><strong>2,04</strong></td>
+<td style="text-align: right;">2,9×</td>
+</tr>
+<tr>
+<td><code>crc32</code></td>
+<td style="text-align: right;">15.373</td>
+<td style="text-align: right;">76.857</td>
+<td style="text-align: right;">5,00</td>
+<td style="text-align: right;">19.471</td>
+<td style="text-align: right;"><strong>1,27</strong></td>
+<td style="text-align: right;">3,9×</td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td style="text-align: right;"><strong>70.009</strong></td>
+<td style="text-align: right;"><strong>365.875</strong></td>
+<td style="text-align: right;"><strong>5,23</strong></td>
+<td style="text-align: right;"><strong>100.666</strong></td>
+<td style="text-align: right;"><strong>1,44</strong></td>
+<td style="text-align: right;"><strong>3,6×</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Sem a extensão M (<code>ISA=rv32i</code>), a multiplicação vira uma rotina de software:</p>
+<table>
+<thead>
+<tr>
+<th>Configuração</th>
+<th style="text-align: right;">Instruções</th>
+<th style="text-align: right;">Ciclos</th>
+<th style="text-align: right;">CPI</th>
+<th style="text-align: right;">Tempo relativo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>multiciclo, rv32i</td>
+<td style="text-align: right;">102.974</td>
+<td style="text-align: right;">528.480</td>
+<td style="text-align: right;">5,13</td>
+<td style="text-align: right;">5,25</td>
+</tr>
+<tr>
+<td>multiciclo, rv32im</td>
+<td style="text-align: right;">70.009</td>
+<td style="text-align: right;">365.875</td>
+<td style="text-align: right;">5,23</td>
+<td style="text-align: right;">3,63</td>
+</tr>
+<tr>
+<td>pipeline, rv32i</td>
+<td style="text-align: right;">102.974</td>
+<td style="text-align: right;">144.017</td>
+<td style="text-align: right;">1,40</td>
+<td style="text-align: right;">1,43</td>
+</tr>
+<tr>
+<td>pipeline, rv32im</td>
+<td style="text-align: right;">70.009</td>
+<td style="text-align: right;">100.666</td>
+<td style="text-align: right;">1,44</td>
+<td style="text-align: right;"><strong>1,00</strong></td>
+</tr>
+</tbody>
+</table>
+<p>O CPI sem M é um pouco menor (as instruções da rotina são simples e quase não param), mas o programa executa 47% mais instruções. No <code>mul</code>, a extensão M reduz o tempo do pipeline de 52.197 para 9.276 ciclos (5,6×).</p>
+<p>Onde os ciclos vão, núcleo por núcleo:</p>
+<ul>
+<li><code>ula</code> (1,25): o encaminhamento resolve toda a cadeia de dependências; o que sobra são os desvios do laço.</li>
+<li><code>memoria</code> (1,60): <em>loads</em> seguidos do uso do dado (<em>load-use</em>) e as esperas da porta de dados da RAM.</li>
+<li><code>desvios</code> (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (a previsão é "não tomado").</li>
+<li><code>chamadas</code> (1,45): <code>jal</code> (uma bolha) e <code>jalr</code> de retorno (duas bolhas) a cada chamada.</li>
+<li><code>mul</code> (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.</li>
+</ul>
+<p><strong>Recursos e frequência.</strong> O SoC completo com o pipeline usa 13.868 LUTs e 10.431 <em>flip-flops</em> (contra 12.997 e 10.098 com o multiciclo: +7% e +3%), as mesmas BRAMs e os mesmos 20 DSPs, e fecha a 100 MHz. A folga é pequena: os caminhos mais longos do núcleo e os da NPU ficam todos a poucas dezenas de picossegundos do limite, e o ajuste entre eles varia com o posicionamento. Os caminhos mais longos do núcleo são:</p>
+<ul>
+<li>da saída da BRAM de instruções ao controle da fila de busca e ao PC, passando pela detecção de <em>load-use</em> e pelo <code>jal</code> em ID;</li>
+<li>do pedido à memória de dados ao <code>rdy</code> que volta pelo crossbar e decide o <em>stall</em> de MEM.</li>
+</ul>
+<p>Por isso o pedido à memória de dados sai só de registradores (a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes), e o <code>rdy</code> não chega aos CSRs nem ao PC: CSRs, <code>mret</code>, <code>fence.i</code> e <code>ebreak</code> nunca acessam a memória e fazem o <em>commit</em> sem olhar o <code>rdy</code>.</p>
+<p><strong>Critérios de aceitação.</strong> Conformidade I, M e Zifencei, todos os E2E (incluindo o <code>test_hazards</code>), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (<em>breakpoints</em>, passo a passo, <em>watchpoints</em>) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.</p>
 <h2 id="roteiro">Roteiro<a class="headerlink" href="#roteiro" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2740,7 +2902,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 19:09:08 UTC">29 de dezembro de 2026 19:09:08</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 22:18:28 UTC">29 de dezembro de 2026 22:18:28</span>
   </span>
 
     
