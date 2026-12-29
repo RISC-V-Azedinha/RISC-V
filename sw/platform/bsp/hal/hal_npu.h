@@ -204,10 +204,17 @@ void hal_npu_prog_write(npu_prog_t *p, uint32_t off, uint32_t value);  /* Escrev
 void hal_npu_prog_wait(npu_prog_t *p);                                  /* Espera a execução corrente */
 void hal_npu_prog_end(npu_prog_t *p);                                   /* Fim do programa */
 
+/* Tamanho da fila de comandos da NPU, em palavras (npu_cmd_proc.vhd) */
+#define NPU_PROG_MAX_WORDS 128
+
 /*
  * Envia o programa à NPU (por DMA, se habilitado) e retorna: o processador de comandos o executa sozinho.
  * Precisa terminar com NPU_PROG_END. A leitura da saída (hal_npu_read_output) espera os resultados ficarem
  * prontos, então dá para ler logo depois.
+ *
+ * Um programa de até NPU_PROG_MAX_WORDS palavras cabe inteiro na fila e a função retorna na hora. Um maior faz
+ * a função esperar a NPU consumir o começo; se ele usar NPU_MODE_STREAM_I, a NPU espera a imagem, que só seria
+ * enviada depois (hal_npu_send_image), e as duas travam. Divida o programa ou envie a imagem antes.
  */
 void hal_npu_prog_run(const uint32_t *prog, uint32_t num_words);
 
