@@ -590,7 +590,7 @@ begin
     s_trap <= s_irq_now or (r_exmem.valid and s_m_exc and not s_halt_now and not s_irq_now) or s_acc_fault;
 
     s_stall_w <= r_exmem.valid and r_exmem.ctrl.wfi and not s_halt_now and not s_irq_now and
-                 not (s_irq_any or dbg_wake_i);                     -- WFI: acorda sem olhar mstatus.MIE
+                 not (s_irq_any or r_wake_q);                       -- WFI: acorda sem olhar mstatus.MIE
     s_stall_m <= (s_access and (not DMem_rdy_i or DMem_err_i)) or s_stall_w;
 
     s_commit <= r_exmem.valid and not s_halt_now and not s_trap and not s_stall_m;
