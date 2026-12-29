@@ -2187,9 +2187,9 @@
 <p>Documento de projeto da versão 2.0 (issue #48), escrito <strong>antes</strong> do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
 </div>
 <figure class="ax-figura">
-<p><img alt="Arquitetura do SoC na versão 2.0" src="../../assets/figuras/soc_v2.svg" width="100%" />
+<p><img alt="Arquitetura do SoC na versão 2.1" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>O SoC na versão 2.0. O roteador leva as buscas de instrução e os acessos de dados à RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
+<figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 <h2 id="por-que-mudar">Por que mudar<a class="headerlink" href="#por-que-mudar" title="Permanent link">&para;</a></h2>
 <p>O barramento atual (<code>vld</code>/<code>rdy</code>, um pedido e uma resposta por escravo) é simples e rápido: uma leitura na RAM leva 2 ciclos, uma escrita leva 1. O custo é que <strong>tudo é combinacional entre o registrador de um mestre e o registrador de um escravo, e de volta</strong>: endereço do mestre → decodificação → arbitragem → escravo → seleção da resposta → mestre, num único ciclo. Esse é o caminho crítico do SoC desde a primeira síntese:</p>
@@ -2709,7 +2709,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:03:50 UTC">29 de dezembro de 2026 04:03:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:32:29 UTC">29 de dezembro de 2026 16:32:29</span>
   </span>
 
     
