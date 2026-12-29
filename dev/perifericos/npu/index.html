@@ -2115,7 +2115,7 @@
 <p>A arquitetura, o mapeamento das camadas no arranjo, a programação de cada mecanismo e os resultados medidos na placa estão na <a href="https://risc-v-azedinha.github.io/NPU/">documentação da NPU</a>. Esta página trata só da integração ao SoC.</p>
 </div>
 <h2 id="integracao-ao-soc">Integração ao SoC<a class="headerlink" href="#integracao-ao-soc" title="Permanent link">&para;</a></h2>
-<p>A NPU é um escravo da <a href="../../soc/interconexao/">interconexão</a> na região <code>0x9000_0000</code>. A CPU a configura por escritas nos registradores, e o <a href="../../soc/memoria-dma/">DMA</a> move os dados entre a RAM e as portas da NPU: pesos, imagens, programas de descritores e resultados. Quando uma porta ainda não pode atender (a fila de saída vazia durante um cálculo, ou a fila de descritores cheia), a NPU <strong>segura o barramento</strong> até poder responder, o que permite ao DMA e à CPU ler e escrever sem consultar o registrador de estado. Ao fim de um cálculo, a NPU pode interromper a CPU pela fonte 3 do <a href="../../processador/interrupcoes/">PLIC</a>.</p>
+<p>A NPU é um escravo AXI4-Lite do <a href="../../soc/interconexao/"><em>crossbar</em></a>, na região <code>0x9000_0000</code>, ligada sem adaptador: o submódulo tem um topo AXI4-Lite próprio (<code>npu_axil</code>), com leitura e escrita em canais independentes e uma transação por ciclo em cada um. A CPU a configura por escritas nos registradores, e o <a href="../../soc/memoria-dma/">DMA</a> move os dados entre a RAM e as portas da NPU: pesos, imagens, programas de descritores e resultados. Como os canais são independentes, o DMA pode escrever numa porta enquanto outro mestre lê a <code>READ_OUT</code> no mesmo ciclo. Quando uma porta ainda não pode atender (a fila de saída vazia durante um cálculo, ou a fila de descritores cheia), a NPU <strong>segura o pedido</strong> (o <code>ARREADY</code> ou o <code>AWREADY</code>) até poder responder, o que permite ao DMA e à CPU ler e escrever sem consultar o registrador de estado. Ao fim de um cálculo, a NPU pode interromper a CPU pela fonte 3 do <a href="../../processador/interrupcoes/">PLIC</a>.</p>
 <h2 id="registradores">Registradores<a class="headerlink" href="#registradores" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2242,7 +2242,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 23:08:06 UTC">24 de novembro de 2026 23:08:06</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 03:11:39 UTC">29 de dezembro de 2026 03:11:39</span>
   </span>
 
     
