@@ -218,11 +218,11 @@ jobs:
       - name: Checkout do código
         uses: actions/checkout@v4
 
-      - name: Baixar o kernel do FreeRTOS (submódulo)
-        run: git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
-
       - name: Repositório confiável para o git (o container roda como root)
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Baixar o kernel do FreeRTOS (submódulo)
+        run: git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
 
       - name: Conferir os arquivos gerados a partir de soc_config.yml
         run: make soc-config-check
