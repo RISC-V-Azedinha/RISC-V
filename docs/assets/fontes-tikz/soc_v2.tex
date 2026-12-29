@@ -1,4 +1,4 @@
-% Arquitetura do SoC na v2.1: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
+% Arquitetura do SoC na v2.3: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
 % A v3 planejada, com caches, MMU e DDR2, está em soc_v3.tex. Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
@@ -111,8 +111,10 @@
 \draw[plane] (13.95,0.45) rectangle (18.75,-8.55);
 \node[planelbl,anchor=north] at (16.35,0.35) {Memória local};
 
-\node[sub,minimum width=4.00cm,minimum height=1.50cm] (rom) at (16.40,-1.40)
-      {\textbf{Boot ROM} (4 KB)\\ \footnotesize bootloader};
+\node[sub,minimum width=4.00cm,minimum height=2.20cm] (rom) at (16.40,-1.55) {};
+\node[anchor=north] at (16.40,-0.55) {\textbf{Boot ROM} (4 KB)};
+\node[anchor=west,font=\footnotesize] at (14.45,-1.40) {porta A: instruções};
+\node[anchor=west,font=\footnotesize,align=left] at (14.45,-2.15) {porta B: dados da CPU\\ ou DMA (AXI)};
 \node[sub,minimum width=4.00cm,minimum height=4.10cm] (ram) at (16.40,-5.85) {};
 \node[anchor=north] at (16.40,-3.85) {\textbf{RAM} (256 KB)};
 \node[align=center,font=\footnotesize,text=gray!40!black] at (16.40,-5.75) {latência fixa,\\ fora do barramento};
@@ -144,8 +146,8 @@
   \node[slice] at (18.90,\y) {};
 
 % escravos à esquerda: dados da ROM e porta do DMA na RAM
-\draw[bus] (19.40,-1.40) -- (18.40,-1.40);
-\node[font=\footnotesize,above] at (18.95,-1.35) {\texttt{0x0}};
+\draw[bus] (19.40,-2.15) -- (18.40,-2.15);
+\node[font=\footnotesize,above] at (18.95,-2.10) {\texttt{0x0}};
 \draw[bus] (19.40,-6.60) -- (18.40,-6.60);
 \node[font=\footnotesize,above] at (18.95,-6.55) {\texttt{0x8}};
 
@@ -185,7 +187,8 @@
     3/0x7/ppu/{\textbf{Cartão SD} (SPI)}/{slot microSD},
     4/0x4/fifo/{\textbf{DMA} (configuração)}/{},
     5/0x5/ctrl/{\textbf{CLINT}}/{},
-    6/0x6/ctrl/{\textbf{PLIC}}/{}} {
+    6/0x6/ctrl/{\textbf{PLIC}}/{},
+    7/0xB/sub/{\textbf{ID do SoC} (\texttt{sysid})}/{versão, clock, núcleo,\\ periféricos, build}} {
   \pgfmathsetmacro{\y}{-0.85-1.25*\i}
   \node[\sty,slv] at (30.10,\y) {\name};
   \draw[bus] (27.35,\y) -- (28.30,\y);
