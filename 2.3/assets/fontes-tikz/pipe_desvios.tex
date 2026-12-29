@@ -1,0 +1,42 @@
+% Hazards de controle: JAL resolvido em ID (1 descartada) e desvio tomado resolvido em EX (2 descartadas).
+% Gerado com o mesmo cabeçalho dos demais pipe_*.tex: uma célula por estágio e ciclo; repetição tracejada = stall;
+% cinza = bolha; hachurado = instrução descartada (flush).
+\definecolor{cIF}{HTML}{DBE7FB}
+\definecolor{cID}{HTML}{DDF3DF}
+\definecolor{cEX}{HTML}{FBDADA}
+\definecolor{cMEM}{HTML}{EADCF5}
+\definecolor{cWB}{HTML}{FBF1C8}
+\definecolor{cFwd}{HTML}{D9730D}
+\definecolor{cCtl}{HTML}{2F6DB5}
+\definecolor{cBol}{HTML}{E6E6E6}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\footnotesize,>={Stealth[length=1.6mm]},
+  cel/.style={draw,rounded corners=2pt,minimum width=0.86cm,minimum height=0.46cm,inner sep=0pt,font=\fontfamily{ptm}\selectfont\scriptsize},
+  ins/.style={anchor=west,font=\ttfamily\scriptsize},
+  nota/.style={font=\fontfamily{ptm}\selectfont\scriptsize,align=left},
+  fwd/.style={cFwd,line width=0.9pt,->,preaction={draw=white,line width=2.6pt,-}},
+  ctl/.style={cCtl,line width=0.7pt,->,preaction={draw=white,line width=2.4pt,-}}]
+  \newcommand{\cw}{0.95}\newcommand{\rh}{0.6}
+  \newcommand{\cel}[3]{\node[cel,fill=c#3] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\stl}[3]{\node[cel,fill=c#3!45,dashed] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\bol}[2]{\node[cel,fill=cBol,draw=black!40,text=black!55] (c#1-#2) at (#1*\cw,-#2*\rh) {bolha};}
+  \newcommand{\des}[3]{\node[cel,draw=black!45,text=black!45,pattern=north east lines,pattern color=black!22] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\ins}[2]{\node[ins] at (-4.3,-#1*\rh) {#2};}
+  \newcommand{\ciclos}[1]{\foreach \c in {1,...,#1} \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60] at (\c*\cw,-0.05) {\c};
+    \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60,anchor=east] at (0.45,-0.05) {ciclo};}
+  \newcommand{\linha}[3]{\foreach \c/\e in {#3} \cel{\c}{#1}{\e} }
+
+  \ciclos{8}
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-1.0*0.6) {(a) jal: alvo em ID};
+  \ins{2}{jal x1, f}       \cel{1}{2}{IF}\cel{2}{2}{ID}\cel{3}{2}{EX}\cel{4}{2}{MEM}\cel{5}{2}{WB}
+  \ins{3}{(pc + 4)}        \des{2}{3}{IF}
+  \ins{4}{f: addi ...}     \cel{3}{4}{IF}\cel{4}{4}{ID}\cel{5}{4}{EX}\cel{6}{4}{MEM}\cel{7}{4}{WB}
+  \draw[ctl] (c2-2.south east) to[out=-30,in=150] (c3-4.north west);
+  \node[nota,text=cCtl,anchor=west] at (8.9,-3.0*0.6) {decide no ciclo 2: o \texttt{jal} em ID redireciona o PC\\e descarta a busca de pc + 4 (\textbf{1 ciclo})};
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-6.0*0.6) {(b) beq tomado: decisão em EX};
+  \ins{7}{beq x1, x2, L}   \cel{1}{7}{IF}\cel{2}{7}{ID}\cel{3}{7}{EX}\cel{4}{7}{MEM}\cel{5}{7}{WB}
+  \ins{8}{(pc + 4)}        \des{2}{8}{IF}\des{3}{8}{ID}
+  \ins{9}{(pc + 8)}        \des{3}{9}{IF}
+  \ins{10}{L: ...}          \cel{4}{10}{IF}\cel{5}{10}{ID}\cel{6}{10}{EX}\cel{7}{10}{MEM}\cel{8}{10}{WB}
+  \draw[ctl] (c3-7.south east) to[out=-30,in=150] (c4-10.north west);
+  \node[nota,text=cCtl,anchor=west] at (8.9,-8.5*0.6) {decide no ciclo 3, com os operandos já\\encaminhados: descarta IF/ID e ID/EX (\textbf{2 ciclos});\\não tomado: segue sem perda};
+\end{tikzpicture}

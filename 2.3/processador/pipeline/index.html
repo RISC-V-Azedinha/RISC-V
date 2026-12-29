@@ -1,0 +1,2874 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SoC RISC-V didático em VHDL — núcleo RV32I_Zicsr multiciclo, interconexão crossbar, DMA, periféricos e NPU, validado em FPGA.">
+      
+      
+      
+        <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/2.3/processador/pipeline/">
+      
+      
+        <link rel="prev" href="../multiciclo/">
+      
+      
+        <link rel="next" href="../extensao-m/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Microarquitetura pipeline - SoC RISC-V</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#microarquitetura-pipeline" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../.." title="SoC RISC-V" class="md-header__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SoC RISC-V
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Microarquitetura pipeline
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../.." class="md-tabs__link">
+          
+  
+  
+  Início
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../monociclo/" class="md-tabs__link">
+          
+  
+  
+  Processador
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../soc/interconexao/" class="md-tabs__link">
+          
+  
+  
+  SoC
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../perifericos/gpio/" class="md-tabs__link">
+          
+  
+  
+  Periféricos
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../software/build/" class="md-tabs__link">
+          
+  
+  
+  Software
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../aplicacoes/programas/" class="md-tabs__link">
+          
+  
+  
+  Aplicações
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../desenvolvimento/contribuindo/" class="md-tabs__link">
+          
+  
+  
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="SoC RISC-V" class="md-nav__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    SoC RISC-V
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Início
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introdução
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../primeiros-passos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Primeiros passos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processador
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Processador
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../monociclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura monociclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiciclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura multiciclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura pipeline
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#por-que-um-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que um pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decisoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-caminho-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O caminho de dados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hazards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hazards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hazards-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards de dados
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hazards de dados">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encaminhamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encaminhamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-banco-escreve-antes-de-ler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O banco escreve antes de ler
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#load-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load-use
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hazards-de-controle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards de controle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hazards-estruturais-e-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards estruturais e de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#excecoes-precisas-interrupcoes-e-wfi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exceções precisas, interrupções e WFI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-depurador-no-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O depurador no pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verificação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#modelo-de-desempenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modelo de desempenho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#criterios-de-aceitacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Critérios de aceitação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteiro
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interrupcoes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceções e interrupções
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SoC
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SoC
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/interconexao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interconexão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/axi4-lite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto: AXI4-Lite e APB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/memoria-dma/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memória e DMA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/depuracao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Controlador de depuração
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/identificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identificação do SoC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periféricos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Periféricos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/gpio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GPIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/vga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cartão microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Software
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compilação e build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/linker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linker scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/freertos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/hal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aplicações
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Aplicações
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/programas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Programas e testes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/servidores-npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servidores da NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/ferramentas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ferramentas do hospedeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Desenvolvimento
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/contribuindo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Como contribuir
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/verificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verificação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/sintese/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Síntese em FPGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/resultados-sintese/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resultados da síntese
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#por-que-um-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Por que um pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#decisoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Decisões
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-caminho-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O caminho de dados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#hazards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hazards">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hazards-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards de dados
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Hazards de dados">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#encaminhamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encaminhamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-banco-escreve-antes-de-ler" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O banco escreve antes de ler
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#load-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load-use
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hazards-de-controle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards de controle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hazards-estruturais-e-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hazards estruturais e de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#excecoes-precisas-interrupcoes-e-wfi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exceções precisas, interrupções e WFI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-depurador-no-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O depurador no pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Verificação">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#modelo-de-desempenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Modelo de desempenho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#criterios-de-aceitacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Critérios de aceitação
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteiro
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="microarquitetura-pipeline">Microarquitetura pipeline<a class="headerlink" href="#microarquitetura-pipeline" title="Permanent link">&para;</a></h1>
+<div class="admonition info">
+<p class="admonition-title">Projeto em andamento</p>
+<p>Esta página é o <strong>planejamento</strong> do núcleo pipeline (issues <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a>, <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a> e <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a>): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. Quando o núcleo existir, os números medidos substituem as metas.</p>
+<p>A <strong>v2.3</strong> é a última versão só com o <a href="../multiciclo/">multiciclo</a> e a última compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo. O desenvolvimento do pipeline começa depois dela.</p>
+</div>
+<h2 id="por-que-um-pipeline">Por que um pipeline<a class="headerlink" href="#por-que-um-pipeline" title="Permanent link">&para;</a></h2>
+<p>O multiciclo executa uma instrução de cada vez: a próxima só é buscada quando a anterior termina. Medido na placa com o programa <code>sw/apps/cpi_bench.c</code> (contadores <code>minstret</code> e <code>mcycle</code>), ele gasta <strong>5,2 ciclos por instrução</strong> em média:</p>
+<table>
+<thead>
+<tr>
+<th>Núcleo de teste</th>
+<th>O que exercita</th>
+<th style="text-align: right;">Instruções</th>
+<th style="text-align: right;">Ciclos</th>
+<th style="text-align: right;">CPI (multiciclo)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ula</code></td>
+<td>cadeia de dependências na ULA (<em>xorshift</em>)</td>
+<td style="text-align: right;">16.010</td>
+<td style="text-align: right;">80.042</td>
+<td style="text-align: right;">5,00</td>
+</tr>
+<tr>
+<td><code>memoria</code></td>
+<td>cópia e soma de vetores: <em>load</em>, uso do dado, <em>store</em></td>
+<td style="text-align: right;">10.276</td>
+<td style="text-align: right;">55.468</td>
+<td style="text-align: right;">5,40</td>
+</tr>
+<tr>
+<td><code>desvios</code></td>
+<td>ordenação por inserção: desvios dependentes de dados</td>
+<td style="text-align: right;">4.554</td>
+<td style="text-align: right;">24.348</td>
+<td style="text-align: right;">5,35</td>
+</tr>
+<tr>
+<td><code>chamadas</code></td>
+<td>Fibonacci recursivo: <code>jal</code>, <code>jalr</code> e pilha</td>
+<td style="text-align: right;">19.256</td>
+<td style="text-align: right;">102.372</td>
+<td style="text-align: right;">5,32</td>
+</tr>
+<tr>
+<td><code>mul</code></td>
+<td>produto de matrizes 8×8 (extensão M)</td>
+<td style="text-align: right;">4.540</td>
+<td style="text-align: right;">26.788</td>
+<td style="text-align: right;">5,90</td>
+</tr>
+<tr>
+<td><code>crc32</code></td>
+<td>CRC-32 bit a bit: deslocamentos e desvios curtos</td>
+<td style="text-align: right;">15.373</td>
+<td style="text-align: right;">76.857</td>
+<td style="text-align: right;">5,00</td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td></td>
+<td style="text-align: right;"><strong>70.009</strong></td>
+<td style="text-align: right;"><strong>365.875</strong></td>
+<td style="text-align: right;"><strong>5,23</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Mesmo uma instrução da ULA custa 5 ciclos: dois na busca (a porta de instruções da RAM responde no ciclo seguinte ao pedido e não aceita um pedido novo no mesmo ciclo da resposta), um em ID, um em EX e um em WB. Num pipeline, as cinco etapas trabalham ao mesmo tempo em instruções diferentes, e o ideal é <strong>uma instrução por ciclo</strong>. As perdas vêm dos <em>hazards</em>, as situações em que uma instrução não pode avançar; o resto desta página trata de cada um deles.</p>
+<p>A meta é um <strong>CPI de no máximo 1,5</strong> no total do <code>cpi_bench</code>, ou seja, cerca de 3,5 vezes o desempenho do multiciclo na mesma frequência. O custo esperado de cada hazard entra no modelo da <a href="#modelo-de-desempenho">seção de verificação</a>.</p>
+<h2 id="decisoes">Decisões<a class="headerlink" href="#decisoes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Decisão</th>
+<th>Escolha</th>
+<th>Por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Estágios</td>
+<td>Cinco: IF, ID, EX, MEM e WB</td>
+<td>O modelo clássico, com o mesmo corte de estágios do multiciclo e do material didático da disciplina</td>
+</tr>
+<tr>
+<td>Código</td>
+<td>Cópia independente em <code>rtl/core/pipeline/</code></td>
+<td><a href="../../desenvolvimento/contribuindo/">Política de núcleos</a>: monociclo e multiciclo continuam intactos</td>
+</tr>
+<tr>
+<td>Interface</td>
+<td>A do <code>processor_top</code> do multiciclo, com duas extensões: a busca em <em>pipeline</em> e o par de parada do depurador</td>
+<td>O SoC troca de núcleo pelo <code>CORE_ARCH</code>, sem outras mudanças</td>
+</tr>
+<tr>
+<td>Hazards de dados</td>
+<td>Encaminhamento EX/MEM → EX e MEM/WB → EX; o banco escreve antes de ler; uma bolha no <em>load-use</em></td>
+<td>Resolve quase todas as dependências sem perder ciclos</td>
+</tr>
+<tr>
+<td>Hazards de controle</td>
+<td>Previsão estática "não tomado"; <code>jal</code> resolvido em ID; desvios e <code>jalr</code> em EX</td>
+<td>Simples e sem caminho combinacional longo até o PC</td>
+</tr>
+<tr>
+<td>Ponto de <em>commit</em></td>
+<td>O estágio MEM</td>
+<td>É o último em que uma instrução pode falhar; dele em diante, nada mais é desfeito</td>
+</tr>
+<tr>
+<td>Exceções, interrupções, CSRs, <code>mret</code>, <code>wfi</code></td>
+<td>Tratados no <em>commit</em>, em ordem</td>
+<td>Exceções precisas por construção</td>
+</tr>
+<tr>
+<td>Extensão M</td>
+<td>A mesma <code>muldiv_unit</code> do multiciclo, com <em>stall</em> em EX</td>
+<td>A unidade já tem o <em>handshake</em> <code>start</code>/<code>done</code></td>
+</tr>
+<tr>
+<td>Frequência</td>
+<td>O SoC continua a 100 MHz; a meta do núcleo isolado é 125 MHz</td>
+<td>O caminho crítico do SoC hoje está na NPU</td>
+</tr>
+</tbody>
+</table>
+<h2 id="o-caminho-de-dados">O caminho de dados<a class="headerlink" href="#o-caminho-de-dados" title="Permanent link">&para;</a></h2>
+<figure class="ax-figura">
+<p><img alt="Caminho de dados do pipeline" src="../../assets/figuras/datapath_pipeline.svg" width="100%" />
+  </p>
+<figcaption>Caminho de dados planejado do núcleo pipeline, no mesmo padrão do multiciclo. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um tem <em>enable</em> (cai no <em>stall</em>) e <em>flush</em> (zera o bit <em>valid</em>: bolha ou descarte), e carrega, além dos dados, o <em>valid</em> e a exceção que a instrução já tiver. Os túneis (setas com nome) ligam sinais distantes: um túnel com o nome de um sinal recebe o valor do ponto do diagrama que tem o mesmo nome, como <code>dado<sub>WB</sub></code> e <code>result<sub>EX/MEM</sub></code>, as fontes do encaminhamento. Os sinais de controle que seguem pelos registradores e as unidades de detecção de hazards e de encaminhamento ficam nas figuras de hazards, mais abaixo.</figcaption>
+</figure>
+<p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. O PC e o seu +4 seguem num registrador comum. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
+<p><strong>ID.</strong> A instrução é decodificada (sinais de controle e as exceções de ID: instrução ilegal, <code>ecall</code>, <code>ebreak</code>), o banco de registradores é lido e o imediato é estendido. Um somador calcula <code>PC + imm</code>: no <code>jal</code>, esse é o alvo e o PC é redirecionado já aqui; nos desvios, o alvo segue para EX, onde a condição é decidida. A unidade de detecção de hazards também fica em ID.</p>
+<p><strong>EX.</strong> Dois multiplexadores de encaminhamento escolhem cada operando entre o valor lido do banco, o resultado em EX/MEM e o dado em MEM/WB. Depois deles vêm os seletores de sempre (<code>rs1</code>, PC ou zero; <code>rs2</code> ou imediato), a ULA, o comparador de desvios e a unidade M. O resultado de EX é um só (<code>result</code>): o da ULA, o da unidade M ou o PC + 4 (endereço de retorno do <code>jal</code> e do <code>jalr</code>). Assim o encaminhamento tem uma única fonte por estágio.</p>
+<p><strong>MEM.</strong> A LSU acessa a memória de dados pela interface <code>vld</code>/<code>rdy</code>, que já existe. É também aqui que ficam o banco de CSRs e a lógica de traps, porque MEM é o <strong>ponto de <em>commit</em></strong>: a instrução que passa daqui não pode mais ser desfeita (ver <a href="#excecoes-precisas-interrupcoes-e-wfi">Exceções precisas</a>).</p>
+<p><strong>WB.</strong> O multiplexador final escolhe entre o resultado, o dado lido e o valor do CSR, e escreve no banco.</p>
+<p>O que cada registrador de pipeline carrega:</p>
+<table>
+<thead>
+<tr>
+<th>Registrador</th>
+<th>Campos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>IF/ID</td>
+<td><code>valid</code>, <code>pc</code>, <code>instr</code> (a própria saída da BRAM), exceção de busca</td>
+</tr>
+<tr>
+<td>ID/EX</td>
+<td><code>valid</code>, <code>pc</code>, <code>alvo</code> (PC + imm), <code>rs1v</code>, <code>rs2v</code>, <code>imm</code>, <code>rs1</code>, <code>rs2</code>, <code>rd</code>, controle, exceção</td>
+</tr>
+<tr>
+<td>EX/MEM</td>
+<td><code>valid</code>, <code>pc</code>, <code>result</code>, <code>rs2v</code> (dado do <em>store</em>, já encaminhado), <code>rd</code>, controle, exceção</td>
+</tr>
+<tr>
+<td>MEM/WB</td>
+<td><code>valid</code>, <code>result</code>, dado lido, valor do CSR, <code>rd</code>, <code>RegWrite</code>, seletor do WB</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hazards">Hazards<a class="headerlink" href="#hazards" title="Permanent link">&para;</a></h2>
+<p>Um <em>hazard</em> é uma situação em que a próxima instrução não pode executar no ciclo seguinte. Há três tipos, e o pipeline tem um mecanismo para cada caso:</p>
+<table>
+<thead>
+<tr>
+<th>Hazard</th>
+<th>Exemplo</th>
+<th>Onde é detectado</th>
+<th>Mecanismo</th>
+<th>Custo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dados</td>
+<td><code>add x1,…</code> seguida de <code>sub …,x1,…</code></td>
+<td>EX (unidade de encaminhamento)</td>
+<td>Encaminhamento EX/MEM → EX ou MEM/WB → EX</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Dados</td>
+<td>Leitura de <code>x1</code> em ID enquanto WB o escreve</td>
+<td>ID (banco)</td>
+<td>O banco escreve antes de ler</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Dados (<em>load-use</em>)</td>
+<td><code>lw x1,…</code> seguida de uma instrução que usa <code>x1</code></td>
+<td>ID (detecção de hazards)</td>
+<td><em>Stall</em> em IF e ID e uma bolha em EX</td>
+<td>1 ciclo</td>
+</tr>
+<tr>
+<td>Dados (CSR-use)</td>
+<td><code>csrr x1,…</code> seguida de uma instrução que usa <code>x1</code></td>
+<td>ID</td>
+<td>O mesmo do <em>load-use</em>: o CSR é lido em MEM</td>
+<td>1 ciclo</td>
+</tr>
+<tr>
+<td>Controle</td>
+<td><code>jal</code></td>
+<td>ID</td>
+<td>Redireciona o PC; descarta a busca de PC + 4</td>
+<td>1 ciclo</td>
+</tr>
+<tr>
+<td>Controle</td>
+<td>Desvio tomado, <code>jalr</code></td>
+<td>EX</td>
+<td>Redireciona o PC; descarta IF/ID e ID/EX</td>
+<td>2 ciclos</td>
+</tr>
+<tr>
+<td>Controle</td>
+<td>Trap, <code>mret</code></td>
+<td>MEM</td>
+<td>Redireciona o PC; descarta IF/ID, ID/EX e EX/MEM</td>
+<td>3 ciclos</td>
+</tr>
+<tr>
+<td>Estrutural</td>
+<td>Unidade M calculando</td>
+<td>EX</td>
+<td><em>Stall</em> de IF a EX; bolhas em MEM</td>
+<td>3 (<code>mul</code>) ou 33 (<code>div</code>)</td>
+</tr>
+<tr>
+<td>Estrutural</td>
+<td>Memória de dados sem <code>rdy</code> (AXI)</td>
+<td>MEM</td>
+<td><em>Stall</em> de IF a MEM; bolhas em WB</td>
+<td>a latência do periférico</td>
+</tr>
+</tbody>
+</table>
+<h3 id="hazards-de-dados">Hazards de dados<a class="headerlink" href="#hazards-de-dados" title="Permanent link">&para;</a></h3>
+<h4 id="encaminhamento">Encaminhamento<a class="headerlink" href="#encaminhamento" title="Permanent link">&para;</a></h4>
+<p>Numa sequência como <code>add x1,x2,x3</code> seguida de <code>sub x4,x1,x5</code>, a <code>sub</code> chega a EX quando a <code>add</code> ainda nem escreveu <code>x1</code> no banco: ela está em MEM, e o seu resultado está no registrador EX/MEM. Em vez de esperar, o pipeline <strong>encaminha</strong> esse valor direto para a entrada da ULA. Uma instrução depois, o valor está no MEM/WB, e o encaminhamento vem de lá. Duas instruções depois, o próprio banco resolve: ele escreve na borda e a leitura do ID, que acontece no mesmo ciclo do WB, já vê o valor novo.</p>
+<figure class="ax-figura">
+<p><img alt="Encaminhamento" src="../../assets/figuras/pipe_encaminhamento.svg" width="100%" />
+  </p>
+<figcaption>As três distâncias de uma dependência de dados, sem nenhum ciclo perdido: EX/MEM → EX (a instrução seguinte), MEM/WB → EX (a segunda) e a escrita antes da leitura no banco (a terceira).</figcaption>
+</figure>
+<p>A unidade de encaminhamento compara os registradores de origem da instrução em EX com os registradores de destino das duas instruções à frente. A mais recente tem prioridade, porque é ela que tem o valor mais novo (por exemplo, em <code>add x1,…; add x1,…; sub …,x1,…</code>, vale o segundo <code>add</code>). O registrador <code>x0</code> nunca é encaminhado, porque vale sempre zero:</p>
+<div class="language-vhdl highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1">-- Operando A (o B é igual, com rs2)</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="k">if</span><span class="w">    </span><span class="n">exmem</span><span class="p">.</span><span class="n">valid</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">exmem</span><span class="p">.</span><span class="n">reg_write</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">exmem</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">exmem</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">idex</span><span class="p">.</span><span class="n">rs1</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="n">fwd_a</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="s">&quot;10&quot;</span><span class="p">;</span><span class="w"> </span><span class="c1">-- EX/MEM</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="k">elsif</span><span class="w"> </span><span class="n">memwb</span><span class="p">.</span><span class="n">valid</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">memwb</span><span class="p">.</span><span class="n">reg_write</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">memwb</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">memwb</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">idex</span><span class="p">.</span><span class="n">rs1</span><span class="w"> </span><span class="k">then</span><span class="w"> </span><span class="n">fwd_a</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="s">&quot;01&quot;</span><span class="p">;</span><span class="w"> </span><span class="c1">-- MEM/WB</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">else</span><span class="w">                                                                                 </span><span class="n">fwd_a</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="s">&quot;00&quot;</span><span class="p">;</span><span class="w"> </span><span class="c1">-- banco</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">end</span><span class="w"> </span><span class="k">if</span><span class="p">;</span>
+</span></code></pre></div>
+<p>Os operandos já encaminhados servem a tudo o que EX usa: a ULA, o comparador de desvios, a unidade M, o alvo do <code>jalr</code> e o dado de um <em>store</em>, que segue para o EX/MEM já com o valor certo.</p>
+<h4 id="o-banco-escreve-antes-de-ler">O banco escreve antes de ler<a class="headerlink" href="#o-banco-escreve-antes-de-ler" title="Permanent link">&para;</a></h4>
+<p>O banco do multiciclo escreve na borda do relógio e é lido de forma combinacional. No pipeline, o ID lê o banco no mesmo ciclo em que o WB o escreve, e a leitura precisa ver o valor novo. A solução é um desvio dentro do banco:</p>
+<div class="language-vhdl highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">rd1</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">wb_data</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="n">wb_we</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">&#39;1&#39;</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">wb_rd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ra1</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">wb_rd</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="s">&quot;00000&quot;</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">regs</span><span class="p">(</span><span class="n">ra1</span><span class="p">);</span>
+</span></code></pre></div>
+<p>Assim o encaminhamento só precisa cobrir duas distâncias (EX/MEM e MEM/WB), e não três.</p>
+<h4 id="load-use"><em>Load-use</em><a class="headerlink" href="#load-use" title="Permanent link">&para;</a></h4>
+<p>Um <em>load</em> só tem o dado no fim de MEM. Se a instrução seguinte usa esse dado, ela chegaria a EX um ciclo cedo demais, e nenhum encaminhamento resolve isso: o valor ainda não existe. A unidade de detecção de hazards, em ID, segura a instrução dependente por um ciclo:</p>
+<div class="language-vhdl highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">load_use</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">idex</span><span class="p">.</span><span class="n">valid</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">idex</span><span class="p">.</span><span class="n">mem_read</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">idex</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">/=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">            </span><span class="p">((</span><span class="n">idex</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ifid</span><span class="p">.</span><span class="n">rs1</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">usa_rs1</span><span class="p">)</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="p">(</span><span class="n">idex</span><span class="p">.</span><span class="n">rd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ifid</span><span class="p">.</span><span class="n">rs2</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">usa_rs2</span><span class="p">));</span>
+</span></code></pre></div>
+<p>Com <code>load_use = 1</code>, o PC e o IF/ID seguram o valor (<em>stall</em>: na BRAM, a habilitação da porta fica em zero e a saída se mantém), e o ID/EX recebe uma <strong>bolha</strong> (<code>valid = 0</code>, sem escrita no banco nem na memória). No ciclo seguinte o <em>load</em> está em WB, e o dado chega à instrução dependente pelo encaminhamento MEM/WB → EX.</p>
+<figure class="ax-figura">
+<p><img alt="Load-use" src="../../assets/figuras/pipe_load_use.svg" width="100%" />
+  </p>
+<figcaption><em>Load-use</em>: o hazard é detectado no ciclo 3 (o <code>lw</code> está em EX, a <code>add</code> em ID), custa uma bolha no ciclo 4 e é resolvido pelo encaminhamento MEM/WB → EX no ciclo 5.</figcaption>
+</figure>
+<p>Os sinais <code>usa_rs1</code> e <code>usa_rs2</code> vêm da decodificação e evitam paradas falsas: no <code>lui</code>, no <code>jal</code> e nas instruções do tipo I, os bits do campo <code>rs2</code> são parte do imediato, e uma coincidência com o <code>rd</code> do <em>load</em> não é uma dependência.</p>
+<p>O mesmo mecanismo cobre a leitura de CSRs (<strong>CSR-use</strong>). O banco de CSRs fica em MEM, então o valor de um <code>csrr</code> também só existe no fim de MEM, como o de um <em>load</em>. Para a detecção, basta tratar as instruções Zicsr como <em>loads</em> (<code>idex.mem_read or idex.is_csr</code>).</p>
+<p>Um compilador que conhece o pipeline separa o <em>load</em> do uso sempre que pode. O GCC já faz isso com <code>-O2</code>, e o custo real costuma ficar abaixo de uma bolha para cada <em>load</em>.</p>
+<h3 id="hazards-de-controle">Hazards de controle<a class="headerlink" href="#hazards-de-controle" title="Permanent link">&para;</a></h3>
+<p>O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução desvia o fluxo alguns estágios depois. Até lá, ele continua buscando em sequência: é a previsão estática <strong>"não tomado"</strong>. Se o desvio não é tomado, a previsão acertou e nada se perde. Se é tomado, as instruções buscadas no caminho errado são descartadas (<em>flush</em>): o <code>valid</code> delas vai a zero, e elas seguem pelo pipeline como bolhas, sem escrever nada.</p>
+<figure class="ax-figura">
+<p><img alt="Desvios" src="../../assets/figuras/pipe_desvios.svg" width="100%" />
+  </p>
+<figcaption>(a) O <code>jal</code> tem o alvo calculado em ID (PC + imm, sem depender de registradores): perde 1 ciclo. (b) O <code>beq</code> compara registradores, que podem depender do encaminhamento, e só decide em EX: perde 2 ciclos quando é tomado e nenhum quando não é.</figcaption>
+</figure>
+<ul>
+<li><strong><code>jal</code></strong> não depende de registradores: o alvo é <code>PC + imm</code>, conhecido em ID. O PC é redirecionado ali, e só a instrução em IF é descartada.</li>
+<li><strong>Desvios condicionais</strong> comparam registradores, e os operandos podem vir do encaminhamento, que só existe em EX. O alvo já vem pronto de ID (o mesmo somador do <code>jal</code>); em EX, o comparador decide. Um desvio tomado descarta IF/ID e ID/EX.</li>
+<li><strong><code>jalr</code></strong> soma <code>rs1 + imm</code> na ULA, também em EX, e sempre redireciona.</li>
+</ul>
+<p>Resolver os desvios já em ID economizaria um ciclo por desvio tomado, mas exigiria encaminhar os resultados até ID e comparar ali. O caminho EX/MEM → comparador → próximo PC → endereço da BRAM ficaria no caminho crítico do núcleo. A decisão em EX mantém esse caminho curto. Com cerca de 15% de desvios e dois terços deles tomados, o custo esperado é de 0,2 ciclo por instrução.</p>
+<p>O controle do PC segue uma regra de prioridade: <strong>o estágio mais avançado vence</strong>. Num mesmo ciclo podem coexistir um trap em MEM, um desvio em EX e um <code>jal</code> em ID, e só o mais velho conta, porque os mais novos estão no caminho errado e serão descartados. A outra regra é que <strong>um estágio só redireciona o PC no ciclo em que avança</strong>: um desvio em EX, com MEM parado esperando a memória, espera junto, e só redireciona quando sai de EX.</p>
+<table>
+<thead>
+<tr>
+<th>Evento</th>
+<th>Estágio</th>
+<th>Próximo PC</th>
+<th>Descarta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trap (exceção ou interrupção)</td>
+<td>MEM</td>
+<td><code>mtvec</code></td>
+<td>IF/ID, ID/EX, EX/MEM</td>
+</tr>
+<tr>
+<td><code>mret</code></td>
+<td>MEM</td>
+<td><code>mepc</code></td>
+<td>IF/ID, ID/EX, EX/MEM</td>
+</tr>
+<tr>
+<td>Desvio tomado</td>
+<td>EX</td>
+<td><code>alvo</code> (de ID/EX)</td>
+<td>IF/ID, ID/EX</td>
+</tr>
+<tr>
+<td><code>jalr</code></td>
+<td>EX</td>
+<td><code>(rs1 + imm) &amp; ~1</code></td>
+<td>IF/ID, ID/EX</td>
+</tr>
+<tr>
+<td><code>jal</code></td>
+<td>ID</td>
+<td><code>PC + imm</code></td>
+<td>IF/ID</td>
+</tr>
+<tr>
+<td>nenhum</td>
+<td>—</td>
+<td>PC + 4</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h3 id="hazards-estruturais-e-de-memoria">Hazards estruturais e de memória<a class="headerlink" href="#hazards-estruturais-e-de-memoria" title="Permanent link">&para;</a></h3>
+<p>O pipeline só funciona se cada estágio terminar o seu trabalho em um ciclo. Quando um recurso precisa de mais tempo, o estágio que o usa <strong>para</strong>, e a regra é sempre a mesma: um <em>stall</em> no estágio <em>k</em> congela os estágios de IF até <em>k</em> e insere uma bolha em <em>k</em> + 1, para que as instruções à frente continuem e terminem. Se dois estágios param no mesmo ciclo, vale o mais avançado.</p>
+<table>
+<thead>
+<tr>
+<th>Evento</th>
+<th>Estágio</th>
+<th>Congela</th>
+<th>Bolha em</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Memória de instruções sem <code>rdy</code></td>
+<td>IF</td>
+<td>PC</td>
+<td>ID</td>
+</tr>
+<tr>
+<td><em>Load-use</em>, CSR-use</td>
+<td>ID</td>
+<td>PC, IF/ID</td>
+<td>EX</td>
+</tr>
+<tr>
+<td>Unidade M calculando</td>
+<td>EX</td>
+<td>PC, IF/ID, ID/EX</td>
+<td>MEM</td>
+</tr>
+<tr>
+<td>Memória de dados sem <code>rdy</code>; <code>wfi</code> esperando</td>
+<td>MEM</td>
+<td>PC, IF/ID, ID/EX, EX/MEM</td>
+<td>WB</td>
+</tr>
+</tbody>
+</table>
+<figure class="ax-figura">
+<p><img alt="Paradas" src="../../assets/figuras/pipe_paradas.svg" width="100%" />
+  </p>
+<figcaption>(a) Um <em>load</em> de um periférico no AXI4-Lite fica 3 ciclos em MEM; as instruções de trás esperam congeladas, e WB recebe bolhas. (b) A <code>mul</code> fica 4 ciclos em EX; MEM recebe bolhas, e o produto chega à <code>add</code> pelo encaminhamento EX/MEM → EX.</figcaption>
+</figure>
+<p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> de <code>dual_port_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. Como a saída da BRAM é o próprio IF/ID, segurar o IF/ID é desligar a habilitação da porta. Uma busca fora de uma região executável continua terminando com erro na hora (<em>instruction access fault</em>), sem esperar.</p>
+<p><strong>Memória de dados.</strong> A interface <code>vld</code>/<code>rdy</code> atual já serve: MEM apresenta o pedido e espera o <code>rdy</code>. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Na primeira versão, portanto, todo <em>load</em> da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. A segunda fase elimina o ciclo extra dos <em>loads</em> da RAM com uma <strong>leitura antecipada</strong>: o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o <em>load</em> chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.</p>
+<p><strong>Unidade M.</strong> É a mesma do multiciclo: <code>start</code> em EX, e EX parado até <code>done</code>. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no <code>result</code> de EX, ele é encaminhado como o de qualquer outra instrução.</p>
+<p><strong>CSRs.</strong> O banco de CSRs é lido e escrito em MEM, no <em>commit</em>, e só por uma instrução de cada vez. Isso serializa o acesso sem nenhum mecanismo extra: quando um <code>csrw</code> escreve, todas as instruções mais velhas já passaram do <em>commit</em>. Uma escrita em <code>mtvec</code> vale para um <code>ecall</code> logo em seguida, e uma escrita em <code>mie</code> ou <code>mstatus</code> vale para a interrupção avaliada na instrução seguinte.</p>
+<h2 id="excecoes-precisas-interrupcoes-e-wfi">Exceções precisas, interrupções e WFI<a class="headerlink" href="#excecoes-precisas-interrupcoes-e-wfi" title="Permanent link">&para;</a></h2>
+<p>Uma exceção é <strong>precisa</strong> quando todas as instruções anteriores à que falhou terminaram, e nem ela nem as seguintes alteraram o estado. No multiciclo isso é automático, porque só existe uma instrução em andamento. No pipeline há até cinco, e uma delas pode falhar enquanto as mais novas já foram buscadas e decodificadas.</p>
+<p>A solução é adiar a decisão até o <strong><em>commit</em></strong>, em MEM:</p>
+<ol>
+<li>Cada estágio que detecta uma exceção <strong>anota</strong> a causa na instrução em vez de agir: IF (falha de busca, causa 1, <code>mtval</code> = PC), ID (instrução ilegal, causa 2; <code>ebreak</code>, 3; <code>ecall</code>, 11) e MEM (falha de <em>load</em> ou de <em>store</em>, causas 5 e 7, <code>mtval</code> = endereço). A anotação segue pelos registradores de pipeline. Uma instrução anotada não faz mais nada: não acessa a memória nem escreve no banco.</li>
+<li>Em MEM, se a instrução tem exceção, o trap é tomado: <code>mepc</code> recebe o PC dela, <code>mcause</code> e <code>mtval</code> recebem a anotação, <code>mstatus.MPIE</code> ← <code>MIE</code> e <code>MIE</code> ← 0, o PC recebe <code>mtvec</code>, e IF/ID, ID/EX e EX/MEM são descartados.</li>
+<li>A instrução à frente, em WB, é mais velha, já passou do <em>commit</em> e termina normalmente. As mais novas não chegaram ao <em>commit</em> e são descartadas. É exatamente a definição de exceção precisa.</li>
+</ol>
+<p>Uma instrução buscada no caminho errado, atrás de um desvio tomado, pode ter uma exceção anotada (uma busca fora da memória, por exemplo). Ela é descartada pelo desvio antes de chegar a MEM, e o trap nunca acontece, como deve ser.</p>
+<figure class="ax-figura">
+<p><img alt="Exceções e interrupções" src="../../assets/figuras/pipe_trap.svg" width="100%" />
+  </p>
+<figcaption>(a) O <code>lw</code> falha em MEM no ciclo 5: a <code>add</code>, mais velha, termina; as três mais novas são descartadas; o tratador é buscado no ciclo 6. (b) Uma interrupção é tomada pela instrução que chega a MEM: o <code>sw</code> não escreve, e o <code>mepc</code> aponta para ele, que é executado de novo depois do <code>mret</code>.</figcaption>
+</figure>
+<p><strong><code>mret</code></strong> também é tratado no <em>commit</em>: o PC recebe <code>mepc</code>, <code>MIE</code> ← <code>MPIE</code>, e as três instruções mais novas são descartadas.</p>
+<p><strong>Interrupções.</strong> Uma interrupção pendente e habilitada (<code>mip &amp; mie ≠ 0</code> e <code>mstatus.MIE = 1</code>) é tratada como uma exceção da instrução que chega a MEM: essa instrução não executa (um <em>store</em> não escreve, um <em>load</em> não lê), <code>mepc</code> recebe o PC dela, e o resto é igual ao trap de uma exceção. Ela é aceita só no ciclo em que a instrução <strong>entra</strong> em MEM, e nunca no meio de um acesso que já começou (um <em>load</em> esperando o AXI termina antes). Depois de um <em>flush</em> o pipeline fica vazio por alguns ciclos; a interrupção espera a próxima instrução válida, o que custa no máximo três ciclos de latência.</p>
+<p><strong>WFI.</strong> O <code>wfi</code> espera em MEM, como um acesso à memória sem <code>rdy</code>: congela os estágios de trás, que não buscam nada, e deixa o barramento livre para o DMA. Ele termina quando alguma interrupção está pendente e habilitada em <code>mie</code> (com qualquer valor de <code>mstatus.MIE</code>) ou quando o depurador pede uma parada. Com <code>MIE = 1</code>, a interrupção é tomada na instrução seguinte, e o <code>mepc</code> aponta para ela, como no multiciclo (<a href="../interrupcoes/#espera-por-interrupcao-wfi">WFI</a>).</p>
+<p><strong>Contadores.</strong> O <code>minstret</code> conta as instruções que passam do <em>commit</em> sem exceção; o <code>mcycle</code> conta todos os ciclos.</p>
+<p><strong><code>fence.i</code>.</strong> Com várias instruções já buscadas, um programa que escreve código na memória (o <em>bootloader</em>, por exemplo) precisa garantir que as próximas buscas vejam o código novo. O <code>fence.i</code> faz isso: no <em>commit</em>, ele redireciona o PC para a instrução seguinte e descarta as três mais novas, que serão buscadas de novo. O <code>fence</code> comum é um NOP, porque o núcleo tem um só <em>hart</em>, executa os acessos em ordem e não tem <em>caches</em>.</p>
+<h2 id="o-depurador-no-pipeline">O depurador no pipeline<a class="headerlink" href="#o-depurador-no-pipeline" title="Permanent link">&para;</a></h2>
+<p>O <a href="../../soc/depuracao/">controlador de depuração</a> para o multiciclo <strong>na busca</strong>: espera o núcleo chegar ao estado de busca e congela a FSM (<code>soc_en_i = 0</code>). Nesse ponto a instrução anterior terminou, a próxima ainda não começou, e o PC aponta para ela. No pipeline esse ponto não existe, porque sempre há várias instruções em andamento. O equivalente é parar no <strong><em>commit</em></strong>, como numa interrupção que não desvia para o tratador.</p>
+<figure class="ax-figura">
+<p><img alt="Depurador" src="../../assets/figuras/pipe_depuracao.svg" width="100%" />
+  </p>
+<figcaption>Estados da parada do depurador no pipeline. A parada acontece no <em>commit</em>: a instrução que chega a MEM não executa, o pipeline é descartado e o PC recebe o endereço dela. Depois que a instrução em WB termina, o núcleo está vazio, no mesmo estado em que o multiciclo fica parado na busca.</figcaption>
+</figure>
+<ul>
+<li><strong>Pausa.</strong> Com a parada pedida, a próxima instrução que chega a MEM não executa; o PC recebe o endereço dela, os estágios de trás são descartados e a busca fica bloqueada. Um ciclo depois, a instrução em WB termina e o núcleo está vazio, com o PC apontando para a próxima instrução.</li>
+<li><strong>Passo a passo.</strong> O núcleo sai da parada com a permissão de fazer o <em>commit</em> de <strong>uma</strong> instrução; a seguinte que chega a MEM é tratada como uma nova parada. Um passo sobre uma instrução que gera trap para na primeira instrução do tratador, como hoje.</li>
+<li><strong><em>Breakpoints</em> de <em>hardware</em>.</strong> Os comparadores passam para dentro do núcleo, no estágio IF: uma instrução cujo PC coincide é <strong>anotada</strong> e para quando chega ao <em>commit</em>. Uma instrução buscada no caminho errado nunca chega lá, então não há paradas falsas atrás de um desvio tomado. O controlador escreve os endereços nos comparadores do núcleo.</li>
+<li><strong><code>ebreak</code>.</strong> Com <code>CMD_SET_EBREAK 01</code>, o <code>ebreak</code> faz o <em>commit</em> como um NOP e a instrução seguinte para, com o PC em <code>ebreak + 4</code>. É o mesmo contrato do multiciclo, e o servidor do GDB continua corrigindo o PC do mesmo jeito.</li>
+<li><strong><em>Watchpoints</em>.</strong> Os comparadores continuam olhando a porta de dados. Quando um acesso vigiado termina em MEM, o controlador pede a parada, e a instrução seguinte para no <em>commit</em>: o acesso aconteceu e o GDB vê o valor novo.</li>
+<li><strong><code>wfi</code>.</strong> O pedido de parada acorda um <code>wfi</code> em espera, como no multiciclo.</li>
+<li><strong>Registradores, PC e memória.</strong> Com o núcleo vazio, nada muda: o depurador escreve pela porta do banco e no PC, e empresta a porta de dados. Os <strong>CSRs</strong> ganham um endereço próprio do depurador no banco de CSRs, porque o truque do multiciclo (escrever o endereço no campo do IR) não serve para um banco que fica em MEM.</li>
+</ul>
+<p>A interface com o controlador muda pouco: a saída <code>is_fetch_stage_o</code> dá lugar a <code>dbg_halted_o</code> (núcleo parado e vazio), e o pedido de parada, que hoje é o <code>dbg_wake_o</code> somado ao congelamento por <code>soc_en_i</code>, vira um par explícito <code>dbg_halt_req_i</code> / <code>dbg_step_i</code>. Os endereços dos <em>breakpoints</em> entram como portas do núcleo. O controlador escolhe o protocolo pelo núcleo do SoC (o <code>C_CORE_ID</code> do <a href="../../soc/identificacao/">registrador de identificação</a>), e o multiciclo continua com o atual.</p>
+<h2 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h2>
+<h3 id="testes">Testes<a class="headerlink" href="#testes" title="Permanent link">&para;</a></h3>
+<p>O pipeline herda <strong>todos</strong> os testes do multiciclo, e cada um precisa passar sem mudanças:</p>
+<ul>
+<li>conformidade oficial RV32I e RV32M (<code>make test-compliance CORE_ARCH=pipeline</code>, com e sem <code>EXT=M</code>);</li>
+<li>os programas E2E do <code>processor_top</code> (<code>test_muldiv</code>, <code>test_csrs_maquina</code>, <code>test_wfi</code>, <code>test_acesso</code>);</li>
+<li>os programas do SoC simulado (<code>make test-sw-soc</code>) e o FreeRTOS em simulação (<code>make test-rtos-all</code>);</li>
+<li>os testes de placa da <em>release</em>: <code>cnn_server</code>, GDB, FreeRTOS e os programas de teste dos periféricos.</li>
+</ul>
+<p>Além deles, testes próprios do pipeline:</p>
+<table>
+<thead>
+<tr>
+<th>Teste</th>
+<th>O que cobre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unidades de encaminhamento e de hazards (cocotb, exaustivo)</td>
+<td>Todas as combinações de <code>rs1</code>/<code>rs2</code> × <code>rd</code> de EX/MEM e MEM/WB, <code>x0</code>, <code>RegWrite</code>, <code>valid</code>, <em>load</em> e CSR</td>
+</tr>
+<tr>
+<td>Programa de hazards (<code>sim/core/pipeline/e2e/hazards.S</code>)</td>
+<td>Cada distância de dependência para <code>rs1</code>, <code>rs2</code> e o dado do <em>store</em>; <em>load</em> seguido de desvio, de <code>jalr</code> e de <em>store</em>; <code>jal</code>/<code>jalr</code> atrás de uma dependência; CSR-use</td>
+</tr>
+<tr>
+<td>Exceções no caminho errado</td>
+<td>Instrução ilegal e busca fora da memória atrás de um desvio tomado: o trap <strong>não</strong> pode acontecer</td>
+</tr>
+<tr>
+<td>Interrupções com <em>stall</em></td>
+<td>Interrupção durante um <em>load</em> AXI, uma divisão e um <code>wfi</code>; <code>mepc</code> sempre aponta para a instrução que não executou</td>
+</tr>
+<tr>
+<td>Comparação de traços</td>
+<td>Programas aleatórios executados no multiciclo e no pipeline; o traço de <em>commits</em> (PC, <code>rd</code>, valor) tem de ser idêntico</td>
+</tr>
+</tbody>
+</table>
+<p>A <strong>comparação de traços</strong> é o teste mais forte: o multiciclo já passa na conformidade e roda o FreeRTOS na placa, então serve de modelo de referência. Cada núcleo expõe, só na simulação, um sinal por instrução concluída com o PC, o registrador escrito e o valor; o teste gera programas aleatórios, roda os dois e compara as listas.</p>
+<h3 id="modelo-de-desempenho">Modelo de desempenho<a class="headerlink" href="#modelo-de-desempenho" title="Permanent link">&para;</a></h3>
+<p>Cada hazard custa ciclos com uma frequência que depende do programa. O CPI esperado é a soma:</p>
+<div class="arithmatex">\[
+\mathrm{CPI} = 1 + f_\mathrm{load\text{-}use} + f_\mathrm{jal} + 2\,(f_\mathrm{desvio\ tomado} + f_\mathrm{jalr}) + f_\mathrm{load} + 3\,f_\mathrm{mul} + 33\,f_\mathrm{div} + \textstyle\sum \text{esperas de memória}
+\]</div>
+<p>O termo <span class="arithmatex">\(f_\mathrm{load}\)</span> é o ciclo extra de cada <em>load</em> da RAM na primeira versão; ele some com a leitura antecipada. O <code>cpi_bench</code> mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o <code>ula</code> mostra o encaminhamento (o ideal é CPI 1,0), o <code>memoria</code>, o custo dos <em>loads</em>, o <code>desvios</code> e o <code>crc32</code>, a previsão "não tomado", e o <code>chamadas</code>, os saltos.</p>
+<h3 id="criterios-de-aceitacao">Critérios de aceitação<a class="headerlink" href="#criterios-de-aceitacao" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Conformidade I e M, E2E, FreeRTOS na simulação e todos os testes de placa com <code>CORE_ARCH=pipeline</code>.</li>
+<li><code>cpi_bench</code> com CPI total <strong>≤ 1,5</strong> e as mesmas saídas de conferência (<code>chk</code>) do multiciclo.</li>
+<li>SoC fechando a 100 MHz com o pipeline; núcleo isolado (síntese fora de contexto) a 125 MHz.</li>
+</ul>
+<h2 id="roteiro">Roteiro<a class="headerlink" href="#roteiro" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Issue</th>
+<th>Conteúdo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>—</td>
+<td><em>Release</em> v2.3.0: multiciclo estável, última compatível com o GUI-TCC</td>
+</tr>
+<tr>
+<td>1</td>
+<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a></td>
+<td>RV32I em 5 estágios: encaminhamento, <em>load-use</em>, desvios, busca em <em>pipeline</em>; conformidade I</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a></td>
+<td>Exceções precisas, interrupções, CSRs, <code>wfi</code>, extensão M e depurador</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a></td>
+<td>Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página</td>
+</tr>
+<tr>
+<td>4</td>
+<td>novas</td>
+<td>Otimizações: leitura antecipada da RAM (<em>loads</em> sem <em>stall</em>) e previsão estática BTFN (desvios para trás tomados, decididos em ID)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+  
+    
+  
+  
+
+
+  <aside class="md-source-file">
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Última atualização">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
+    </span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 19:09:08 UTC">29 de dezembro de 2026 19:09:08</span>
+  </span>
+
+    
+    
+    
+    
+  </aside>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar para o topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
+        
+          
+          <a href="../multiciclo/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Microarquitetura multiciclo">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Anterior
+              </span>
+              <div class="md-ellipsis">
+                Microarquitetura multiciclo
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../extensao-m/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Extensão M">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Próximo
+              </span>
+              <div class="md-ellipsis">
+                Extensão M
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; RISC-V-Azedinha
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/RISC-V-Azedinha/RISC-V" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tabs", "navigation.tabs.sticky", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascript/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

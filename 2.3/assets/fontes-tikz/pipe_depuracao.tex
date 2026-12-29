@@ -1,0 +1,40 @@
+% Parada do depurador no pipeline: a parada acontece no commit, como uma interrupção sem trap.
+% Gerado com o mesmo cabeçalho dos demais pipe_*.tex: uma célula por estágio e ciclo; repetição tracejada = stall;
+% cinza = bolha; hachurado = instrução descartada (flush).
+\definecolor{cIF}{HTML}{DBE7FB}
+\definecolor{cID}{HTML}{DDF3DF}
+\definecolor{cEX}{HTML}{FBDADA}
+\definecolor{cMEM}{HTML}{EADCF5}
+\definecolor{cWB}{HTML}{FBF1C8}
+\definecolor{cFwd}{HTML}{D9730D}
+\definecolor{cCtl}{HTML}{2F6DB5}
+\definecolor{cBol}{HTML}{E6E6E6}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\footnotesize,>={Stealth[length=1.6mm]},
+  cel/.style={draw,rounded corners=2pt,minimum width=0.86cm,minimum height=0.46cm,inner sep=0pt,font=\fontfamily{ptm}\selectfont\scriptsize},
+  ins/.style={anchor=west,font=\ttfamily\scriptsize},
+  nota/.style={font=\fontfamily{ptm}\selectfont\scriptsize,align=left},
+  fwd/.style={cFwd,line width=0.9pt,->,preaction={draw=white,line width=2.6pt,-}},
+  ctl/.style={cCtl,line width=0.7pt,->,preaction={draw=white,line width=2.4pt,-}}]
+  \newcommand{\cw}{0.95}\newcommand{\rh}{0.6}
+  \newcommand{\cel}[3]{\node[cel,fill=c#3] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\stl}[3]{\node[cel,fill=c#3!45,dashed] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\bol}[2]{\node[cel,fill=cBol,draw=black!40,text=black!55] (c#1-#2) at (#1*\cw,-#2*\rh) {bolha};}
+  \newcommand{\des}[3]{\node[cel,draw=black!45,text=black!45,pattern=north east lines,pattern color=black!22] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\ins}[2]{\node[ins] at (-4.3,-#1*\rh) {#2};}
+  \newcommand{\ciclos}[1]{\foreach \c in {1,...,#1} \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60] at (\c*\cw,-0.05) {\c};
+    \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60,anchor=east] at (0.45,-0.05) {ciclo};}
+  \newcommand{\linha}[3]{\foreach \c/\e in {#3} \cel{\c}{#1}{\e} }
+
+  \tikzset{est/.style={draw,rounded corners=4pt,minimum width=3.1cm,minimum height=1.05cm,align=center,font=\fontfamily{ptm}\selectfont\footnotesize},
+           tr/.style={->,line width=0.6pt},
+           trl/.style={font=\fontfamily{ptm}\selectfont\scriptsize,align=center}}
+  \node[est,fill=cID] (run) at (0,0) {\textbf{EXECUTANDO}\\[-1pt]{\scriptsize busca e commit normais}};
+  \node[est,fill=cMEM] (halt) at (8.2,0) {\textbf{PARADO}\\[-1pt]{\scriptsize IF bloqueado, pipeline vazio}};
+  \node[est,fill=cIF] (step) at (8.2,-3.6) {\textbf{PASSO}\\[-1pt]{\scriptsize uma instrução pode fazer commit}};
+  \draw[tr] (run.north east) to[out=25,in=155] node[trl,above] {pedido de parada, \textit{breakpoint} ou \texttt{ebreak} no commit:\\a instrução em MEM \textbf{não} executa; flush; PC $\leftarrow$ pc dela} (halt.north west);
+  \draw[tr] (halt.south west) to[out=-155,in=-25] node[trl,below] {\texttt{RESUME}} (run.south east);
+  \draw[tr] (halt.south) ++(-0.5,0) -- node[trl,left] {\texttt{STEP}} ++(0,-2.55);
+  \draw[tr] (step.north) ++(0.5,0) -- node[trl,right,align=left] {a próxima instrução\\que chega a MEM\\é cancelada} ++(0,2.55);
+  \node[trl,align=left,anchor=west,text=black!65] at (10.0,0) {o depurador lê e escreve\\registradores, PC e memória};
+  \node[trl,align=left,anchor=north west,text=black!65] at (-2.0,-1.9) {um \texttt{wfi} em espera conta como pronto:\\o pedido de parada o acorda (como no multiciclo)};
+\end{tikzpicture}
