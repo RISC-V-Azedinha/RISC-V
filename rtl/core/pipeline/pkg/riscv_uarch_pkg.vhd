@@ -78,6 +78,7 @@ package riscv_uarch_pkg is
         exc    : std_logic;
         cause  : std_logic_vector(3 downto 0);
         bkp    : std_logic;                           -- Breakpoint do depurador (visto em EX)
+        acc    : std_logic;                           -- Load ou store sem exceção anotada (pedido em MEM)
     end record;
 
     -- === MEM/WB =================================================================================================

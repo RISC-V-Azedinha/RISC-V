@@ -551,8 +551,10 @@ begin
         end if;
     end process;
 
-    s_access    <= r_exmem.valid and (r_exmem.ctrl.mem_read or r_exmem.ctrl.mem_write) and
-                   not s_halt_now and not s_irq_now and not s_m_exc;
+    -- O pedido à memória só depende de registradores, da parada e da interrupção (um load/store nunca é CSR
+    -- nem EBREAK, então as exceções de MEM não entram aqui): o caminho vld -> barramento -> rdy -> stall é o
+    -- mais longo do núcleo
+    s_access    <= r_exmem.valid and r_exmem.acc and not s_halt_now and not s_irq_now;
     s_acc_fault <= s_access and DMem_rdy_i and DMem_err_i;
 
     s_trap <= s_irq_now or (r_exmem.valid and s_m_exc and not s_halt_now and not s_irq_now) or s_acc_fault;
@@ -701,6 +703,7 @@ begin
                     r_exmem.exc    <= r_idex.exc;
                     r_exmem.cause  <= r_idex.cause;
                     r_exmem.bkp    <= dbg_bkp_i;
+                    r_exmem.acc    <= (r_idex.ctrl.mem_read or r_idex.ctrl.mem_write) and not r_idex.exc;
                 end if;
 
                 if s_m_redir = '1' or s_stall_m = '0' then
