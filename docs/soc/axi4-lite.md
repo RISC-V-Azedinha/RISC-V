@@ -97,7 +97,7 @@ O **APB** é um barramento de um acesso por vez, em duas fases: a de preparaçã
 | Barramento | Escravos | Por quê |
 |---|---|---|
 | **AXI4-Lite** (*crossbar*) | Boot ROM (dados), RAM (porta do DMA), NPU, VGA e a ponte para o APB. No futuro, a DDR2 | Recebem dados em volume, quase sempre pelo DMA |
-| **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC. No futuro, SPI, I²C, timers e o ID do SoC (#53–#56) | Só registradores de controle: um acesso por vez basta |
+| **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md). No futuro, SPI, I²C e timers (#53–#55) | Só registradores de controle: um acesso por vez basta |
 
 Os motivos estão em [Por que dividir os barramentos](#por-que-dividir-os-barramentos). As interrupções continuam por fios diretos, fora dos dois barramentos.
 

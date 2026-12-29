@@ -36,7 +36,7 @@ entity axil_to_apb_bridge_wrapper is
         s_axil_rresp          : out std_logic_vector(1 downto 0);
         s_axil_rvalid         : out std_logic;
         s_axil_rready         : in  std_logic;
-        apb_psel              : out std_logic_vector(6 downto 0);
+        apb_psel              : out std_logic_vector(apb_slave_t'pos(valid_apb_slave_t'high) - 1 downto 0);  -- um por escravo APB
         apb_penable           : out std_logic;
         apb_pwrite            : out std_logic;
         apb_paddr             : out std_logic_vector(31 downto 0);

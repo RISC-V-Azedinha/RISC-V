@@ -17,7 +17,7 @@
 --               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (mestres: DMA leitura, DMA
 --                 escrita e CPU, nessa ordem de prioridade);
 --               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
---               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT e PLIC).
+--               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT, PLIC e sysid).
 --             Os periféricos são escravos nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
 --             pelo adaptador axil_to_bus, que mantém a pré-busca das portas B.
 -- 
@@ -36,7 +36,8 @@ entity soc_top is
         -- Padrões vindos de soc_config.yml (soc_map_pkg); os generics só existem para testes e sínteses avulsas
         CLK_FREQ  : integer := C_CLK_FREQ;
         BAUD_RATE : integer := C_UART_BAUD;
-        BAUD_RATE_UART2 : integer := C_UART2_BAUD   -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
+        BAUD_RATE_UART2 : integer := C_UART2_BAUD;  -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
+        BUILD_ID  : std_logic_vector(31 downto 0) := x"00000000"   -- Commit do bitstream (build.tcl), lido no sysid
     );
     port (
         CLK_i       : in  std_logic;         
@@ -612,6 +613,13 @@ begin
     end generate;
 
     SD_DAT_o(2 downto 1) <= "11";                       -- Sem uso no modo SPI
+
+    -- Identificação do SoC (versão, relógio, periféricos, núcleo e commit), somente leitura
+    U_SYSID: entity work.sysid
+        generic map (CLK_FREQ => CLK_FREQ, BUILD_ID => BUILD_ID)
+        port map (
+            psel_i => s_apb_req(APS_SYSID).psel, penable_i => s_apb_req(APS_SYSID).penable, pwrite_i => s_apb_req(APS_SYSID).pwrite, paddr_i => s_apb_req(APS_SYSID).paddr(4 downto 0), pwdata_i => s_apb_req(APS_SYSID).pwdata, prdata_o => s_apb_rsp(APS_SYSID).prdata, pready_o => s_apb_rsp(APS_SYSID).pready, pslverr_o => s_apb_rsp(APS_SYSID).pslverr
+        );
 
     s_npu_rst_n <= not s_sys_rst;
 

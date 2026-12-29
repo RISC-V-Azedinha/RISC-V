@@ -14,6 +14,12 @@
 
 #define SOC_CLK_HZ          100000000u
 
+/* Versão do SoC para a qual o software é compilado (o sysid da placa diz a do bitstream) */
+#define SOC_VERSION_MAJOR   2
+#define SOC_VERSION_MINOR   3
+#define SOC_VERSION_PATCH   0
+#define SOC_VERSION         0x020300u
+
 /* Endereços base */
 #define SOC_ROM_BASE         0x00000000u
 #define SOC_RAM_BASE         0x80000000u
@@ -26,6 +32,7 @@
 #define SOC_PLIC_BASE        0x60000000u
 #define SOC_SD_BASE          0x70000000u
 #define SOC_UART2_BASE       0xA0000000u
+#define SOC_SYSID_BASE       0xB0000000u
 
 /* Tamanhos das memórias (bytes) */
 #define SOC_ROM_SIZE         4096u
@@ -43,6 +50,24 @@
 #define SOC_HAS_PLIC         1
 #define SOC_HAS_SD           1
 #define SOC_HAS_UART2        1
+#define SOC_HAS_SYSID        1
+
+/* Bits do registrador FEATURES do sysid (um por escravo) e a máscara desta configuração */
+#define SOC_FEATURE_ROM      (1u << 0)
+#define SOC_FEATURE_RAM      (1u << 1)
+#define SOC_FEATURE_UART     (1u << 2)
+#define SOC_FEATURE_GPIO     (1u << 3)
+#define SOC_FEATURE_VGA      (1u << 4)
+#define SOC_FEATURE_NPU      (1u << 5)
+#define SOC_FEATURE_DMA      (1u << 6)
+#define SOC_FEATURE_CLINT    (1u << 7)
+#define SOC_FEATURE_PLIC     (1u << 8)
+#define SOC_FEATURE_SD       (1u << 9)
+#define SOC_FEATURE_UART2    (1u << 10)
+#define SOC_FEATURE_SYSID    (1u << 11)
+#define SOC_FEATURES        0x00000FFFu
+#define SOC_FEATURE_COUNT   12
+#define SOC_FEATURE_NAMES   { "rom", "ram", "uart", "gpio", "vga", "npu", "dma", "clint", "plic", "sd", "uart2", "sysid" }
 
 /* Fontes de interrupção da PLIC */
 #define SOC_UART_IRQ         1
