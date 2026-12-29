@@ -1,0 +1,94 @@
+% Caminho de um acesso da CPU na v2.0: (a) load na RAM local, direto; (b) load num periférico APB, pelos
+% register slices, pelo crossbar e pela ponte; (c) o DMA lendo a RAM com transações pendentes.
+% Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  cmd/.style    = {draw,fill=yellow!22,align=center},
+  sub/.style    = {draw,fill=blue!5,align=center},
+  ppu/.style    = {draw,fill=orange!20,align=center},
+  fifo/.style   = {draw,fill=violet!14,align=center},
+  xbar/.style   = {draw,very thick,fill=gray!8,align=center},
+  no/.style     = {minimum width=1.75cm,minimum height=0.80cm,font=\footnotesize},
+  slice/.style  = {draw,fill=white,minimum width=0.38cm,minimum height=0.80cm,inner sep=0pt},
+  ida/.style    = {->,thick},
+  volta/.style  = {->,thick,dashed},
+  ciclo/.style  = {circle,draw,fill=white,inner sep=0.6pt,font=\scriptsize\bfseries,minimum size=13pt},
+  titulo/.style = {font=\bfseries,anchor=west},
+  nota/.style   = {font=\footnotesize,align=left,anchor=west}
+]
+
+% ==================================================================== %
+%  (a) RAM LOCAL
+% ==================================================================== %
+\node[titulo] at (-1.00,1.00) {(a) \emph{Load} na RAM local: caminho direto};
+\node[blk,no] (a1) at (0.00,0.00) {Núcleo};
+\node[cmd,no] (a2) at (2.80,0.00) {Roteador};
+\node[sub,no] (a3) at (5.60,0.00) {RAM\\ porta B};
+\draw[ida] (a1) -- (a2);
+\draw[ida] (a2) -- (a3);
+\node[ciclo] at (4.20,0.00) {1};
+\draw[volta] (a3.south) -- ++(0,-0.40) -| (a1.south);
+\node[ciclo] at (2.80,-0.80) {2};
+\node[nota] at (7.10,0.00) {2 ciclos, como hoje: endereço na BRAM no ciclo 1,\\ dado no registrador do núcleo no ciclo 2.};
+
+% ==================================================================== %
+%  (b) PERIFÉRICO APB
+% ==================================================================== %
+\node[titulo] at (-1.00,-1.95) {(b) \emph{Load} num periférico APB (a UART)};
+\node[blk,no]  (b1) at (0.00,-3.00) {Núcleo};
+\node[cmd,no]  (b2) at (2.40,-3.00) {Roteador};
+\node[slice]   (b3) at (4.10,-3.00) {};
+\node[xbar,no] (b4) at (5.90,-3.00) {\emph{crossbar}\\ árbitro};
+\node[cmd,no]  (b5) at (8.40,-3.00) {Ponte\\ AXI$\rightarrow$APB};
+\node[ppu,no]  (b6) at (11.10,-3.00) {UART};
+\draw[ida] (b1) -- (b2);
+\draw[ida] (b2) -- (b3);
+\draw[ida] (b3) -- (b4);
+\draw[ida] (b4) -- (b5);
+\draw[ida] (b5) -- (b6);
+\node[ciclo] at (3.40,-2.55) {1};
+\node[ciclo] at (7.15,-2.55) {2};
+\node[ciclo] at (9.75,-2.55) {3};
+\node[font=\scriptsize,anchor=south] at (9.75,-2.30) {\texttt{PSEL}};
+\node[ciclo] at (11.10,-2.20) {4};
+\node[font=\scriptsize,anchor=south] at (11.10,-1.95) {\texttt{PENABLE}, \texttt{PREADY}};
+% volta
+\node[slice]   (b7) at (4.10,-4.30) {};
+\draw[volta] (b6.south) -- ++(0,-0.90) -- (b7.east);
+\node[ciclo] at (7.15,-4.30) {5};
+\draw[volta] (b7.west) -- ++(-0.60,0) |- ($(b1.south)+(0,-0.05)$);
+\node[font=\scriptsize,anchor=north] at (9.40,-4.38) {R (dado e resposta)};
+\node[nota] at (12.40,-3.00) {cerca de 5 ciclos (hoje: 2).\\ Só registradores de controle\\ passam por aqui.};
+
+% ==================================================================== %
+%  (c) DMA COM TRANSAÇÕES PENDENTES
+% ==================================================================== %
+\node[titulo] at (-1.00,-5.40) {(c) DMA lendo a RAM: até 4 transações pendentes};
+\node[fifo,no] (c1) at (0.00,-6.60) {DMA\\ leitura};
+\node[slice]   (c2) at (1.70,-6.60) {};
+\node[xbar,no] (c3) at (3.50,-6.60) {\emph{crossbar}};
+\node[sub,no]  (c4) at (6.00,-6.60) {RAM\\ porta B};
+\draw[ida] (c1) -- (c2); \draw[ida] (c2) -- (c3); \draw[ida] (c3) -- (c4);
+\foreach \k/\x in {0/9.00,1/9.75,2/10.50,3/11.25} {
+  \node[draw,fill=blue!8,minimum width=0.60cm,minimum height=0.36cm,font=\scriptsize,inner sep=0pt]
+       at (\x,-6.30) {A\k};
+}
+\foreach \k/\x in {0/10.50,1/11.25,2/12.00,3/12.75} {
+  \node[draw,fill=orange!15,minimum width=0.60cm,minimum height=0.36cm,font=\scriptsize,inner sep=0pt]
+       at (\x,-6.90) {D\k};
+}
+\node[font=\scriptsize,anchor=east] at (8.60,-6.30) {endereços (AR)};
+\node[font=\scriptsize,anchor=east] at (8.60,-6.90) {dados (R)};
+\draw[->,gray] (8.65,-7.30) -- (13.20,-7.30) node[right,font=\scriptsize] {ciclos};
+\node[nota] at (13.90,-6.60) {um endereço por ciclo, sem esperar o dado:\\ a latência dos registradores fica escondida\\ e a vazão volta a $\sim$1 palavra por ciclo.};
+
+% legenda
+\node[slice,minimum height=0.50cm] at (-0.60,-8.20) {};
+\node[nota] at (-0.30,-8.20) {\emph{register slice}};
+\draw[ida] (2.10,-8.20) -- (2.90,-8.20); \node[nota] at (3.00,-8.20) {pedido};
+\draw[volta] (4.30,-8.20) -- (5.10,-8.20); \node[nota] at (5.20,-8.20) {resposta};
+\node[ciclo] at (6.90,-8.20) {$n$}; \node[nota] at (7.20,-8.20) {ciclo em que o passo acontece};
+\end{tikzpicture}

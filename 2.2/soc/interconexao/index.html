@@ -1,0 +1,2486 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SoC RISC-V didático em VHDL — núcleo RV32I_Zicsr multiciclo, interconexão crossbar, DMA, periféricos e NPU, validado em FPGA.">
+      
+      
+      
+        <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/2.2/soc/interconexao/">
+      
+      
+        <link rel="prev" href="../../processador/interrupcoes/">
+      
+      
+        <link rel="next" href="../axi4-lite/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Interconexão - SoC RISC-V</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#interconexao" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../.." title="SoC RISC-V" class="md-header__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SoC RISC-V
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Interconexão
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../.." class="md-tabs__link">
+          
+  
+  
+  Início
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../processador/monociclo/" class="md-tabs__link">
+          
+  
+  
+  Processador
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  SoC
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../perifericos/gpio/" class="md-tabs__link">
+          
+  
+  
+  Periféricos
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../software/build/" class="md-tabs__link">
+          
+  
+  
+  Software
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../aplicacoes/programas/" class="md-tabs__link">
+          
+  
+  
+  Aplicações
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../desenvolvimento/contribuindo/" class="md-tabs__link">
+          
+  
+  
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="SoC RISC-V" class="md-nav__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    SoC RISC-V
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Início
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introdução
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../primeiros-passos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Primeiros passos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processador
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Processador
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/monociclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura monociclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/multiciclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura multiciclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/interrupcoes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceções e interrupções
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SoC
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SoC
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interconexão
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interconexão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#o-caminho-de-cada-acesso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O caminho de cada acesso
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteador-das-portas-do-nucleo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteador das portas do núcleo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#crossbar-axi4-lite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Crossbar AXI4-Lite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ponte-axi4-lite-apb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ponte AXI4-Lite → APB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interfaces-dos-escravos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interfaces dos escravos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#erros-e-excecoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Erros e exceções
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adicionar-um-periferico" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adicionar um periférico
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custo-e-desempenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custo e desempenho
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../axi4-lite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto: AXI4-Lite e APB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../memoria-dma/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memória e DMA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../depuracao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Controlador de depuração
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periféricos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Periféricos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/gpio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GPIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/vga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cartão microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Software
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compilação e build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/linker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linker scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/freertos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/hal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aplicações
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Aplicações
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/programas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Programas e testes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/servidores-npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servidores da NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/ferramentas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ferramentas do hospedeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Desenvolvimento
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/contribuindo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Como contribuir
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/verificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verificação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/sintese/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Síntese em FPGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../desenvolvimento/resultados-sintese/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resultados da síntese
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#o-caminho-de-cada-acesso" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O caminho de cada acesso
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteador-das-portas-do-nucleo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteador das portas do núcleo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#crossbar-axi4-lite" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Crossbar AXI4-Lite
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ponte-axi4-lite-apb" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ponte AXI4-Lite → APB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interfaces-dos-escravos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interfaces dos escravos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#erros-e-excecoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Erros e exceções
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adicionar-um-periferico" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adicionar um periférico
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verificacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verificação
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#custo-e-desempenho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custo e desempenho
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="interconexao">Interconexão<a class="headerlink" href="#interconexao" title="Permanent link">&para;</a></h1>
+<p>A interconexão liga os mestres (a CPU e o DMA) aos escravos (as memórias e os periféricos). A partir da versão 2.0, ela tem três partes:</p>
+<ul>
+<li><strong>Caminhos diretos da CPU:</strong> as buscas de instrução e os acessos de dados à RAM não passam por barramento compartilhado.</li>
+<li><strong>Crossbar AXI4-Lite:</strong> quem move dados em volume (o DMA e a CPU fora da RAM) e os escravos que recebem esses dados (as portas B da ROM e da RAM, a NPU e a VGA).</li>
+<li><strong>Barramento APB:</strong> os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC), atrás de uma ponte.</li>
+</ul>
+<p>Os motivos da divisão e as decisões de projeto estão em <a href="../axi4-lite/">Projeto: AXI4-Lite e APB</a>; esta página descreve o que foi implementado.</p>
+<figure class="ax-figura">
+<p><img alt="Arquitetura do SoC na versão 2.1" src="../../assets/figuras/soc_v2.svg" width="100%" />
+  </p>
+<figcaption>O SoC na versão 2.1 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos mestres, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
+</figure>
+<h2 id="o-caminho-de-cada-acesso">O caminho de cada acesso<a class="headerlink" href="#o-caminho-de-cada-acesso" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Acesso</th>
+<th>Caminho</th>
+<th style="text-align: center;">Ciclos no estado de memória (medido)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Busca de instrução</td>
+<td>Roteador → porta A da ROM ou da RAM</td>
+<td style="text-align: center;">1</td>
+</tr>
+<tr>
+<td><em>Load</em> na RAM</td>
+<td>Roteador → porta B da RAM, direto</td>
+<td style="text-align: center;">2</td>
+</tr>
+<tr>
+<td><em>Store</em> na RAM</td>
+<td>Roteador → porta B da RAM, direto</td>
+<td style="text-align: center;">1</td>
+</tr>
+<tr>
+<td><em>Load</em> na ROM (dados, ex.: constantes do <em>bootloader</em>)</td>
+<td>Mestre AXI da CPU → <em>crossbar</em> → adaptador da porta B da ROM</td>
+<td style="text-align: center;">7</td>
+</tr>
+<tr>
+<td><em>Store</em> num periférico APB (ex.: UART)</td>
+<td>Mestre AXI da CPU → <em>crossbar</em> → ponte → APB</td>
+<td style="text-align: center;">8</td>
+</tr>
+<tr>
+<td>DMA</td>
+<td>Mestres AXI do DMA → <em>crossbar</em> → escravo</td>
+<td style="text-align: center;">Até 1 palavra por ciclo</td>
+</tr>
+</tbody>
+</table>
+<p>Os ciclos foram medidos na simulação do <code>soc_top</code> (do <code>vld</code> ao <code>rdy</code> da porta de dados do núcleo, que fica parado nesse estado). A CPU acessa a RAM com a mesma latência de antes; os acessos a periféricos ficam mais lentos, o que é o preço da divisão: eles são poucos e espaçados.</p>
+<h2 id="roteador-das-portas-do-nucleo">Roteador das portas do núcleo<a class="headerlink" href="#roteador-das-portas-do-nucleo" title="Permanent link">&para;</a></h2>
+<p>O núcleo tem duas portas de memória independentes, uma de instruções e uma de dados, com a mesma interface: o pedido (<code>vld</code>, endereço, dado e máscara de bytes) fica estável até <code>rdy = 1</code>, e <code>err = 1</code> junto com o <code>rdy</code> marca um erro. O <code>cpu_mem_router.vhd</code> decide o caminho:</p>
+<ul>
+<li><strong>Instruções:</strong> vão à porta A da Boot ROM ou da RAM. Uma busca fora de região executável (atributo <code>exec</code> do <code>soc_config.yml</code>) termina na hora com erro: <em>instruction access fault</em>.</li>
+<li><strong>Dados na RAM</strong> (região <code>0x8</code>): vão à porta B da RAM, direto. É a organização de memória local de latência fixa (TCM) dos Cortex-M7 e de muitos núcleos RISC-V de microcontrolador.</li>
+<li><strong>Demais dados:</strong> viram transações AXI4-Lite no mestre da CPU, um acesso por vez. A resposta de erro (<code>DECERR</code> ou <code>SLVERR</code>) volta como <code>err</code>.</li>
+</ul>
+<p>A porta B da RAM tem dois usuários: a CPU, direto, e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. O <code>bus_mux2.vhd</code> arbitra os dois com a prioridade de antes da migração (DMA primeiro) e posse travada até o fim do acesso.</p>
+<h2 id="crossbar-axi4-lite">Crossbar AXI4-Lite<a class="headerlink" href="#crossbar-axi4-lite" title="Permanent link">&para;</a></h2>
+<p>O <code>axil_crossbar.vhd</code> liga três mestres aos cinco escravos do AXI4-Lite. O índice do mestre é a sua prioridade:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: center;">Índice</th>
+<th>Mestre</th>
+<th>Canais</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;">0</td>
+<td>DMA, motor de leitura</td>
+<td>AR, R</td>
+</tr>
+<tr>
+<td style="text-align: center;">1</td>
+<td>DMA, motor de escrita</td>
+<td>AW, W, B</td>
+</tr>
+<tr>
+<td style="text-align: center;">2</td>
+<td>CPU (dados fora da RAM)</td>
+<td>AR, R, AW, W, B</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Escravo</th>
+<th>Regiões</th>
+<th>Interface</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Boot ROM (porta B)</td>
+<td><code>0x0</code></td>
+<td>adaptador <code>axil_to_bus</code></td>
+</tr>
+<tr>
+<td>RAM (porta B, para o DMA)</td>
+<td><code>0x8</code></td>
+<td>adaptador <code>axil_to_bus</code> sem pausa, para a pré-busca</td>
+</tr>
+<tr>
+<td>VGA</td>
+<td><code>0x3</code></td>
+<td>AXI4-Lite nativa (<code>vga_peripheral</code>)</td>
+</tr>
+<tr>
+<td>NPU</td>
+<td><code>0x9</code></td>
+<td>AXI4-Lite nativa (<code>npu_axil</code>, no submódulo)</td>
+</tr>
+<tr>
+<td>Ponte APB</td>
+<td><code>0x1</code>, <code>0x2</code>, <code>0x4</code> a <code>0x7</code>, <code>0xA</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Decodificação.</strong> A função <code>decodifica_axi</code>, gerada a partir do <code>soc_config.yml</code>, escolhe o escravo pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem escravo, ou de um escravo AXI desabilitado, é respondida pelo próprio <em>crossbar</em> com <code>DECERR</code>: a leitura devolve zero, e a escrita não tem efeito.</p>
+<p><strong>Arbitragem.</strong> Cada escravo tem um árbitro de leitura e um de escrita, independentes. Mestres que miram escravos diferentes andam em paralelo (a CPU lendo a ROM enquanto o DMA copia da RAM para a NPU), e a leitura e a escrita do mesmo escravo também. Quando dois mestres disputam o mesmo escravo, ganha o de menor índice; o <em>generic</em> <code>G_ROUND_ROBIN</code> troca a prioridade fixa por rotativa.</p>
+<p><strong>Transações pendentes e ordem das respostas.</strong> Um mestre pode emitir até 8 transações (<code>G_MAX_PEND</code>) sem esperar as respostas. São 8 porque a ida e volta de uma leitura do DMA (<em>slices</em> do mestre e do escravo, adaptador e RAM) leva cerca de 7 ciclos: com 4, o DMA esgotava o limite e esperava, e a vazão caía para 4/7 ≈ 0,57 palavra por ciclo. Como o AXI4-Lite não tem IDs, as respostas precisam voltar na ordem dos pedidos, e o <em>crossbar</em> garante isso com duas regras:</p>
+<ol>
+<li>cada mestre guarda o escravo atual e quantas transações tem pendentes nele, e só troca de escravo com o contador em zero;</li>
+<li>o escravo fica preso ao mestre enquanto houver transação dele pendente.</li>
+</ol>
+<p>Assim, cada escravo atende um mestre por vez, e cada mestre recebe as respostas na ordem em que pediu. O DMA nunca troca de escravo no meio de uma transferência, então a regra não lhe custa nada.</p>
+<p><strong>Escrita.</strong> O AW e o W de uma escrita vão ao mesmo escravo e podem ser aceitos em ciclos diferentes. A escrita fica comprometida com o escravo no primeiro dos dois aceites; a outra metade segue para ele, e a próxima escrita do mestre espera.</p>
+<p><strong>Register slices.</strong> O <code>axil_slice.vhd</code> é um registrador com <em>skid buffer</em>: corta o caminho combinacional nos dois sentidos e mantém uma transferência por ciclo. O <em>crossbar</em> os coloca nos pedidos de cada mestre (AR, AW e W, <code>G_SLICE_REQ</code>) e nas respostas (R e B, <code>G_SLICE_RSP</code>); <code>G_SLICE_SLV</code> acrescenta os cinco canais de cada escravo. O <code>soc_top</code> liga os três: sem os <em>slices</em> dos escravos, a arbitragem do <em>crossbar</em> chegava em lógica combinacional ao multiplexador da porta B da RAM e dali ao <code>rdy</code> da CPU, um caminho de 16 níveis de lógica que deixava a folga de <em>setup</em> em -1,989 ns. Cada <em>slice</em> custa um ciclo de latência, que as transações pendentes cobrem no DMA; na CPU, só os acessos fora da RAM ficam dois ciclos mais lentos.</p>
+<h2 id="ponte-axi4-lite-apb">Ponte AXI4-Lite → APB<a class="headerlink" href="#ponte-axi4-lite-apb" title="Permanent link">&para;</a></h2>
+<p>A <code>axil_to_apb_bridge.vhd</code> é um escravo do <em>crossbar</em> e o único mestre do APB. Ela atende uma transação por vez, com a leitura primeiro quando as duas chegam juntas:</p>
+<ol>
+<li>captura o AR (ou o AW e o W, em qualquer ordem) e decodifica o periférico (<code>decodifica_apb</code>);</li>
+<li><strong>preparação:</strong> liga o <code>PSEL</code> do periférico, com endereço, dado, <code>PWRITE</code> e <code>PSTRB</code> = <code>WSTRB</code>;</li>
+<li><strong>acesso:</strong> liga o <code>PENABLE</code> e espera o <code>PREADY</code> do periférico;</li>
+<li>responde em R ou B, com <code>SLVERR</code> se o periférico respondeu <code>PSLVERR</code>.</li>
+</ol>
+<p>Um endereço sem periférico no APB (um periférico desabilitado no <code>soc_config.yml</code>) é respondido com <code>DECERR</code>, sem passar pelo APB.</p>
+<h2 id="interfaces-dos-escravos">Interfaces dos escravos<a class="headerlink" href="#interfaces-dos-escravos" title="Permanent link">&para;</a></h2>
+<p>Na #49 a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo <code>vld</code>/<code>rdy</code> entraram por adaptadores. Na #51 cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.</p>
+<p><strong>Periféricos de controle: escravos APB nativos.</strong> UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT e PLIC têm as portas planas do APB (<code>psel_i</code>, <code>penable_i</code>, <code>pwrite_i</code>, <code>paddr_i</code>, <code>pwdata_i</code>, <code>prdata_o</code>, <code>pready_o</code>, <code>pslverr_o</code>), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:</p>
+<ul>
+<li><strong>sem estados de espera:</strong> <code>PREADY</code> fica em 1, e a transação leva os dois ciclos mínimos do APB;</li>
+<li><strong>leitura registrada na fase SETUP</strong> e apresentada na ACCESS, para que a escolha do registrador não fique no caminho até a ponte. Uma leitura com efeito colateral age na fase ACCESS sobre o valor registrado: o <em>claim</em> da PLIC marca como atendido o mesmo ID que devolve, mesmo que a arbitragem mude entre as fases;</li>
+<li><strong>escrita na fase ACCESS</strong>, uma vez por transação, com efeito visível já na fase SETUP seguinte, mesmo que ela venha colada. Na UART, por isso, o <code>POP</code> e o <code>FLUSH</code> da FIFO agem no próprio ciclo do ACCESS, e o bit de ocupado já conta o byte recém-escrito.</li>
+</ul>
+<p>Antes, o adaptador <code>apb_to_bus</code> ligava o <code>vld</code> do periférico ao <code>PSEL and PENABLE</code>, e o <code>rdy</code> registrado do periférico acrescentava um estado de espera. Sem ele, um acesso da CPU a um periférico de controle ficou um ciclo mais curto (de 9 para 8).</p>
+<p><strong>VGA e NPU: escravos AXI4-Lite nativos.</strong> A VGA aceita o AW e o W juntos, uma escrita por ciclo, e responde em B e R pelos próprios registradores; a única leitura é o VSYNC. A NPU tem um topo AXI4-Lite próprio no submódulo, o <code>npu_axil</code>, com leitura e escrita em canais independentes: o DMA pode carregar uma porta da NPU enquanto outro mestre esvazia a <code>O_DATA</code>, no mesmo ciclo. Veja <a href="../../perifericos/npu/">NPU</a>.</p>
+<p><strong>ROM e RAM: adaptador <code>axil_to_bus.vhd</code>.</strong> As portas B das memórias continuam no protocolo <code>vld</code>/<code>rdy</code> (<code>bus_pkg.vhd</code>), que o roteador do núcleo também usa. O pedido vai direto dos canais AR (ou AW e W) para a porta, e o READY do canal é o <code>rdy</code> dela. A escrita e a pré-busca da RAM respondem no mesmo ciclo, então o adaptador atende uma transação por ciclo. Depois de um acesso que esperou o <code>rdy</code>, ele baixa o <code>vld</code> por um ciclo (<code>G_BUBBLE</code>), para a ROM distinguir dois pedidos seguidos; a RAM, que trabalha com <code>vld</code> contínuo, usa o adaptador sem essa pausa. O adaptador atende um acesso por vez: leitura e escrita nunca no mesmo ciclo.</p>
+<h2 id="erros-e-excecoes">Erros e exceções<a class="headerlink" href="#erros-e-excecoes" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>Quem responde</th>
+<th>Na CPU</th>
+<th>No DMA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Endereço sem escravo</td>
+<td><em>Crossbar</em> (<code>DECERR</code>)</td>
+<td>Exceção de acesso</td>
+<td>Para e sinaliza erro</td>
+</tr>
+<tr>
+<td>Periférico desabilitado no <code>soc_config.yml</code></td>
+<td><em>Crossbar</em> ou ponte (<code>DECERR</code>)</td>
+<td>Exceção de acesso</td>
+<td>Para e sinaliza erro</td>
+</tr>
+<tr>
+<td>Erro do próprio periférico</td>
+<td>Ponte (<code>PSLVERR</code> → <code>SLVERR</code>)</td>
+<td>Exceção de acesso</td>
+<td>Para e sinaliza erro</td>
+</tr>
+<tr>
+<td>Busca fora de região executável</td>
+<td>Roteador</td>
+<td><em>Instruction access fault</em></td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Na CPU, o erro vira as exceções do RISC-V: <em>instruction access fault</em> (<code>mcause</code> = 1), <em>load access fault</em> (5) e <em>store access fault</em> (7). O <code>mtval</code> recebe o endereço; na falha de busca, o <code>mepc</code> também. Um <em>load</em> com erro não escreve no registrador de destino, e nenhum dos dois conta no <code>minstret</code>. Antes da versão 2.0, esses acessos eram respondidos com zero, em silêncio.</p>
+<p>No <em>software</em>, o despachante de traps da HAL chama <code>hal_irq_exception()</code> numa exceção síncrona. A versão padrão escreve a causa, o <code>mepc</code> e o <code>mtval</code> na UART e para o núcleo; um programa pode definir a sua para tratar o erro e continuar (veja <code>sw/tests/acesso_test.c</code>).</p>
+<p>No DMA, um erro para a transferência: nenhum endereço novo é emitido, as transações pendentes terminam e o bit 3 do registrador de controle (<code>DMA_CTRL_ERROR</code>) acende, com a interrupção de fim. <code>hal_dma_memcpy</code> e <code>hal_dma_drain</code> devolvem <code>HAL_DMA_ERRO</code> nesse caso.</p>
+<h2 id="adicionar-um-periferico">Adicionar um periférico<a class="headerlink" href="#adicionar-um-periferico" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Acrescente o periférico ao <code>soc_config.yml</code>, com <code>bus: apb</code> para registradores de controle ou <code>bus: axi</code> para quem recebe dados em volume, e rode <code>make soc-config</code>. O gerador cria o valor no tipo <code>apb_slave_t</code> (ou <code>axi_slave_t</code>) e a linha na decodificação.</li>
+<li>No <code>soc_top.vhd</code>, ligue as portas APB do periférico às posições <code>s_apb_req(APS_X)</code> e <code>s_apb_rsp(APS_X)</code> (ou às <code>s_axs_req(AXS_X)</code> e <code>s_axs_rsp(AXS_X)</code>, num escravo AXI4-Lite).</li>
+</ol>
+<p>O <a href="../../desenvolvimento/contribuindo/#tutorial-criando-um-periferico-do-zero">tutorial do guia de contribuição</a> mostra um periférico APB completo, do RTL ao programa de teste.</p>
+<p>A arbitragem, a ponte e as respostas de erro valem automaticamente para ele.</p>
+<h2 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h2>
+<p>Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes do <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a> (<code>sim/soc/wrappers/</code>). Os testes usam o <code>AxiLiteMaster</code> e o <code>AxiLiteRam</code> da biblioteca:</p>
+<table>
+<thead>
+<tr>
+<th>Teste</th>
+<th>O que confere</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_axil_crossbar.py</code></td>
+<td>Decodificação de todas as regiões, <code>DECERR</code>, transações pendentes em ordem (inclusive trocando de escravo), concorrência dos três mestres e tráfego aleatório com máscara de bytes contra um modelo</td>
+</tr>
+<tr>
+<td><code>test_axil_to_apb_bridge.py</code></td>
+<td>Leitura e escrita em cada periférico, fases do APB, <code>PSTRB</code> byte a byte, estados de espera, <code>PSLVERR</code> → <code>SLVERR</code>, <code>DECERR</code> sem acesso ao APB e pedidos concorrentes</td>
+</tr>
+<tr>
+<td><code>test_axil_to_bus.py</code></td>
+<td>Escravo rápido (uma transação por ciclo) e escravo lento (pausa entre pedidos), um acesso por transação</td>
+</tr>
+<tr>
+<td>Testes dos periféricos APB (<code>test_uart_controller.py</code>, <code>test_gpio_controller.py</code>, <code>test_sd_spi.py</code>, <code>test_clint.py</code>, <code>test_plic.py</code>)</td>
+<td>Cada periférico pelo mestre APB de <code>sim/soc/apb.py</code> (<code>ApbMaster</code>), que conduz as fases SETUP e ACCESS como a ponte; a UART confere as transações de 2 ciclos e uma transmissão por escrita</td>
+</tr>
+<tr>
+<td><code>test_vga_peripheral.py</code></td>
+<td>A VGA pelo AXI4-Lite: VSYNC, pixel na saída e uma escrita por ciclo, com e sem contrapressão no B</td>
+</tr>
+<tr>
+<td><code>test_dma_controller.py</code></td>
+<td>Configuração pelo APB, cópias, destino e origem fixos, vazão (0,996 palavra por ciclo em 1024 palavras), no máximo 8 pendentes, erro na leitura e na escrita, CPU congelada</td>
+</tr>
+<tr>
+<td><code>test_acesso.c</code> (E2E do núcleo)</td>
+<td>As três exceções de acesso, com <code>mcause</code>, <code>mtval</code> e <code>mepc</code>, e o <code>minstret</code></td>
+</tr>
+<tr>
+<td><code>test_soc_top.py</code></td>
+<td>O SoC inteiro: <em>boot</em> pela ROM, cópia do programa para a RAM e execução</td>
+</tr>
+</tbody>
+</table>
+<p>Na placa (<code>sw/tests/</code>), o <code>acesso_test.c</code> confere as exceções de acesso, o <code>dma_test.c</code> inclui uma cópia para um endereço sem escravo, e o <code>dma_vazao_test.c</code> mede a vazão do DMA da RAM para a NPU.</p>
+<h2 id="custo-e-desempenho">Custo e desempenho<a class="headerlink" href="#custo-e-desempenho" title="Permanent link">&para;</a></h2>
+<p>Medidos na Nexys A7 (Vivado 2025.2), com os mesmos programas nas três versões:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Barramento antigo</th>
+<th style="text-align: right;">Versão 2.0</th>
+<th style="text-align: right;">Versão 2.0, NPU AXI4-Lite nativa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LUTs</td>
+<td style="text-align: right;">12.633</td>
+<td style="text-align: right;">12.665</td>
+<td style="text-align: right;">12.647</td>
+</tr>
+<tr>
+<td><em>Flip-flops</em></td>
+<td style="text-align: right;">7.984</td>
+<td style="text-align: right;">9.674</td>
+<td style="text-align: right;">9.662</td>
+</tr>
+<tr>
+<td>Folga de <em>setup</em> (WNS) a 100 MHz</td>
+<td style="text-align: right;">+0,006 ns</td>
+<td style="text-align: right;">+0,082 ns</td>
+<td style="text-align: right;">+0,140 ns</td>
+</tr>
+<tr>
+<td>Vazão do DMA, RAM → NPU, 1024 palavras (<code>dma_vazao_test</code>)</td>
+<td style="text-align: right;">0,991 palavra/ciclo</td>
+<td style="text-align: right;">0,996 palavra/ciclo</td>
+<td style="text-align: right;">0,996 palavra/ciclo</td>
+</tr>
+<tr>
+<td>CPU: <em>load</em>/<em>store</em> na RAM</td>
+<td style="text-align: right;">2/1 ciclos</td>
+<td style="text-align: right;">2/1 ciclos</td>
+<td style="text-align: right;">2/1 ciclos</td>
+</tr>
+<tr>
+<td>CPU: referência do <code>bench_v2</code> (código na RAM)</td>
+<td style="text-align: right;">647.787 ciclos</td>
+<td style="text-align: right;">647.794 ciclos</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td><code>benchmark.c</code>, NPU alimentada pela CPU (PIO)</td>
+<td style="text-align: right;">5.904.163 ciclos</td>
+<td style="text-align: right;">7.215.224 ciclos (+22%)</td>
+<td style="text-align: right;">7.215.288 ciclos</td>
+</tr>
+<tr>
+<td><code>benchmark.c</code>, NPU alimentada pelo DMA</td>
+<td style="text-align: right;">408.675 ciclos</td>
+<td style="text-align: right;">410.520 ciclos (+0,5%)</td>
+<td style="text-align: right;">410.584 ciclos</td>
+</tr>
+<tr>
+<td><code>bench_v2</code> E1 + E5, soma das 52 configurações</td>
+<td style="text-align: right;">557.233 ciclos</td>
+<td style="text-align: right;">587.019 ciclos (+5,3%)</td>
+<td style="text-align: right;">584.062 ciclos (+4,8%)</td>
+</tr>
+<tr>
+<td><code>bench_v2</code> E5, CNN completa com descritores</td>
+<td style="text-align: right;">1.657 ciclos</td>
+<td style="text-align: right;">1.774 ciclos (+7,1%)</td>
+<td style="text-align: right;">1.773 ciclos</td>
+</tr>
+</tbody>
+</table>
+<p>A CPU rodando da RAM e a vazão do DMA não mudam. O que ficou mais caro é <strong>a CPU acessar periféricos</strong>: um acesso atravessa o roteador do núcleo, os <em>register slices</em> do mestre e do escravo e, nos periféricos de controle, as duas fases do APB, e leva de 7 a 9 ciclos (no barramento antigo, a decodificação e a resposta eram combinacionais). Por isso pioram as configurações em que a CPU comanda a NPU registrador por registrador ou lê o resultado palavra por palavra (de 13% a 24% no E1). Com descritores, <code>outdma</code> e DMA, a CPU toca na NPU uns 15 vezes por inferência, e sobra um custo fixo de pouco mais de 100 ciclos (os disparos do DMA pela ponte APB, de 37 para 51 ciclos cada). Esse custo é o preço da folga de temporização: sem os <em>slices</em> do lado dos escravos, a síntese não fechava a 100 MHz (WNS de −1,989 ns).</p>
+<p><strong>Esperando por interrupção.</strong> Com <code>tools/bench_v2.py --irq</code>, o fim da NPU e do DMA chega por interrupção, com a CPU em <code>wfi</code>, sem consultar registradores. Com o mesmo binário nas duas versões:</p>
+<table>
+<thead>
+<tr>
+<th><code>bench_v2</code> E1 + E5, soma</th>
+<th style="text-align: right;">Barramento antigo</th>
+<th style="text-align: right;">Versão 2.0, NPU nativa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consultando o registrador</td>
+<td style="text-align: right;">563.009 ciclos</td>
+<td style="text-align: right;">587.753 ciclos (+4,4%)</td>
+</tr>
+<tr>
+<td>Só com interrupção</td>
+<td style="text-align: right;">675.410 ciclos</td>
+<td style="text-align: right;">700.404 ciclos (+3,7%)</td>
+</tr>
+</tbody>
+</table>
+<p>Com a correção do <code>hal_os_sem_take</code>, que deixou de ler o relógio em esperas sem prazo, a versão 2.0 com interrupção cai para 697.583 ciclos.</p>
+<p>Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (<code>irq_dispatch_handler</code>) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no <em>claim</em> e no <em>complete</em> do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.</p>
+<p>Medido na placa com uma cópia de 1 palavra pelo DMA: consultando o registrador, a CPU vê o fim em 99 ciclos; por interrupção, chega à primeira instrução do <em>callback</em> em 248 ciclos e volta ao programa em 487. Com o <em>claim</em> e o <em>complete</em> <code>inline</code> no despachante, o tratador ficou 20 ciclos mais curto. Um tratador em <em>assembly</em> não ganharia muito mais: o código que o GCC gera já salva só os 16 registradores que um <em>callback</em> em C pode alterar, o mínimo exigido pela convenção de chamada. O que pesa é o número de ciclos por instrução do núcleo multiciclo; o núcleo com <em>pipeline</em> (#58) é o que reduz esse custo.</p>
+<p>A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador <code>axil_to_bus</code> já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.</p>
+<p><strong>Periféricos com interface nativa (#51).</strong> Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do <code>hal_os_sem_take</code>):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Versão 2.0, NPU nativa</th>
+<th style="text-align: right;">Versão 2.0, todos os periféricos nativos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bench_v2</code> E1 + E5, consultando o registrador</td>
+<td style="text-align: right;">587.753 ciclos</td>
+<td style="text-align: right;">587.311 ciclos (−0,1%)</td>
+</tr>
+<tr>
+<td><code>bench_v2</code> E1 + E5, só com interrupção</td>
+<td style="text-align: right;">697.583 ciclos</td>
+<td style="text-align: right;">696.095 ciclos (−0,2%)</td>
+</tr>
+<tr>
+<td><code>bench_v2</code> E5, CNN completa com descritores</td>
+<td style="text-align: right;">1.771 ciclos</td>
+<td style="text-align: right;">1.757 ciclos (−0,8%)</td>
+</tr>
+<tr>
+<td>Vazão do DMA, RAM → NPU, 1024 palavras</td>
+<td style="text-align: right;">0,996 palavra/ciclo</td>
+<td style="text-align: right;">0,993 palavra/ciclo</td>
+</tr>
+<tr>
+<td>LUTs / <em>flip-flops</em></td>
+<td style="text-align: right;">12.647 / 9.662</td>
+<td style="text-align: right;">12.577 / 9.648</td>
+</tr>
+<tr>
+<td>Folga de <em>setup</em> (WNS) a 100 MHz</td>
+<td style="text-align: right;">+0,140 ns</td>
+<td style="text-align: right;">+0,164 ns</td>
+</tr>
+</tbody>
+</table>
+<p>O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; sobram os disparos do DMA, o <em>claim</em> e o <em>complete</em> da PLIC e a UART. A vazão do DMA oscila na terceira casa entre medições (1.028 a 1.031 ciclos para 1024 palavras), sem relação com os periféricos de controle.</p>
+<p>Os <em>flip-flops</em> a mais são os <em>register slices</em> e os contadores de transações pendentes; em troca, a folga de <em>setup</em> aumentou.</p>
+
+
+
+
+
+
+
+  
+    
+  
+  
+
+
+  <aside class="md-source-file">
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Última atualização">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
+    </span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:32:29 UTC">29 de dezembro de 2026 16:32:29</span>
+  </span>
+
+    
+    
+    
+    
+  </aside>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar para o topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
+        
+          
+          <a href="../../processador/interrupcoes/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Exceções e interrupções">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Anterior
+              </span>
+              <div class="md-ellipsis">
+                Exceções e interrupções
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../axi4-lite/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Projeto: AXI4-Lite e APB">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Próximo
+              </span>
+              <div class="md-ellipsis">
+                Projeto: AXI4-Lite e APB
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; RISC-V-Azedinha
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/RISC-V-Azedinha/RISC-V" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tabs", "navigation.tabs.sticky", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascript/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
