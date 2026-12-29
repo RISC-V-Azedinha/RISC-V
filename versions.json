@@ -5,10 +5,15 @@
     "aliases": []
   },
   {
-    "version": "1.5",
-    "title": "v1.5 (TCC)",
+    "version": "2.0",
+    "title": "v2.0",
     "aliases": [
       "latest"
     ]
+  },
+  {
+    "version": "1.5",
+    "title": "v1.5 (TCC)",
+    "aliases": []
   }
 ]

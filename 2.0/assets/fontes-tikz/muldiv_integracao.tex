@@ -1,0 +1,82 @@
+% Integração da extensão M ao núcleo multiciclo: a unidade muldiv_unit ao lado da ALU no caminho de dados
+% e os estados da FSM que a comandam. Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  novo/.style   = {draw,fill=red!16,align=center},
+  reg/.style    = {draw,fill=blue!5,minimum width=1.30cm,minimum height=0.60cm,font=\footnotesize},
+  ctrl/.style   = {draw,fill=green!16,align=center},
+  est/.style    = {draw,rounded corners=3pt,fill=yellow!22,minimum width=2.10cm,minimum height=0.75cm,
+                   font=\footnotesize\ttfamily},
+  estn/.style   = {est,fill=red!16},
+  sig/.style    = {->,thick},
+  ctl/.style    = {->,thin,dashed,green!40!black},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt},
+  plane/.style  = {draw,dashed,thick,gray!70!black},
+  planelbl/.style = {font=\bfseries,gray!60!black,anchor=south west}
+]
+
+% ==================================================================== %
+%  CAMINHO DE DADOS
+% ==================================================================== %
+\draw[plane] (-0.60,1.20) rectangle (11.80,-5.30);
+\node[planelbl] at (-0.55,1.22) {Caminho de dados (\texttt{datapath.vhd})};
+
+\node[blk,minimum width=1.60cm,minimum height=2.60cm] (rf) at (0.40,-1.60) {Banco de\\ registra-\\ dores};
+\node[reg] (rs1) at (2.70,-0.70) {\texttt{r\_RS1}};
+\node[reg] (rs2) at (2.70,-2.50) {\texttt{r\_RS2}};
+\draw[sig] ($(rf.east)+(0,0.90)$) -- (rs1.west);
+\draw[sig] ($(rf.east)+(0,-0.90)$) -- (rs2.west);
+
+\node[blk,minimum width=1.50cm,minimum height=1.60cm] (alu) at (5.60,0.05) {ULA};
+\node[novo,minimum width=2.70cm,minimum height=1.60cm] (md) at (5.60,-3.05) {\textbf{muldiv\_unit}\\ \footnotesize multiplica (DSP)\\ \footnotesize divide (1 bit/ciclo)};
+\draw[sig] (rs1.east) -- ++(0.55,0) |- ($(alu.west)+(0,0.35)$);
+\draw[sig] (rs2.east) -- ++(0.85,0) |- ($(alu.west)+(0,-0.35)$);
+\draw[sig] (rs1.east) -- ++(0.55,0) |- ($(md.west)+(0,0.35)$);
+\draw[sig] (rs2.east) -- ++(0.85,0) |- ($(md.west)+(0,-0.35)$);
+\fill ($(rs1.east)+(0.55,0)$) circle (1.6pt);
+\fill ($(rs2.east)+(0.85,0)$) circle (1.6pt);
+
+\node[reg] (alur) at (8.15,0.05) {\texttt{r\_ALUResult}};
+\draw[sig] (alu.east) -- (alur.west);
+
+% mux WBSel e mux MulDivSel
+\draw[fill=gray!10] (9.45,0.75) -- (9.95,0.45) -- (9.95,-0.95) -- (9.45,-1.25) -- cycle;
+\node[font=\scriptsize,rotate=90] at (9.70,-0.25) {\texttt{WBSel}};
+\draw[sig] (alur.east) -- (9.45,0.05);
+\node[lbl,anchor=east,font=\scriptsize] at (9.10,-0.75) {MDR, PC+4, CSR};
+\draw[->,thin] (9.15,-0.75) -- (9.45,-0.75);
+
+\draw[fill=red!10] (10.55,-0.55) -- (11.05,-0.85) -- (11.05,-2.45) -- (10.55,-2.75) -- cycle;
+\node[font=\scriptsize,rotate=90] at (10.80,-1.65) {\texttt{MulDivSel}};
+\draw[sig] (9.95,-0.25) -- ++(0.25,0) |- (10.55,-1.05);
+\draw[sig] (md.east) -- ++(1.95,0) |- (10.55,-2.25);
+\node[lbl,anchor=south,font=\scriptsize] at (7.90,-3.00) {resultado};
+
+% volta ao banco de registradores
+\draw[sig] (11.05,-1.65) -- (11.45,-1.65) -- (11.45,-4.80) -- (0.40,-4.80) -- (rf.south);
+\node[lbl,anchor=north] at (5.60,-4.85) {escrita em \texttt{rd} (\emph{write-back})};
+
+% controle
+\node[lbl,anchor=north,font=\scriptsize,text=green!40!black] at (5.60,-3.95) {\texttt{MulDivStart} / \texttt{Done}};
+\draw[ctl] (5.60,-3.95) -- (md.south);
+
+% ==================================================================== %
+%  FSM
+% ==================================================================== %
+\draw[plane] (12.40,1.20) rectangle (18.00,-5.30);
+\node[planelbl] at (12.45,1.22) {Controle (\texttt{main\_fsm.vhd})};
+
+\node[est]  (id) at (15.20,0.30) {S\_ID};
+\node[estn] (ex) at (15.20,-1.70) {S\_EX\_MULDIV};
+\node[est]  (wb) at (15.20,-3.70) {S\_WB\_REG};
+\draw[sig] (id) -- (ex) node[midway,right,lbl,align=left] {\texttt{OP} com\\ \texttt{funct7=0000001}};
+\draw[sig] (ex) -- (wb) node[midway,right,lbl] {\texttt{Done}};
+\draw[sig] (ex.west) to[out=180,in=120,looseness=6] node[left,lbl,align=right] {sem\\ \texttt{Done}} ($(ex.north west)+(0.30,0)$);
+\node[lbl,anchor=north,align=center,font=\scriptsize] at (15.20,-2.10) {\texttt{MulDivStart} = 1};
+\node[lbl,anchor=north,align=center,font=\scriptsize] at (15.20,-4.10) {\texttt{MulDivSel} = 1,\\ \texttt{RegWrite} = 1};
+\draw[sig] (wb.east) -- ++(0.90,0) node[right,lbl] {\texttt{S\_IF}};
+
+\end{tikzpicture}
