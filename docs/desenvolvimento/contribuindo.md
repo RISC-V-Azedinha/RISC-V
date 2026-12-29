@@ -30,7 +30,7 @@ Há dois caminhos. O **devcontainer** monta um ambiente idêntico ao de referên
 
 ### Opção 1: devcontainer
 
-O devcontainer (`.devcontainer/`) é um container Docker com tudo instalado, reconhecido pelo VS Code. Ele usa **Ubuntu 24.04**, o mesmo sistema da máquina de referência do projeto, e por isso tem as mesmas versões: GHDL 4.1, `riscv64-unknown-elf-gcc` 13.2 com a picolibc e Python 3.12 com Cocotb 2.
+O devcontainer (`.devcontainer/`) é um container Docker com tudo instalado, reconhecido pelo VS Code. Ele usa **Ubuntu 26.04**, com GHDL 5, `riscv64-unknown-elf-gcc` 14 com a picolibc e Python 3.14 com Cocotb 2.1; é a mesma imagem em que a CI roda. A instalação local no Ubuntu 24.04 (GHDL 4.1, GCC 13.2, Python 3.12), descrita a seguir, continua suportada: os testes passam nas duas.
 
 **Pré-requisitos:** Docker, VS Code e a extensão **Dev Containers** (`ms-vscode-remote.remote-containers`).
 

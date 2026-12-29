@@ -20,7 +20,6 @@ MAGIC_SEQ    = [0xCA, 0xFE, 0xBA, 0xBE]
 # Utilitários de Log
 # -----------------------------------------------------------------------------
 def log_header(msg):
-    cocotb.log.info("")
     cocotb.log.info("=================================================")
     cocotb.log.info(f">>> {msg}")
     cocotb.log.info("=================================================")

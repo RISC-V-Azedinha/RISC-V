@@ -38,7 +38,10 @@ MARCH_M        = rv32im
 MARCH_Zifencei = rv32i_zifencei
 MARCH          = $(or $(MARCH_$(EXT)),rv32i)
 
-SW_COMPLIANCE_FLAGS = -march=$(MARCH) -mabi=ilp32 -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
+# -mno-relax: a macro LA do arch_test.h liga ".option rvc" em volta dos .align; com relaxamento, o binutils do
+# GCC 14 (Ubuntu 26.04) preenche esses alinhamentos com c.nop de 2 bytes, que os núcleos sem a extensão C não
+# executam (no multiciclo, illegal instruction com mtvec = 0 e a simulação não termina: issue #66)
+SW_COMPLIANCE_FLAGS = -march=$(MARCH) -mabi=ilp32 -mno-relax -static -mcmodel=medany -fvisibility=hidden -nostdlib -nostartfiles \
                       -Ienv -I$(TARGET_DIR) -T$(TARGET_DIR)/compliance.ld -DXLEN=32 -DTEST_CASE_1=1
 
 SRC_DIR   = rv32i_m/$(EXT)/src
