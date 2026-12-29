@@ -1,0 +1,177 @@
+% Caminho de dados do núcleo multiciclo (v2.3), no estilo de datapath_mono.tex, conforme
+% rtl/core/multi_cycle/core/datapath.vhd: registradores intermediários (OPC = r_OldPC, IR, RS1, RS2, ALUResult, MDR),
+% banco de CSRs e traps, unidade M e as portas do depurador (escrita no PC e no banco, leitura de CSRs pelo IR).
+\definecolor{dpReg}{HTML}{DBDBFF}
+\definecolor{dpMem}{HTML}{EDDBED}
+\definecolor{dpRF}{HTML}{F2F2FF}
+\definecolor{dpALU}{HTML}{FFD6D6}
+\definecolor{dpMux}{HTML}{FFE6CC}
+\definecolor{dpTrap}{HTML}{FFF2CC}
+\definecolor{dpDbg}{HTML}{E2EFDA}
+\definecolor{cDbg}{HTML}{3C8D2F}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\scriptsize,>={Stealth[length=1.3mm]},
+  lbl/.style={font=\fontfamily{ptm}\selectfont\tiny},
+  big/.style={font=\fontfamily{ptm}\selectfont\normalsize},
+  med/.style={font=\fontfamily{ptm}\selectfont\footnotesize},
+  stg/.style={font=\fontfamily{ptm}\selectfont\large},
+  dbg/.style={cDbg,line width=0.6pt},
+  dbglbl/.style={font=\fontfamily{ptm}\selectfont\tiny,text=cDbg}]
+  \newcommand{\tagr}[3]{\draw[fill=white] (#1,#2) -- ++(1.3,0) -- ++(0.15,-0.12) -- ++(-0.15,-0.12) -- ++(-1.3,0) -- ++(0.15,0.12) -- cycle;
+    \node[font=\fontfamily{ptm}\selectfont\fontsize{4.6}{5}\selectfont] at (#1+0.72,#2-0.12) {#3};}
+  \newcommand{\tagd}[3]{\draw[fill=dpDbg,draw=cDbg] (#1,#2) -- ++(1.05,0) -- ++(0.15,-0.12) -- ++(-0.15,-0.12) -- ++(-1.05,0) -- ++(0.15,0.12) -- cycle;
+    \node[font=\fontfamily{ptm}\selectfont\fontsize{4.6}{5}\selectfont,text=cDbg] at (#1+0.6,#2-0.12) {#3};}
+  \newcommand{\mux}[3]{\draw[fill=dpMux] (#1,#2) -- ++(0.32,-0.15) -- (#1+0.32,#3+0.15) -- (#1,#3) -- cycle;}
+  \newcommand{\adder}[2]{\draw[fill=dpMux] (#1,#2) -- ++(0.5,-0.25) -- ++(0,-0.6) -- ++(-0.5,-0.25) -- ++(0,0.45) -- ++(0.15,0.2) -- ++(-0.15,0.2) -- cycle; \node at (#1+0.32,#2-0.55) {$+$};}
+  \newcommand{\jd}[1]{\fill #1 circle (0.9pt);}
+  % registrador intermediário: caixa com relógio e habilitação
+  \newcommand{\ireg}[6]{\draw[fill=dpReg] (#1,#2) rectangle (#3,#4); \node[med] at ($(#1,#2)!0.5!(#3,#4)$) {#5};
+    \draw ($(#1,#2)+(0.18,0)$) -- ++(0.1,-0.1) -- ++(0.1,0.1); \node[lbl,above] at ($(#3,#2)+(-0.22,0)$) {#6};}
+
+  % ---------------- estágios (estados da FSM)
+  \foreach \x in {4.25,10.05,15.0,19.1} \draw[dashed,gray] (\x,4.6) -- (\x,-5.0);
+  \foreach \x/\n in {1.0/IF,7.2/ID,12.5/EX,17.0/MEM,21.2/WB} \node[stg] at (\x,5.05) {\n};
+
+  % ================================================================ IF
+  % próximo PC: PC+4, OldPC+imm (desvio/JAL), ALUResult (JALR), mtvec (trap), mepc (mret)
+  \tagr{-2.8}{1.67}{PC + 4}
+  \tagr{-2.8}{1.22}{OPC + IMM}
+  \tagr{-2.8}{0.77}{ALU$_\mathrm{r}$ \& $\sim$1}
+  \tagr{-2.8}{0.32}{mtvec}
+  \tagr{-2.8}{-0.13}{mepc}
+  \mux{-0.95}{1.9}{-0.55}
+  \foreach \y in {1.55,1.1,0.65,0.2,-0.25} \draw (-1.35,\y) -- (-0.95,\y);
+  \node[lbl,align=center] at (-0.79,2.3) {PC$_\mathrm{src}$,\\trap, mret};
+  \draw[fill=dpReg] (0.0,1.15) rectangle (0.85,-0.6);
+  \node[big] at (0.42,0.25) {PC}; \node[lbl] at (0.42,-0.35) {PC$_\mathrm{write}$};
+  \draw (0.3,1.15) -- (0.42,1.03) -- (0.54,1.15);
+  \draw[->] (-0.63,0.68) -- (0.0,0.68);
+  \draw[dbg,->] (-0.35,-1.15) -- (0.2,-1.15) -- (0.2,-0.6); \tagd{-1.6}{-1.03}{dbg PC / boot}
+  \draw[fill=dpMem] (1.75,1.15) rectangle (3.45,-0.6);
+  \node[big] at (2.6,0.25) {IMem}; \node[lbl,right] at (1.75,0.75) {Addr}; \node[lbl,left] at (3.45,0.75) {RD};
+  \node[lbl,text=black!55] at (2.6,-0.25) {vld/rdy};
+  \draw[->] (0.85,0.75) -- (1.75,0.75); \jd{(1.25,0.75)}
+  \adder{1.75}{-1.3}
+  \draw[->] (1.25,0.75) -- (1.25,-1.5) -- (1.75,-1.5); \jd{(1.25,-1.5)}
+  \node at (1.3,-2.0) {4}; \draw[->] (1.45,-2.0) -- (1.75,-2.0);
+  \draw (2.25,-1.75) -- (2.55,-1.75); \tagr{2.55}{-1.63}{PC + 4}
+  % OldPC e IR
+  \ireg{4.5}{2.6}{5.35}{1.6}{OPC}{OPCWrite}
+  \ireg{4.5}{1.15}{5.35}{-0.6}{IR}{IRWrite}
+  \draw[->] (3.45,0.75) -- (4.5,0.75);
+  \draw[->] (1.25,0.75) -- (1.25,2.1) -- (4.5,2.1);
+  \draw[dbg,->] (4.92,-1.15) -- (4.92,-0.6); \tagd{3.6}{-1.03}{dbg CSR}
+  \node[dbglbl] at (4.92,-1.4) {IR[31:20]};
+
+  % ================================================================ ID
+  \draw (5.35,0.75) -- (5.75,0.75); \jd{(5.75,0.75)}
+  \draw (5.75,3.0) -- (5.75,-2.45);
+  \draw[->] (5.75,3.0) -- (6.0,3.0); \tagr{6.0}{3.12}{instrução $\to$ FSM}
+  % banco de registradores e a porta do depurador
+  \draw[fill=dpRF] (7.1,1.15) rectangle (9.35,-1.45);
+  \node[big] at (8.1,-0.05) {Reg File};
+  \foreach \y/\t/\b in {0.75/RA1/19:15,0.4/RA2/24:20} {
+    \draw[->] (5.75,\y) -- (7.1,\y) node[lbl,right]{\t}; \node[lbl,above] at (6.55,\y) {\b}; \jd{(5.75,\y)} }
+  \mux{6.55}{0.0}{-1.3}
+  \node[lbl] at (6.71,-1.5) {dbg$_\mathrm{we}$};
+  \draw[->] (5.75,-0.25) -- (6.55,-0.25); \node[lbl,above] at (6.2,-0.25) {11:7};
+  \draw[dbg,->] (6.3,-0.55) -- (6.55,-0.55);
+  \node[dbglbl,left] at (6.3,-0.55) {dbg rd};
+  \draw[->] (6.87,-0.45) -- (7.1,-0.45); \node[lbl,right] at (7.1,-0.45) {WA, WD};
+  \node[lbl,right] at (7.1,-1.15) {clr};
+  \draw[dbg,->] (6.75,-1.75) -- (7.4,-1.75) -- (7.4,-1.45); \node[dbglbl,left] at (6.75,-1.75) {dbg clr};
+  \node[lbl,left] at (9.35,0.6) {RD1}; \node[lbl,left] at (9.35,-0.2) {RD2};
+  \draw[dbg,->] (8.9,-1.45) -- (8.9,-1.8); \node[dbglbl,right] at (8.9,-1.75) {porta de leitura do depurador};
+  % IMM
+  \draw[fill=dpRF] (7.1,-2.15) -- (8.75,-1.95) -- (8.75,-2.75) -- (7.1,-2.75) -- cycle;
+  \node[big] at (7.95,-2.45) {IMM};
+  \draw[->] (5.75,-2.45) -- (7.1,-2.45); \jd{(5.75,-2.45)}
+  \draw (8.75,-2.45) -- (9.65,-2.45); \jd{(9.65,-2.45)}
+  % RS1 e RS2
+  \ireg{10.25}{1.0}{11.05}{0.2}{RS1}{}
+  \ireg{10.25}{-0.0}{11.05}{-0.8}{RS2}{}
+  \draw[->] (9.35,0.6) -- (10.25,0.6);
+  \draw[->] (9.35,-0.2) -- (9.8,-0.2) -- (9.8,-0.4) -- (10.25,-0.4);
+  % OldPC + IMM
+  \adder{9.85}{-3.1}
+  \draw[->] (9.65,-2.45) -- (9.65,-3.3) -- (9.85,-3.3);
+  \draw[->] (5.35,2.1) -- (9.45,2.1) -- (9.45,-3.8) -- (9.85,-3.8); \jd{(9.45,2.1)}
+  \draw (10.35,-3.55) -- (10.55,-3.55); \tagr{10.55}{-3.43}{OPC + IMM}
+
+  % ================================================================ EX
+  \mux{11.65}{1.25}{0.05}
+  \foreach \y/\n in {0.95/00,0.65/01,0.35/10} \node[lbl] at (11.81,\y) {\n};
+  \node[lbl] at (11.81,1.45) {ALU$_\mathrm{src\_A}$};
+  \draw[->] (11.05,0.6) -- (11.3,0.6) -- (11.3,0.95) -- (11.65,0.95); \jd{(11.3,0.6)}
+  \draw[->] (9.45,2.1) -- (11.45,2.1) -- (11.45,0.65) -- (11.65,0.65);
+  \node[lbl] at (11.5,0.35) {0}; \draw[->] (11.55,0.35) -- (11.65,0.35);
+  \mux{11.65}{-0.3}{-1.25}
+  \foreach \y/\n in {-0.55/0,-0.95/1} \node[lbl] at (11.81,\y) {\n};
+  \node[lbl] at (11.81,-1.45) {ALU$_\mathrm{src\_B}$};
+  \draw[->] (11.05,-0.4) -- (11.2,-0.4) -- (11.2,-0.55) -- (11.65,-0.55); \jd{(11.2,-0.4)}
+  \draw[->] (9.65,-2.45) -- (11.4,-2.45) -- (11.4,-0.95) -- (11.65,-0.95);
+  \draw[fill=dpALU] (12.4,0.95) -- (13.15,0.55) -- (13.15,-0.65) -- (12.4,-1.05) -- (12.4,-0.25) -- (12.63,-0.05) -- (12.4,0.15) -- cycle;
+  \node[big,rotate=90] at (12.9,-0.05) {\textbf{ALU}};
+  \draw[->] (11.97,0.65) -- (12.4,0.65);
+  \draw[->] (11.97,-0.78) -- (12.4,-0.78);
+  \draw (12.78,-0.85) -- ++(0,-0.5) -- ++(0.2,0); \tagr{12.98}{-1.23}{zero $\to$ FSM}
+  % unidade M
+  \draw[fill=dpALU,rounded corners=2pt] (12.2,-2.0) rectangle (13.9,-2.75);
+  \node[med] at (13.05,-2.22) {MulDiv}; \node[lbl] at (13.05,-2.5) {start / done (FSM)};
+  \draw[->] (11.3,0.6) -- (11.3,-2.2) -- (12.2,-2.2);
+  \draw[->] (11.2,-0.4) -- (11.2,-2.55) -- (12.2,-2.55);
+  \draw (13.9,-2.37) -- (14.15,-2.37); \tagr{14.15}{-2.25}{MulDiv}
+  % ALUResult
+  \ireg{14.3}{0.35}{15.25}{-0.45}{ALU$_\mathrm{r}$}{}
+  \draw[->] (13.15,-0.05) -- (14.3,-0.05);
+
+  % ================================================================ CSRs e traps
+  \draw[fill=dpTrap,rounded corners=2pt] (10.3,4.45) rectangle (14.4,2.75);
+  \node[med] at (12.35,4.2) {CSRs e traps (csr\_file)};
+  \node[lbl,align=center] at (12.35,3.65) {mstatus, mie, mip, mtvec, mepc, mcause,\\mtval, mscratch, contadores};
+  \node[lbl,align=center] at (12.35,3.0) {entrada: causa, PC e valor do trap (FSM)};
+  \draw[->] (5.75,3.0) -- (5.75,3.6) -- (10.3,3.6); \node[lbl,above] at (8.0,3.6) {IR[31:20] (endereço), IR[19:15] (uimm)};
+  \draw[->] (11.3,1.0) -- (11.3,2.4) -- (10.75,2.4) -- (10.75,2.75); \node[lbl,left] at (10.75,2.55) {RS1};
+  \draw (14.4,4.1) -- (14.65,4.1); \tagr{14.65}{4.22}{mtvec}
+  \draw (14.4,3.7) -- (14.65,3.7); \tagr{14.65}{3.82}{mepc}
+  \draw (14.4,3.3) -- (14.65,3.3); \tagr{14.65}{3.42}{CSR}
+  \draw (14.4,2.9) -- (14.65,2.9); \tagr{14.65}{3.02}{mie, mip $\to$ FSM}
+  \draw[dbg,->] (12.35,2.75) -- (12.35,2.45); \node[dbglbl,right] at (12.35,2.45) {dado do CSR $\to$ depurador};
+
+  % ================================================================ MEM
+  \draw[fill=dpMem] (16.1,0.75) rectangle (18.2,-1.5);
+  \node[big] at (17.15,-0.15) {DMem}; \node[med] at (17.15,-0.5) {(LSU)};
+  \node[lbl,right] at (16.1,0.45) {Addr}; \node[lbl,right] at (16.1,-1.2) {WD}; \node[lbl,left] at (18.2,0.45) {LD};
+  \node[lbl,text=black!55] at (17.15,-0.9) {vld/rdy/err};
+  \draw (15.25,-0.05) -- (15.55,-0.05); \jd{(15.55,-0.05)}
+  \draw[->] (15.55,-0.05) -- (15.55,0.45) -- (16.1,0.45);
+  \draw[->] (11.2,-2.55) -- (11.2,-3.95) -- (15.75,-3.95) -- (15.75,-1.2) -- (16.1,-1.2); \node[lbl,above] at (14.6,-3.95) {RS2};
+  \draw (15.55,-0.05) -- (15.55,-1.75) -- (15.85,-1.75); \tagr{15.85}{-1.63}{ALU$_\mathrm{r}$}
+  \ireg{18.5}{0.85}{19.4}{0.05}{MDR}{}
+  \draw[->] (18.2,0.45) -- (18.5,0.45);
+
+  % ================================================================ WB
+  \tagr{19.5}{2.07}{ALU$_\mathrm{r}$}
+  \tagr{19.5}{1.62}{PC (já é PC + 4)}
+  \tagr{19.5}{1.17}{CSR}
+  \mux{21.15}{2.25}{-0.05}
+  \foreach \y/\n in {1.95/00,1.5/10,1.05/11,0.45/01} \node[lbl] at (21.32,\y) {\n};
+  \draw (20.95,1.95) -- (21.15,1.95); \draw (20.95,1.5) -- (21.15,1.5); \draw (20.95,1.05) -- (21.15,1.05);
+  \draw[->] (19.4,0.45) -- (21.15,0.45);
+  \node[lbl] at (21.32,2.45) {WB$_\mathrm{sel}$};
+  \mux{22.0}{1.55}{0.35}
+  \node[lbl] at (22.17,1.2) {0}; \node[lbl] at (22.17,0.7) {1};
+  \draw[->] (21.47,1.1) -- (21.75,1.1) -- (21.75,1.2) -- (22.0,1.2);
+  \tagr{20.25}{-0.28}{MulDiv}
+  \draw[->] (21.7,-0.4) -- (21.85,-0.4) -- (21.85,0.7) -- (22.0,0.7);
+  \node[lbl] at (22.17,1.75) {M$_\mathrm{sel}$};
+  \draw (22.32,0.95) -- (22.6,0.95) -- (22.6,-4.6) -- (6.3,-4.6) -- (6.3,-0.95) -- (6.55,-0.95);
+  \node[lbl,above] at (14.6,-4.6) {dado de write-back};
+  \draw[dbg,->] (6.0,-0.95) -- (6.3,-0.95); \node[dbglbl,left] at (6.0,-0.95) {dbg dado};
+
+  % ================================================================ legenda
+  \begin{scope}[shift={(-2.5,-3.0)}]
+    \draw[fill=dpReg] (0,0) rectangle (0.3,-0.3); \node[lbl,right] at (0.35,-0.15) {registrador intermediário (habilitado pela FSM)};
+    \draw[fill=dpTrap,rounded corners=1pt] (0,-0.45) rectangle (0.3,-0.75); \node[lbl,right] at (0.35,-0.6) {CSRs e traps};
+    \draw[dbg] (0,-1.05) -- (0.3,-1.05); \node[lbl,right] at (0.35,-1.05) {portas do depurador (núcleo parado)};
+  \end{scope}
+\end{tikzpicture}
