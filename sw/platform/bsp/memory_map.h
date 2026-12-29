@@ -27,6 +27,7 @@
 #define RAM_BASE_ADDR       SOC_RAM_BASE
 #define NPU_BASE_ADDR       SOC_NPU_BASE
 #define UART2_BASE_ADDR     SOC_UART2_BASE
+#define SYSID_BASE_ADDR     SOC_SYSID_BASE
 
 /* ============================================================================================================== */
 /* UART DEFINITIONS                                                                                               */
@@ -220,6 +221,21 @@
 // Registradores Globais (Bitmaps)
 #define PLIC_PENDING        MMIO32(PLIC_PENDING_BASE)   // Bitmask (Bits 0-31)
 #define PLIC_ENABLE         MMIO32(PLIC_ENABLE_BASE)    // Bitmask (Bits 0-31)
+
+// ----------------------------------------------------------------------------------------------------------
+
+/* ============================================================================================================== */
+/* SYSID: IDENTIFICAÇÃO DO SOC (somente leitura)                                                                  */
+/* ============================================================================================================== */
+
+#define SYSID_REG_ID        MMIO32(SYSID_BASE_ADDR + 0x00)      // "AZED" (0x44455A41)
+#define SYSID_REG_VERSION   MMIO32(SYSID_BASE_ADDR + 0x04)      // maior << 16 | menor << 8 | correção
+#define SYSID_REG_CLK_HZ    MMIO32(SYSID_BASE_ADDR + 0x08)      // Frequência do relógio do sistema
+#define SYSID_REG_FEATURES  MMIO32(SYSID_BASE_ADDR + 0x0C)      // Bit i = i-ésimo escravo (SOC_FEATURE_*)
+#define SYSID_REG_CORE      MMIO32(SYSID_BASE_ADDR + 0x10)      // 1 monociclo, 2 multiciclo, 3 pipeline
+#define SYSID_REG_BUILD     MMIO32(SYSID_BASE_ADDR + 0x14)      // Commit do bitstream (0 sem build.tcl)
+
+#define SYSID_MAGIC         0x44455A41u
 
 // ----------------------------------------------------------------------------------------------------------
 

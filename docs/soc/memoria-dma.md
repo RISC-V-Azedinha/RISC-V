@@ -24,6 +24,7 @@ Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do ende
 | `0x8000_0000` | `ram` | RAM principal | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
 | `0x9000_0000` | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
 | `0xA000_0000` | `uart2` | UART2 no Pmod JA | APB | — | 5 | sim |
+| `0xB000_0000` | `sysid` | Identificação do SoC (versão, relógio, núcleo e periféricos) | APB | — | — | sempre |
 <!-- END soc_config -->
 
 ### Decodificação de Endereços

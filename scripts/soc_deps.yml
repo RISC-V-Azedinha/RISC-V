@@ -226,6 +226,10 @@ targets:
     - rtl/soc/plic.vhd
     - sim/soc/apb.py
     - sim/soc/unit/test_plic.py
+    sysid:
+    - rtl/soc/soc_map_pkg.vhd
+    - rtl/soc/sysid.vhd
+    - sim/soc/unit/test_sysid.py
     dual_port_ram:
     - rtl/soc/dual_port_ram.vhd
     - sim/core/single_cycle/include/test_utils.py
@@ -285,6 +289,7 @@ targets:
     - rtl/soc/dma_controller.vhd
     - rtl/soc/dual_port_ram.vhd
     - rtl/soc/plic.vhd
+    - rtl/soc/sysid.vhd
     - rtl/soc/soc_top.vhd
     - sim/core/single_cycle/include/test_utils.py
     - sim/soc/e2e/test_soc_top.py

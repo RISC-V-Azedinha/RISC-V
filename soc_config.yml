@@ -24,9 +24,12 @@
 #   - "pma" lista os atributos da região: "exec" (aceita busca de instruções), "cacheable" (pode ficar
 #     em cache) e "idempotent" (leitura sem efeito colateral). Só a ROM e a RAM têm atributos.
 #   - "required: true" marca os blocos sem os quais o SoC não inicializa; não podem ser desabilitados.
-#   - A ordem da lista é a ordem do tipo slave_t no VHDL.
+#   - A ordem da lista é a ordem do tipo slave_t no VHDL e a dos bits de FEATURES no sysid (bit i = i-ésimo
+#     escravo). Acrescente escravos novos no fim, para os bits dos antigos não mudarem.
+#   - "version" é a versão do SoC (maior.menor.correção), lida pelo software no registrador VERSION do sysid.
 # ==================================================================================================
 
+version: 2.3.0
 clock_hz: 100000000
 
 slaves:
@@ -108,3 +111,9 @@ slaves:
     enabled: true
     params:
       baud: 115200
+
+  - name: sysid
+    description: Identificação do SoC (versão, relógio, núcleo e periféricos)
+    base: 0xB0000000
+    bus: apb
+    required: true

@@ -119,6 +119,7 @@ nav:
       - "Projeto: AXI4-Lite e APB": soc/axi4-lite.md
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
+      - Identificação do SoC: soc/identificacao.md
   - Periféricos:
       - GPIO: perifericos/gpio.md
       - UART: perifericos/uart.md

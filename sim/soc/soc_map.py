@@ -8,6 +8,9 @@ Mapa de memória e interrupções do SoC para os testes Cocotb.
 """
 
 CLK_HZ = 100000000
+VERSION = (2, 3, 0)
+VERSION_WORD = 0x020300
+FEATURES = 0x00000FFF
 
 ROM_BASE   = 0x00000000
 RAM_BASE   = 0x80000000
@@ -20,6 +23,7 @@ CLINT_BASE = 0x50000000
 PLIC_BASE  = 0x60000000
 SD_BASE    = 0x70000000
 UART2_BASE = 0xA0000000
+SYSID_BASE = 0xB0000000
 
 UART_IRQ   = 1
 GPIO_IRQ   = 4
@@ -39,6 +43,7 @@ ENABLED = {
     'plic': True,
     'sd': True,
     'uart2': True,
+    'sysid': True,
 }
 
 BUS = {
@@ -53,6 +58,7 @@ BUS = {
     'plic': 'apb',
     'sd': 'apb',
     'uart2': 'apb',
+    'sysid': 'apb',
 }
 
 PMA = {
@@ -67,4 +73,5 @@ PMA = {
     'plic': (),
     'sd': (),
     'uart2': (),
+    'sysid': (),
 }
