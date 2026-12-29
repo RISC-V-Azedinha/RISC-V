@@ -1,4 +1,4 @@
-% Arquitetura do SoC na v2.0: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md), só com o que a versão terá.
+% Arquitetura do SoC na v2.1: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
 % A v3 planejada, com caches, MMU e DDR2, está em soc_v3.tex. Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
@@ -30,11 +30,12 @@
 \node[planelbl,rotate=90] at (-0.35,-7.00) {Mestres e interrupções};
 
 % ------------------------ Controlador de depuração ------------------ %
-\node[cmd,minimum width=9.20cm,minimum height=1.90cm] (dbg) at (4.60,-1.35) {};
+\node[cmd,minimum width=9.20cm,minimum height=2.10cm] (dbg) at (4.60,-1.35) {};
 \node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
-\node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.20)
-      {comandos pela UART (RTS): pausa, passo a passo, \emph{breakpoint},\\
-       registradores, reset, endereço de boot e despertar do WFI};
+\node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.15)
+      {comandos pela UART (RTS), usados pelo servidor do GDB: pausa, passo,\\
+       4 \emph{breakpoints} e 2 \emph{watchpoints}, registradores, CSRs, memória,\\
+       \texttt{ebreak}, reset, endereço de boot e despertar do WFI};
 \draw[sig] (4.60,0.95) -- (4.60,-0.40);
 \node[anchor=west,font=\footnotesize] at (4.75,0.70) {UART (USB)};
 
@@ -45,15 +46,15 @@
 \node[anchor=north,align=center] at (6.60,-5.25)
       {RV32IM + Zicsr\\ multiciclo};
 \node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
-      {portas de instrução e de\\ dados independentes};
+      {portas de instrução (IMem) e\\ de dados (DMem) independentes};
 
 % depuração <-> CPU
-\draw[sig] (4.80,-3.80) -- (4.80,-2.30);
-\node[anchor=west,font=\footnotesize] at (4.85,-3.05) {registradores};
-\draw[sig] (6.60,-2.30) -- (6.60,-3.80);
-\node[anchor=west,font=\footnotesize] at (6.65,-3.05) {pausa};
-\draw[sig] (8.40,-2.30) -- (8.40,-3.80);
-\node[anchor=west,font=\footnotesize] at (8.45,-3.05) {reset};
+\draw[bus] (4.80,-3.80) -- (4.80,-2.40);
+\node[anchor=west,font=\footnotesize,align=left] at (4.85,-3.10) {registradores\\ e CSRs};
+\draw[sig] (6.90,-2.40) -- (6.90,-3.80);
+\node[anchor=west,font=\footnotesize] at (6.95,-3.10) {pausa};
+\draw[sig] (8.40,-2.40) -- (8.40,-3.80);
+\node[anchor=west,font=\footnotesize] at (8.45,-3.10) {reset};
 
 % ------------------------------- PLIC e CLINT ------------------------ %
 \node[ctrl,minimum width=2.40cm,minimum height=1.30cm] (plic) at (1.30,-4.60)
@@ -84,17 +85,25 @@
 % ==================================================================== %
 %  ROTEADOR DAS PORTAS DO NÚCLEO
 % ==================================================================== %
-\draw[thick] (9.10,-4.60) -- (10.45,-4.60);           % instruções
-\draw[thick] (9.10,-7.20) -- (10.45,-7.20);           % dados
-\draw[thick] (13.15,-4.60) -- (13.60,-4.60);
-\draw[thick] (13.15,-7.20) -- (13.60,-7.20);
-\node[lbl,above] at (9.78,-4.55) {instr.};
-\node[lbl,above] at (9.78,-7.15) {dados};
+% Alto o bastante para cada destino sair reto, na altura dele: ROM e RAM (porta A) para as instruções,
+% RAM (porta B) e o mestre AXI para os dados
+\node[cmd,minimum width=2.70cm,minimum height=9.40cm] (rot) at (11.80,-5.40) {};
+\node[anchor=north] at (11.80,-0.85) {\textbf{Roteador}};
+\node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95)
+      {erro: busca fora\\ de região executável};
+\foreach \y/\txt in {-1.40/{instr.: ROM}, -4.60/{instr.: RAM}, -7.20/{dados: RAM}, -9.60/{dados: AXI}}
+  \node[anchor=east,font=\footnotesize] at (13.10,\y) {\txt};
 
-\node[cmd,minimum width=2.70cm,minimum height=4.10cm] (rot) at (11.80,-5.90) {};
-\node[anchor=north,align=center] at (11.80,-3.95) {\textbf{Roteador}};
-\node[align=center,font=\footnotesize] at (11.80,-5.90)
-      {instruções:\\ ROM ou RAM\\[3pt] dados: RAM\\ direta ou AXI\\[3pt] erro: busca fora\\ de região\\ executável};
+% depurador: memória pela porta de dados (multiplexador antes do roteador) e watchpoints vigiando a DMem
+\draw[thick] (9.20,-1.85) -- (9.95,-1.85) -- (9.95,-7.20);
+\fill (9.95,-7.20) circle (1.7pt);
+\node[lbl,rotate=90,font=\scriptsize] at (9.95,-5.90) {memória, \emph{watch}};
+
+% portas da CPU (a IMem passa por cima da linha do depurador)
+\draw[thick,preaction={draw=white,line width=4pt}] (9.10,-4.60) -- (10.45,-4.60);
+\draw[thick] (9.10,-7.20) -- (10.45,-7.20);
+\node[lbl,above] at (9.50,-4.55) {IMem};
+\node[lbl,above] at (9.50,-7.15) {DMem};
 
 % ==================================================================== %
 %  MEMÓRIA LOCAL (TCM)
@@ -111,12 +120,11 @@
 \node[anchor=west,font=\footnotesize,align=left] at (14.45,-6.90) {porta B: dados da CPU\\ ou DMA (AXI)};
 
 % instruções: porta A da ROM e da RAM
-\draw[sig] (13.60,-4.60) -- (14.40,-4.60);
-\draw[sig] (13.60,-4.60) -- (13.60,-1.40) -- (14.40,-1.40);
+\draw[sig] (13.15,-1.40) -- (14.40,-1.40);
+\draw[sig] (13.15,-4.60) -- (14.40,-4.60);
 % dados: RAM direta (0x8) ou mestre AXI (demais endereços)
-\draw[bus] (13.60,-7.20) -- (14.40,-7.20);
-\node[font=\footnotesize,above] at (14.00,-7.15) {\texttt{0x8}};
-\draw[thick] (13.60,-7.20) -- (13.60,-9.60);
+\draw[bus] (13.15,-7.20) -- (14.40,-7.20);
+\node[font=\footnotesize,above] at (13.78,-7.15) {\texttt{0x8}};
 
 % ==================================================================== %
 %  INTERCONEXÃO AXI4-LITE
@@ -126,7 +134,7 @@
       {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por escravo; DMA antes da CPU; \texttt{DECERR})};
 
 % mestres AXI, com register slices
-\draw[sig] (13.60,-9.60) -- (19.40,-9.60);
+\draw[sig] (13.15,-9.60) -- (19.40,-9.60);
 \node[lbl,above] at (16.00,-9.55) {mestre AXI da CPU: dados fora da RAM};
 \draw[bus] (9.10,-11.00) -- (19.40,-11.00);
 \node[lbl,above] at (14.00,-10.95) {leitura (AR, R)};
