@@ -8,7 +8,6 @@ from sim.soc.apb import ApbMaster
 # Utilitários de Log
 # -----------------------------------------------------------------------------
 def log_header(msg):
-    cocotb.log.info(f"")
     cocotb.log.info(f"=================================================")
     cocotb.log.info(f">>> {msg}")
     cocotb.log.info(f"=================================================")

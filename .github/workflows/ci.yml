@@ -1,11 +1,10 @@
 name: SoC RISC-V Verification Pipeline
 
-# Os jobs rodam dentro da imagem do devcontainer (.devcontainer/Dockerfile: Ubuntu 24.04, GHDL 4.1,
-# RISC-V GCC 13.2 com picolibc, Cocotb e MkDocs de requirements.txt), publicada no ghcr.io: a CI é o
+# Os jobs rodam dentro da imagem do devcontainer (.devcontainer/Dockerfile: Ubuntu 26.04, GHDL 5,
+# RISC-V GCC 14 com picolibc, Cocotb e MkDocs de requirements.txt), publicada no ghcr.io: a CI é o
 # mesmo ambiente do desenvolvimento e não instala nada a cada execução. A tag da imagem é um hash do
 # Dockerfile e dos requirements; o job "imagem" só a constrói quando ela ainda não existe (um PR que
-# muda as dependências ganha a própria imagem). Com o GHDL 5 e o Cocotb 2.1 (ubuntu-latest), a
-# simulação do processor_top multiciclo não termina; migrar exige investigar essa combinação antes.
+# muda as dependências ganha a própria imagem).
 
 on:
   push:
@@ -20,7 +19,7 @@ jobs:
   # ================================================
   imagem:
     name: Devcontainer Image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
       contents: read
@@ -63,7 +62,7 @@ jobs:
   # ================================================
   changes:
     name: Detect Changes
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
       hardware: ${{ steps.filter.outputs.hardware }}
@@ -118,7 +117,7 @@ jobs:
   # ================================================
   rtl-simulation:
     name: Cocotb Smart Tests
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: [changes, imagem]
     container:
@@ -149,7 +148,7 @@ jobs:
   # ================================================
   compliance-verification:
     name: RV32I/RV32M Compliance Suite
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: [changes, imagem, rtl-simulation]
     container:
@@ -204,7 +203,7 @@ jobs:
   # ================================================
   software-build:
     name: FPGA Software Build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: [changes, imagem]
     container:
@@ -236,7 +235,7 @@ jobs:
   # ================================================
   docs-build:
     name: Documentation Build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: [changes, imagem]
     container:

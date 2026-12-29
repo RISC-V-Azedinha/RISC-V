@@ -190,7 +190,7 @@ Teste autoverificável, que roda na placa e na simulação. Confere:
 
 1. **Preempção e divisão de tempo:** duas tarefas de mesma prioridade que nunca bloqueiam avançam juntas.
 2. **Contexto:** cada uma preenche os registradores `s1`–`s11`, espera num laço (onde o *tick* a interrompe) e confere se os valores sobreviveram às trocas de contexto.
-3. ***Tick*:** uma tarefa periódica (`xTaskDelayUntil`) é medida pelo `mtime`; o erro tem de ser menor que 1 *tick*.
+3. ***Tick*:** uma tarefa periódica (`xTaskDelayUntil`) é medida pelo `mtime`; o erro tem de ser menor que 1 *tick* na placa. Na simulação, com *tick* de 10 kHz (cerca de 1.900 instruções por *tick*), o limite é de 2 *ticks*: a latência normal de acordar a tarefa já chega perto de 1 *tick* ali.
 4. **Filas:** produtor e consumidor com uma fila de 4 posições trocam 40 itens, bloqueando dos dois lados; a soma é conferida.
 5. **Mutex:** duas tarefas fazem 20 incrementos cada num contador protegido, cedendo a vez (`taskYIELD`, uma `ecall`) no meio da seção crítica.
 6. **Interrupção externa:** depois de `PRONTO`, digita-se `ok` (em até 30 s); a ISR da UART entrega os caracteres a uma tarefa por uma fila.

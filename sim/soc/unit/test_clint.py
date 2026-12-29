@@ -17,7 +17,6 @@ ADDR_MTIME_H    = 0x14
 # Utilitários de Log
 # -----------------------------------------------------------------------------
 def log_header(msg):
-    cocotb.log.info(f"")
     cocotb.log.info(f"=================================================")
     cocotb.log.info(f">>> {msg}")
     cocotb.log.info(f"=================================================")

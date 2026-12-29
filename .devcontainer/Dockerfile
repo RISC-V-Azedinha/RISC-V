@@ -1,7 +1,8 @@
-# Ambiente de desenvolvimento do SoC RISC-V: o mesmo da máquina de referência do projeto
-# (Ubuntu 24.04: GHDL 4.1, riscv64-unknown-elf-gcc 13.2 com picolibc, Python 3.12).
+# Ambiente de desenvolvimento do SoC RISC-V e da CI
+# (Ubuntu 26.04: GHDL 5, riscv64-unknown-elf-gcc 14 com picolibc, Python 3.14). A instalação local no
+# Ubuntu 24.04 (GHDL 4.1, GCC 13.2, Python 3.12) continua suportada: os testes passam nas duas.
 # O Vivado não entra aqui: a síntese roda no hospedeiro (ver docs/desenvolvimento/contribuindo.md).
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # Evitar prompts interativos durante a instalação
 ENV DEBIAN_FRONTEND=noninteractive
@@ -26,7 +27,7 @@ RUN printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https:
     && rm -rf /var/lib/apt/lists/*
 
 # Dependências Python (simulação, scripts, ferramentas do hospedeiro e documentação).
-# O Ubuntu 24.04 protege o Python do sistema (PEP 668); num container descartável, instalar nele é o mais simples.
+# O Ubuntu protege o Python do sistema (PEP 668); num container descartável, instalar nele é o mais simples.
 COPY requirements.txt /tmp/requirements.txt
 COPY docs/requirements.txt /tmp/requirements-docs.txt
 RUN pip3 install --no-cache-dir --break-system-packages \
