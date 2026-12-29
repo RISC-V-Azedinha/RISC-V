@@ -77,11 +77,19 @@
          <lastmod>2026-12-29</lastmod>
     </url>
     <url>
+         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/processador/pipeline/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/soc/axi4-lite/</loc>
          <lastmod>2026-12-29</lastmod>
     </url>
     <url>
          <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/soc/depuracao/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://RISC-V-Azedinha.github.io/RISC-V/dev/soc/identificacao/</loc>
          <lastmod>2026-12-29</lastmod>
     </url>
     <url>

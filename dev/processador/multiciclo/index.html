@@ -16,7 +16,7 @@
         <link rel="prev" href="../monociclo/">
       
       
-        <link rel="next" href="../extensao-m/">
+        <link rel="next" href="../pipeline/">
       
       
         
@@ -897,6 +897,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../extensao-m/" class="md-nav__link">
         
   
@@ -1132,6 +1160,34 @@
     
   
     Controlador de depuração
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/identificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identificação do SoC
   
 
     
@@ -2171,7 +2227,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
 <figure class="ax-figura">
 <p><img alt="Caminho de dados multiciclo" src="../../assets/figuras/datapath_multi.svg" width="100%" />
   </p>
-<figcaption>Caminho de dados do núcleo multiciclo (<code>datapath.vhd</code>). Os registradores de estágio, em azul, guardam os resultados entre os ciclos de uma instrução: OPC (PC da instrução), IR, RS1, RS2, ALU<sub>r</sub> e MDR, cada um com a sua habilitação de escrita. As <em>tags</em> indicam sinais ligados entre pontos distantes do diagrama; a mesma ULA é reaproveitada nos vários estágios.</figcaption>
+<figcaption>Caminho de dados do núcleo multiciclo (<code>datapath.vhd</code>, v2.3). Os registradores de estágio, em azul, guardam os resultados entre os ciclos de uma instrução: OPC (PC da instrução), IR, RS1, RS2, ALU<sub>r</sub> e MDR, cada um com a sua habilitação de escrita. O próximo PC também pode vir do banco de CSRs (<code>mtvec</code> num trap, <code>mepc</code> no <code>mret</code>); a <a href="../extensao-m/">unidade M</a> recebe RS1 e RS2 e entrega o resultado no write-back; em verde, as portas do <a href="../../soc/depuracao/">depurador</a>, usadas com o núcleo parado (escrita no PC e no banco, leitura de CSRs pelo campo do IR). As <em>tags</em> indicam sinais ligados entre pontos distantes do diagrama; a mesma ULA é reaproveitada nos vários estágios. A FSM, que comanda as habilitações e os seletores, está na figura seguinte.</figcaption>
 </figure>
 <h3 id="registradores-de-estagio">Registradores de estágio<a class="headerlink" href="#registradores-de-estagio" title="Permanent link">&para;</a></h3>
 <p>No multiciclo, cada instrução ocupa vários ciclos, e o que um ciclo calcula precisa sobreviver até o ciclo seguinte. Para isso, o caminho de dados ganha <strong>registradores de estágio</strong>, cada um com a sua própria habilitação de escrita, comandada pela unidade de controle:</p>
@@ -2944,7 +3000,7 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 18:03:47 UTC">29 de dezembro de 2026 18:03:47</span>
   </span>
 
     
@@ -2999,13 +3055,13 @@ A arquitetura multiciclo introduz estágios dedicados para acesso à memória. O
         
         
           
-          <a href="../extensao-m/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Extensão M">
+          <a href="../pipeline/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Microarquitetura pipeline">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Próximo
               </span>
               <div class="md-ellipsis">
-                Extensão M
+                Microarquitetura pipeline
               </div>
             </div>
             <div class="md-footer__button md-icon">

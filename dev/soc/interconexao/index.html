@@ -642,6 +642,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../processador/pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../processador/extensao-m/" class="md-nav__link">
         
   
@@ -1030,6 +1058,34 @@
     
   
     Controlador de depuração
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identificação do SoC
   
 
     
@@ -1942,7 +1998,7 @@
 <ul>
 <li><strong>Caminhos diretos da CPU:</strong> as buscas de instrução e os acessos de dados à RAM não passam por barramento compartilhado.</li>
 <li><strong>Crossbar AXI4-Lite:</strong> quem move dados em volume (o DMA e a CPU fora da RAM) e os escravos que recebem esses dados (as portas B da ROM e da RAM, a NPU e a VGA).</li>
-<li><strong>Barramento APB:</strong> os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT e PLIC), atrás de uma ponte.</li>
+<li><strong>Barramento APB:</strong> os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a <a href="../identificacao/">identificação do SoC</a>), atrás de uma ponte.</li>
 </ul>
 <p>Os motivos da divisão e as decisões de projeto estão em <a href="../axi4-lite/">Projeto: AXI4-Lite e APB</a>; esta página descreve o que foi implementado.</p>
 <figure class="ax-figura">
@@ -2086,7 +2142,7 @@
 <p>Um endereço sem periférico no APB (um periférico desabilitado no <code>soc_config.yml</code>) é respondido com <code>DECERR</code>, sem passar pelo APB.</p>
 <h2 id="interfaces-dos-escravos">Interfaces dos escravos<a class="headerlink" href="#interfaces-dos-escravos" title="Permanent link">&para;</a></h2>
 <p>Na #49 a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo <code>vld</code>/<code>rdy</code> entraram por adaptadores. Na #51 cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.</p>
-<p><strong>Periféricos de controle: escravos APB nativos.</strong> UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT e PLIC têm as portas planas do APB (<code>psel_i</code>, <code>penable_i</code>, <code>pwrite_i</code>, <code>paddr_i</code>, <code>pwdata_i</code>, <code>prdata_o</code>, <code>pready_o</code>, <code>pslverr_o</code>), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:</p>
+<p><strong>Periféricos de controle: escravos APB nativos.</strong> UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT, PLIC e o <code>sysid</code> têm as portas planas do APB (<code>psel_i</code>, <code>penable_i</code>, <code>pwrite_i</code>, <code>paddr_i</code>, <code>pwdata_i</code>, <code>prdata_o</code>, <code>pready_o</code>, <code>pslverr_o</code>), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:</p>
 <ul>
 <li><strong>sem estados de espera:</strong> <code>PREADY</code> fica em 1, e a transação leva os dois ciclos mínimos do APB;</li>
 <li><strong>leitura registrada na fase SETUP</strong> e apresentada na ACCESS, para que a escolha do registrador não fique no caminho até a ponte. Uma leitura com efeito colateral age na fase ACCESS sobre o valor registrado: o <em>claim</em> da PLIC marca como atendido o mesmo ID que devolve, mesmo que a arbitragem mude entre as fases;</li>
@@ -2352,7 +2408,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:32:29 UTC">29 de dezembro de 2026 16:32:29</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 17:40:01 UTC">29 de dezembro de 2026 17:40:01</span>
   </span>
 
     
