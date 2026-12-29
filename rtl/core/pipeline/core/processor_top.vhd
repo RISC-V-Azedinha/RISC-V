@@ -119,6 +119,8 @@ architecture rtl of processor_top is
     signal r_idex     : t_idex;
     signal s_fwd_a    : std_logic_vector(31 downto 0);                      -- rs1 já encaminhado
     signal s_fwd_b    : std_logic_vector(31 downto 0);                      -- rs2 já encaminhado
+    signal s_fwd_sel_a, s_fwd_sel_b : std_logic_vector(1 downto 0);         -- Calculados em ID: 10 EX/MEM, 01 MEM/WB
+    signal r_fwd_a, r_fwd_b         : std_logic_vector(1 downto 0) := "00";
     signal s_alu_a    : std_logic_vector(31 downto 0);
     signal s_alu_b    : std_logic_vector(31 downto 0);
     signal s_alu_ctl  : std_logic_vector(3 downto 0);
@@ -411,31 +413,34 @@ begin
 
     -- O mais recente vence (EX/MEM antes de MEM/WB); x0 nunca é encaminhado. Loads e CSRs em EX/MEM ainda não
     -- têm o valor, mas o load-use garante que nenhuma instrução dependente esteja em EX nesse caso.
-    process(r_idex, r_exmem, r_memwb)
-        variable v_rs : std_logic_vector(4 downto 0);
-        variable v_ok : boolean;
+    -- As comparações rd x rs são feitas em ID, quando a instrução entra em EX (a que está em EX vai para MEM e
+    -- a que está em MEM vai para WB no mesmo ciclo), e os seletores chegam registrados: em EX fica só o mux.
+    process(s_d, r_idex, r_exmem)
+        variable v_ex_ok, v_wb_ok : boolean;
     begin
-        v_ok := r_exmem.valid = '1' and r_exmem.ctrl.reg_write = '1' and r_exmem.ctrl.mem_read = '0' and
-                r_exmem.ctrl.csr = '0' and rd_of(r_exmem.instr) /= "00000";
-
-        v_rs := r_idex.instr(19 downto 15);
-        if v_ok and rd_of(r_exmem.instr) = v_rs then
-            s_fwd_a <= r_exmem.result;
-        elsif r_memwb.valid = '1' and r_memwb.rd /= "00000" and r_memwb.rd = v_rs then
-            s_fwd_a <= r_memwb.data;
-        else
-            s_fwd_a <= r_idex.rs1v;
+        v_ex_ok := r_idex.valid = '1' and r_idex.ctrl.reg_write = '1' and r_idex.ctrl.mem_read = '0' and
+                   r_idex.ctrl.csr = '0' and rd_of(r_idex.instr) /= "00000";
+        v_wb_ok := r_exmem.valid = '1' and r_exmem.ctrl.reg_write = '1' and rd_of(r_exmem.instr) /= "00000";
+        s_fwd_sel_a <= "00";
+        s_fwd_sel_b <= "00";
+        if v_ex_ok and rd_of(r_idex.instr) = s_d.instr(19 downto 15) then
+            s_fwd_sel_a <= "10";
+        elsif v_wb_ok and rd_of(r_exmem.instr) = s_d.instr(19 downto 15) then
+            s_fwd_sel_a <= "01";
         end if;
-
-        v_rs := r_idex.instr(24 downto 20);
-        if v_ok and rd_of(r_exmem.instr) = v_rs then
-            s_fwd_b <= r_exmem.result;
-        elsif r_memwb.valid = '1' and r_memwb.rd /= "00000" and r_memwb.rd = v_rs then
-            s_fwd_b <= r_memwb.data;
-        else
-            s_fwd_b <= r_idex.rs2v;
+        if v_ex_ok and rd_of(r_idex.instr) = s_d.instr(24 downto 20) then
+            s_fwd_sel_b <= "10";
+        elsif v_wb_ok and rd_of(r_exmem.instr) = s_d.instr(24 downto 20) then
+            s_fwd_sel_b <= "01";
         end if;
     end process;
+
+    s_fwd_a <= r_exmem.result when r_fwd_a(1) = '1' else
+               r_memwb.data   when r_fwd_a(0) = '1' else
+               r_idex.rs1v;
+    s_fwd_b <= r_exmem.result when r_fwd_b(1) = '1' else
+               r_memwb.data   when r_fwd_b(0) = '1' else
+               r_idex.rs2v;
 
     with r_idex.ctrl.alu_src_a select
         s_alu_a <= r_idex.pc       when "01",
@@ -521,7 +526,9 @@ begin
         end if;
     end process;
 
-    s_e_redir <= s_e_taken and not s_stall_e and not s_m_redir;
+    -- Um desvio tomado redireciona a busca mesmo com EX parado (o que ele descarta é o caminho errado de
+    -- qualquer jeito): assim o rdy da memória de dados não entra no caminho até o PC
+    s_e_redir <= s_e_taken and not s_m_redir;
 
     -- ============================================================================================================
     -- MEM: memória de dados, CSRs e commit
@@ -726,11 +733,15 @@ begin
                     r_idex.ctrl   <= s_d_ctrl;
                     r_idex.exc    <= s_d_exc;
                     r_idex.cause  <= s_d_cause;
+                    r_fwd_a       <= s_fwd_sel_a;
+                    r_fwd_b       <= s_fwd_sel_b;
                 else
                     -- EX parado: as fontes do encaminhamento seguem adiante (e escrevem no banco), então os
                     -- operandos já encaminhados ficam guardados no próprio ID/EX
                     r_idex.rs1v <= s_fwd_a;
                     r_idex.rs2v <= s_fwd_b;
+                    r_fwd_a     <= "00";
+                    r_fwd_b     <= "00";
                 end if;
 
                 r_md_ack   <= s_md_ready and not s_stall_e and not s_m_redir;
