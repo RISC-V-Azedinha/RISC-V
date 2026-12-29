@@ -87,42 +87,51 @@ targets:
       - rtl/core/multi_cycle/pkg/riscv_uarch_pkg.vhd
       - rtl/core/multi_cycle/core/main_fsm.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_main_fsm.py
       reg_file:
       - rtl/core/multi_cycle/core/reg_file.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_reg_file.py
       csr_file:
       - rtl/core/multi_cycle/core/csr_file.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_csr_file.py
       lsu:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
       - rtl/core/multi_cycle/core/lsu.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_lsu.py
       muldiv_unit:
       - rtl/core/multi_cycle/core/muldiv_unit.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_muldiv_unit.py
       alu:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
       - rtl/core/multi_cycle/core/alu.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_alu.py
       imm_gen:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
       - rtl/core/multi_cycle/core/imm_gen.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_imm_gen.py
       alu_control:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
       - rtl/core/multi_cycle/core/alu_control.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_alu_control.py
       branch_unit:
       - rtl/core/multi_cycle/core/branch_unit.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/unit/test_branch_unit.py
       processor_top:
       - rtl/core/multi_cycle/pkg/riscv_isa_pkg.vhd
@@ -140,6 +149,7 @@ targets:
       - rtl/core/multi_cycle/core/datapath.vhd
       - rtl/core/multi_cycle/core/processor_top.vhd
       - sim/core/multi_cycle/include/test_utils.py
+      - sim/core/single_cycle/include/test_utils.py
       - sim/core/multi_cycle/e2e/test_processor_top.py
       control:
         deps:
@@ -151,6 +161,7 @@ targets:
         - rtl/core/multi_cycle/core/control.vhd
         - rtl/core/multi_cycle/core/wrappers/control_wrapper.vhd
         - sim/core/multi_cycle/include/test_utils.py
+        - sim/core/single_cycle/include/test_utils.py
         - sim/core/multi_cycle/integration/test_control.py
         wrapper_top: control_wrapper
         wrapper_src: rtl/core/multi_cycle/core/wrappers/control_wrapper.vhd
@@ -167,6 +178,7 @@ targets:
         - rtl/core/multi_cycle/core/datapath.vhd
         - rtl/core/multi_cycle/core/wrappers/datapath_wrapper.vhd
         - sim/core/multi_cycle/include/test_utils.py
+        - sim/core/single_cycle/include/test_utils.py
         - sim/core/multi_cycle/integration/test_datapath.py
         wrapper_top: datapath_wrapper
         wrapper_src: rtl/core/multi_cycle/core/wrappers/datapath_wrapper.vhd
@@ -175,6 +187,7 @@ targets:
     - rtl/perips/vga/vga_sync.vhd
     - rtl/perips/vga/video_ram.vhd
     - rtl/perips/vga/vga_peripheral.vhd
+    - sim/core/single_cycle/include/test_utils.py
     - sim/perips/unit/test_vga_peripheral.py
     gpio_controller:
       deps:
@@ -183,14 +196,20 @@ targets:
       - rtl/perips/gpio/seg7_controller.vhd
       - rtl/perips/gpio/gpio_controller.vhd
       - sim/perips/wrappers/gpio_controller_wrapper.vhd
+      - sim/core/single_cycle/include/test_utils.py
+      - sim/soc/apb.py
       - sim/perips/unit/test_gpio_controller.py
       wrapper_top: gpio_controller_wrapper
       wrapper_src: sim/perips/wrappers/gpio_controller_wrapper.vhd
     uart_controller:
     - rtl/perips/uart/uart_controller.vhd
+    - sim/core/single_cycle/include/test_utils.py
+    - sim/soc/apb.py
     - sim/perips/unit/test_uart_controller.py
     sd_spi:
     - rtl/perips/sd/sd_spi.vhd
+    - sim/core/single_cycle/include/test_utils.py
+    - sim/soc/apb.py
     - sim/perips/unit/test_sd_spi.py
   soc:
     axil_to_apb_bridge:
@@ -199,17 +218,21 @@ targets:
       - rtl/soc/bus_pkg.vhd
       - rtl/soc/axil_to_apb_bridge.vhd
       - sim/soc/wrappers/axil_to_apb_bridge_wrapper.vhd
+      - sim/soc/soc_map.py
       - sim/soc/unit/test_axil_to_apb_bridge.py
       wrapper_top: axil_to_apb_bridge_wrapper
       wrapper_src: sim/soc/wrappers/axil_to_apb_bridge_wrapper.vhd
     plic:
     - rtl/soc/plic.vhd
+    - sim/soc/apb.py
     - sim/soc/unit/test_plic.py
     dual_port_ram:
     - rtl/soc/dual_port_ram.vhd
+    - sim/core/single_cycle/include/test_utils.py
     - sim/soc/unit/test_dual_port_ram.py
     boot_rom:
     - rtl/soc/boot_rom.vhd
+    - sim/core/single_cycle/include/test_utils.py
     - sim/soc/unit/test_boot_rom.py
     axil_to_bus:
       deps:
@@ -226,11 +249,13 @@ targets:
       - rtl/soc/bus_pkg.vhd
       - rtl/soc/dma_controller.vhd
       - sim/soc/wrappers/dma_controller_wrapper.vhd
+      - sim/soc/apb.py
       - sim/soc/unit/test_dma_controller.py
       wrapper_top: dma_controller_wrapper
       wrapper_src: sim/soc/wrappers/dma_controller_wrapper.vhd
     clint:
     - rtl/soc/clint.vhd
+    - sim/soc/apb.py
     - sim/soc/unit/test_clint.py
     debug_controller:
     - rtl/soc/debug_controller.vhd
@@ -246,10 +271,9 @@ targets:
       wrapper_top: axil_crossbar_wrapper
       wrapper_src: sim/soc/wrappers/axil_crossbar_wrapper.vhd
     soc_top:
+    - rtl/soc/axil_slice.vhd
     - rtl/soc/soc_map_pkg.vhd
     - rtl/soc/bus_pkg.vhd
-    - rtl/soc/apb_to_bus.vhd
-    - rtl/soc/axil_slice.vhd
     - rtl/soc/axil_crossbar.vhd
     - rtl/soc/axil_to_apb_bridge.vhd
     - rtl/soc/axil_to_bus.vhd
@@ -262,4 +286,5 @@ targets:
     - rtl/soc/dual_port_ram.vhd
     - rtl/soc/plic.vhd
     - rtl/soc/soc_top.vhd
+    - sim/core/single_cycle/include/test_utils.py
     - sim/soc/e2e/test_soc_top.py

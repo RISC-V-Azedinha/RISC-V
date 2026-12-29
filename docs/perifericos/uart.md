@@ -225,18 +225,19 @@ O contador `r_count` sobe a cada byte recebido (se a fila não estiver cheia) e 
 
 ## Interface de Barramento
 
-### Protocolo de Handshake
+### Protocolo APB
 
-A interface de barramento implementa um protocolo de handshake simples com sinais de válido (vld_i) e pronto (rdy_o). O fluxo de operação é o seguinte: quando a CPU deseja escrever ou ler do UART, ela configura os sinais de endereço (addr_i), dados (data_i), write enable (we_i) e configura vld_i para nível alto. Na próxima borda de clock, a lógica de controle do UART detecta vld_i = '1', executa a operação solicitada (escrita no registrador de dados, escrita no registrador de comandos ou leitura de registrador) e, no ciclo seguinte, asserta rdy_o = '1' para indicar conclusão. A CPU então detecta rdy_o = '1', pode remover vld_i e proceder com a próxima operação. Este protocolo garante que a CPU e o periférico estejam sincronizados, evitando condições de corrida e garantindo que cada operação seja completada antes que uma nova seja iniciada.
+A UART é um escravo APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-escravos)). Cada transação leva dois ciclos: na fase SETUP (`psel_i = 1`, `penable_i = 0`), uma leitura registra o dado do registrador endereçado; na fase ACCESS (`penable_i = 1`), `pready_o` já está em 1, a leitura devolve esse dado e a escrita acontece, uma única vez. O efeito de uma escrita aparece já na transação seguinte: o `POP` e o `FLUSH` agem no próprio ciclo do ACCESS, e `TX_BUSY` sobe junto com o pulso que inicia a transmissão.
 
 ### Mapeamento de Operações
 
-| addr_i | we_i | Operação | Ação |
+| `paddr_i` | `pwrite_i` | Operação | Ação |
 |--------|------|----------|------|
 | 0x0 | 1 | WRITE DATA | Se `TX_BUSY=0`: inicia transmissão |
-| 0x0 | 0 | READ DATA | `data_o(7:0) <= r_fifo(r_tail)` (peek) |
-| 0x4 | 1 | WRITE CMD | `data_i(0)=1`: pop; `data_i(2)=1`: flush |
-| 0x4 | 0 | READ STATUS | `data_o(0)<=TX_BUSY`, `data_o(1)<=RX_VALID` |
+| 0x0 | 0 | READ DATA | `prdata_o(7:0) <= r_fifo(r_tail)` (peek) |
+| 0x4 | 1 | WRITE CMD | `pwdata_i(0)=1`: pop; `pwdata_i(2)=1`: flush |
+| 0x4 | 0 | READ STATUS | `prdata_o(0)<=TX_BUSY`, `prdata_o(1)<=RX_VALID` |
+| 0x8 | 1/0 | EN | Habilitação (usada pela UART2 para tomar os pinos do Pmod JA) |
 
 ### Interrupção
 

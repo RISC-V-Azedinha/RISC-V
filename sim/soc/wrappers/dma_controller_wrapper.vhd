@@ -17,12 +17,15 @@ entity dma_controller_wrapper is
         clk_i                 : in  std_logic;
         rst_i                 : in  std_logic;
         soc_en_i              : in  std_logic;
-        cfg_addr_i            : in  std_logic_vector(3 downto 0);
-        cfg_data_i            : in  std_logic_vector(31 downto 0);
-        cfg_data_o            : out std_logic_vector(31 downto 0);
-        cfg_we_i              : in  std_logic;
-        cfg_vld_i             : in  std_logic;
-        cfg_rdy_o             : out std_logic;
+        psel_i                : in  std_logic;
+        penable_i             : in  std_logic;
+        pwrite_i              : in  std_logic;
+        paddr_i               : in  std_logic_vector(3 downto 0);
+        pwdata_i              : in  std_logic_vector(31 downto 0);
+        prdata_o              : out std_logic_vector(31 downto 0);
+        pready_o              : out std_logic;
+        pslverr_o             : out std_logic;
+        busy_o                : out std_logic;                     -- Espiado do DUT, para medir ciclos
         m_axil_awaddr         : out std_logic_vector(31 downto 0);
         m_axil_awprot         : out std_logic_vector(2 downto 0);
         m_axil_awvalid        : out std_logic;
@@ -52,10 +55,12 @@ architecture sim of dma_controller_wrapper is
 begin
     U_DUT: entity work.dma_controller
         port map (clk_i => clk_i, rst_i => rst_i, soc_en_i => soc_en_i,
-                  cfg_addr_i => cfg_addr_i, cfg_data_i => cfg_data_i, cfg_data_o => cfg_data_o,
-                  cfg_we_i => cfg_we_i, cfg_vld_i => cfg_vld_i, cfg_rdy_o => cfg_rdy_o,
+                  psel_i => psel_i, penable_i => penable_i, pwrite_i => pwrite_i, paddr_i => paddr_i,
+                  pwdata_i => pwdata_i, prdata_o => prdata_o, pready_o => pready_o, pslverr_o => pslverr_o,
                   m_rd_o => s_rd_req, m_rd_i => s_rd_rsp, m_wr_o => s_wr_req, m_wr_i => s_wr_rsp,
                   irq_done_o => irq_done_o);
+
+    busy_o <= << signal .dma_controller_wrapper.U_DUT.r_busy : std_logic >>;
 
     m_axil_araddr  <= s_rd_req.araddr;
     m_axil_arprot  <= s_rd_req.arprot;

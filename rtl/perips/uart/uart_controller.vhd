@@ -10,8 +10,9 @@
 --  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   
 -- 
 -- Descrição : Módulo Controlador UART (TX + RX)
---             [ATUALIZADO: Edge Guard adicionado para evitar Double Write nas FIFOs]
---             [ATUALIZADO: registrador EN (0x8), usado pela UART2 para tomar os pinos do Pmod]
+--             Escravo APB sem estados de espera: o dado de leitura é registrado na fase SETUP e a
+--             escrita acontece na fase ACCESS (uma vez por transação).
+--             Registrador EN (0x8), usado pela UART2 para tomar os pinos do Pmod.
 -- 
 -- Autor     : [André Maiolini]
 -- Data      : [01/01/2026]     
@@ -39,14 +40,16 @@ entity uart_controller is
         clk_i         : in  std_logic;
         rst_i         : in  std_logic;
 
-        -- Interface de Barramento
+        -- APB (escravo)
 
-        vld_i       : in  std_logic; 
-        we_i        : in  std_logic;                         -- 1=Write, 0=Read
-        addr_i      : in  std_logic_vector( 3 downto 0);     -- Apenas o Offset (0x0, 0x4...)
-        data_i      : in  std_logic_vector(31 downto 0);     -- Dado vindo da CPU
-        data_o      : out std_logic_vector(31 downto 0);     -- Dado indo para CPU
-        rdy_o       : out std_logic;
+        psel_i      : in  std_logic;
+        penable_i   : in  std_logic;
+        pwrite_i    : in  std_logic;
+        paddr_i     : in  std_logic_vector( 3 downto 0);     -- Apenas o offset (0x0, 0x4, 0x8)
+        pwdata_i    : in  std_logic_vector(31 downto 0);
+        prdata_o    : out std_logic_vector(31 downto 0);
+        pready_o    : out std_logic;
+        pslverr_o   : out std_logic;
 
         -- Pinos Físicos
 
@@ -106,10 +109,10 @@ architecture rtl of uart_controller is
     signal rx_pin_sync    : std_logic_vector(1 downto 0);
     signal rx_bit_val     : std_logic;
 
-    -- ====================================================================
-    -- NOVO SINAL: EDGE GUARD PARA HANDSHAKE DO BARRAMENTO
-    -- ====================================================================
-    signal r_rdy          : std_logic := '0';
+    -- APB
+    signal s_wr           : std_logic;                       -- Escrita na fase ACCESS
+    signal s_tx_busy      : std_logic;                       -- Ocupada, já contando o byte recém-escrito
+    signal r_prdata       : std_logic_vector(31 downto 0) := (others => '0');
 
     -- Registrador EN (0x8): bit 0 = EN
     signal r_en           : std_logic := '0';
@@ -280,75 +283,63 @@ begin
         end if;
     end process;
 
-    -- 3. INTERFACE DE CONTROLE (ATUALIZADA) ----------------------------------------------------------------------
+    -- 3. INTERFACE APB --------------------------------------------------------------------------------------------
+    -- Sem estados de espera: PREADY fica sempre em 1. O dado de leitura é registrado na fase SETUP (PSEL = 1,
+    -- PENABLE = 0) e apresentado na fase ACCESS; a escrita acontece na fase ACCESS, uma vez por transação.
+    -- O efeito de uma escrita já aparece na fase SETUP da transação seguinte, mesmo colada a ela: POP e FLUSH
+    -- agem no próprio ciclo do ACCESS, e a UART conta como ocupada desde o pulso de início da transmissão.
 
-    -- Atribuição contínua garantindo o roteamento para a porta externa
-    rdy_o <= r_rdy;
-    en_o  <= r_en;
+    pready_o  <= '1';
+    pslverr_o <= '0';
+    prdata_o  <= r_prdata;
+    en_o      <= r_en;
+
+    s_wr      <= psel_i and penable_i and pwrite_i;
+    s_tx_busy <= tx_busy_flag or tx_start_pulse;
+
+    -- Comandos da FIFO de recepção (registrador 0x4): POP (bit 0) e FLUSH (bit 2)
+    w_rd_en     <= s_wr and pwdata_i(0) when unsigned(paddr_i) = 4 else '0';
+    w_flush_cmd <= s_wr and pwdata_i(2) when unsigned(paddr_i) = 4 else '0';
 
     process(clk_i)
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
-                r_rdy           <= '0';
-                data_o          <= (others => '0');
+                r_prdata        <= (others => '0');
                 tx_start_pulse  <= '0';
-                w_rd_en         <= '0';
                 r_tx_data_latch <= (others => '0');
-                w_flush_cmd     <= '0';
                 r_en            <= '0';
             else
-                
-                -- Defaults (Pulsos de 1 ciclo e limpeza)
-                r_rdy           <= '0';
-                tx_start_pulse  <= '0';
-                w_rd_en         <= '0';
-                data_o          <= (others => '0'); 
-                w_flush_cmd     <= '0';
 
-                -- EDGE GUARD: Mestre pede acesso E periférico ainda não o concedeu
-                if vld_i = '1' and r_rdy = '0' then
-                    
-                    -- Handshake Atômico: Resposta engatilhada para o ciclo T+1
-                    r_rdy <= '1'; 
+                tx_start_pulse  <= '0';                       -- Pulso de 1 ciclo
 
-                    -- LOGICA DE ESCRITA (CPU -> Periférico)
-                    if we_i = '1' then
-                        if unsigned(addr_i) = 0 then
-                            -- Transmitir (TX)
-                            if tx_busy_flag = '0' then
-                                tx_start_pulse  <= '1';
-                                r_tx_data_latch <= data_i(7 downto 0);
-                            end if;
-                        
-                        elsif unsigned(addr_i) = 4 then
-                            -- Comando de Controle: Avançar FIFO (Pop)
-                            if data_i(0) = '1' then
-                                w_rd_en <= '1';
-                            end if;
+                -- SETUP: registra o dado de leitura
+                if psel_i = '1' and penable_i = '0' and pwrite_i = '0' then
+                    r_prdata <= (others => '0');
+                    case to_integer(unsigned(paddr_i)) is
+                        when 0 =>
+                            r_prdata(7 downto 0) <= r_fifo(r_tail);
+                        when 4 =>
+                            r_prdata(0) <= s_tx_busy;
+                            r_prdata(1) <= not w_fifo_empty;
+                        when 8 =>
+                            r_prdata(0) <= r_en;
+                        when others => null;
+                    end case;
+                end if;
 
-                            -- Comando de Controle: FLUSH
-                            if data_i(2) = '1' then
-                                w_flush_cmd <= '1';
-                            end if;
-
-                        elsif unsigned(addr_i) = 8 then
-                            -- Registrador EN: habilitação
-                            r_en <= data_i(0);
+                -- ACCESS: escrita
+                if s_wr = '1' then
+                    if unsigned(paddr_i) = 0 then
+                        -- Transmitir (TX): ignorada com a UART ocupada
+                        if s_tx_busy = '0' then
+                            tx_start_pulse  <= '1';
+                            r_tx_data_latch <= pwdata_i(7 downto 0);
                         end if;
 
-                    -- LOGICA DE LEITURA (Periférico -> CPU)
-                    else
-                        case to_integer(unsigned(addr_i)) is
-                            when 0 => 
-                                data_o(7 downto 0) <= r_fifo(r_tail);
-                            when 4 => 
-                                data_o(0) <= tx_busy_flag;
-                                data_o(1) <= not w_fifo_empty; 
-                            when 8 =>
-                                data_o(0) <= r_en;
-                            when others => null;
-                        end case;
+                    elsif unsigned(paddr_i) = 8 then
+                        -- Registrador EN: habilitação
+                        r_en <= pwdata_i(0);
                     end if;
                 end if;
             end if;

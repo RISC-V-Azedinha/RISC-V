@@ -20,7 +20,7 @@
 --             A leitura só emite um endereço se houver lugar reservado na FIFO para o dado (r_space conta as
 --             posições livres menos as leituras em andamento), então o R é sempre aceito (RREADY = 1).
 --
---             Registradores de configuração (barramento legado, pela ponte APB):
+--             Registradores de configuração (escravo APB sem estados de espera):
 --               0x0 SRC   endereço de origem
 --               0x4 DST   endereço de destino
 --               0x8 LEN   número de palavras; lido, dá as palavras que faltam escrever
@@ -51,12 +51,15 @@ entity dma_controller is
         rst_i       : in  std_logic;
         soc_en_i    : in  std_logic;
 
-        cfg_addr_i  : in  std_logic_vector(3 downto 0);
-        cfg_data_i  : in  std_logic_vector(31 downto 0);
-        cfg_data_o  : out std_logic_vector(31 downto 0);
-        cfg_we_i    : in  std_logic;
-        cfg_vld_i   : in  std_logic;
-        cfg_rdy_o   : out std_logic;
+        -- Configuração: APB (escravo, sem estados de espera)
+        psel_i      : in  std_logic;
+        penable_i   : in  std_logic;
+        pwrite_i    : in  std_logic;
+        paddr_i     : in  std_logic_vector(3 downto 0);
+        pwdata_i    : in  std_logic_vector(31 downto 0);
+        prdata_o    : out std_logic_vector(31 downto 0);
+        pready_o    : out std_logic;
+        pslverr_o   : out std_logic;
 
         -- Mestre AXI4-Lite de leitura (só AR e R) e de escrita (só AW, W e B)
         m_rd_o      : out axil_req_t;
@@ -79,7 +82,8 @@ architecture rtl of dma_controller is
     signal r_ctrl_fixed_src : std_logic := '0';
     signal r_busy           : std_logic := '0';
     signal r_err            : std_logic := '0';
-    signal r_cfg_rdy        : std_logic := '0';
+    signal r_prdata         : std_logic_vector(31 downto 0) := (others => '0');
+    signal s_rdata          : std_logic_vector(31 downto 0);
 
     -- Contadores: leituras e escritas a emitir, escritas a confirmar (LEN lido) e pendentes
     signal r_rd_left    : unsigned(31 downto 0) := (others => '0');
@@ -115,7 +119,9 @@ architecture rtl of dma_controller is
 
 begin
 
-    cfg_rdy_o <= r_cfg_rdy;
+    pready_o  <= '1';
+    pslverr_o <= '0';
+    prdata_o  <= r_prdata;
 
     -- Leitura: um endereço por ciclo enquanto houver o que ler, lugar na FIFO e transações livres
     s_arvalid <= '1' when r_busy = '1' and r_err = '0' and r_rd_left_nz = '1' and r_rd_out < G_MAX_PEND and
@@ -148,7 +154,7 @@ begin
                 r_ctrl_fixed_src <= '0';
                 r_busy           <= '0';
                 r_err            <= '0';
-                r_cfg_rdy        <= '0';
+                r_prdata         <= (others => '0');
                 r_rd_left        <= (others => '0');
                 r_rd_left_nz     <= '0';
                 r_wr_left        <= (others => '0');
@@ -172,22 +178,24 @@ begin
                 v_space    := r_space;
                 irq_done_o <= '0';
 
-                -- 1. Configuração (Edge Guard: um acesso por pedido)
-                r_cfg_rdy <= '0';
-                if cfg_vld_i = '1' and r_cfg_rdy = '0' then
-                    r_cfg_rdy <= '1';
-                    if cfg_we_i = '1' and r_busy = '0' then
-                        case cfg_addr_i is
-                            when x"0" => r_src_addr <= unsigned(cfg_data_i);
-                            when x"4" => r_dst_addr <= unsigned(cfg_data_i);
+                -- 1. Configuração pelo APB: leitura registrada na fase SETUP, escrita na fase ACCESS (ignorada
+                --    durante uma transferência)
+                if psel_i = '1' and penable_i = '0' and pwrite_i = '0' then
+                    r_prdata <= s_rdata;
+                end if;
+                if psel_i = '1' and penable_i = '1' and pwrite_i = '1' then
+                    if r_busy = '0' then
+                        case paddr_i is
+                            when x"0" => r_src_addr <= unsigned(pwdata_i);
+                            when x"4" => r_dst_addr <= unsigned(pwdata_i);
                             when x"8" =>
-                                r_rd_left    <= unsigned(cfg_data_i);
-                                r_wr_left    <= unsigned(cfg_data_i);
-                                r_wr_count   <= unsigned(cfg_data_i);
-                                r_rd_left_nz <= '1' when unsigned(cfg_data_i) /= 0 else '0';
-                                r_wr_left_nz <= '1' when unsigned(cfg_data_i) /= 0 else '0';
+                                r_rd_left    <= unsigned(pwdata_i);
+                                r_wr_left    <= unsigned(pwdata_i);
+                                r_wr_count   <= unsigned(pwdata_i);
+                                r_rd_left_nz <= '1' when unsigned(pwdata_i) /= 0 else '0';
+                                r_wr_left_nz <= '1' when unsigned(pwdata_i) /= 0 else '0';
                             when x"C" =>
-                                if cfg_data_i(0) = '1' then
+                                if pwdata_i(0) = '1' then
                                     r_busy       <= '1';
                                     r_err        <= '0';
                                     r_fifo_wr    <= (others => '0');
@@ -195,8 +203,8 @@ begin
                                     r_fifo_count <= (others => '0');
                                     v_space      := to_unsigned(32, 6);
                                 end if;
-                                r_ctrl_fixed_dst <= cfg_data_i(1);
-                                r_ctrl_fixed_src <= cfg_data_i(2);
+                                r_ctrl_fixed_dst <= pwdata_i(1);
+                                r_ctrl_fixed_src <= pwdata_i(2);
                             when others => null;
                         end case;
                     end if;
@@ -293,11 +301,11 @@ begin
         end if;
     end process;
 
-    cfg_data_o <= std_logic_vector(r_src_addr) when cfg_addr_i = x"0" else
-                  std_logic_vector(r_dst_addr) when cfg_addr_i = x"4" else
-                  std_logic_vector(r_wr_count) when cfg_addr_i = x"8" else
-                  (0 => r_busy, 1 => r_ctrl_fixed_dst, 2 => r_ctrl_fixed_src, 3 => r_err, others => '0')
-                      when cfg_addr_i = x"C" else
-                  (others => '0');
+    s_rdata <= std_logic_vector(r_src_addr) when paddr_i = x"0" else
+               std_logic_vector(r_dst_addr) when paddr_i = x"4" else
+               std_logic_vector(r_wr_count) when paddr_i = x"8" else
+               (0 => r_busy, 1 => r_ctrl_fixed_dst, 2 => r_ctrl_fixed_src, 3 => r_err, others => '0')
+                   when paddr_i = x"C" else
+               (others => '0');
 
 end architecture;

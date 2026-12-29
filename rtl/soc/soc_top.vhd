@@ -18,7 +18,8 @@
 --                 escrita e CPU, nessa ordem de prioridade);
 --               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
 --               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT e PLIC).
---             Os periféricos ainda sem interface nativa entram pelos adaptadores axil_to_bus e apb_to_bus.
+--             Os periféricos são escravos nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
+--             pelo adaptador axil_to_bus, que mantém a pré-busca das portas B.
 -- 
 ------------------------------------------------------------------------------------------------------------------
 
@@ -119,9 +120,10 @@ architecture rtl of soc_top is
     signal s_apb_rsp                  : apb_rsp_arr_t;
 
     -- === Barramento legado: um pedido e uma resposta por escravo (saída dos adaptadores) ======================
-    signal s_slv_req                  : bus_req_arr_t;
-    signal s_slv_rsp                  : bus_rsp_arr_t;
-    signal s_slv_we                   : bus_sl_arr_t;    -- '1' se o pedido ao escravo é uma escrita
+    signal s_rom_b_req                : bus_req_t;       -- Porta B da ROM, pelo adaptador AXI4-Lite
+    signal s_rom_b_rsp                : bus_rsp_t;
+    signal s_ram_b_req                : bus_req_t;       -- Porta B da RAM, depois do mux DMA/CPU
+    signal s_ram_b_rsp                : bus_rsp_t;
 
     signal s_npu_rst_n                : std_logic;
 
@@ -269,13 +271,15 @@ begin
                 rst_i       => s_sys_rst,
                 soc_en_i    => s_soc_en_sys, -- PIPELINE: Resolve a Violação de Timing de -4.271ns
             
-                -- Slave (Config)
-                cfg_addr_i  => s_slv_req(SLV_DMA).addr(3 downto 0),
-                cfg_data_i  => s_slv_req(SLV_DMA).data,
-                cfg_data_o  => s_slv_rsp(SLV_DMA).data,
-                cfg_we_i    => s_slv_we(SLV_DMA),
-                cfg_vld_i   => s_slv_req(SLV_DMA).vld,
-                cfg_rdy_o   => s_slv_rsp(SLV_DMA).rdy,
+                -- Configuração (APB)
+                psel_i      => s_apb_req(APS_DMA).psel,
+                penable_i   => s_apb_req(APS_DMA).penable,
+                pwrite_i    => s_apb_req(APS_DMA).pwrite,
+                paddr_i     => s_apb_req(APS_DMA).paddr(3 downto 0),
+                pwdata_i    => s_apb_req(APS_DMA).pwdata,
+                prdata_o    => s_apb_rsp(APS_DMA).prdata,
+                pready_o    => s_apb_rsp(APS_DMA).pready,
+                pslverr_o   => s_apb_rsp(APS_DMA).pslverr,
             
                 -- Master Read (Source)
                 m_rd_o      => s_axm_req(C_M_DMA_RD),
@@ -286,7 +290,7 @@ begin
             );
     end generate;
     GEN_DMA_OFF: if not C_EN_DMA generate
-        s_slv_rsp(SLV_DMA)       <= C_BUS_RSP_NONE;
+        s_apb_rsp(APS_DMA)       <= C_APB_RSP_IDLE;     -- A ponte já responde DECERR
         s_axm_req(C_M_DMA_RD)    <= C_AXIL_REQ_IDLE;
         s_axm_req(C_M_DMA_WR)    <= C_AXIL_REQ_IDLE;
         s_dma_irq                <= '0';
@@ -350,30 +354,19 @@ begin
             apb_i    => s_apb_rsp
         );
 
-    -- Periféricos de controle: APB → barramento legado (até ganharem interface APB nativa, #51)
-    U_APB_UART:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_UART),  apb_o => s_apb_rsp(APS_UART),  bus_req_o => s_slv_req(SLV_UART),  bus_rsp_i => s_slv_rsp(SLV_UART));
-    U_APB_UART2: entity work.apb_to_bus port map (apb_i => s_apb_req(APS_UART2), apb_o => s_apb_rsp(APS_UART2), bus_req_o => s_slv_req(SLV_UART2), bus_rsp_i => s_slv_rsp(SLV_UART2));
-    U_APB_GPIO:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_GPIO),  apb_o => s_apb_rsp(APS_GPIO),  bus_req_o => s_slv_req(SLV_GPIO),  bus_rsp_i => s_slv_rsp(SLV_GPIO));
-    U_APB_SD:    entity work.apb_to_bus port map (apb_i => s_apb_req(APS_SD),    apb_o => s_apb_rsp(APS_SD),    bus_req_o => s_slv_req(SLV_SD),    bus_rsp_i => s_slv_rsp(SLV_SD));
-    U_APB_DMA:   entity work.apb_to_bus port map (apb_i => s_apb_req(APS_DMA),   apb_o => s_apb_rsp(APS_DMA),   bus_req_o => s_slv_req(SLV_DMA),   bus_rsp_i => s_slv_rsp(SLV_DMA));
-    U_APB_CLINT: entity work.apb_to_bus port map (apb_i => s_apb_req(APS_CLINT), apb_o => s_apb_rsp(APS_CLINT), bus_req_o => s_slv_req(SLV_CLINT), bus_rsp_i => s_slv_rsp(SLV_CLINT));
-    U_APB_PLIC:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_PLIC),  apb_o => s_apb_rsp(APS_PLIC),  bus_req_o => s_slv_req(SLV_PLIC),  bus_rsp_i => s_slv_rsp(SLV_PLIC));
+    -- Os periféricos de controle são escravos APB nativos, ligados direto às saídas da ponte (abaixo).
 
-    -- Escravos do AXI4-Lite ainda no barramento legado: AXI4-Lite → vld/rdy (a VGA até a #51). A NPU já é
-    -- AXI4-Lite nativa (npu_axil, no fim do arquivo).
+    -- Boot ROM e RAM: AXI4-Lite → porta B (vld/rdy), com a pré-busca da porta B. A NPU e a VGA são escravos
+    -- AXI4-Lite nativos, ligados direto ao crossbar.
     U_AXI_ROM: entity work.axil_to_bus
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
-                  bus_req_o => s_slv_req(SLV_ROM), bus_rsp_i => s_slv_rsp(SLV_ROM));
+                  bus_req_o => s_rom_b_req, bus_rsp_i => s_rom_b_rsp);
 
     -- RAM: sem a pausa entre acessos, para a pré-busca da porta B sustentar uma palavra por ciclo
     U_AXI_RAM: entity work.axil_to_bus
         generic map (G_BUBBLE => false)
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_RAM), s_axil_o => s_axs_rsp(AXS_RAM),
                   bus_req_o => s_ram_b_axi_req, bus_rsp_i => s_ram_b_axi_rsp);
-
-    U_AXI_VGA: entity work.axil_to_bus
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_VGA), s_axil_o => s_axs_rsp(AXS_VGA),
-                  bus_req_o => s_slv_req(SLV_VGA), bus_rsp_i => s_slv_rsp(SLV_VGA));
 
     -- Porta B da RAM: o adaptador AXI (DMA) tem prioridade sobre a CPU, como antes
     U_RAM_B_MUX: entity work.bus_mux2
@@ -384,28 +377,23 @@ begin
             a_rsp_o => s_ram_b_axi_rsp,
             b_req_i => s_ram_b_cpu_req,
             b_rsp_o => s_ram_b_cpu_rsp,
-            s_req_o => s_slv_req(SLV_RAM),
-            s_rsp_i => s_slv_rsp(SLV_RAM)
+            s_req_o => s_ram_b_req,
+            s_rsp_i => s_ram_b_rsp
         );
-
-    -- Escrita = qualquer byte habilitado (os periféricos recebem um único bit de escrita)
-    GEN_WE: for i in valid_slave_t generate
-        s_slv_we(i) <= bus_is_write(s_slv_req(i));
-    end generate;
 
     -- ============================================================================================================
     -- COMPONENTES DO SISTEMA
     -- ============================================================================================================
-    -- Cada escravo recebe o seu pedido de s_slv_req(SLV_x), com o endereço fatiado no próprio offset, e
-    -- devolve a resposta em s_slv_rsp(SLV_x).
+    -- Cada periférico de controle recebe as saídas APB da ponte (s_apb_req/s_apb_rsp), com o endereço fatiado
+    -- no próprio offset. PSTRB e PPROT não são usados: os periféricos tratam toda escrita como de 32 bits.
 
     U_ROM: entity work.boot_rom
         generic map ( INIT_FILE => INIT_FILE )
         port map (
             clk_i      => CLK_i,
             vld_a_i  => s_rom_a_req.vld, rdy_a_o  => s_rom_a_rsp.rdy, addr_a_i => s_rom_a_req.addr, data_a_o => s_rom_a_rsp.data,
-            vld_b_i  => s_slv_req(SLV_ROM).vld, addr_b_i => s_slv_req(SLV_ROM).addr,
-            data_b_o => s_slv_rsp(SLV_ROM).data, rdy_b_o  => s_slv_rsp(SLV_ROM).rdy
+            vld_b_i  => s_rom_b_req.vld, addr_b_i => s_rom_b_req.addr,
+            data_b_o => s_rom_b_rsp.data, rdy_b_o  => s_rom_b_rsp.rdy
         );
 
     U_RAM: entity work.dual_port_ram
@@ -413,25 +401,29 @@ begin
         port map (
             clk_i      => CLK_i,
             vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
-            vld_b_i  => s_slv_req(SLV_RAM).vld, we_b => s_slv_req(SLV_RAM).we, addr_b => s_slv_req(SLV_RAM).addr(17 downto 2),
-            data_b_i => s_slv_req(SLV_RAM).data, data_b_o => s_slv_rsp(SLV_RAM).data, rdy_b_o => s_slv_rsp(SLV_RAM).rdy
+            vld_b_i  => s_ram_b_req.vld, we_b => s_ram_b_req.we, addr_b => s_ram_b_req.addr(17 downto 2),
+            data_b_i => s_ram_b_req.data, data_b_o => s_ram_b_rsp.data, rdy_b_o => s_ram_b_rsp.rdy
         );
 
     U_UART : entity work.uart_controller
         generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE )
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst, addr_i => s_slv_req(SLV_UART).addr(3 downto 0), data_i => s_slv_req(SLV_UART).data, data_o => s_slv_rsp(SLV_UART).data, rdy_o => s_slv_rsp(SLV_UART).rdy, we_i => s_slv_we(SLV_UART), vld_i => s_slv_req(SLV_UART).vld, uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
+            clk_i => CLK_i, rst_i => s_sys_rst,
+            psel_i => s_apb_req(APS_UART).psel, penable_i => s_apb_req(APS_UART).penable, pwrite_i => s_apb_req(APS_UART).pwrite, paddr_i => s_apb_req(APS_UART).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART).pwdata, prdata_o => s_apb_rsp(APS_UART).prdata, pready_o => s_apb_rsp(APS_UART).pready, pslverr_o => s_apb_rsp(APS_UART).pslverr,
+            uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq
         );
 
     GEN_UART2: if C_EN_UART2 generate
         U_UART2 : entity work.uart_controller
             generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst, addr_i => s_slv_req(SLV_UART2).addr(3 downto 0), data_i => s_slv_req(SLV_UART2).data, data_o => s_slv_rsp(SLV_UART2).data, rdy_o => s_slv_rsp(SLV_UART2).rdy, we_i => s_slv_we(SLV_UART2), vld_i => s_slv_req(SLV_UART2).vld, uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
+                clk_i => CLK_i, rst_i => s_sys_rst,
+                psel_i => s_apb_req(APS_UART2).psel, penable_i => s_apb_req(APS_UART2).penable, pwrite_i => s_apb_req(APS_UART2).pwrite, paddr_i => s_apb_req(APS_UART2).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART2).pwdata, prdata_o => s_apb_rsp(APS_UART2).prdata, pready_o => s_apb_rsp(APS_UART2).pready, pslverr_o => s_apb_rsp(APS_UART2).pslverr,
+                uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
             );
     end generate;
     GEN_UART2_OFF: if not C_EN_UART2 generate
-        s_slv_rsp(SLV_UART2) <= C_BUS_RSP_NONE;
+        s_apb_rsp(APS_UART2) <= C_APB_RSP_IDLE;
         s_uart2_tx  <= '1';
         s_uart2_irq <= '0';
         s_uart2_en  <= '0';                              -- Pinos do Pmod JA ficam com o GPIO
@@ -440,7 +432,9 @@ begin
     GEN_GPIO: if C_EN_GPIO generate
         U_GPIO: entity work.gpio_controller
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst, vld_i => s_slv_req(SLV_GPIO).vld, we_i => s_slv_we(SLV_GPIO), addr_i => s_slv_req(SLV_GPIO).addr(9 downto 0), data_i => s_slv_req(SLV_GPIO).data, data_o => s_slv_rsp(SLV_GPIO).data, rdy_o => s_slv_rsp(SLV_GPIO).rdy, irq_o => s_gpio_irq,
+                clk_i => CLK_i, rst_i => s_sys_rst,
+                psel_i => s_apb_req(APS_GPIO).psel, penable_i => s_apb_req(APS_GPIO).penable, pwrite_i => s_apb_req(APS_GPIO).pwrite, paddr_i => s_apb_req(APS_GPIO).paddr(9 downto 0), pwdata_i => s_apb_req(APS_GPIO).pwdata, prdata_o => s_apb_rsp(APS_GPIO).prdata, pready_o => s_apb_rsp(APS_GPIO).pready, pslverr_o => s_apb_rsp(APS_GPIO).pslverr,
+                irq_o => s_gpio_irq,
                 ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
                 ja_o => s_ja_o, jb_o => s_jb_o, jc_o => s_jc_o, jd_o => s_jd_o,
                 ja_oe_o => s_ja_oe, jb_oe_o => s_jb_oe, jc_oe_o => s_jc_oe, jd_oe_o => s_jd_oe,
@@ -450,7 +444,7 @@ begin
             );
     end generate;
     GEN_GPIO_OFF: if not C_EN_GPIO generate
-        s_slv_rsp(SLV_GPIO) <= C_BUS_RSP_NONE;
+        s_apb_rsp(APS_GPIO) <= C_APB_RSP_IDLE;
         s_gpio_irq  <= '0';
         s_ja_o  <= (others => '0'); s_jb_o  <= (others => '0'); s_jc_o  <= (others => '0'); s_jd_o  <= (others => '0');
         s_ja_oe <= (others => '0'); s_jb_oe <= (others => '0'); s_jc_oe <= (others => '0'); s_jd_oe <= (others => '0');
@@ -490,28 +484,52 @@ begin
         U_VGA: entity work.vga_peripheral
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst, we_i => s_slv_we(SLV_VGA), addr_i => s_slv_req(SLV_VGA).addr(16 downto 0), data_i => s_slv_req(SLV_VGA).data, data_o => s_slv_rsp(SLV_VGA).data, rdy_o => s_slv_rsp(SLV_VGA).rdy, vld_i => s_slv_req(SLV_VGA).vld, vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
+                clk_i => CLK_i, rst_i => s_sys_rst,
+                s_axil_awaddr  => s_axs_req(AXS_VGA).awaddr,
+                s_axil_awprot  => s_axs_req(AXS_VGA).awprot,
+                s_axil_awvalid => s_axs_req(AXS_VGA).awvalid,
+                s_axil_awready => s_axs_rsp(AXS_VGA).awready,
+                s_axil_wdata   => s_axs_req(AXS_VGA).wdata,
+                s_axil_wstrb   => s_axs_req(AXS_VGA).wstrb,
+                s_axil_wvalid  => s_axs_req(AXS_VGA).wvalid,
+                s_axil_wready  => s_axs_rsp(AXS_VGA).wready,
+                s_axil_bresp   => s_axs_rsp(AXS_VGA).bresp,
+                s_axil_bvalid  => s_axs_rsp(AXS_VGA).bvalid,
+                s_axil_bready  => s_axs_req(AXS_VGA).bready,
+                s_axil_araddr  => s_axs_req(AXS_VGA).araddr,
+                s_axil_arprot  => s_axs_req(AXS_VGA).arprot,
+                s_axil_arvalid => s_axs_req(AXS_VGA).arvalid,
+                s_axil_arready => s_axs_rsp(AXS_VGA).arready,
+                s_axil_rdata   => s_axs_rsp(AXS_VGA).rdata,
+                s_axil_rresp   => s_axs_rsp(AXS_VGA).rresp,
+                s_axil_rvalid  => s_axs_rsp(AXS_VGA).rvalid,
+                s_axil_rready  => s_axs_req(AXS_VGA).rready,
+                vga_hs_o => VGA_HS_o, vga_vs_o => VGA_VS_o, vga_r_o => VGA_R_o, vga_g_o => VGA_G_o, vga_b_o => VGA_B_o
             );
     end generate;
     GEN_VGA_OFF: if not C_EN_VGA generate
-        s_slv_rsp(SLV_VGA) <= C_BUS_RSP_NONE;
+        s_axs_rsp(AXS_VGA) <= C_AXIL_RSP_IDLE;          -- O decodificador já responde DECERR
         VGA_HS_o <= '1'; VGA_VS_o <= '1';
         VGA_R_o  <= (others => '0'); VGA_G_o <= (others => '0'); VGA_B_o <= (others => '0');
     end generate;
 
     U_CLINT: entity work.clint
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys, addr_i => s_slv_req(SLV_CLINT).addr(4 downto 0), data_i => s_slv_req(SLV_CLINT).data, data_o => s_slv_rsp(SLV_CLINT).data, we_i => s_slv_we(SLV_CLINT), vld_i => s_slv_req(SLV_CLINT).vld, rdy_o => s_slv_rsp(SLV_CLINT).rdy,irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft, mtime_o => s_mtime
+            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys,
+            psel_i => s_apb_req(APS_CLINT).psel, penable_i => s_apb_req(APS_CLINT).penable, pwrite_i => s_apb_req(APS_CLINT).pwrite, paddr_i => s_apb_req(APS_CLINT).paddr(4 downto 0), pwdata_i => s_apb_req(APS_CLINT).pwdata, prdata_o => s_apb_rsp(APS_CLINT).prdata, pready_o => s_apb_rsp(APS_CLINT).pready, pslverr_o => s_apb_rsp(APS_CLINT).pslverr,
+            irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft, mtime_o => s_mtime
         );
 
     GEN_PLIC: if C_EN_PLIC generate
         U_PLIC: entity work.plic
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst, Addr_i => s_slv_req(SLV_PLIC).addr(23 downto 0), Data_i => s_slv_req(SLV_PLIC).data, Data_o => s_slv_rsp(SLV_PLIC).data, We_i => s_slv_we(SLV_PLIC), Vld_i => s_slv_req(SLV_PLIC).vld, Rdy_o => s_slv_rsp(SLV_PLIC).rdy, Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
+                clk_i => CLK_i, rst_i => s_sys_rst,
+                psel_i => s_apb_req(APS_PLIC).psel, penable_i => s_apb_req(APS_PLIC).penable, pwrite_i => s_apb_req(APS_PLIC).pwrite, paddr_i => s_apb_req(APS_PLIC).paddr(23 downto 0), pwdata_i => s_apb_req(APS_PLIC).pwdata, prdata_o => s_apb_rsp(APS_PLIC).prdata, pready_o => s_apb_rsp(APS_PLIC).pready, pslverr_o => s_apb_rsp(APS_PLIC).pslverr,
+                Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
             );
     end generate;
     GEN_PLIC_OFF: if not C_EN_PLIC generate
-        s_slv_rsp(SLV_PLIC) <= C_BUS_RSP_NONE;
+        s_apb_rsp(APS_PLIC) <= C_APB_RSP_IDLE;
         s_irq_external <= '0';
     end generate;
 
@@ -519,12 +537,13 @@ begin
         U_SD: entity work.sd_spi
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst, vld_i => s_slv_req(SLV_SD).vld, we_i => s_slv_we(SLV_SD), addr_i => s_slv_req(SLV_SD).addr(3 downto 0), data_i => s_slv_req(SLV_SD).data, data_o => s_slv_rsp(SLV_SD).data, rdy_o => s_slv_rsp(SLV_SD).rdy,
+                clk_i => CLK_i, rst_i => s_sys_rst,
+                psel_i => s_apb_req(APS_SD).psel, penable_i => s_apb_req(APS_SD).penable, pwrite_i => s_apb_req(APS_SD).pwrite, paddr_i => s_apb_req(APS_SD).paddr(3 downto 0), pwdata_i => s_apb_req(APS_SD).pwdata, prdata_o => s_apb_rsp(APS_SD).prdata, pready_o => s_apb_rsp(APS_SD).pready, pslverr_o => s_apb_rsp(APS_SD).pslverr,
                 sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
             );
     end generate;
     GEN_SD_OFF: if not C_EN_SD generate
-        s_slv_rsp(SLV_SD) <= C_BUS_RSP_NONE;
+        s_apb_rsp(APS_SD) <= C_APB_RSP_IDLE;
         SD_SCK_o    <= '0';
         SD_CMD_o    <= '1';
         SD_DAT_o(3) <= '1';                              -- CS inativo
@@ -537,8 +556,6 @@ begin
 
     -- NPU: escravo AXI4-Lite nativo, direto no crossbar. Escrita e leitura em canais independentes: o DMA
     -- pode carregar uma porta enquanto outro mestre esvazia a O_DATA no mesmo ciclo.
-    s_slv_req(SLV_NPU) <= C_BUS_REQ_IDLE;              -- Sem uso: a NPU não passa pelo barramento legado
-    s_slv_rsp(SLV_NPU) <= C_BUS_RSP_NONE;
 
     GEN_NPU: if C_EN_NPU generate
         U_NPU: entity work.npu_axil

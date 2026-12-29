@@ -1,7 +1,7 @@
 # Projeto: barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
-    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, com as transações pendentes do DMA da #50, já está implementada, e a NPU já é AXI4-Lite nativa: veja [Interconexão](interconexao.md).
+    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.0](../assets/figuras/soc_v2.svg){ width="100%" }
@@ -269,10 +269,10 @@ Para migrar sem quebrar nada, cada periférico atual entra no APB por um adaptad
 A **#49** troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A **#51** converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:
 
 - **NPU:** um *wrapper* AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o `bench_v2` mede. *Feito de outro jeito:* o topo AXI4-Lite (`npu_axil`) entrou no próprio submódulo, com o banco de registradores dividido em canais de leitura e de escrita, para que a NPU seja reutilizável fora deste SoC e atenda leitura e escrita no mesmo ciclo.
-- **VGA:** um *wrapper* AXI4-Lite com escrita a uma palavra por ciclo.
+- **VGA:** um *wrapper* AXI4-Lite com escrita a uma palavra por ciclo. *Feito de outro jeito:* a interface AXI4-Lite entrou no próprio `vga_peripheral`, sem *wrapper*.
 - **Boot ROM e RAM:** adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.
 
-**Ordem da #51:** NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB.
+**Ordem da #51:** NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. *Feito:* os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o `apb_to_bus` saiu do projeto.
 
 ### 9. Verificação: `cocotbext-axi`
 

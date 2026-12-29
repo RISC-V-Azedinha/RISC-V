@@ -9,7 +9,7 @@
 --  ╚═╝     ╚══════╝╚═╝ ╚═════╝
 --                       
 -- Descrição : Mini-PLIC (Platform-Level Interrupt Controller) para RISC-V.
---             [ATUALIZADO: Edge Guard e proteção contra leituras destrutivas fantasma]
+--             Escravo APB sem estados de espera; o claim marca o ID lido na fase SETUP.
 --
 -- Autor     : [André Maiolini]
 -- Data      : [31/01/2026]   
@@ -28,12 +28,15 @@ entity plic is
         clk_i         : in  std_logic;
         rst_i       : in  std_logic;
 
-        Addr_i        : in  std_logic_vector(23 downto 0); 
-        Data_i        : in  std_logic_vector(31 downto 0);
-        Data_o        : out std_logic_vector(31 downto 0);
-        We_i          : in  std_logic;
-        Vld_i         : in  std_logic;
-        Rdy_o         : out std_logic;
+        -- APB (escravo, sem estados de espera)
+        psel_i        : in  std_logic;
+        penable_i     : in  std_logic;
+        pwrite_i      : in  std_logic;
+        paddr_i       : in  std_logic_vector(23 downto 0);
+        pwdata_i      : in  std_logic_vector(31 downto 0);
+        prdata_o      : out std_logic_vector(31 downto 0);
+        pready_o      : out std_logic;
+        pslverr_o     : out std_logic;
 
         Irq_Sources_i : in  std_logic_vector(31 downto 0);
         Irq_Req_o     : out std_logic 
@@ -55,12 +58,17 @@ architecture rtl of plic is
     -- aos contadores (caminho crítico do SoC). A interrupção chega 1 ciclo depois, sem efeito prático.
     signal r_irq_req    : std_logic := '0';
 
-    -- Edge Guard
-    signal r_rdy        : std_logic := '0';
+    -- APB: dado de leitura registrado na fase SETUP. No claim, é o próprio ID que a fase ACCESS marca como
+    -- atendido, então a resposta e o efeito da leitura não divergem mesmo que a arbitragem mude entre as fases.
+    signal r_prdata     : std_logic_vector(31 downto 0) := (others => '0');
+    signal s_claim_id   : integer range 0 to 31;
 
 begin
 
-    Rdy_o <= r_rdy;
+    pready_o   <= '1';
+    pslverr_o  <= '0';
+    prdata_o   <= r_prdata;
+    s_claim_id <= to_integer(unsigned(r_prdata(4 downto 0)));
 
     -- Arbiter
     process(r_pending, r_enable, r_priorities, r_threshold)
@@ -93,8 +101,7 @@ begin
                 r_enable          <= (others => '0');
                 r_threshold       <= (others => '0');
                 for k in 0 to 31 loop r_priorities(k) <= (others => '0'); end loop;
-                r_rdy  <= '0';
-                Data_o <= (others => '0');
+                r_prdata  <= (others => '0');
                 r_irq_req <= '0';
             else
                 r_irq_req <= '1' when s_max_id /= 0 else '0';
@@ -106,39 +113,37 @@ begin
                     end if;
                 end loop;
 
-                -- Handshake Seguro
-                r_rdy  <= '0'; 
-                Data_o <= (others => '0');
+                -- APB: leitura registrada na fase SETUP --------------------------------------------------------
+                if psel_i = '1' and penable_i = '0' and pwrite_i = '0' then
+                    r_prdata <= (others => '0');
+                    if paddr_i = x"200004" then
+                        r_prdata <= std_logic_vector(to_unsigned(s_max_id, 32));
+                    elsif paddr_i(23 downto 12) = x"000" then
+                        r_prdata(2 downto 0) <= std_logic_vector(r_priorities(to_integer(unsigned(paddr_i(6 downto 2)))));
+                    elsif paddr_i = x"001000" then
+                        r_prdata <= r_pending;
+                    elsif paddr_i = x"002000" then
+                        r_prdata <= r_enable;
+                    elsif paddr_i = x"200000" then
+                        r_prdata(2 downto 0) <= std_logic_vector(r_threshold);
+                    end if;
+                end if;
 
-                if Vld_i = '1' and r_rdy = '0' then
-                    r_rdy <= '1'; 
-
-                    if We_i = '1' then
-                        if Addr_i = x"200004" then 
-                            r_gateway_claimed(to_integer(unsigned(Data_i(4 downto 0)))) <= '0';
-                        elsif Addr_i(23 downto 12) = x"000" then 
-                            r_priorities(to_integer(unsigned(Addr_i(6 downto 2)))) <= unsigned(Data_i(2 downto 0));
-                        elsif Addr_i = x"002000" then 
-                            r_enable <= Data_i;
-                        elsif Addr_i = x"200000" then 
-                            r_threshold <= unsigned(Data_i(2 downto 0));
+                -- APB: fase ACCESS -----------------------------------------------------------------------------
+                if psel_i = '1' and penable_i = '1' then
+                    if pwrite_i = '1' then
+                        if paddr_i = x"200004" then
+                            r_gateway_claimed(to_integer(unsigned(pwdata_i(4 downto 0)))) <= '0';      -- Complete
+                        elsif paddr_i(23 downto 12) = x"000" then
+                            r_priorities(to_integer(unsigned(paddr_i(6 downto 2)))) <= unsigned(pwdata_i(2 downto 0));
+                        elsif paddr_i = x"002000" then
+                            r_enable <= pwdata_i;
+                        elsif paddr_i = x"200000" then
+                            r_threshold <= unsigned(pwdata_i(2 downto 0));
                         end if;
-                    else 
-                        if Addr_i = x"200004" then 
-                            Data_o <= std_logic_vector(to_unsigned(s_max_id, 32));
-                            if s_max_id /= 0 then
-                                r_pending(s_max_id)         <= '0';
-                                r_gateway_claimed(s_max_id) <= '1';
-                            end if;
-                        elsif Addr_i(23 downto 12) = x"000" then 
-                            Data_o(2 downto 0) <= std_logic_vector(r_priorities(to_integer(unsigned(Addr_i(6 downto 2)))));
-                        elsif Addr_i = x"001000" then 
-                            Data_o <= r_pending;
-                        elsif Addr_i = x"002000" then 
-                            Data_o <= r_enable;
-                        elsif Addr_i = x"200000" then 
-                            Data_o(2 downto 0) <= std_logic_vector(r_threshold);
-                        end if;
+                    elsif paddr_i = x"200004" and s_claim_id /= 0 then                              -- Claim
+                        r_pending(s_claim_id)         <= '0';
+                        r_gateway_claimed(s_claim_id) <= '1';
                     end if;
                 end if;
             end if;

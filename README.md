@@ -7,7 +7,7 @@
 ![Cocotb](https://img.shields.io/badge/Testbench-Cocotb-E07B1A?style=for-the-badge)
 ![FPGA](https://img.shields.io/badge/Platform-FPGA-6A5ACD?style=for-the-badge)
 
-O **SoC RISC-V** é um sistema-em-chip didático escrito em **VHDL-2008**: um núcleo `RV32IM_Zicsr` multiciclo ligado por uma interconexão *crossbar* a memórias, controladores de interrupção (CLINT e PLIC), DMA, periféricos e a uma [Unidade de Processamento Neural (NPU)](https://github.com/RISC-V-Azedinha/NPU) própria. O projeto nasceu como parte de um Trabalho de Conclusão de Curso (TCC) e foi validado em FPGA, na Digilent Nexys A7-100T a 100 MHz.
+O **SoC RISC-V** é um sistema-em-chip didático escrito em **VHDL-2008**: um núcleo `RV32IM_Zicsr` multiciclo ligado por uma interconexão AXI4-Lite e APB a memórias, controladores de interrupção (CLINT e PLIC), DMA, periféricos e a uma [Unidade de Processamento Neural (NPU)](https://github.com/RISC-V-Azedinha/NPU) própria. O projeto nasceu como parte de um Trabalho de Conclusão de Curso (TCC) e foi validado em FPGA, na Digilent Nexys A7-100T a 100 MHz.
 
 Para a microarquitetura do processador, a interconexão, os periféricos, o software e as aplicações, veja a [documentação](https://risc-v-azedinha.github.io/RISC-V/).
 
@@ -18,7 +18,7 @@ Para a microarquitetura do processador, a interconexão, os periféricos, o soft
 ![Accelerator](https://img.shields.io/badge/Accelerator-NPU_4x4-orange)
 
 - Núcleo RV32IM_Zicsr multiciclo em modo de máquina, com multiplicação e divisão em hardware (extensão M), exceções e interrupções; também há uma versão monociclo RV32I, usada para estudo;
-- Interconexão *crossbar* com arbitragem por escravo: CPU e DMA acessam escravos diferentes no mesmo ciclo;
+- Interconexão em dois níveis (v2.0): *crossbar* AXI4-Lite com transações pendentes e *register slices* para a CPU, o DMA, as memórias, a NPU e a VGA, e barramento APB, atrás de uma ponte, para os periféricos de controle. A CPU acessa a RAM por um caminho direto, e um acesso inválido vira exceção (*access fault*);
 - Boot ROM de 4 KB com bootloader, RAM de 256 KB e DMA com FIFO, perto de uma palavra por ciclo;
 - Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, VGA 320×240 e cartão microSD, com boot sem o computador;
 - NPU sistólica 4×4 INT8: executa uma CNN para o MNIST em cerca de 1.500 ciclos (15 µs) por imagem;

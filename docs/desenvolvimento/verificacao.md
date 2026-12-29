@@ -127,10 +127,12 @@ Simulam um *software* mal-comportado: durante uma operação, o teste faz exatam
 
 ### Contrapressão (*backpressure*)
 
-Num *handshake* `vld`/`rdy`, o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:
+Num *handshake* (`vld`/`rdy`, VALID/READY do AXI4-Lite ou PREADY do APB), o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:
 
 - `test_main_fsm.py::test_load_stall_flow`: a memória segura o `rdy` e a FSM do núcleo precisa esperar sem avançar;
 - os escravos simulados do DMA respondem com latência configurável (`latency_cycles`);
+- `test_vga_peripheral.py::test_vga_vazao`: uma rajada de escritas com o BREADY oscilando ao acaso; nenhuma resposta B pode se perder;
+- `test_axil_to_apb_bridge.py`: periféricos simulados que seguram o PREADY por alguns ciclos;
 - na NPU, `test_backpressure_torture` lê os resultados com atrasos aleatórios e longos, forçando a fila de saída a encher.
 
 ### Modelos de dispositivos externos

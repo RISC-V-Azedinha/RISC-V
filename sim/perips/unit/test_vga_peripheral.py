@@ -14,14 +14,15 @@
 #    - Decodifica a saída combinacional dos pinos RGB para garantir que o byte gravado na VRAM 
 #      foi corretamente expandido para os 12 bits do padrão VGA do monitor.
 #
-# 3. Cobertura do Bug de Double Write (Edge Guard):
-#   - Focado na correção da anomalia temporal do barramento onde a CPU estende o 'vld_i'.
-#   - O teste força o "ciclo cego" e monitora tanto a duração do 'rdy_o' quanto o pulso de 
-#     Write Enable da BRAM interna ('s_vram_we'). Ambos devem durar estritamente 1 ciclo.
+# 3. Vazão do AXI4-Lite:
+#   - Mantém AW e W válidos por 64 ciclos (BREADY = 1): o periférico deve aceitar uma escrita por ciclo,
+#     gravar a VRAM uma vez por escrita ('s_vram_we') e devolver uma resposta B por escrita.
+#   - Repete com BREADY oscilando, para conferir que nenhuma resposta se perde com contrapressão.
 #
 # =====================================================================================================================
 
 import cocotb
+import random
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly, FallingEdge
 from sim.core.single_cycle.include.test_utils import log_header, log_info, log_success, log_error
@@ -40,53 +41,59 @@ ADDR_VSYNC    = 0x1FFFF    # Endereço reservado para leitura do VSYNC
 async def setup_dut(dut):
     """Inicializa clock e sinais do barramento."""
     cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
-    
+
     dut.rst_i.value = 1
-    dut.vld_i.value = 0
-    dut.we_i.value = 0
-    dut.addr_i.value = 0
-    dut.data_i.value = 0
-    
+    for sig in (dut.s_axil_awvalid, dut.s_axil_wvalid, dut.s_axil_arvalid, dut.s_axil_awaddr,
+                dut.s_axil_wdata, dut.s_axil_araddr):
+        sig.value = 0
+    dut.s_axil_bready.value = 1
+    dut.s_axil_rready.value = 1
+
     for _ in range(5):
         await RisingEdge(dut.clk_i)
-        
+
     dut.rst_i.value = 0
     await RisingEdge(dut.clk_i)
 
 async def bus_write(dut, address, data):
-    """Realiza uma escrita no barramento aguardando o handshake (rdy_o)"""
-    dut.addr_i.value = address
-    dut.data_i.value = data
-    dut.vld_i.value  = 1
-    dut.we_i.value   = 1
-    
+    """Escrita AXI4-Lite: AW e W juntos, depois espera a resposta B."""
+    dut.s_axil_awaddr.value = address
+    dut.s_axil_wdata.value = data
+    dut.s_axil_awvalid.value = 1
+    dut.s_axil_wvalid.value = 1
     while True:
-        await RisingEdge(dut.clk_i)
         await ReadOnly()
-        if int(dut.rdy_o.value) == 1:
+        if int(dut.s_axil_awready.value) == 1:
             break
-            
+        await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
-    
-    dut.vld_i.value  = 0
-    dut.we_i.value   = 0
+    dut.s_axil_awvalid.value = 0
+    dut.s_axil_wvalid.value = 0
+    while True:
+        await ReadOnly()
+        if int(dut.s_axil_bvalid.value) == 1:
+            break
+        await RisingEdge(dut.clk_i)
+    await RisingEdge(dut.clk_i)
 
 async def bus_read(dut, address):
-    """Realiza uma leitura no barramento aguardando o handshake (rdy_o)"""
-    dut.addr_i.value = address
-    dut.vld_i.value  = 1
-    dut.we_i.value   = 0
-    
+    """Leitura AXI4-Lite: AR, depois espera o R."""
+    dut.s_axil_araddr.value = address
+    dut.s_axil_arvalid.value = 1
     while True:
-        await RisingEdge(dut.clk_i)
         await ReadOnly()
-        if int(dut.rdy_o.value) == 1:
-            val = dut.data_o.value.to_unsigned()
+        if int(dut.s_axil_arready.value) == 1:
             break
-            
+        await RisingEdge(dut.clk_i)
     await RisingEdge(dut.clk_i)
-    
-    dut.vld_i.value = 0
+    dut.s_axil_arvalid.value = 0
+    while True:
+        await ReadOnly()
+        if int(dut.s_axil_rvalid.value) == 1:
+            val = int(dut.s_axil_rdata.value)
+            break
+        await RisingEdge(dut.clk_i)
+    await RisingEdge(dut.clk_i)
     return val
 
 # =====================================================================================================================
@@ -106,6 +113,10 @@ async def test_vga_registers(dut):
     if (val & 0x1) != vsync_pin:
         log_error(f"Mismatch! CPU leu {val & 0x1}, mas pino físico é {vsync_pin}")
         assert False
+    # Uma leitura de byte em 0x1FFFF pega o byte 3 da palavra: o VSYNC precisa estar lá também
+    assert (val >> 24) & 1 == int(vsync_pin), "VSYNC ausente no byte 3 (lbu em 0x1FFFF)"
+    val = await bus_read(dut, ADDR_VSYNC & ~3)
+    assert val & 1 == int(dut.vga_vs_o.value), "lw alinhado em 0x1FFFC deveria ler o VSYNC"
         
     log_success(f"Leitura de Status OK! (VSYNC = {vsync_pin})")
 
@@ -148,49 +159,46 @@ async def test_vga_pixel_output(dut):
         log_error("Timeout: O controlador VGA não gerou os sinais de cor no tempo esperado!")
         assert False
 
-@cocotb.test()
-async def test_vga_double_write_bug(dut):
-    """
-    TDD: Verifica se o VGA mantém o Write Enable da VRAM (s_vram_we) 
-    ou o rdy_o por 2 ciclos devido à falta do Edge Guard.
-    """
-    log_header("Teste 3: Double Write no VGA e VRAM (TDD)")
-    await setup_dut(dut)
-    
-    # 1. CPU inicia a transação de escrita na VRAM
-    dut.addr_i.value = 0x0
-    dut.data_i.value = 0xFFFFFFFF
-    dut.we_i.value   = 1
-    dut.vld_i.value  = 1
-    
-    # 2. Aguarda a resposta (Handshake)
-    while True:
-        await RisingEdge(dut.clk_i)
+async def rajada(dut, n, bready_aleatorio=False):
+    """Mantém AW e W válidos até aceitar n escritas; devolve (ciclos, gravações na VRAM, respostas B)."""
+    aceitas = gravacoes = respostas = ciclos = 0
+    dut.s_axil_awvalid.value = 1
+    dut.s_axil_wvalid.value = 1
+    dut.s_axil_awaddr.value = 0
+    dut.s_axil_wdata.value = 0x11223344
+    while respostas < n:
+        dut.s_axil_bready.value = random.randint(0, 1) if bready_aleatorio else 1
         await ReadOnly()
-        if int(dut.rdy_o.value) == 1:
-            break
-            
-    # 3. COMPORTAMENTO REAL DO MESTRE SÍNCRONO
-    # O mestre abaixa os sinais na exata borda de clock em que a transação termina.
-    await RisingEdge(dut.clk_i)
-    
-    # Alteramos a entrada IMEDIATAMENTE (antes de ler os combinacionais)
-    dut.vld_i.value = 0
-    dut.we_i.value  = 0
-    
-    # Agora sim, entramos na fase de leitura estabilizada
-    await ReadOnly()
-    
-    rdy_no_ciclo_cego = int(dut.rdy_o.value)
-    we_no_ciclo_cego  = int(dut.s_vram_we.value)
-    
-    # 4. VERIFICAÇÃO DO BUG
-    if rdy_no_ciclo_cego == 1:
-        log_error("BUG DETECTADO: O rdy_o durou 2 ciclos seguidos!")
-        assert False, "Violação de Handshake: rdy_o estendido indevidamente."
-        
-    if we_no_ciclo_cego == 1:
-        log_error("BUG DETECTADO: O s_vram_we (VRAM Write Enable) durou 2 ciclos seguidos!")
-        assert False, "Double Write: A BRAM está sendo gravada duas vezes."
-        
-    log_success("Edge Guard validado! O rdy_o e o acesso à VRAM duraram exato 1 ciclo.")
+        acc = int(dut.s_axil_awready.value) and int(dut.s_axil_wvalid.value) and int(dut.s_axil_awvalid.value)
+        resp = int(dut.s_axil_bvalid.value) and int(dut.s_axil_bready.value)
+        gravacoes += int(dut.s_vram_we.value)
+        await RisingEdge(dut.clk_i)
+        ciclos += 1
+        aceitas += acc
+        respostas += resp
+        if acc:
+            dut.s_axil_awaddr.value = aceitas
+        if aceitas == n:
+            dut.s_axil_awvalid.value = 0
+            dut.s_axil_wvalid.value = 0
+    for _ in range(3):                                  # Gravação na VRAM 1 ciclo depois do aceite
+        await ReadOnly()
+        gravacoes += int(dut.s_vram_we.value)
+        await RisingEdge(dut.clk_i)
+    dut.s_axil_bready.value = 1
+    return ciclos, gravacoes, aceitas, respostas
+
+@cocotb.test()
+async def test_vga_vazao(dut):
+    """Uma escrita por ciclo, uma gravação na VRAM e uma resposta B por escrita"""
+    log_header("Teste 3: Vazão do AXI4-Lite (VGA)")
+    await setup_dut(dut)
+
+    ciclos, gravacoes, aceitas, respostas = await rajada(dut, 64)
+    log_info(f"64 escritas: {ciclos} ciclos até a última resposta")
+    assert ciclos <= 65, f"Esperado ~1 escrita por ciclo, levou {ciclos} ciclos"
+    assert gravacoes == 64 and aceitas == 64 and respostas == 64, (gravacoes, aceitas, respostas)
+
+    ciclos, gravacoes, aceitas, respostas = await rajada(dut, 64, bready_aleatorio=True)
+    assert gravacoes == 64 and aceitas == 64 and respostas == 64, (gravacoes, aceitas, respostas)
+    log_success("Uma escrita por ciclo e nenhuma resposta perdida com contrapressão.")

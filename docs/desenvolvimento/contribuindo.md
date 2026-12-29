@@ -249,44 +249,32 @@ A consequência prática do item 2: **um bloco só enxerga os arquivos do própr
 
 ### Esqueleto de um teste
 
-Os testes usam **Cocotb 2**. Este é o padrão dos testes de periféricos: relógio de 100 MHz, reset e funções que fazem pedidos no barramento do mesmo jeito que a interconexão.
+Os testes usam **Cocotb 2**. Este é o padrão dos testes de periféricos: relógio de 100 MHz, reset e funções que fazem acessos pelo APB do mesmo jeito que a ponte, com o mestre de `sim/soc/apb.py`.
 
 ```python
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, ClockCycles
+from cocotb.triggers import RisingEdge, ClockCycles, ReadOnly
+from sim.soc.apb import ApbMaster
 
 
 async def reset(dut):
     """Inicia o relógio de 100 MHz e segura o reset por alguns ciclos."""
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     dut.rst_i.value = 1
-    dut.vld_i.value = 0
-    dut.we_i.value = 0
+    ApbMaster(dut).ocioso()
     await ClockCycles(dut.clk_i, 3)
     dut.rst_i.value = 0
     await RisingEdge(dut.clk_i)
 
 
 async def bus_write(dut, addr, data):
-    """Escrita como a interconexão faz: sobe vld, espera rdy, baixa vld."""
-    dut.addr_i.value, dut.data_i.value, dut.we_i.value, dut.vld_i.value = addr, data, 1, 1
-    await RisingEdge(dut.clk_i)
-    while not dut.rdy_o.value:
-        await RisingEdge(dut.clk_i)
-    dut.vld_i.value, dut.we_i.value = 0, 0
-    await RisingEdge(dut.clk_i)
+    """Escrita como a ponte APB faz: fase SETUP e fase ACCESS."""
+    await ApbMaster(dut).write(addr, data)
 
 
 async def bus_read(dut, addr):
-    dut.addr_i.value, dut.we_i.value, dut.vld_i.value = addr, 0, 1
-    await RisingEdge(dut.clk_i)
-    while not dut.rdy_o.value:
-        await RisingEdge(dut.clk_i)
-    value = int(dut.data_o.value)
-    dut.vld_i.value = 0
-    await RisingEdge(dut.clk_i)
-    return value
+    return await ApbMaster(dut).read(addr)
 
 
 @cocotb.test()
@@ -296,6 +284,8 @@ async def test_registrador(dut):
     await bus_write(dut, 0x4, 1234)
     assert await bus_read(dut, 0x4) == 1234, "o registrador não guardou o valor"
 ```
+
+O `ApbMaster` termina cada transação na borda que encerra a fase ACCESS, quando a escrita acabou de acontecer. Para conferir um sinal logo depois, espere `ReadOnly()` antes de lê-lo. `ApbMaster.ciclos` guarda a duração da última transação (2 sem estados de espera) e `ApbMaster.erro`, o `PSLVERR`. Os escravos AXI4-Lite (VGA e NPU) usam o mesmo padrão, com funções que conduzem os canais AW, W e B (ou AR e R); veja `test_vga_peripheral.py`.
 
 Boas práticas, seguidas pelos testes do projeto:
 
@@ -405,7 +395,7 @@ report_utilization -hierarchical -hierarchical_depth 2
 ```
 
 !!! warning "A margem de temporização é pequena"
-    O SoC fecha 100 MHz com cerca de 20 ps de folga, e o caminho crítico passa pelo DMA e pelo *crossbar*. Lógica nova perto do barramento pode quebrar a temporização. Se isso acontecer, veja o caminho que falhou no `timing_summary.rpt` e registre um ciclo nele (separar a decodificação do uso costuma bastar). Os [Resultados da síntese](resultados-sintese.md) trazem a análise atual.
+    O SoC fecha 100 MHz com cerca de 160 ps de folga, e o caminho crítico vai da resposta do barramento aos CSRs do núcleo. Lógica nova perto da interconexão ou da porta de dados do núcleo pode quebrar a temporização. Se isso acontecer, veja o caminho que falhou no `timing_summary.rpt` e registre um ciclo nele (separar a decodificação do uso costuma bastar). Os [Resultados da síntese](resultados-sintese.md) trazem a análise atual.
 
 O fluxo completo está em [Síntese em FPGA](sintese.md).
 
@@ -423,11 +413,17 @@ Este exemplo cria um **contador regressivo com interrupção**, chamado `countdo
 
 ### 1. O RTL
 
-Crie `rtl/perips/countdown/countdown.vhd`. Todo periférico tem a mesma interface de escravo: `vld_i`, `we_i` (um bit), `addr_i` (só os bits de offset), `data_i`, `data_o` e `rdy_o`. O protocolo, definido em `rtl/soc/bus_pkg.vhd`, é:
+Crie `rtl/perips/countdown/countdown.vhd`. Todo periférico de controle é um **escravo APB** e tem as mesmas portas: `psel_i`, `penable_i`, `pwrite_i`, `paddr_i` (só os bits de offset), `pwdata_i`, `prdata_o`, `pready_o` e `pslverr_o`. A ponte `axil_to_apb_bridge` conduz cada transação em duas fases (AMBA APB, IHI 0024):
 
-- um pedido é aceito quando `vld_i = '1'` e a resposta anterior já terminou (`r_rdy = '0'`);
-- `rdy_o` sobe **por um ciclo** quando o pedido termina; numa leitura, o dado vai em `data_o` nesse ciclo;
-- o mestre mantém o pedido estável até ver `rdy_o` e o baixa logo depois, por isso a condição `r_rdy = '0'` impede que o mesmo pedido seja atendido duas vezes.
+- **SETUP:** `PSEL = 1` e `PENABLE = 0`, com endereço, direção e dado de escrita já estáveis. Dura um ciclo;
+- **ACCESS:** `PENABLE = 1`, com tudo o mais igual. Termina no ciclo em que o periférico responde `PREADY = 1`; numa leitura, o dado vai em `PRDATA` nesse ciclo. `PSLVERR = 1` junto com `PREADY` responde com erro, que vira *access fault* na CPU.
+
+Os periféricos do SoC respondem **sem estados de espera** (`PREADY` sempre em 1), então uma transação leva dois ciclos. O padrão é:
+
+- **leitura:** o dado é registrado na fase SETUP e apresentado na ACCESS. Assim a lógica que escolhe o registrador fica fora do caminho até a ponte;
+- **escrita:** acontece na fase ACCESS (`PSEL and PENABLE and PWRITE`), uma única vez por transação. O efeito precisa aparecer já na fase SETUP da transação seguinte, que pode vir no ciclo seguinte; um registrador atualizado na borda que fecha o ACCESS garante isso;
+- **leitura com efeito colateral** (retirar de uma FIFO, o *claim* da PLIC): na fase ACCESS, usando o valor registrado na SETUP, para que a resposta e o efeito não divirjam;
+- um periférico que precise de mais tempo segura `PREADY = 0` na fase ACCESS até ter a resposta.
 
 ```vhdl
 library ieee;
@@ -436,42 +432,45 @@ use ieee.numeric_std.all;
 
 entity countdown is
     port (
-        clk_i  : in  std_logic;
-        rst_i  : in  std_logic;
+        clk_i     : in  std_logic;
+        rst_i     : in  std_logic;
 
-        -- Interface de escravo do barramento (a mesma de todos os periféricos)
-        vld_i  : in  std_logic;
-        we_i   : in  std_logic;
-        addr_i : in  std_logic_vector(3 downto 0);      -- Só o offset dentro da região
-        data_i : in  std_logic_vector(31 downto 0);
-        data_o : out std_logic_vector(31 downto 0);
-        rdy_o  : out std_logic;
+        -- Escravo APB (os mesmos sinais em todos os periféricos de controle)
+        psel_i    : in  std_logic;
+        penable_i : in  std_logic;
+        pwrite_i  : in  std_logic;
+        paddr_i   : in  std_logic_vector(3 downto 0);   -- Só o offset dentro da região
+        pwdata_i  : in  std_logic_vector(31 downto 0);
+        prdata_o  : out std_logic_vector(31 downto 0);
+        pready_o  : out std_logic;
+        pslverr_o : out std_logic;
 
-        irq_o  : out std_logic
+        irq_o     : out std_logic
     );
 end entity;
 
 architecture rtl of countdown is
-    signal r_en    : std_logic := '0';
-    signal r_load  : unsigned(31 downto 0) := (others => '0');
-    signal r_count : unsigned(31 downto 0) := (others => '0');
-    signal r_irq   : std_logic := '0';
-    signal r_rdy   : std_logic := '0';
+    signal r_en     : std_logic := '0';
+    signal r_load   : unsigned(31 downto 0) := (others => '0');
+    signal r_count  : unsigned(31 downto 0) := (others => '0');
+    signal r_irq    : std_logic := '0';
+    signal r_prdata : std_logic_vector(31 downto 0) := (others => '0');
 begin
 
-    rdy_o <= r_rdy;
-    irq_o <= r_irq;
+    pready_o  <= '1';                                   -- Sem estados de espera
+    pslverr_o <= '0';                                   -- Nunca responde com erro
+    prdata_o  <= r_prdata;
+    irq_o     <= r_irq;
 
     process(clk_i)
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
-                r_en    <= '0';
-                r_load  <= (others => '0');
-                r_count <= (others => '0');
-                r_irq   <= '0';
-                r_rdy   <= '0';
-                data_o  <= (others => '0');
+                r_en     <= '0';
+                r_load   <= (others => '0');
+                r_count  <= (others => '0');
+                r_irq    <= '0';
+                r_prdata <= (others => '0');
             else
                 -- Contagem
                 if r_en = '1' and r_count /= 0 then
@@ -481,25 +480,24 @@ begin
                     end if;
                 end if;
 
-                -- Barramento: aceita um pedido com vld_i = '1' e rdy ainda não dado; responde com rdy por 1 ciclo
-                r_rdy  <= '0';
-                data_o <= (others => '0');
-                if vld_i = '1' and r_rdy = '0' then
-                    r_rdy <= '1';
-                    if we_i = '1' then
-                        case addr_i is
-                            when x"0" => r_en <= data_i(0);
-                            when x"4" => r_load <= unsigned(data_i); r_count <= unsigned(data_i); r_irq <= '0';
-                            when others => null;
-                        end case;
-                    else
-                        case addr_i is
-                            when x"0" => data_o <= (0 => r_en, others => '0');
-                            when x"4" => data_o <= std_logic_vector(r_load);
-                            when x"8" => data_o <= std_logic_vector(r_count);
-                            when others => null;
-                        end case;
-                    end if;
+                -- SETUP (PSEL = 1, PENABLE = 0): registra o dado de leitura, que a fase ACCESS apresenta
+                if psel_i = '1' and penable_i = '0' and pwrite_i = '0' then
+                    case paddr_i is
+                        when x"0"   => r_prdata <= (0 => r_en, others => '0');
+                        when x"4"   => r_prdata <= std_logic_vector(r_load);
+                        when x"8"   => r_prdata <= std_logic_vector(r_count);
+                        when others => r_prdata <= (others => '0');
+                    end case;
+                end if;
+
+                -- ACCESS (PSEL = PENABLE = 1): a escrita, uma vez por transação (depois da contagem, para
+                -- prevalecer sobre ela)
+                if psel_i = '1' and penable_i = '1' and pwrite_i = '1' then
+                    case paddr_i is
+                        when x"0"   => r_en <= pwdata_i(0);
+                        when x"4"   => r_load <= unsigned(pwdata_i); r_count <= unsigned(pwdata_i); r_irq <= '0';
+                        when others => null;
+                    end case;
                 end if;
             end if;
         end if;
@@ -508,7 +506,7 @@ begin
 end architecture;
 ```
 
-Convenções que o código segue: relógio e reset chamados `clk_i` e `rst_i`, reset **síncrono** ativo em nível alto, prefixo `r_` nos registradores e uma resposta definida (zero) para endereços que não existem. Se o bloco dependesse da frequência (uma taxa de comunicação, por exemplo), ele receberia um *generic* `CLK_FREQ` do topo.
+Convenções que o código segue: relógio e reset chamados `clk_i` e `rst_i`, reset **síncrono** ativo em nível alto, prefixo `r_` nos registradores e uma resposta definida (zero) para endereços que não existem. `PSTRB` e `PPROT` ficam de fora: os periféricos tratam toda escrita como de 32 bits. Se o bloco dependesse da frequência (uma taxa de comunicação, por exemplo), ele receberia um *generic* `CLK_FREQ` do topo.
 
 ### 2. O teste unitário
 
@@ -542,6 +540,7 @@ async def test_interrupcao(dut):
     assert await bus_read(dut, COUNT) == 0
 
     await bus_write(dut, LOAD, 5)
+    await ReadOnly()
     assert dut.irq_o.value == 0, "escrever em LOAD deveria limpar a interrupção"
 ```
 
@@ -566,7 +565,7 @@ Acrescente o escravo ao fim da lista em `soc_config.yml`, com uma base livre e u
 make soc-config
 ```
 
-Passam a existir `SLV_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços (`0xB` → `SLV_COUNTDOWN`) e a arbitragem do *crossbar* valem automaticamente.
+Sem o campo `bus`, o escravo vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0xB` para a ponte, e a ponte, para `APS_COUNTDOWN`.
 
 ### 4. A ligação no topo
 
@@ -583,24 +582,26 @@ s_plic_sources(C_IRQ_COUNTDOWN) <= s_countdown_irq;
 GEN_COUNTDOWN: if C_EN_COUNTDOWN generate
     U_COUNTDOWN: entity work.countdown
         port map (
-            clk_i  => CLK_i,
-            rst_i  => s_sys_rst,
-            vld_i  => s_slv_req(SLV_COUNTDOWN).vld,
-            we_i   => s_slv_we(SLV_COUNTDOWN),
-            addr_i => s_slv_req(SLV_COUNTDOWN).addr(3 downto 0),
-            data_i => s_slv_req(SLV_COUNTDOWN).data,
-            data_o => s_slv_rsp(SLV_COUNTDOWN).data,
-            rdy_o  => s_slv_rsp(SLV_COUNTDOWN).rdy,
-            irq_o  => s_countdown_irq
+            clk_i     => CLK_i,
+            rst_i     => s_sys_rst,
+            psel_i    => s_apb_req(APS_COUNTDOWN).psel,
+            penable_i => s_apb_req(APS_COUNTDOWN).penable,
+            pwrite_i  => s_apb_req(APS_COUNTDOWN).pwrite,
+            paddr_i   => s_apb_req(APS_COUNTDOWN).paddr(3 downto 0),
+            pwdata_i  => s_apb_req(APS_COUNTDOWN).pwdata,
+            prdata_o  => s_apb_rsp(APS_COUNTDOWN).prdata,
+            pready_o  => s_apb_rsp(APS_COUNTDOWN).pready,
+            pslverr_o => s_apb_rsp(APS_COUNTDOWN).pslverr,
+            irq_o     => s_countdown_irq
         );
 end generate;
 GEN_COUNTDOWN_OFF: if not C_EN_COUNTDOWN generate
-    s_slv_rsp(SLV_COUNTDOWN) <= C_BUS_RSP_NONE;    -- responde zero na hora
+    s_apb_rsp(APS_COUNTDOWN) <= C_APB_RSP_IDLE;    -- a ponte já responde DECERR
     s_countdown_irq <= '0';
 end generate;
 ```
 
-`s_slv_req(SLV_X)` traz o pedido da interconexão (o endereço vem inteiro; fatie só os bits de offset), `s_slv_we(SLV_X)` já reduz a máscara de bytes a um bit, e `s_slv_rsp(SLV_X)` leva a resposta de volta. Se o periférico tiver pinos, eles entram na entidade `soc_top` e nos dois arquivos XDC (`fpga/constraints/nexys_a7.xdc` e `nexys4.xdc`), e o bloco `_OFF` os põe em repouso.
+`s_apb_req(APS_X)` traz as saídas da ponte para o periférico (o endereço vem inteiro; fatie só os bits de offset), e `s_apb_rsp(APS_X)` leva a resposta de volta. Com o periférico fora da síntese, a ponte responde DECERR sozinha; o bloco `_OFF` só fecha o sinal. Se o periférico tiver pinos, eles entram na entidade `soc_top` e nos dois arquivos XDC (`fpga/constraints/nexys_a7.xdc` e `nexys4.xdc`), e o bloco `_OFF` os põe em repouso.
 
 !!! danger "Dois `generate`, nunca `if ... else generate`"
     A forma `if ... generate ... else generate` é VHDL-2008 válido, mas o GHDL 4.1 trava ao percorrer o ramo `else` com o Cocotb. Use sempre o par `GEN_X` / `GEN_X_OFF` com condições complementares.

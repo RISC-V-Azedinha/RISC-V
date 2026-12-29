@@ -13,9 +13,8 @@
 --             (AMBA IHI 0024). Uma transação tem a fase de preparação (PSEL = 1, PENABLE = 0) e a de acesso
 --             (PSEL = PENABLE = 1), que dura até PREADY = 1.
 --
---             Barramento legado (vld/rdy): bus_req_t e bus_rsp_t, o protocolo usado pelos periféricos desde o
---             início. Continua nos adaptadores (apb_to_bus e axil_to_bus) até cada periférico ganhar a sua
---             interface nativa (#51):
+--             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM, do
+--             roteador do núcleo e do adaptador axil_to_bus (portas B da ROM e da RAM no crossbar):
 --               - vld = '1' marca um pedido; we /= "0000" indica escrita (máscara de bytes) e "0000", leitura;
 --               - o escravo responde com rdy = '1' no ciclo em que o pedido termina (dado de leitura em data);
 --               - enquanto rdy = '0', o pedido é mantido estável.
@@ -117,7 +116,7 @@ package bus_pkg is
     type apb_rsp_arr_t is array (valid_apb_slave_t) of apb_rsp_t;
 
     -- =============================================================================================================
-    -- Barramento legado (vld/rdy)
+    -- Barramento local (vld/rdy)
     -- =============================================================================================================
 
     type bus_req_t is record
@@ -135,23 +134,4 @@ package bus_pkg is
     constant C_BUS_REQ_IDLE : bus_req_t := (addr => (others => '0'), data => (others => '0'), we => (others => '0'), vld => '0');
     constant C_BUS_RSP_NONE : bus_rsp_t := (data => (others => '0'), rdy => '1');
 
-    -- Periféricos no barramento legado (índice = slave_t, do soc_map_pkg)
-    type bus_req_arr_t is array (valid_slave_t) of bus_req_t;
-    type bus_rsp_arr_t is array (valid_slave_t) of bus_rsp_t;
-    type bus_sl_arr_t  is array (valid_slave_t) of std_logic;
-
-    function bus_is_write(req : bus_req_t) return std_logic;
-
 end package;
-
-package body bus_pkg is
-
-    function bus_is_write(req : bus_req_t) return std_logic is
-    begin
-        if req.we /= "0000" then
-            return '1';
-        end if;
-        return '0';
-    end function;
-
-end package body;

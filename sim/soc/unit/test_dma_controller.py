@@ -20,6 +20,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly, Timer
 from cocotbext.axi import AxiLiteBus, AxiLiteRam
+from sim.soc.apb import ApbMaster
 
 REG_SRC, REG_DST, REG_LEN, REG_CTRL = 0x0, 0x4, 0x8, 0xC
 CTRL_START, CTRL_FIXED_DST, CTRL_FIXED_SRC = 0x1, 0x2, 0x4
@@ -65,10 +66,9 @@ async def setup(dut):
     logging.getLogger("cocotb.tb").setLevel(logging.WARNING)
     dut.rst_i.value = 1
     dut.soc_en_i.value = 1
-    dut.cfg_vld_i.value = 0
-    dut.cfg_we_i.value = 0
-    dut.cfg_addr_i.value = 0
-    dut.cfg_data_i.value = 0
+    ApbMaster(dut).ocioso()
+    dut.paddr_i.value = 0
+    dut.pwdata_i.value = 0
     await Timer(1, unit="ns")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     mem = Memoria(AxiLiteBus.from_prefix(dut, "m_axil"), dut.clk_i, dut.rst_i, size=2**32)
@@ -81,27 +81,13 @@ async def setup(dut):
 
 
 async def cfg_write(dut, addr, data):
-    """Escrita de configuração no protocolo legado (vld até rdy; edge guard)."""
-    dut.cfg_addr_i.value = addr
-    dut.cfg_data_i.value = data
-    dut.cfg_we_i.value = 1
-    dut.cfg_vld_i.value = 1
-    while True:
-        await RisingEdge(dut.clk_i)
-        await ReadOnly()
-        if int(dut.cfg_rdy_o.value):
-            break
-    await RisingEdge(dut.clk_i)
-    dut.cfg_vld_i.value = 0
-    dut.cfg_we_i.value = 0
-    await RisingEdge(dut.clk_i)
+    """Escrita de configuração pelo APB."""
+    await ApbMaster(dut).write(addr, data)
 
 
 async def cfg_read(dut, addr):
-    dut.cfg_addr_i.value = addr
-    dut.cfg_we_i.value = 0
-    await Timer(1, unit="ns")
-    return int(dut.cfg_data_o.value)
+    """Leitura de configuração pelo APB."""
+    return await ApbMaster(dut).read(addr)
 
 
 async def inicia(dut, src, dst, n, flags=0):
@@ -118,12 +104,10 @@ async def espera(dut, timeout=20000):
         await RisingEdge(dut.clk_i)
         await ReadOnly()
         irq = irq or int(dut.irq_done_o.value) == 1
-        if int(dut.cfg_data_o.value) & ST_BUSY == 0 and int(dut.cfg_addr_i.value) == REG_CTRL:
-            await Timer(1, unit="ns")                     # Sai da fase ReadOnly
+        if int(dut.busy_o.value) == 0:
+            await RisingEdge(dut.clk_i)                   # Sai da fase ReadOnly
+            assert await cfg_read(dut, REG_CTRL) & ST_BUSY == 0, "CTRL ainda indica ocupado"
             return ciclo, irq
-        if ciclo % 64 == 0:
-            await Timer(1, unit="ns")
-            dut.cfg_addr_i.value = REG_CTRL
     raise AssertionError("DMA não terminou")
 
 

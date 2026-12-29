@@ -21,7 +21,7 @@ Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e
 | *Load* na RAM | Roteador → porta B da RAM, direto | 2 |
 | *Store* na RAM | Roteador → porta B da RAM, direto | 1 |
 | *Load* na ROM (dados, ex.: constantes do *bootloader*) | Mestre AXI da CPU → *crossbar* → adaptador da porta B da ROM | 7 |
-| *Store* num periférico APB (ex.: UART) | Mestre AXI da CPU → *crossbar* → ponte → APB | 9 |
+| *Store* num periférico APB (ex.: UART) | Mestre AXI da CPU → *crossbar* → ponte → APB | 8 |
 | DMA | Mestres AXI do DMA → *crossbar* → escravo | Até 1 palavra por ciclo |
 
 Os ciclos foram medidos na simulação do `soc_top` (do `vld` ao `rdy` da porta de dados do núcleo, que fica parado nesse estado). A CPU acessa a RAM com a mesma latência de antes; os acessos a periféricos ficam mais lentos, o que é o preço da divisão: eles são poucos e espaçados.
@@ -46,12 +46,12 @@ O `axil_crossbar.vhd` liga três mestres aos cinco escravos do AXI4-Lite. O índ
 | 1 | DMA, motor de escrita | AW, W, B |
 | 2 | CPU (dados fora da RAM) | AR, R, AW, W, B |
 
-| Escravo | Regiões | Adaptador (até a #51) |
+| Escravo | Regiões | Interface |
 |---|---|---|
-| Boot ROM (porta B) | `0x0` | `axil_to_bus` |
-| RAM (porta B, para o DMA) | `0x8` | `axil_to_bus` sem pausa, para a pré-busca |
-| VGA | `0x3` | `axil_to_bus` |
-| NPU | `0x9` | nenhum: AXI4-Lite nativa (`npu_axil`) |
+| Boot ROM (porta B) | `0x0` | adaptador `axil_to_bus` |
+| RAM (porta B, para o DMA) | `0x8` | adaptador `axil_to_bus` sem pausa, para a pré-busca |
+| VGA | `0x3` | AXI4-Lite nativa (`vga_peripheral`) |
+| NPU | `0x9` | AXI4-Lite nativa (`npu_axil`, no submódulo) |
 | Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
 
 **Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o escravo pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem escravo, ou de um escravo AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito.
@@ -80,14 +80,21 @@ A `axil_to_apb_bridge.vhd` é um escravo do *crossbar* e o único mestre do APB.
 
 Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.yml`) é respondido com `DECERR`, sem passar pelo APB.
 
-## Migração: adaptadores para o barramento legado
+## Interfaces dos escravos
 
-Na #49 a interconexão mudou sem alterar nenhum periférico. Os que ainda falam o protocolo `vld`/`rdy` (descrito em `bus_pkg.vhd`) entram por adaptadores, que a #51 vai removendo à medida que cada periférico ganha a sua interface nativa:
+Na #49 a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Na #51 cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.
 
-- **`apb_to_bus.vhd`**, combinacional, um por periférico de controle: `vld = PSEL and PENABLE`, `PREADY = rdy` e `PSLVERR = 0`. O `vld` só existe na fase de acesso, então cai entre dois acessos seguidos, como os periféricos esperam.
-- **`axil_to_bus.vhd`**, para a ROM, a RAM e a VGA: o pedido vai direto dos canais AR (ou AW e W) para o escravo, e o READY do canal é o `rdy` dele. Um escravo que responde no mesmo ciclo (a escrita e a pré-busca da RAM) atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, o adaptador baixa o `vld` por um ciclo (`G_BUBBLE`), porque alguns escravos legados só distinguem dois pedidos seguidos assim; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa. O adaptador atende um acesso por vez: leitura e escrita nunca no mesmo ciclo.
+**Periféricos de controle: escravos APB nativos.** UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT e PLIC têm as portas planas do APB (`psel_i`, `penable_i`, `pwrite_i`, `paddr_i`, `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o`), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:
 
-A **NPU** dispensa adaptador: o submódulo tem um topo AXI4-Lite próprio, o `npu_axil`, com leitura e escrita em canais independentes. Assim o DMA pode carregar uma porta da NPU enquanto outro mestre esvazia a `O_DATA`, no mesmo ciclo. Veja [NPU](../perifericos/npu.md).
+- **sem estados de espera:** `PREADY` fica em 1, e a transação leva os dois ciclos mínimos do APB;
+- **leitura registrada na fase SETUP** e apresentada na ACCESS, para que a escolha do registrador não fique no caminho até a ponte. Uma leitura com efeito colateral age na fase ACCESS sobre o valor registrado: o *claim* da PLIC marca como atendido o mesmo ID que devolve, mesmo que a arbitragem mude entre as fases;
+- **escrita na fase ACCESS**, uma vez por transação, com efeito visível já na fase SETUP seguinte, mesmo que ela venha colada. Na UART, por isso, o `POP` e o `FLUSH` da FIFO agem no próprio ciclo do ACCESS, e o bit de ocupado já conta o byte recém-escrito.
+
+Antes, o adaptador `apb_to_bus` ligava o `vld` do periférico ao `PSEL and PENABLE`, e o `rdy` registrado do periférico acrescentava um estado de espera. Sem ele, um acesso da CPU a um periférico de controle ficou um ciclo mais curto (de 9 para 8).
+
+**VGA e NPU: escravos AXI4-Lite nativos.** A VGA aceita o AW e o W juntos, uma escrita por ciclo, e responde em B e R pelos próprios registradores; a única leitura é o VSYNC. A NPU tem um topo AXI4-Lite próprio no submódulo, o `npu_axil`, com leitura e escrita em canais independentes: o DMA pode carregar uma porta da NPU enquanto outro mestre esvazia a `O_DATA`, no mesmo ciclo. Veja [NPU](../perifericos/npu.md).
+
+**ROM e RAM: adaptador `axil_to_bus.vhd`.** As portas B das memórias continuam no protocolo `vld`/`rdy` (`bus_pkg.vhd`), que o roteador do núcleo também usa. O pedido vai direto dos canais AR (ou AW e W) para a porta, e o READY do canal é o `rdy` dela. A escrita e a pré-busca da RAM respondem no mesmo ciclo, então o adaptador atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, ele baixa o `vld` por um ciclo (`G_BUBBLE`), para a ROM distinguir dois pedidos seguidos; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa. O adaptador atende um acesso por vez: leitura e escrita nunca no mesmo ciclo.
 
 ## Erros e exceções
 
@@ -107,7 +114,9 @@ No DMA, um erro para a transferência: nenhum endereço novo é emitido, as tran
 ## Adicionar um periférico
 
 1. Acrescente o periférico ao `soc_config.yml`, com `bus: apb` para registradores de controle ou `bus: axi` para quem recebe dados em volume, e rode `make soc-config`. O gerador cria o valor no tipo `apb_slave_t` (ou `axi_slave_t`) e a linha na decodificação.
-2. No `soc_top.vhd`, ligue o periférico às posições `s_apb_req(APS_X)` e `s_apb_rsp(APS_X)`. Um periférico ainda no protocolo `vld`/`rdy` entra por um `apb_to_bus`, como os atuais.
+2. No `soc_top.vhd`, ligue as portas APB do periférico às posições `s_apb_req(APS_X)` e `s_apb_rsp(APS_X)` (ou às `s_axs_req(AXS_X)` e `s_axs_rsp(AXS_X)`, num escravo AXI4-Lite).
+
+O [tutorial do guia de contribuição](../desenvolvimento/contribuindo.md#tutorial-criando-um-periferico-do-zero) mostra um periférico APB completo, do RTL ao programa de teste.
 
 A arbitragem, a ponte e as respostas de erro valem automaticamente para ele.
 
@@ -120,7 +129,9 @@ Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper
 | `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR`, transações pendentes em ordem (inclusive trocando de escravo), concorrência dos três mestres e tráfego aleatório com máscara de bytes contra um modelo |
 | `test_axil_to_apb_bridge.py` | Leitura e escrita em cada periférico, fases do APB, `PSTRB` byte a byte, estados de espera, `PSLVERR` → `SLVERR`, `DECERR` sem acesso ao APB e pedidos concorrentes |
 | `test_axil_to_bus.py` | Escravo rápido (uma transação por ciclo) e escravo lento (pausa entre pedidos), um acesso por transação |
-| `test_dma_controller.py` | Cópias, destino e origem fixos, vazão (0,996 palavra por ciclo em 1024 palavras), no máximo 8 pendentes, erro na leitura e na escrita, CPU congelada |
+| Testes dos periféricos APB (`test_uart_controller.py`, `test_gpio_controller.py`, `test_sd_spi.py`, `test_clint.py`, `test_plic.py`) | Cada periférico pelo mestre APB de `sim/soc/apb.py` (`ApbMaster`), que conduz as fases SETUP e ACCESS como a ponte; a UART confere as transações de 2 ciclos e uma transmissão por escrita |
+| `test_vga_peripheral.py` | A VGA pelo AXI4-Lite: VSYNC, pixel na saída e uma escrita por ciclo, com e sem contrapressão no B |
+| `test_dma_controller.py` | Configuração pelo APB, cópias, destino e origem fixos, vazão (0,996 palavra por ciclo em 1024 palavras), no máximo 8 pendentes, erro na leitura e na escrita, CPU congelada |
 | `test_acesso.c` (E2E do núcleo) | As três exceções de acesso, com `mcause`, `mtval` e `mepc`, e o `minstret` |
 | `test_soc_top.py` | O SoC inteiro: *boot* pela ROM, cópia do programa para a RAM e execução |
 
@@ -157,5 +168,18 @@ Com a correção do `hal_os_sem_take`, que deixou de ler o relógio em esperas s
 Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (`irq_dispatch_handler`) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no *claim* e no *complete* do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.
 
 A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axil_to_bus` já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.
+
+**Periféricos com interface nativa (#51).** Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do `hal_os_sem_take`):
+
+| | Versão 2.0, NPU nativa | Versão 2.0, todos os periféricos nativos |
+|---|--:|--:|
+| `bench_v2` E1 + E5, consultando o registrador | 587.753 ciclos | 587.311 ciclos (−0,1%) |
+| `bench_v2` E1 + E5, só com interrupção | 697.583 ciclos | 696.095 ciclos (−0,2%) |
+| `bench_v2` E5, CNN completa com descritores | 1.771 ciclos | 1.757 ciclos (−0,8%) |
+| Vazão do DMA, RAM → NPU, 1024 palavras | 0,996 palavra/ciclo | 0,993 palavra/ciclo |
+| LUTs / *flip-flops* | 12.647 / 9.662 | 12.577 / 9.648 |
+| Folga de *setup* (WNS) a 100 MHz | +0,140 ns | +0,164 ns |
+
+O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; sobram os disparos do DMA, o *claim* e o *complete* da PLIC e a UART. A vazão do DMA oscila na terceira casa entre medições (1.028 a 1.031 ciclos para 1024 palavras), sem relação com os periféricos de controle.
 
 Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou.
