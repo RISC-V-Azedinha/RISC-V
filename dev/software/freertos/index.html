@@ -2744,7 +2744,7 @@
 <li>O FreeRTOS sobe e roda os testes; ao ver <code>PRONTO</code>, o testbench digita <code>ok</code>.</li>
 <li>O teste passa com <code>RTOS PASS</code>.</li>
 </ol>
-<p>Para caber num tempo razoável, a simulação usa um <em>tick</em> de 10 kHz (<code>RTOS_SIM_TICK_HZ</code>, 10 mil ciclos por <em>tick</em>), o programa é compilado com <code>-Os</code> e a UART é acelerada para 8 ciclos por bit (<code>RTOS_SIM_BIT_NS</code>, pelo <em>generic</em> <code>BAUD_RATE</code> do <code>soc_top</code>). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.</p>
+<p>Para caber num tempo razoável, a simulação usa um <em>tick</em> de 10 kHz (<code>RTOS_SIM_TICK_HZ</code>, 10 mil ciclos por <em>tick</em>), o programa é compilado com <code>-Os</code> e a UART é acelerada para 16 ciclos por bit (<code>RTOS_SIM_BIT_NS</code>, pelo <em>generic</em> <code>BAUD_RATE</code> do <code>soc_top</code>; com 8, o laço de recepção do <em>bootloader</em>, que lê a UART pela ponte APB, não acompanha a chegada dos bytes). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.</p>
 <p>Por isso esse teste <strong>não roda na CI</strong>, onde os dois programas levavam mais de uma hora. Antes de abrir um <em>pull request</em> que mexa no núcleo multiciclo, no SoC, na HAL ou em <code>fpga/sw/rtos/</code>, rode os dois localmente:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>make<span class="w"> </span>test-rtos-all<span class="w">                   </span><span class="c1"># rtos_teste e rtos_hal, cerca de 30 minutos</span>
 </span></code></pre></div>
@@ -2772,7 +2772,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 01:45:44 UTC">29 de dezembro de 2026 01:45:44</span>
   </span>
 
     

@@ -2523,7 +2523,7 @@
 <td>Unitário</td>
 <td><code>make test-unit-&lt;bloco&gt;</code></td>
 <td>Um bloco isolado, contra um modelo de referência</td>
-<td><code>alu</code>, <code>reg_file</code>, <code>imm_gen</code>, <code>lsu</code>, <code>main_fsm</code>, <code>csr_file</code>, <code>clint</code>, <code>plic</code>, <code>dma_controller</code>, <code>uart_controller</code>, <code>sd_spi</code></td>
+<td><code>alu</code>, <code>reg_file</code>, <code>imm_gen</code>, <code>lsu</code>, <code>main_fsm</code>, <code>csr_file</code>, <code>clint</code>, <code>plic</code>, <code>dma_controller</code>, <code>axil_crossbar</code>, <code>axil_to_apb_bridge</code>, <code>uart_controller</code>, <code>sd_spi</code></td>
 </tr>
 <tr>
 <td>Integração</td>
@@ -2665,7 +2665,7 @@
 <ul>
 <li><code>test_alu.py</code> implementa a ULA em Python (soma, deslocamentos, comparações com e sem sinal) e confere cada operação.</li>
 <li><code>test_dual_port_ram.py</code> mantém uma memória espelho (<code>golden_mem</code>), atualizada a cada escrita, para conferir cada leitura.</li>
-<li><code>test_dma_controller.py</code> simula a RAM num dicionário e confere o conteúdo depois de cada cópia.</li>
+<li><code>test_dma_controller.py</code> liga o DMA a uma memória AXI4-Lite do <code>cocotbext-axi</code> e confere o conteúdo depois de cada cópia; <code>test_axil_crossbar.py</code> compara o tráfego aleatório dos três mestres com um modelo da memória de cada escravo.</li>
 <li><code>test_gpio_controller.py</code> compara leituras e escritas aleatórias com um modelo das portas.</li>
 </ul>
 <p>A independência é o que dá valor à técnica: se o modelo fosse uma tradução do VHDL, os dois errariam juntos.</p>
@@ -2673,8 +2673,8 @@
 <p>Em vez de poucos casos escolhidos, o teste sorteia muitos e confere todos com o modelo:</p>
 <ul>
 <li><code>test_alu.py::test_randomized</code>: 1.000 operações com operandos aleatórios de 32 bits;</li>
-<li><code>test_bus_interconnect.py::test_fuzzing_map</code>: 1.000 endereços sorteados em todo o espaço de 32 bits, conferindo se cada um chega ao escravo certo (ou a nenhum);</li>
-<li><code>test_dma_controller.py::test_fuzzing</code>: 50 cópias com origem, destino e tamanho aleatórios;</li>
+<li><code>test_axil_crossbar.py::test_trafego_aleatorio</code>: leituras e escritas sorteadas dos três mestres, com máscara de bytes, em todos os escravos;</li>
+<li><code>test_dma_controller.py::test_fuzzing</code>: 40 cópias com origem, destino e tamanho aleatórios, com o escravo parando os canais AXI ao acaso;</li>
 <li><code>test_dual_port_ram.py::test_random_stress</code>, <code>test_gpio_controller.py::test_random_stress</code> e <code>test_sd_spi.py::test_random_stream</code> (bytes aleatórios com vários divisores de relógio).</li>
 </ul>
 <p>Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (<code>Seeding Python random module with ...</code>) e no <code>results.xml</code>. Para reproduzir exatamente uma execução que falhou:</p>
@@ -2684,18 +2684,21 @@
 <p>Complementam o <em>fuzzing</em> nos pontos onde a chance de erro é maior e a chance de um sorteio acertá-los é pequena:</p>
 <ul>
 <li><code>test_alu.py::test_shifts</code> e <code>test_slt_logic</code>: deslocamento de um número negativo nas três variantes (SLL, SRL e SRA), onde a extensão de sinal faz diferença, e comparações entre os mesmos valores com e sem sinal (SLT e SLTU);</li>
-<li><code>test_dma_controller.py::test_edge_cases</code>: uma cópia com <code>COUNT = 0</code> não pode escrever nada, e com <code>COUNT = 1</code> escreve exatamente uma palavra.</li>
+<li><code>test_dma_controller.py::test_tamanho_zero_e_ocupado</code> e <code>test_memcpy</code>: uma cópia com <code>COUNT = 0</code> não pode acessar nada, e os tamanhos em volta da profundidade da FIFO (31, 32 e 33 palavras) são conferidos;</li>
+<li><code>test_dma_controller.py::test_erro_leitura</code> e <code>test_erro_escrita</code>: um erro de barramento no meio da cópia para o DMA, acende o bit de erro e gera a interrupção; o início seguinte apaga o bit;</li>
+<li><code>test_acesso.c</code> (E2E do núcleo): <em>load</em>, <em>store</em> e busca em endereços sem escravo geram as exceções de acesso, com <code>mcause</code>, <code>mtval</code> e <code>mepc</code> certos, sem escrever no registrador de destino e sem contar no <code>minstret</code>.</li>
 </ul>
 <h3 id="concorrencia-e-arbitragem">Concorrência e arbitragem<a class="headerlink" href="#concorrencia-e-arbitragem" title="Permanent link">&para;</a></h3>
 <p>Testam o que acontece quando vários mestres agem ao mesmo tempo, onde estão os erros mais difíceis de achar à mão:</p>
 <ul>
-<li><code>test_bus_interconnect.py</code>: CPU e DMA em escravos diferentes no mesmo ciclo (<code>test_crossbar_parallelism</code>, <code>test_harvard_concurrency</code>), os três mestres no mesmo escravo (<code>test_three_way_collision</code>) e a trava que mantém o escravo com um mestre até o fim da transação (<code>test_sticky_arbitration_and_handoff</code>);</li>
+<li><code>test_axil_crossbar.py</code>: os três mestres ao mesmo tempo, em escravos diferentes e no mesmo escravo (<code>test_concorrencia</code>), e as transações pendentes de um mestre que troca de escravo, com as respostas na ordem dos pedidos (<code>test_pendentes_em_ordem</code>);</li>
+<li><code>test_axil_to_apb_bridge.py</code>: leitura e escrita chegando juntas à ponte, atendidas uma por vez;</li>
 <li><code>test_plic.py::test_plic_arbitration</code>: interrupções simultâneas resolvidas pela prioridade.</li>
 </ul>
 <h3 id="robustez-a-uso-indevido-chaos-monkey">Robustez a uso indevido (<em>chaos monkey</em>)<a class="headerlink" href="#robustez-a-uso-indevido-chaos-monkey" title="Permanent link">&para;</a></h3>
 <p>Simulam um <em>software</em> mal-comportado: durante uma operação, o teste faz exatamente o que não deveria, e verifica que o <em>hardware</em> se protege.</p>
 <ul>
-<li><code>test_dma_controller.py::test_busy_protection</code>: com uma cópia em andamento, o teste reescreve o endereço de destino; o DMA precisa ignorar a escrita e terminar no destino original;</li>
+<li><code>test_dma_controller.py::test_tamanho_zero_e_ocupado</code>: com uma cópia em andamento, o teste reescreve o endereço de origem; o DMA precisa ignorar a escrita;</li>
 <li><code>test_sd_spi.py::test_write_while_busy</code>: uma escrita no registrador de dados durante uma transferência é ignorada;</li>
 <li>na NPU, <code>test_chaos_monkey_mmio</code> escreve lixo em registradores críticos enquanto ela calcula (ver a <a href="https://risc-v-azedinha.github.io/NPU/">documentação da NPU</a>).</li>
 </ul>
@@ -2738,7 +2741,7 @@
 <ol>
 <li><strong>Detecção de mudanças:</strong> um filtro de caminhos verifica se o RTL, os testes ou os <em>scripts</em> mudaram; se não, a simulação não roda.</li>
 <li><strong>Testes seletivos:</strong> o <code>scripts/smart_test.py</code> compara os arquivos alterados com o grafo de dependências de <code>soc_deps.yml</code> (gerado por <code>scripts/gera_deps.py</code>) e executa apenas os testes afetados.</li>
-<li><strong>Conformidade:</strong> a suíte oficial RV32I (<code>sim/compliance/</code>) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E <code>test_muldiv</code>, <code>test_csrs_maquina</code> e <code>test_wfi</code> rodam no multiciclo.</li>
+<li><strong>Conformidade:</strong> a suíte oficial RV32I (<code>sim/compliance/</code>) roda para as duas microarquiteturas, monociclo e multiciclo; o conjunto M e os programas E2E <code>test_muldiv</code>, <code>test_csrs_maquina</code>, <code>test_wfi</code> e <code>test_acesso</code> rodam no multiciclo.</li>
 <li><strong>Software:</strong> o bootloader e todos os programas da FPGA (<code>fpga/sw/</code>) são compilados, para que uma mudança na HAL ou no BSP não quebre nenhum programa sem aviso.</li>
 </ol>
 
@@ -2761,7 +2764,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 22:07:46 UTC">28 de dezembro de 2026 22:07:46</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 01:45:44 UTC">29 de dezembro de 2026 01:45:44</span>
   </span>
 
     

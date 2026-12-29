@@ -3289,6 +3289,8 @@
 <th style="text-align: left;">Base</th>
 <th style="text-align: left;">Escravo</th>
 <th style="text-align: left;">Descrição</th>
+<th style="text-align: center;">Barramento</th>
+<th style="text-align: left;">Atributos</th>
 <th style="text-align: center;">IRQ da PLIC</th>
 <th style="text-align: center;">Na síntese</th>
 </tr>
@@ -3298,6 +3300,8 @@
 <td style="text-align: left;"><code>0x0000_0000</code></td>
 <td style="text-align: left;"><code>rom</code></td>
 <td style="text-align: left;">Boot ROM (bootloader)</td>
+<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: left;">exec, cacheable, idempotent</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sempre</td>
 </tr>
@@ -3305,6 +3309,8 @@
 <td style="text-align: left;"><code>0x1000_0000</code></td>
 <td style="text-align: left;"><code>uart</code></td>
 <td style="text-align: left;">UART do console (USB)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">1</td>
 <td style="text-align: center;">sempre</td>
 </tr>
@@ -3312,6 +3318,8 @@
 <td style="text-align: left;"><code>0x2000_0000</code></td>
 <td style="text-align: left;"><code>gpio</code></td>
 <td style="text-align: left;">GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">4</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3319,6 +3327,8 @@
 <td style="text-align: left;"><code>0x3000_0000</code></td>
 <td style="text-align: left;"><code>vga</code></td>
 <td style="text-align: left;">Controlador VGA 320x240</td>
+<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3326,6 +3336,8 @@
 <td style="text-align: left;"><code>0x4000_0000</code></td>
 <td style="text-align: left;"><code>dma</code></td>
 <td style="text-align: left;">Controlador de DMA (configuração)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">2</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3333,6 +3345,8 @@
 <td style="text-align: left;"><code>0x5000_0000</code></td>
 <td style="text-align: left;"><code>clint</code></td>
 <td style="text-align: left;">CLINT (temporizador e interrupção de software)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sempre</td>
 </tr>
@@ -3340,6 +3354,8 @@
 <td style="text-align: left;"><code>0x6000_0000</code></td>
 <td style="text-align: left;"><code>plic</code></td>
 <td style="text-align: left;">PLIC (interrupções externas)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3347,6 +3363,8 @@
 <td style="text-align: left;"><code>0x7000_0000</code></td>
 <td style="text-align: left;"><code>sd</code></td>
 <td style="text-align: left;">Cartão microSD (mestre SPI)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3354,6 +3372,8 @@
 <td style="text-align: left;"><code>0x8000_0000</code></td>
 <td style="text-align: left;"><code>ram</code></td>
 <td style="text-align: left;">RAM principal</td>
+<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: left;">exec, cacheable, idempotent</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sempre</td>
 </tr>
@@ -3361,6 +3381,8 @@
 <td style="text-align: left;"><code>0x9000_0000</code></td>
 <td style="text-align: left;"><code>npu</code></td>
 <td style="text-align: left;">Unidade de Processamento Neural</td>
+<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">3</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3368,6 +3390,8 @@
 <td style="text-align: left;"><code>0xA000_0000</code></td>
 <td style="text-align: left;"><code>uart2</code></td>
 <td style="text-align: left;">UART2 no Pmod JA</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
 <td style="text-align: center;">5</td>
 <td style="text-align: center;">sim</td>
 </tr>
@@ -3376,7 +3400,7 @@
 <!-- END soc_config -->
 
 <h3 id="decodificacao-de-enderecos">Decodificação de Endereços<a class="headerlink" href="#decodificacao-de-enderecos" title="Permanent link">&para;</a></h3>
-<p>A decodificação de endereços é feita pela função <code>decodifica</code> de <code>rtl/soc/soc_map_pkg.vhd</code>, usada pelo <code>bus_interconnect.vhd</code>, que utiliza os <strong>bits mais significativos (31-28)</strong> do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.</p>
+<p>A decodificação de endereços é feita pelas funções de <code>rtl/soc/soc_map_pkg.vhd</code> (<code>decodifica_axi</code> no <em>crossbar</em>, <code>decodifica_apb</code> na ponte e <code>decodifica</code> no roteador do núcleo), que utilizam os <strong>bits mais significativos (31-28)</strong> do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.</p>
 <p>Cada valor dos 4 bits mais altos escolhe um escravo: <code>0x0</code> a Boot ROM, <code>0x1</code> a UART, <code>0x2</code> o GPIO, <code>0x3</code> a VGA, <code>0x4</code> o DMA, <code>0x5</code> o CLINT, <code>0x6</code> o PLIC, <code>0x7</code> o cartão SD, <code>0x8</code> a RAM, <code>0x9</code> a NPU e <code>0xA</code> a UART2. Um acesso a uma região sem escravo é respondido na hora, para que o mestre não fique esperando para sempre.</p>
 <p>É importante observar que as regiões <code>0xB</code> até <code>0xF</code> não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.</p>
 <h3 id="configuracao-do-soc">Configuração do SoC<a class="headerlink" href="#configuracao-do-soc" title="Permanent link">&para;</a></h3>
@@ -3808,6 +3832,12 @@
 <td><code>FIXED_SRC</code></td>
 <td>1 = origem fixa (por exemplo, a porta de saída da NPU); 0 = a origem avança 4 bytes por palavra</td>
 </tr>
+<tr>
+<td>3</td>
+<td>—</td>
+<td><code>ERROR</code></td>
+<td>1 = a última transferência parou num erro de barramento (endereço sem escravo ou periférico fora da síntese). Apaga-se no próximo início</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -4137,16 +4167,23 @@
 <td><code>FIXED_SRC</code></td>
 <td>1 = origem fixa (por exemplo, a porta de saída da NPU); 0 = a origem avança 4 bytes por palavra</td>
 </tr>
+<tr>
+<td>3</td>
+<td>—</td>
+<td><code>ERROR</code></td>
+<td>1 = a última transferência parou num erro de barramento (endereço sem escravo ou periférico fora da síntese). Apaga-se no próximo início</td>
+</tr>
 </tbody>
 </table>
 <h3 id="funcionamento">Funcionamento<a class="headerlink" href="#funcionamento" title="Permanent link">&para;</a></h3>
-<p>O DMA tem duas interfaces de mestre independentes, uma de leitura (<code>m_rd_*</code>) e uma de escrita (<code>m_wr_*</code>), ligadas entre si por uma FIFO interna de 32 palavras. Em vez de uma máquina de estados que alterna "lê uma palavra, escreve uma palavra", os dois lados trabalham ao mesmo tempo, como um produtor e um consumidor:</p>
+<p>O DMA tem dois mestres AXI4-Lite independentes, um de leitura (canais AR e R) e um de escrita (AW, W e B), ligados entre si por uma FIFO interna de 32 palavras. Em vez de uma máquina de estados que alterna "lê uma palavra, escreve uma palavra", os dois lados trabalham ao mesmo tempo, como um produtor e um consumidor:</p>
 <ul>
-<li><strong>Leitura (produtor):</strong> enquanto restam palavras a ler e há espaço na FIFO, o DMA mantém uma requisição de leitura ativa; cada palavra lida entra na FIFO no ciclo seguinte, por um estágio de entrada registrado, e a origem avança 4 bytes (ou fica fixa, com <code>FIXED_SRC</code>).</li>
-<li><strong>Escrita (consumidor):</strong> sempre que a FIFO tem dado, um registrador de saída recebe a próxima palavra e a apresenta ao destino; a cada escrita confirmada, o destino avança 4 bytes (ou fica fixo, com <code>FIXED_DST</code>).</li>
+<li><strong>Leitura (produtor):</strong> enquanto restam palavras a ler, o DMA emite um endereço por ciclo, com até 8 leituras pendentes (o suficiente para cobrir a ida e volta de cerca de 7 ciclos pelo <em>crossbar</em>), sem esperar o dado da anterior. Só emite se houver lugar reservado na FIFO para o dado, então a resposta R é sempre aceita. Cada palavra lida entra na FIFO no ciclo seguinte, por um estágio de entrada registrado, e a origem avança 4 bytes (ou fica fixa, com <code>FIXED_SRC</code>).</li>
+<li><strong>Escrita (consumidor):</strong> sempre que a FIFO tem dado, o DMA apresenta o endereço (AW) e a palavra (W) ao destino, também com até 8 escritas pendentes; o destino avança 4 bytes (ou fica fixo, com <code>FIXED_DST</code>). A transferência termina quando a última escrita é confirmada (B).</li>
+<li><strong>Erro:</strong> uma resposta de erro (<code>DECERR</code> ou <code>SLVERR</code>) em R ou B para a transferência. O DMA não emite endereços novos, espera as transações pendentes e termina com o bit <code>ERROR</code> aceso e a interrupção de fim.</li>
 <li><strong>Fim:</strong> quando a última palavra é escrita, o DMA baixa <code>BUSY</code> e gera um pulso em <code>irq_done_o</code>, ligado ao <a href="../../processador/interrupcoes/">PLIC</a>.</li>
 </ul>
-<p>Como origem e destino costumam ser escravos diferentes (a RAM e a NPU, por exemplo), a <a href="../interconexao/">interconexão</a> atende a leitura e a escrita no mesmo ciclo, e o DMA sustenta perto de uma palavra por ciclo: medido na placa, 0,916 palavras por ciclo da RAM para a NPU. Os estágios registrados na entrada e na saída da FIFO quebram os caminhos combinacionais entre o DMA, a interconexão e os escravos, ao custo de um ciclo a mais na primeira palavra de cada transferência.</p>
+<p>Como origem e destino costumam ser escravos diferentes (a RAM e a NPU, por exemplo), o <a href="../interconexao/"><em>crossbar</em></a> atende a leitura e a escrita no mesmo ciclo. Com as transações pendentes cobrindo a latência dos <em>register slices</em>, o DMA sustenta perto de uma palavra por ciclo. Medido na placa da RAM para a porta de pesos da NPU (<code>fpga/sw/tests/dma_vazao_test.c</code>): 0,941 palavra por ciclo em 64 palavras, 0,984 em 256 e 0,996 em 1024. Antes da versão 2.0, com o barramento antigo, eram 0,916.</p>
 <h3 id="origem-e-destino-fixos">Origem e destino fixos<a class="headerlink" href="#origem-e-destino-fixos" title="Permanent link">&para;</a></h3>
 <p>A cada palavra escrita, o motor de escrita soma 4 ao endereço de destino, a menos que <code>FIXED_DST</code> esteja ligado; o motor de leitura faz o mesmo com a origem e <code>FIXED_SRC</code>. O modo fixo é o que permite ao DMA conversar com as <strong>portas FIFO</strong> dos periféricos: as portas de pesos, ativações e imagem da NPU recebem uma sequência inteira de palavras sempre no mesmo endereço, e a porta de saída da NPU é lida da mesma forma.</p>
 <h3 id="exemplo-de-uso-em-software">Exemplo de Uso em Software<a class="headerlink" href="#exemplo-de-uso-em-software" title="Permanent link">&para;</a></h3>
@@ -4174,11 +4211,12 @@
 </span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="n">NPU_CMD</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NPU_CMD_START</span><span class="p">;</span>
 </span></code></pre></div>
 <h3 id="interacao-com-a-interconexao">Interação com a interconexão<a class="headerlink" href="#interacao-com-a-interconexao" title="Permanent link">&para;</a></h3>
-<p>O DMA disputa os escravos com a CPU na <a href="../interconexao/">interconexão</a>, que arbitra cada escravo separadamente:</p>
+<p>O DMA disputa os escravos com a CPU no <a href="../interconexao/"><em>crossbar</em></a>, que arbitra cada escravo separadamente:</p>
 <ol>
 <li><strong>Escravos diferentes:</strong> CPU e DMA são atendidos no mesmo ciclo, sem espera.</li>
 <li><strong>Mesmo escravo:</strong> o DMA tem prioridade, porque as suas transferências são longas e sequenciais; a CPU espera.</li>
-<li><strong>Trava:</strong> um mestre que começou uma transação mantém a posse do escravo até ele responder, para que nenhum outro a interrompa no meio.</li>
+<li><strong>Posse:</strong> um mestre com transações pendentes num escravo fica com ele até a última resposta, para que as respostas voltem em ordem.</li>
+<li><strong>RAM:</strong> a CPU acessa a RAM por um caminho próprio, direto à porta B; o DMA chega à mesma porta pelo <em>crossbar</em>, e um multiplexador dá prioridade a ele, com posse travada até o fim do acesso.</li>
 </ol>
 <h3 id="eficiencia-do-sistema-liberacao-do-nucleo-risc-v">Eficiência do Sistema: Liberação do Núcleo RISC-V<a class="headerlink" href="#eficiencia-do-sistema-liberacao-do-nucleo-risc-v" title="Permanent link">&para;</a></h3>
 <h4 id="analise-comparativa-de-ciclos">Análise Comparativa de Ciclos<a class="headerlink" href="#analise-comparativa-de-ciclos" title="Permanent link">&para;</a></h4>
@@ -4312,7 +4350,7 @@
 </table>
 <hr />
 <h2 id="acesso-ao-barramento">Acesso ao barramento<a class="headerlink" href="#acesso-ao-barramento" title="Permanent link">&para;</a></h2>
-<p>O DMA é o segundo mestre do SoC, ao lado da CPU. Os dois se ligam aos escravos pela <a href="../interconexao/">interconexão</a>, um <em>crossbar</em> com arbitragem por escravo: quando CPU e DMA acessam escravos diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo escravo um deles espera. A busca de instruções segue por um caminho próprio, direto à ROM ou à RAM, fora do <em>crossbar</em>.</p>
+<p>O DMA é o segundo mestre do SoC, ao lado da CPU. Os dois se ligam aos escravos pelo <a href="../interconexao/"><em>crossbar</em> AXI4-Lite</a>, com arbitragem por escravo: quando CPU e DMA acessam escravos diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo escravo um deles espera. A busca de instruções e os acessos da CPU à RAM seguem por caminhos próprios, fora do <em>crossbar</em>.</p>
 
 
 
@@ -4333,7 +4371,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de dezembro de 2026 21:23:20 UTC">1 de dezembro de 2026 21:23:20</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 01:45:44 UTC">29 de dezembro de 2026 01:45:44</span>
   </span>
 
     

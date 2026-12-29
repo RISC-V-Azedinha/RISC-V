@@ -3436,13 +3436,13 @@
 <li><strong>Teste os casos de borda do protocolo</strong>: pedido que chega no ciclo em que outro termina, escrita em endereço inválido e reset no meio de uma operação.</li>
 </ul>
 <h3 id="wrappers-quando-o-bloco-tem-portas-que-o-cocotb-nao-alcanca"><em>Wrappers</em>: quando o bloco tem portas que o Cocotb não alcança<a class="headerlink" href="#wrappers-quando-o-bloco-tem-portas-que-o-cocotb-nao-alcanca" title="Permanent link">&para;</a></h3>
-<p>A VPI do GHDL não dá acesso a portas do tipo <em>record</em> ou <em>array</em> de <em>records</em>. Se o bloco tiver essas portas (como o <code>bus_interconnect</code>, com <code>slv_req_o</code>), crie um <em>wrapper</em> com portas planas:</p>
+<p>A VPI do GHDL não dá acesso a portas do tipo <em>record</em> ou <em>array</em> de <em>records</em>. Se o bloco tiver essas portas (como o <code>axil_crossbar</code>, com <code>m_req_i</code> e <code>s_req_o</code>), crie um <em>wrapper</em> com portas planas:</p>
 <ul>
 <li>arquivo <code>sim/&lt;área&gt;/wrappers/&lt;bloco&gt;_wrapper.vhd</code>, entidade <code>&lt;bloco&gt;_wrapper</code>;</li>
 <li>o <em>wrapper</em> instancia o bloco e liga cada campo a uma porta simples;</li>
 <li>o teste continua sendo <code>test_&lt;bloco&gt;.py</code> e acessa as portas do <em>wrapper</em>.</li>
 </ul>
-<p>O <code>scripts/gera_deps.py</code> encontra o <em>wrapper</em> pelo nome e o registra no <code>soc_deps.yml</code>; o <code>make</code> o usa como topo automaticamente. Exemplos: <code>sim/soc/wrappers/bus_interconnect_wrapper.vhd</code> e <code>sim/perips/wrappers/gpio_controller_wrapper.vhd</code>.</p>
+<p>O <code>scripts/gera_deps.py</code> encontra o <em>wrapper</em> pelo nome e o registra no <code>soc_deps.yml</code>; o <code>make</code> o usa como topo automaticamente. Exemplos: <code>sim/soc/wrappers/axil_crossbar_wrapper.vhd</code> (portas no padrão do <code>cocotbext-axi</code>) e <code>sim/perips/wrappers/gpio_controller_wrapper.vhd</code>.</p>
 <h3 id="atualizando-o-grafo-de-dependencias">Atualizando o grafo de dependências<a class="headerlink" href="#atualizando-o-grafo-de-dependencias" title="Permanent link">&para;</a></h3>
 <p>O <code>soc_deps.yml</code> diz à CI quais testes rodar quando um arquivo muda. Depois de criar, mover ou renomear arquivos VHDL ou de teste:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python3<span class="w"> </span>scripts/gera_deps.py
@@ -3989,7 +3989,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="28 de dezembro de 2026 23:25:17 UTC">28 de dezembro de 2026 23:25:17</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 01:45:44 UTC">29 de dezembro de 2026 01:45:44</span>
   </span>
 
     
