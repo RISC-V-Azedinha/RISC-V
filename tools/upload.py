@@ -71,6 +71,8 @@ else:
     import select
     
     def kb_hit():
+        if not sys.stdin.isatty():          # chamado por outra ferramenta (PlatformIO, CI): sem teclado
+            return False
         dr, dw, de = select.select([sys.stdin], [], [], 0)
         return dr != []
     
@@ -80,6 +82,9 @@ else:
     class TerminalContext:
         def __enter__(self):
             self.fd = sys.stdin.fileno()
+            self.old_settings = None
+            if not sys.stdin.isatty():
+                return self
             self.old_settings = termios.tcgetattr(self.fd)
             try:
                 tty.setcbreak(self.fd) 
@@ -87,6 +92,8 @@ else:
                 pass
             return self
         def __exit__(self, exc_type, exc_val, exc_tb):
+            if self.old_settings is None:
+                return
             try:
                 termios.tcsetattr(self.fd, termios.TCSADRAIN, self.old_settings)
             except termios.error:
@@ -123,11 +130,14 @@ def auto_reset(ser):
     
     Log.success("Placa resetada remotamente e em sincronia!")
 
-def wait_for_bootloader(ser):
+def wait_for_bootloader(ser, timeout=None):
     Log.info("Aguardando sinal 'BOOT' da FPGA...")
-    
+
     buffer = ""
+    limite = time.time() + timeout if timeout else None
     while True:
+        if limite and time.time() > limite:
+            raise TimeoutError(f"a placa não respondeu em {timeout} s: confira a porta e se a FPGA está gravada com o SoC")
         if kb_hit():
             if get_char() == b'\x1b': raise KeyboardInterrupt("Abortado pelo usuário.")
 
@@ -271,6 +281,8 @@ def main():
     parser.add_argument('-f', '--file', default=DEFAULT_FILENAME, help=f'Arquivo Binário (Padrão: {DEFAULT_FILENAME})')
     parser.add_argument('-s', '--save', action='store_true',
                         help='Grava também o programa no cartão microSD (a placa passa a iniciar com ele)')
+    parser.add_argument('--no-monitor', action='store_true',
+                        help='Termina depois do envio, sem abrir o monitor serial (usado pelo PlatformIO)')
     parser.add_argument('--erase-sd', action='store_true',
                         help='Apaga o programa gravado no cartão microSD (a placa volta a esperar pela UART)')
     args = parser.parse_args()
@@ -282,6 +294,7 @@ def main():
     Log.raw(f"\n{Log.CYAN}--- FPGA LOADER  ----------------------------------------------------------------{Log.RESET}\n")
     Log.info(f"Porta: {args.port} | Baud: {args.baud} | Arq: {args.file}")
 
+    codigo = 0
     with TerminalContext():
         ser = None
         try:
@@ -290,7 +303,7 @@ def main():
             
             # Executa a nova sincronia de reset
             auto_reset(ser)
-            wait_for_bootloader(ser)
+            wait_for_bootloader(ser, timeout=10 if args.no_monitor else None)
             
             if args.erase_sd:
                 perform_handshake(ser, 0, True)
@@ -301,21 +314,28 @@ def main():
             file_size = os.path.getsize(args.file)
             perform_handshake(ser, file_size, args.save)
             upload_file(ser, args.file)
+            if args.no_monitor:
+                Log.success("Programa enviado; a placa já o está executando.")
+                return
             serial_monitor(ser)
 
         except serial.SerialException as e:
             Log.error(f"Erro de conexão serial: {e}")
             if os.name != 'nt':
                 Log.info("Dica Linux/WSL: Verifique permissões (sudo chmod 666 /dev/ttySx)")
+            codigo = 1
         except KeyboardInterrupt:
             print("\n")
             Log.warn("Operação cancelada pelo usuário.")
+            codigo = 130
         except Exception as e:
             Log.error(f"Ocorreu um erro: {e}")
+            codigo = 1
         finally:
             if ser and ser.is_open:
                 ser.close()
                 Log.info("Conexão fechada.")
+    sys.exit(codigo)
 
 if __name__ == "__main__":
     main()

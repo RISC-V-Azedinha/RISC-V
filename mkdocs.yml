@@ -129,6 +129,7 @@ nav:
       - Boot: software/boot.md
       - Linker scripts: software/linker.md
       - FreeRTOS: software/freertos.md
+      - PlatformIO: software/platformio.md
   - HAL:
       - Visão geral: hal/index.md
       - UART e UART2: hal/uart.md

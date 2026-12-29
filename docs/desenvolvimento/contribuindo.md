@@ -677,6 +677,8 @@ O site é **versionado** com o [mike](https://github.com/jimporter/mike): cada v
 | `dev` | O estado atual da `main` | `make docs-deploy-dev`, depois de um *merge* que mexa na documentação |
 | `<maior.menor>` | Uma release nova | `make docs-release VERSION=1.6`, junto com a release no GitHub |
 
+Ao publicar a release, o *workflow* `pio-pacote` anexa a ela o pacote `framework-azedinha` do [PlatformIO](../software/platformio.md), gerado da tag.
+
 O apelido `latest` aponta para a release mais recente e é a versão que abre em `https://risc-v-azedinha.github.io/RISC-V/`; o `docs-release` o move para a versão nova. Os endereços antigos, de antes do versionamento (como `/RISC-V/processador/multiciclo/`), redirecionam para a mesma página na versão `1.5`.
 
 !!! danger "Não use `mkdocs gh-deploy`"

@@ -123,6 +123,7 @@ help:
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
 	@echo "   make sw-all                Compila o bootloader e todos os programas da FPGA (verificação)"
+	@echo "   make pio-pacote            Gera o pacote framework-azedinha do PlatformIO (build/pio/)"
 	@echo "   make soc-config            Regenera os arquivos derivados de soc_config.yml"
 	@echo "   make soc-config-check      Confere se os arquivos gerados estão em dia (CI)"
 	@echo " "
@@ -137,7 +138,7 @@ help:
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all
+.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -330,6 +331,11 @@ sw-fpga:
 	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
+
+# Pacote framework-azedinha do PlatformIO (HAL, startup, linker, FreeRTOS e upload.py), anexado a cada release
+# e usado pela plataforma platform-azedinha. Ver docs/software/platformio.md.
+pio-pacote:
+	@$(PYTHON_BIN) scripts/empacota_pio.py $(if $(VERSAO),--versao $(VERSAO))
 
 # Documentação versionada (mike): cada versão fica em /<versão>/ no gh-pages, com um seletor no site.
 # "dev" acompanha a main; cada release ganha a sua versão, e o apelido "latest" (padrão do site) aponta

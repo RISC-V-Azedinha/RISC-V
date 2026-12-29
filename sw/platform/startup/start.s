@@ -1,4 +1,6 @@
-.section .text
+# Seção própria: o linker script a põe no começo do programa, no endereço para onde o bootloader salta
+# (0x80000800), qualquer que seja a ordem dos arquivos na ligação
+.section .text.start, "ax"
 .global _start
 
 _start:
