@@ -1,6 +1,6 @@
 # Resultados da síntese
 
-Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 2.1: núcleo multiciclo RV32IM, *crossbar* AXI4-Lite e ponte APB, memórias, DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB. Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese; os números abaixo são da síntese de 29/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.
+Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 2.4: núcleo pipeline RV32IM, *crossbar* AXI4-Lite e ponte APB, memórias, DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB. Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese; os números abaixo são da síntese da v2.4 (29/12/2026), com o Vivado 2025.2, depois do roteamento e da otimização física.
 
 | Relatório | Conteúdo |
 |---|---|
@@ -13,15 +13,15 @@ Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys
 
 | Recurso | Usado | Disponível | Utilização |
 |---|---:|---:|---:|
-| LUTs | 12.991 | 63.400 | 20,5% |
-| — como lógica | 12.626 | 63.400 | 19,9% |
+| LUTs | 12.113 | 63.400 | 19,1% |
+| — como lógica | 11.748 | 63.400 | 18,5% |
 | — como memória (RAM distribuída e registradores de deslocamento) | 365 | 19.000 | 1,9% |
-| Registradores (*flip-flops*) | 10.095 | 126.800 | 8,0% |
+| Registradores (*flip-flops*) | 10.805 | 126.800 | 8,5% |
 | Blocos de RAM (BRAM36 equivalentes) | 107,5 | 135 | **79,6%** |
-| DSPs (DSP48E1) | 20 | 240 | 8,3% |
+| DSPs (DSP48E1) | 36 | 240 | 15,0% |
 | Pinos de E/S | 117 | 210 | 55,7% |
 
-A lógica ocupa um quinto da FPGA; o recurso que limita o projeto é a **memória em bloco**, com quase 80% ocupados. A RAM principal de 256 KB ocupa 64 blocos de 4 KB; a memória de vídeo é declarada com $2^{17}$ posições de 1 byte (128 KB) e ocupa 32 blocos, embora a imagem use só 76.800 bytes; a Boot ROM ocupa 1; e o restante fica com as memórias locais e as filas da NPU e dos periféricos. Dos 20 DSPs, 16 são os multiplicadores dos PEs do arranjo sistólico da NPU e 4, o multiplicador da extensão M.
+A lógica ocupa um quinto da FPGA; o recurso que limita o projeto é a **memória em bloco**, com quase 80% ocupados. A RAM principal de 256 KB ocupa 64 blocos de 4 KB; a memória de vídeo é declarada com $2^{17}$ posições de 1 byte (128 KB) e ocupa 32 blocos, embora a imagem use só 76.800 bytes; a Boot ROM ocupa 1; e o restante fica com as memórias locais e as filas da NPU e dos periféricos. Dos 36 DSPs, 32 são da NPU (o produto e a acumulação dos 16 PEs do arranjo sistólico) e 4, o multiplicador da extensão M.
 
 !!! note "O que isso significa para o projeto"
     Aumentar a RAM principal ou as memórias da NPU esbarraria primeiro na BRAM, e não na lógica; dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Há espaço de sobra em LUTs e DSPs para lógica nova, como um arranjo sistólico maior ou o núcleo com *pipeline*, desde que as memórias acompanhem.
@@ -32,26 +32,27 @@ Extraído com `report_utilization -hierarchical` do *checkpoint* pós-roteamento
 
 | Bloco | LUTs | FFs | BRAM36 | DSPs | Opcional |
 |---|---:|---:|---:|---:|:---:|
-| NPU (`npu_axil`) | 6.408 (49,3%) | 4.251 | 10 (4 + 12 × ½) | 16 | sim |
-| Núcleo RV32IM multiciclo | 2.679 (20,6%) | 1.875 | — | 4 | não |
-| *Crossbar* AXI4-Lite (com os *register slices*) | 1.310 (10,1%) | 1.402 | — | — | não |
-| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 828 (6,4%) | 109 | — | — | não |
-| Depurador (UART e GDB) | 608 (4,7%) | 571 | — | — | não |
-| GPIO (portas, displays, LEDs RGB) | 303 | 827 | — | — | sim |
+| NPU (`npu_axil`) | 4.644 (38,3%) | 4.555 | 10 (4 + 12 × ½) | 32 | sim |
+| Núcleo RV32IM pipeline | 3.391 (28,0%) | 2.259 | — | 4 | não |
+| *Crossbar* AXI4-Lite (com os *register slices*) | 1.292 (10,7%) | 1.402 | — | — | não |
+| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 835 (6,9%) | 110 | — | — | não |
+| Depurador (UART e GDB) | 689 (5,7%) | 589 | — | — | não |
+| GPIO (portas, displays, LEDs RGB) | 302 | 827 | — | — | sim |
 | DMA | 235 | 292 | 0,5 | — | sim |
-| RAM principal (256 KB) | 156 | 21 | **64** | — | não |
-| UART2 | 90 | 88 | — | — | sim |
+| RAM principal (256 KB) | 223 | 21 | **64** | — | não |
+| UART2 | 89 | 88 | — | — | sim |
 | UART | 78 | 82 | — | — | não |
 | VGA | 77 | 107 | **32** | — | sim |
 | PLIC | 72 | 174 | — | — | sim |
-| CLINT | 32 | 162 | — | — | não |
+| CLINT | 33 | 162 | — | — | não |
 | Cartão SD (SPI) | 25 | 50 | — | — | sim |
-| Roteador do núcleo, adaptadores da ROM e da RAM, Boot ROM (4 KB) e topo | 90 | 84 | 1 | — | não |
-| **Total** | **12.991** | **10.095** | **107,5** | **20** | |
+| Roteador do núcleo, adaptadores da ROM e da RAM, Boot ROM (4 KB) e topo | 128 | 87 | 1 | — | não |
+| **Total** | **12.113** | **10.805** | **107,5** | **36** | |
 
 O que a tabela mostra:
 
-* **A NPU domina a lógica:** metade das LUTs e 16 dos 20 DSPs.
+* **A NPU continua o maior bloco,** com 38% das LUTs e 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para 4.644 LUTs, e saiu da lista de caminhos críticos.
+* **O núcleo pipeline custa cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo** (3.391 contra 2.679 LUTs): os registradores de pipeline, a fila de busca, o encaminhamento e a detecção de *hazards*. Com a economia na NPU, o SoC da v2.4 ficou menor que o da v2.3.
 * **A interconexão nova custa cerca de 2.100 LUTs e 1.500 *flip-flops*** (*crossbar*, *slices* e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.
 * **A ponte APB não é tão grande quanto parece.** Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no `mtime` do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no *checkpoint*.
 * **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.
@@ -64,25 +65,25 @@ O relógio do sistema é o oscilador de 100 MHz da placa (`sys_clk_pin`, períod
 
 | Verificação | Pior folga | Caminhos verificados | Violações |
 |---|---:|---:|---:|
-| *Setup* (WNS) | 0,118 ns | 34.139 | 0 |
-| *Hold* (WHS) | 0,021 ns | 34.139 | 0 |
-| Largura de pulso (WPWS) | 3,750 ns | 10.723 | 0 |
+| *Setup* (WNS) | 0,020 ns | 36.279 | 0 |
+| *Hold* (WHS) | 0,020 ns | 36.279 | 0 |
+| Largura de pulso (WPWS) | 3,750 ns | 11.447 | 0 |
 
-A folga de *setup* é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Na v1.5, ela era de 18 ps (0 ps com a extensão M); os *register slices* do *crossbar* a levaram a 164 ps na v2.0, e ela ficou em 118 ps na v2.1, com o depurador novo. As comparações dos *breakpoints* e *watchpoints* são registradas para ficar fora do caminho que congela o núcleo; sem isso, a v2.1 não fechava (WNS de −0,55 ns).
+A folga de *setup* é a margem entre o instante em que o dado chega a um registrador e o instante em que ele precisa estar estável antes da borda do relógio. Na v1.5, ela era de 18 ps (0 ps com a extensão M); os *register slices* do *crossbar* a levaram a 164 ps na v2.0, e ela ficou em 118 ps na v2.1, com o depurador novo. Com o núcleo pipeline (v2.4), ela fica entre 0 e 40 ps, conforme a síntese: os caminhos mais longos agora estão no próprio núcleo (veja abaixo e [Microarquitetura pipeline](../processador/pipeline.md#resultados)). As comparações dos *breakpoints* e *watchpoints* são registradas para ficar fora do caminho que congela o núcleo; sem isso, a v2.1 não fechava (WNS de −0,55 ns).
 
 ### Caminho crítico
 
 | Item | Valor |
 |---|---|
-| Origem | `U_XBAR/GEN_SLAVES[2].U_B/GEN_REG.r_skid_vld_reg` (*slice* do canal B da RAM) |
-| Destino | `U_CORE/U_DATAPATH/r_PC_reg[10]` (*clock enable*) |
-| Atraso total | 9,504 ns |
-| Lógica | 2,838 ns (30%), em 14 níveis |
-| Roteamento | 6,666 ns (70%) |
+| Origem | `U_CORE/r_exmem_reg[bkp]` (*breakpoint* da instrução em MEM) |
+| Destino | `U_CORE/r_pc_reg[2]` (uma das réplicas do PC) |
+| Atraso total | 9,941 ns |
+| Lógica | 2,732 ns (27%), em 13 níveis |
+| Roteamento | 7,209 ns (73%) |
 
-A resposta de um acesso da CPU fora da RAM volta pelo adaptador, pelo *crossbar* e pelo roteador e decide, no mesmo ciclo, se a instrução termina ou vira exceção (o que atualiza o PC, o `minstret` e os CSRs de *trap*). É o mesmo caminho da v2.0, que nesta síntese terminou no PC em vez do `minstret`. Como nas versões anteriores, o atraso é dominado pelo **roteamento**: os fios entre as LUTs custam mais que as LUTs.
+A parada do depurador em MEM decide, no mesmo ciclo, se o PC recebe o endereço da própria instrução (o núcleo para) ou segue a busca. No pipeline, os caminhos mais longos são todos desse tipo: uma decisão tomada no fim do ciclo (parada, desvio em EX, `jal` em ID logo depois da BRAM de instruções) carrega o PC e as réplicas dele. Como nas versões anteriores, o atraso é dominado pelo **roteamento**: os fios entre as LUTs custam mais que as LUTs. Na v2.1, com o multiciclo, o caminho crítico era a resposta de um acesso fora da RAM, do *crossbar* até o PC.
 
-### Frequência máxima: teste a 125 MHz
+### Frequência máxima: teste a 125 MHz (v2.1, multiciclo)
 
 Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898 ns e 2.822 caminhos violando, o que dá uma frequência máxima perto de **112 MHz**. Os caminhos que falham se dividem em quatro grupos de tamanho parecido, com piores folgas entre −0,85 e −0,90 ns:
 
@@ -116,11 +117,11 @@ A folga total caiu para zero, mas não por causa da unidade: o pior caminho era 
 
 | Componente | Potência (W) |
 |---|---:|
-| **Dinâmica** | **0,304** |
+| **Dinâmica** | **0,332** |
 | Estática do dispositivo | 0,103 |
-| **Total** | **0,407** |
+| **Total** | **0,436** |
 
-O SoC consome cerca de 0,4 W, com a junção a 26,9 °C. A maior parte da potência dinâmica vem das **memórias em bloco**, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
+O SoC consome cerca de 0,44 W, com a junção a 27,0 °C. A maior parte da potência dinâmica vem das **memórias em bloco**, coerente com a utilização. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia alguns centésimos de watt entre sínteses); para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
 
 ## Como reproduzir
 
