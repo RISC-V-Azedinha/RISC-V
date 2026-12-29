@@ -5,7 +5,11 @@
 PWD := $(shell pwd)
 CORE_ARCH ?= multi_cycle
 
-PKG_ARCH := $(if $(filter perips soc,$(CORE_ARCH)),multi_cycle,$(CORE_ARCH))
+# Núcleo do SoC (testes de soc/perips, FreeRTOS e programas no SoC simulado, síntese): multi_cycle ou pipeline.
+# Segue o CORE_ARCH quando ele é um núcleo (make test-rtos CORE_ARCH=pipeline, make fpga-build CORE_ARCH=pipeline);
+# com CORE_ARCH=soc ou perips, escolha com SOC_CORE (padrão: multi_cycle).
+SOC_CORE ?= $(if $(filter perips soc,$(CORE_ARCH)),multi_cycle,$(CORE_ARCH))
+PKG_ARCH := $(if $(filter perips soc,$(CORE_ARCH)),$(SOC_CORE),$(CORE_ARCH))
 
 PKG := $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_isa_pkg.vhd \
        $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_uarch_pkg.vhd
@@ -266,13 +270,13 @@ test-e2e-%:
 # (acelerada para 16 ciclos por bit; com 8, o laço de recepção do bootloader, que lê a UART pela ponte APB,
 # fica mais lento que a chegada dos bytes e a fila transborda) e espera "RTOS PASS". O tick vai a 10 kHz (10 mil ciclos) para o
 # teste caber em poucos milhões de ciclos, e o programa é compilado com -Os (menos bytes para enviar pela
-# UART). Usa o núcleo multiciclo (o do SoC).
+# UART). Usa o núcleo de CORE_ARCH: multiciclo por padrão, ou o pipeline com CORE_ARCH=pipeline.
 #
 # Não roda na CI: cada programa leva ~15 min aqui e mais de 30 min nos runners do GitHub. Rode
 # "make test-rtos-all" antes de abrir um PR que mexa no núcleo, no SoC, na HAL ou em sw/rtos/.
 RTOS_SIM_TICK_HZ ?= 10000
 RTOS_SIM_BIT_NS  ?= 160
-RTOS_SIM_DIR     := $(PWD)/build/multi_cycle/freertos
+RTOS_SIM_DIR     := $(PWD)/build/$(PKG_ARCH)/freertos
 RTOS_APP         ?= rtos_teste
 
 test-rtos: boot-fpga
@@ -297,7 +301,7 @@ test-rtos: boot-fpga
 
 # Um programa autoverificável de sw/ (sem FreeRTOS) no SoC simulado, pelo mesmo testbench: bootloader, upload
 # pela UART e "TESTE PASS"/"TESTE FAIL" na saída. Ex.: make test-sw-soc SW=npu_desc_test
-SW_SOC_DIR := $(PWD)/build/multi_cycle/sw_soc
+SW_SOC_DIR := $(PWD)/build/$(PKG_ARCH)/sw_soc
 
 test-sw-soc: boot-fpga
 	@if [ -z "$(SW)" ]; then echo "❌ Defina SW=<programa> (ex: make test-sw-soc SW=npu_desc_test)"; exit 1; fi
@@ -396,7 +400,7 @@ check-board:
 fpga-build: check-board boot-fpga
 	@echo ">>> ⚡ Sintetizando o projeto e gerando Bitstream/MCS [$(BOARD)]..."
 	@mkdir -p $(BUILD_FPGA_LOGS)
-	@$(VIVADO_BIN) -mode batch -notrace -source $(FPGA_SCRIPTS)/build.tcl -log $(BUILD_FPGA_LOGS)/build.log -journal $(BUILD_FPGA_LOGS)/build.jou $(VIVADO_TCLARGS)
+	@SOC_CORE=$(SOC_CORE) $(VIVADO_BIN) -mode batch -notrace -source $(FPGA_SCRIPTS)/build.tcl -log $(BUILD_FPGA_LOGS)/build.log -journal $(BUILD_FPGA_LOGS)/build.jou $(VIVADO_TCLARGS)
 	@rm -rf .Xil usage_statistics* vivado*.backup* vivado*.str
 	@echo ">>> ✅ Síntese e geração de arquivos concluídas com sucesso."
 

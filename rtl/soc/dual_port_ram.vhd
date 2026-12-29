@@ -12,6 +12,8 @@
 -- Descrição : Módulo de RAM dual-port para leitura e escrita simultâneas
 --    em duas portas independentes - usando BRAM inferida.
 --    [ATUALIZADO: Edge Guard (r_rdy_a / r_rdy_b) para barramento atômico]
+--    Com PIPE_A, a porta A aceita um pedido por ciclo e responde no ciclo seguinte, sem o edge guard: é a
+--    busca do núcleo pipeline. O multiciclo usa o modo de sempre (um pedido estável até o rdy).
 -- 
 -- Autor     : [André Maiolini]
 -- Data      : [30/12/2025]    
@@ -29,7 +31,8 @@ use ieee.numeric_std.all;
 entity dual_port_ram is
     generic (
         ADDR_WIDTH : integer := 12; 
-        DATA_WIDTH : integer := 32
+        DATA_WIDTH : integer := 32;
+        PIPE_A     : boolean := false      -- Porta A em pipeline: um pedido por ciclo, resposta no seguinte
     );
     port (
         clk_i        : in  std_logic;
@@ -124,8 +127,9 @@ begin
             -- Default: Remove o ACK para garantir que dure apenas 1 ciclo
             r_rdy_a <= '0';
 
-            -- Edge Guard: Executa o acesso APENAS se tem pedido e ainda não respondemos
-            if vld_a_i = '1' and r_rdy_a = '0' then
+            -- Edge Guard: Executa o acesso APENAS se tem pedido e ainda não respondemos (no modo em
+            -- pipeline, todo pedido é atendido: cada ciclo traz um endereço novo)
+            if vld_a_i = '1' and (r_rdy_a = '0' or PIPE_A) then
                 
                 r_rdy_a <= '1';
                 

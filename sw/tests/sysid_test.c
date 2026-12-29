@@ -51,7 +51,7 @@ int main(void) {
     if (s.version != SOC_VERSION) falha("VERSION");
     if (s.clk_hz != SOC_CLK_HZ) falha("CLK_HZ");
     if (s.features != SOC_FEATURES) falha("FEATURES");
-    if (s.core != SOC_CORE_MULTICICLO) falha("CORE");
+    if (s.core != SOC_CORE_MULTICICLO && s.core != SOC_CORE_PIPELINE) falha("CORE");   // Núcleos do SoC
     if (r != SOC_CHECK_OK) falha("hal_soc_check");
 
     // Escrita no sysid: exceção de acesso no store (mcause 7), e o registrador não muda

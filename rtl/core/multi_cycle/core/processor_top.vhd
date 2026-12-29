@@ -94,6 +94,8 @@ entity processor_top is
     soc_en_i            : in  std_logic;                          -- 1 = Roda normal, 0 = Congela CPU
     is_fetch_stage_o    : out std_logic;                          -- Avisa o Debugger que está no Fetch
     dbg_wake_i          : in  std_logic := '0';                   -- Debugger quer o núcleo na busca (acorda o WFI)
+    dbg_pc_o            : out std_logic_vector(31 downto 0);      -- PC da busca (a mesma interface do pipeline)
+    dbg_bkp_i           : in  std_logic := '0';                   -- Só no pipeline (breakpoint em dbg_pc_o)
     debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);      -- Registrador lido (e escrito) pelo Debugger
     debug_reg_data_o    : out std_logic_vector(31 downto 0);      -- Dado lido do reg
     -- Com o núcleo parado na busca (soc_en_i = 0):
@@ -225,6 +227,10 @@ begin
                     CSR_Mip_o          => s_csr_mip,
                     CSR_Valid_o        => s_csr_valid
                 );
+
+            -- Os breakpoints do multiciclo comparam o PC da busca (IMem_addr_o); esta saída existe para o SoC
+            -- ligar os dois núcleos do mesmo jeito (no pipeline, é o PC da instrução em MEM)
+            dbg_pc_o <= IMem_addr_o;
 
 end architecture rtl; -- rtl
 

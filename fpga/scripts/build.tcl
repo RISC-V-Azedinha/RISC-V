@@ -8,8 +8,9 @@ set topEntity "soc_top"
 # Placa alvo (define targetPart, xdcFiles e outputDir)
 source [file join [file dirname [info script]] board.tcl]
 
-# Arquitetura do Core (multi_cycle)
-set coreArch "multi_cycle"
+# Arquitetura do Core: multi_cycle (padrão) ou pipeline, pela variável SOC_CORE (make fpga-build SOC_CORE=pipeline)
+set coreArch [expr {[info exists ::env(SOC_CORE)] && $::env(SOC_CORE) ne "" ? $::env(SOC_CORE) : "multi_cycle"}]
+puts "    + Núcleo: $coreArch"
 
 # Define diretórios de saída
 set bitDir    "$outputDir/bitstream"
@@ -125,14 +126,17 @@ if {[catch {
     # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre DMA,
     # barramento e núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
+    # Placement e otimização física com 0,2 ns de incerteza a mais (super-restrição): o roteamento real
+    # costuma custar mais que a estimativa do placement, e a folga extra sobra no fim. A restrição volta ao
+    # normal antes do roteamento.
+    set_clock_uncertainty -setup 0.2 [get_clocks]
     place_design -directive ExtraTimingOpt -quiet
     # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
     phys_opt_design -directive AggressiveExplore -quiet
+    set_clock_uncertainty -setup 0.0 [get_clocks]
     route_design -directive Explore -quiet
-    # Se ainda houver violação, uma passada pós-roteamento costuma fechar folgas pequenas
-    if {[get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]] < 0} {
-        phys_opt_design -directive AggressiveExplore -quiet
-    }
+    # Uma passada pós-roteamento ainda melhora os piores caminhos (e fecha folgas pequenas negativas)
+    phys_opt_design -directive AggressiveExplore -quiet
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
     puts "$err"

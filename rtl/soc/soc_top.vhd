@@ -28,6 +28,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 use work.soc_map_pkg.all;
+use work.riscv_uarch_pkg.all;     -- C_CORE_ID: o núcleo sintetizado (o pipeline muda a busca e o depurador)
 use work.bus_pkg.all;
 
 entity soc_top is
@@ -151,7 +152,11 @@ architecture rtl of soc_top is
     signal s_ja_pin_o, s_ja_pin_oe    : std_logic_vector(7 downto 0);
 
     -- === Controle de DEBUG ======================================================================================
+    constant C_PIPE : boolean := C_CORE_ID = 3;   -- Núcleo pipeline
+
     signal s_soc_en                   : std_logic;
+    signal s_dbg_pc                   : std_logic_vector(31 downto 0);
+    signal s_dbg_bkp                  : std_logic;
     signal s_soc_en_sys               : std_logic := '1'; -- PIPELINE: Atraso de 1 ciclo para periféricos
     signal s_is_fetch_stage           : std_logic;
     signal s_dbg_wake                 : std_logic;
@@ -234,7 +239,8 @@ begin
     U_DEBUG: entity work.debug_controller
         generic map (
             CLK_FREQ         => CLK_FREQ,
-            BAUD_RATE        => BAUD_RATE
+            BAUD_RATE        => BAUD_RATE,
+            PIPELINE         => C_PIPE
         )
         port map (
             clk_i            => CLK_i,
@@ -247,6 +253,8 @@ begin
             is_fetch_stage_i => s_is_fetch_stage,
             soc_en_o         => s_soc_en,
             dbg_wake_o       => s_dbg_wake,
+            dbg_pc_i         => s_dbg_pc,
+            dbg_bkp_o        => s_dbg_bkp,
             debug_rst_o      => s_debug_rst,
             soc_tx_busy_i    => s_uart_tx_busy,
             tx_sel_o         => s_dbg_tx_sel,
@@ -294,6 +302,8 @@ begin
             soc_en_i            => s_soc_en, -- MANTÉM COMBINACIONAL para travagem instantânea do PC
             is_fetch_stage_o    => s_is_fetch_stage,
             dbg_wake_i          => s_dbg_wake,
+            dbg_pc_o            => s_dbg_pc,
+            dbg_bkp_i           => s_dbg_bkp,
             debug_reg_addr_i    => s_debug_reg_addr,
             debug_reg_data_o    => s_debug_reg_data,
             debug_wdata_i       => s_dbg_wdata,
@@ -361,6 +371,7 @@ begin
     -- ROTEADOR DAS PORTAS DO NÚCLEO
     -- ============================================================================================================
     U_ROUTER: entity work.cpu_mem_router
+        generic map (PIPE_IF => C_PIPE)
         port map (
             clk_i       => CLK_i,
             rst_i       => s_sys_rst,
@@ -458,7 +469,7 @@ begin
         );
 
     U_RAM: entity work.dual_port_ram
-        generic map (ADDR_WIDTH => 16)
+        generic map (ADDR_WIDTH => 16, PIPE_A => C_PIPE)
         port map (
             clk_i      => CLK_i,
             vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
