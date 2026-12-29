@@ -54,13 +54,4 @@ void hal_plic_set_threshold(uint32_t threshold) {
     PLIC_THRESHOLD = threshold;
 }
 
-uint32_t hal_plic_claim(void) {
-    // A leitura deste registrador retorna o ID de maior prioridade
-    // e limpa o bit de pendência no hardware (Handshake Parte 1)
-    return PLIC_CLAIM;
-}
-
-void hal_plic_complete(uint32_t source_id) {
-    // A escrita avisa o PLIC que terminamos o serviço (Handshake Parte 2)
-    PLIC_CLAIM = source_id;
-}
+/* hal_plic_claim() e hal_plic_complete() ficam em hal_plic.h, inline: são chamadas a cada interrupção */

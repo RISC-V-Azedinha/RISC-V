@@ -167,6 +167,8 @@ Com a correção do `hal_os_sem_take`, que deixou de ler o relógio em esperas s
 
 Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (`irq_dispatch_handler`) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no *claim* e no *complete* do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.
 
+Medido na placa com uma cópia de 1 palavra pelo DMA: consultando o registrador, a CPU vê o fim em 99 ciclos; por interrupção, chega à primeira instrução do *callback* em 248 ciclos e volta ao programa em 487. Com o *claim* e o *complete* `inline` no despachante, o tratador ficou 20 ciclos mais curto. Um tratador em *assembly* não ganharia muito mais: o código que o GCC gera já salva só os 16 registradores que um *callback* em C pode alterar, o mínimo exigido pela convenção de chamada. O que pesa é o número de ciclos por instrução do núcleo multiciclo; o núcleo com *pipeline* (#58) é o que reduz esse custo.
+
 A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axil_to_bus` já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.
 
 **Periféricos com interface nativa (#51).** Sem os adaptadores, cada acesso a um periférico de controle ficou um ciclo mais curto, e o SoC ficou um pouco menor. Com o mesmo binário (já com a correção do `hal_os_sem_take`):
