@@ -150,6 +150,8 @@ architecture rtl of processor_top is
     signal s_m_cause    : std_logic_vector(3 downto 0);
     signal s_access     : std_logic;                                        -- Load ou store em andamento
     signal s_acc_fault  : std_logic;
+    signal s_acc_err    : std_logic;                                        -- Acesso terminou com erro neste ciclo
+    signal r_m_fault    : std_logic := '0';                                 -- Falha de acesso registrada
     signal s_trap       : std_logic;
     signal s_trap_cause : std_logic_vector(31 downto 0);
     signal s_trap_val   : std_logic_vector(31 downto 0);
@@ -572,12 +574,16 @@ begin
     -- O pedido à memória só depende de registradores, da parada e da interrupção (um load/store nunca é CSR
     -- nem EBREAK, então as exceções de MEM não entram aqui): o caminho vld -> barramento -> rdy -> stall é o
     -- mais longo do núcleo
-    s_access    <= r_exmem.valid and r_exmem.acc and not s_halt_now and not s_irq_now;
-    s_acc_fault <= s_access and DMem_rdy_i and DMem_err_i;
+    s_access    <= r_exmem.valid and r_exmem.acc and not s_halt_now and not s_irq_now and not r_m_fault;
+
+    -- Falha de acesso (rdy com err): a instrução fica mais um ciclo em MEM, com a falha registrada, e o trap
+    -- sai de flip-flops. Assim o rdy da memória não chega à lógica de trap (CSRs e PC).
+    s_acc_err   <= s_access and DMem_rdy_i and DMem_err_i;
+    s_acc_fault <= r_exmem.valid and r_m_fault;
 
     s_trap <= s_irq_now or (r_exmem.valid and s_m_exc and not s_halt_now and not s_irq_now) or s_acc_fault;
 
-    s_stall_m <= (s_access and not DMem_rdy_i) or
+    s_stall_m <= (s_access and (not DMem_rdy_i or DMem_err_i)) or
                  (r_exmem.valid and r_exmem.ctrl.wfi and not s_halt_now and not s_irq_now and
                   not (s_irq_any or dbg_wake_i));                   -- WFI: acorda sem olhar mstatus.MIE
 
@@ -687,6 +693,7 @@ begin
                 r_exmem.valid <= '0';
                 r_memwb.valid <= '0';
                 r_m_started   <= '0';
+                r_m_fault     <= '0';
                 r_md_ack      <= '0';
                 r_md_flush    <= '0';
             elsif s_run = '1' then
@@ -722,6 +729,12 @@ begin
                     r_m_started <= '0';
                 else
                     r_m_started <= '1';
+                end if;
+
+                if s_m_redir = '1' then
+                    r_m_fault <= '0';
+                elsif s_acc_err = '1' then
+                    r_m_fault <= '1';
                 end if;
 
                 -- ID/EX
