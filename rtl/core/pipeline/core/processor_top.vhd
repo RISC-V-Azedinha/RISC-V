@@ -192,6 +192,11 @@ architecture rtl of processor_top is
     signal r_halted   : std_logic := '1';                                   -- Núcleo parado e vazio
     signal r_frozen   : std_logic := '1';                                   -- Já foi congelado (soc_en_i = 0) parado
     signal r_allow    : std_logic := '0';                                   -- A próxima instrução em MEM executa
+    signal r_wake_q   : std_logic := '0';                                   -- dbg_wake_i do ciclo anterior
+    signal r_ebk_halt : std_logic := '0';                                   -- EBREAK do depurador: para a seguinte
+    signal r_irq_q    : std_logic := '0';                                   -- Interrupção a tomar (registrada)
+    signal r_irq_hold : std_logic_vector(1 downto 0) := "00";              -- Ciclos sem interrupção após CSR/load/store
+    signal r_irq_cause: std_logic_vector(3 downto 0) := x"0";              -- Causa dela: 11, 3 ou 7
 
     function rd_of(i : std_logic_vector(31 downto 0)) return std_logic_vector is
     begin
@@ -541,8 +546,14 @@ begin
     s_take_irq <= s_mie_global and s_irq_any;
 
     -- Só no primeiro ciclo em MEM, antes de um acesso começar. A parada do depurador vem antes de tudo.
-    s_halt_now <= r_exmem.valid and s_m_first and (dbg_wake_i or r_exmem.bkp) and not r_allow;
-    s_irq_now  <= r_exmem.valid and s_m_first and s_take_irq and not s_halt_now;
+    -- As duas decisões usam valores registrados (do ciclo anterior), porque também decidem o pedido à memória
+    -- de dados, e o caminho vld -> barramento -> rdy -> stall é o mais longo do núcleo:
+    --   r_wake_q    pedido de parada do depurador (o watchpoint chega combinacional e é registrado aqui);
+    --   r_ebk_halt  EBREAK com o depurador concluído: a instrução seguinte para;
+    --   r_irq_q     interrupção pendente e habilitada, desligada por dois ciclos depois do commit de um CSR, load
+    --               ou store (que podem desabilitar ou limpar a interrupção).
+    s_halt_now <= r_exmem.valid and s_m_first and (r_wake_q or r_ebk_halt or r_exmem.bkp) and not r_allow;
+    s_irq_now  <= r_exmem.valid and s_m_first and r_irq_q and not s_halt_now;
 
     -- Exceções da instrução: as anotadas antes, CSR inválido e EBREAK sem o depurador
     process(r_exmem, s_csr_valid, dbg_ebreak_en_i)
@@ -572,16 +583,10 @@ begin
 
     s_commit <= r_exmem.valid and not s_halt_now and not s_trap and not s_stall_m;
 
-    process(s_irq_now, s_acc_fault, s_mip, s_mie, r_exmem, s_m_cause)
+    process(s_irq_now, s_acc_fault, r_irq_cause, r_exmem, s_m_cause)
     begin
         if s_irq_now = '1' then
-            if s_mip(11) = '1' and s_mie(11) = '1' then
-                s_trap_cause <= x"8000000B";
-            elsif s_mip(3) = '1' and s_mie(3) = '1' then
-                s_trap_cause <= x"80000003";
-            else
-                s_trap_cause <= x"80000007";
-            end if;
+            s_trap_cause <= x"800000" & "0000" & r_irq_cause;
         elsif s_acc_fault = '1' then
             if r_exmem.ctrl.mem_write = '1' then
                 s_trap_cause <= x"00000007";
@@ -777,6 +782,43 @@ begin
                 end if;
                 if s_trap = '1' or s_commit = '1' then
                     r_allow <= '0';
+                end if;
+            end if;
+        end if;
+    end process;
+
+    process(CLK_i)
+    begin
+        if rising_edge(CLK_i) then
+            if Reset_i = '1' then
+                r_wake_q   <= '0';
+                r_ebk_halt <= '0';
+                r_irq_q    <= '0';
+                r_irq_hold <= "00";
+            else
+                r_wake_q <= dbg_wake_i;
+                if s_run = '1' then
+                    -- Um CSR, store ou load (o claim do PLIC) que faz o commit pode desligar a interrupção, e a
+                    -- linha leva alguns ciclos para cair: dois ciclos sem tomar interrupção depois deles
+                    if s_commit = '1' and (r_exmem.ctrl.csr or r_exmem.ctrl.mem_write or r_exmem.ctrl.mem_read) = '1' then
+                        r_irq_hold <= "11";
+                    else
+                        r_irq_hold <= r_irq_hold(0) & '0';
+                    end if;
+                    r_irq_q <= s_take_irq and not r_irq_hold(1) and
+                               not (s_commit and (r_exmem.ctrl.csr or r_exmem.ctrl.mem_write or r_exmem.ctrl.mem_read));
+                    if s_mip(11) = '1' and s_mie(11) = '1' then
+                        r_irq_cause <= x"B";
+                    elsif s_mip(3) = '1' and s_mie(3) = '1' then
+                        r_irq_cause <= x"3";
+                    else
+                        r_irq_cause <= x"7";
+                    end if;
+                    if s_commit = '1' and r_exmem.ctrl.ebreak = '1' then
+                        r_ebk_halt <= '1';
+                    elsif s_halt_now = '1' then
+                        r_ebk_halt <= '0';
+                    end if;
                 end if;
             end if;
         end if;

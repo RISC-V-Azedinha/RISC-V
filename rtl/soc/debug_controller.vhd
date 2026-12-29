@@ -216,7 +216,7 @@ architecture rtl of debug_controller is
     signal s_bkp_match      : std_logic;
     signal s_bkp_mem        : std_logic := '0';    -- Pipeline: breakpoint na instrução em EX
     signal s_wake_cmd       : std_logic;
-    signal r_watch_now      : std_logic := '0';    -- Pipeline: watchpoint do acesso do ciclo anterior
+    signal r_watch_now      : std_logic := '0';    -- Pipeline: watchpoint no acesso deste ciclo (combinacional)
     signal r_pc_match       : std_logic := '0';    -- O PC do ciclo anterior bate com um breakpoint
     signal r_fetch_q        : std_logic := '0';    -- O núcleo já estava na busca no ciclo anterior
     signal r_soc_en         : std_logic := '1';
@@ -322,22 +322,20 @@ begin
             s_bkp_mem <= v;
         end process;
 
-        -- O watchpoint do acesso que termina neste ciclo, já registrado (o mesmo instante do s_watch_hit, mas
-        -- saindo de um flip-flop: dbg_wake_o entra no caminho do pedido à memória do núcleo)
-        process(clk_i)
+        -- O watchpoint do acesso que termina neste ciclo, na própria porta de dados (o núcleo registra o pedido
+        -- de parada, e a instrução seguinte ao acesso para)
+        process(r_watch_addr, r_watch_tipo, dmem_vld_i, dmem_rdy_i, dmem_addr_i, dmem_we_i)
             variable v : std_logic;
         begin
-            if rising_edge(clk_i) then
-                v := '0';
-                for i in 0 to N_WATCH-1 loop
-                    if dmem_vld_i = '1' and dmem_rdy_i = '1' and dmem_addr_i(31 downto 2) = r_watch_addr(i) and
-                       ((dmem_we_i /= "0000" and r_watch_tipo(i)(0) = '1') or
-                        (dmem_we_i = "0000" and r_watch_tipo(i)(1) = '1')) then
-                        v := '1';
-                    end if;
-                end loop;
-                r_watch_now <= v;
-            end if;
+            v := '0';
+            for i in 0 to N_WATCH-1 loop
+                if dmem_vld_i = '1' and dmem_rdy_i = '1' and dmem_addr_i(31 downto 2) = r_watch_addr(i) and
+                   ((dmem_we_i /= "0000" and r_watch_tipo(i)(0) = '1') or
+                    (dmem_we_i = "0000" and r_watch_tipo(i)(1) = '1')) then
+                    v := '1';
+                end if;
+            end loop;
+            r_watch_now <= v;
         end process;
 
         dbg_wake_o <= s_wake_cmd or r_hit or r_watch_now;
