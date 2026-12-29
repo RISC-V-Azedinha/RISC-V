@@ -96,6 +96,7 @@ entity csr_file is
         -- Contadores
         -- =======================================================================================================
         Instret_i       : in  std_logic := '0';              -- Uma instrução foi concluída neste ciclo
+        Instret_Late_i  : in  std_logic := '0';              -- Um load/store foi concluído (conta no ciclo seguinte)
         Mtime_i         : in  std_logic_vector(63 downto 0) := (others => '0'); -- mtime do CLINT (CSR time)
 
         -- =======================================================================================================
@@ -179,6 +180,8 @@ architecture rtl of csr_file is
     signal r_mtval     : std_logic_vector(31 downto 0);
     signal r_mcycle    : unsigned(63 downto 0);
     signal r_minstret  : unsigned(63 downto 0);
+    signal r_ret_late  : std_logic := '0';                   -- Load/store concluído no ciclo anterior, ainda não somado
+    signal s_minstret  : unsigned(63 downto 0);              -- Valor visível do minstret (com o pendente)
     signal s_exists    : std_logic;                       -- O endereço corresponde a um CSR implementado
     signal s_wr_intent : std_logic;                       -- A instrução pretende escrever no CSR
 
@@ -219,8 +222,10 @@ begin
     -- O valor lido (s_curr_val) é usado tanto para a saída (Csr_RData_o) quanto para
     -- calcular o novo valor nas operações de bitwise (Set/Clear).
 
+    s_minstret <= r_minstret + 1 when r_ret_late = '1' else r_minstret;
+
     process(Csr_Addr_i, r_mtvec, r_mepc, r_mcause, r_mie, r_mstatus, s_mip_comb, r_mscratch, r_mtval,
-            r_mcycle, r_minstret, Mtime_i)
+            r_mcycle, s_minstret, Mtime_i)
     begin
         s_exists <= '1'; -- Default: existe
         case Csr_Addr_i is
@@ -237,8 +242,8 @@ begin
                                    s_curr_val <= (others => '0');   -- Um núcleo (hart 0), sem identificação
             when c_ADDR_MCYCLE   | c_ADDR_CYCLE    => s_curr_val <= std_logic_vector(r_mcycle(31 downto 0));
             when c_ADDR_MCYCLEH  | c_ADDR_CYCLEH   => s_curr_val <= std_logic_vector(r_mcycle(63 downto 32));
-            when c_ADDR_MINSTRET | c_ADDR_INSTRET  => s_curr_val <= std_logic_vector(r_minstret(31 downto 0));
-            when c_ADDR_MINSTRETH| c_ADDR_INSTRETH => s_curr_val <= std_logic_vector(r_minstret(63 downto 32));
+            when c_ADDR_MINSTRET | c_ADDR_INSTRET  => s_curr_val <= std_logic_vector(s_minstret(31 downto 0));
+            when c_ADDR_MINSTRETH| c_ADDR_INSTRETH => s_curr_val <= std_logic_vector(s_minstret(63 downto 32));
             when c_ADDR_TIME    => s_curr_val <= Mtime_i(31 downto 0);
             when c_ADDR_TIMEH   => s_curr_val <= Mtime_i(63 downto 32);
             when others =>
@@ -329,12 +334,16 @@ begin
                 r_mtval    <= (others => '0');
                 r_mcycle   <= (others => '0');
                 r_minstret <= (others => '0');
+                r_ret_late <= '0';
             else
                 -- -----------------------------------------------------------
                 -- Contadores (uma escrita de software no mesmo ciclo prevalece: ver o case de escrita)
                 -- -----------------------------------------------------------
                 r_mcycle <= r_mcycle + 1;
-                if Instret_i = '1' then
+                r_ret_late <= Instret_Late_i;
+                if Instret_i = '1' and r_ret_late = '1' then
+                    r_minstret <= r_minstret + 2;
+                elsif Instret_i = '1' or r_ret_late = '1' then
                     r_minstret <= r_minstret + 1;
                 end if;
 

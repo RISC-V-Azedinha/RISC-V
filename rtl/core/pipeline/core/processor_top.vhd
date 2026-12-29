@@ -182,6 +182,9 @@ architecture rtl of processor_top is
     -- === Controle do pipeline ===================================================================================
     signal s_run      : std_logic;                                          -- soc_en_i
     signal s_stall_m  : std_logic;
+    signal s_stall_w  : std_logic;                                          -- WFI esperando em MEM
+    signal s_commit_x : std_logic;                                          -- Commit sem acesso à memória
+    signal s_ret_mem  : std_logic;                                          -- Load/store concluído (instret atrasado)
     signal s_stall_e  : std_logic;
     signal s_stall_d  : std_logic;
     signal s_m_redir  : std_logic;                                          -- Trap, MRET, FENCE.I ou parada
@@ -583,11 +586,15 @@ begin
 
     s_trap <= s_irq_now or (r_exmem.valid and s_m_exc and not s_halt_now and not s_irq_now) or s_acc_fault;
 
-    s_stall_m <= (s_access and (not DMem_rdy_i or DMem_err_i)) or
-                 (r_exmem.valid and r_exmem.ctrl.wfi and not s_halt_now and not s_irq_now and
-                  not (s_irq_any or dbg_wake_i));                   -- WFI: acorda sem olhar mstatus.MIE
+    s_stall_w <= r_exmem.valid and r_exmem.ctrl.wfi and not s_halt_now and not s_irq_now and
+                 not (s_irq_any or dbg_wake_i);                     -- WFI: acorda sem olhar mstatus.MIE
+    s_stall_m <= (s_access and (not DMem_rdy_i or DMem_err_i)) or s_stall_w;
 
     s_commit <= r_exmem.valid and not s_halt_now and not s_trap and not s_stall_m;
+
+    -- Commit de uma instrução que não acessa a memória (CSR, MRET, FENCE.I, EBREAK): o mesmo que s_commit
+    -- para elas, mas sem o rdy da memória de dados, que fica fora do caminho até os CSRs e o PC
+    s_commit_x <= r_exmem.valid and not r_exmem.acc and not s_halt_now and not s_trap and not s_stall_w;
 
     process(s_irq_now, s_acc_fault, r_irq_cause, r_exmem, s_m_cause)
     begin
@@ -612,18 +619,21 @@ begin
 
     s_m_pc4 <= std_logic_vector(unsigned(r_exmem.pc) + 4);
 
-    s_m_redir  <= s_halt_now or s_trap or (s_commit and (r_exmem.ctrl.mret or r_exmem.ctrl.fencei));
+    s_m_redir  <= s_halt_now or s_trap or (s_commit_x and (r_exmem.ctrl.mret or r_exmem.ctrl.fencei));
     s_m_target <= r_exmem.pc when s_halt_now = '1' else
                   s_mtvec    when s_trap = '1'     else
                   s_mepc     when r_exmem.ctrl.mret = '1' else
                   s_m_pc4;
 
     s_mem_we     <= s_access and r_exmem.ctrl.mem_write;
-    s_csr_we     <= s_run and s_commit and r_exmem.ctrl.csr;
+    s_csr_we     <= s_run and s_commit_x and r_exmem.ctrl.csr;
     s_csr_src0   <= '1' when r_exmem.instr(19 downto 15) = "00000" else '0';
     s_trap_enter <= s_run and s_trap;
-    s_trap_ret   <= s_run and s_commit and r_exmem.ctrl.mret;
-    s_instret    <= s_run and s_commit and not r_exmem.ctrl.ebreak;     -- EBREAK do depurador não conta
+    s_trap_ret   <= s_run and s_commit_x and r_exmem.ctrl.mret;
+    -- EBREAK do depurador não conta. Loads e stores contam um ciclo depois (o csr_file registra s_ret_mem e
+    -- soma o pendente na leitura do minstret), para o rdy da memória não chegar ao contador de 64 bits.
+    s_instret    <= s_run and s_commit_x and not r_exmem.ctrl.ebreak;
+    s_ret_mem    <= s_run and s_access and DMem_rdy_i and not DMem_err_i;
 
     U_LSU: entity work.lsu
         port map (
@@ -661,6 +671,7 @@ begin
             Trap_Cause_i    => s_trap_cause,
             Trap_Instr_i    => s_trap_val,
             Instret_i       => s_instret,
+            Instret_Late_i  => s_ret_mem,
             Mtime_i         => Mtime_i,
             Irq_Ext_i       => Irq_External_i,
             Irq_Timer_i     => Irq_Timer_i,
@@ -673,7 +684,7 @@ begin
         );
 
     -- EBREAK com o depurador: faz o commit como NOP, e a instrução seguinte para
-    dbg_ebreak_o <= s_run and s_commit and r_exmem.ctrl.ebreak;
+    dbg_ebreak_o <= s_run and s_commit_x and r_exmem.ctrl.ebreak;
     -- Breakpoints: o depurador compara o PC da instrução em EX, e o resultado segue com ela para MEM (a
     -- comparação fica fora do caminho do stall)
     dbg_pc_o     <= r_idex.pc;
