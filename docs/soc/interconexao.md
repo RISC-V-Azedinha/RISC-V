@@ -145,6 +145,17 @@ Medidos na Nexys A7 (Vivado 2025.2), com os mesmos programas nas três versões:
 
 A CPU rodando da RAM e a vazão do DMA não mudam. O que ficou mais caro é **a CPU acessar periféricos**: um acesso atravessa o roteador do núcleo, os *register slices* do mestre e do escravo e, nos periféricos de controle, as duas fases do APB, e leva de 7 a 9 ciclos (no barramento antigo, a decodificação e a resposta eram combinacionais). Por isso pioram as configurações em que a CPU comanda a NPU registrador por registrador ou lê o resultado palavra por palavra (de 13% a 24% no E1). Com descritores, `outdma` e DMA, a CPU toca na NPU uns 15 vezes por inferência, e sobra um custo fixo de pouco mais de 100 ciclos (os disparos do DMA pela ponte APB, de 37 para 51 ciclos cada). Esse custo é o preço da folga de temporização: sem os *slices* do lado dos escravos, a síntese não fechava a 100 MHz (WNS de −1,989 ns).
 
+**Esperando por interrupção.** Com `tools/bench_v2.py --irq`, o fim da NPU e do DMA chega por interrupção, com a CPU em `wfi`, sem consultar registradores. Com o mesmo binário nas duas versões:
+
+| `bench_v2` E1 + E5, soma | Barramento antigo | Versão 2.0, NPU nativa |
+|---|--:|--:|
+| Consultando o registrador | 563.009 ciclos | 587.753 ciclos (+4,4%) |
+| Só com interrupção | 675.410 ciclos | 700.404 ciclos (+3,7%) |
+
+Com a correção do `hal_os_sem_take`, que deixou de ler o relógio em esperas sem prazo, a versão 2.0 com interrupção cai para 697.583 ciclos.
+
+Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (`irq_dispatch_handler`) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no *claim* e no *complete* do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.
+
 A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axil_to_bus` já passava o pedido sem registrá-lo, e a resposta registrada existe nas duas versões. O ganho dela é de organização (um adaptador a menos, a NPU reutilizável com AXI padrão) e de concorrência, com leitura e escrita no mesmo ciclo.
 
 Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou.

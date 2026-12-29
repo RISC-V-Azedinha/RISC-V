@@ -18,6 +18,7 @@ Experimentos (ver MEMORIAL_BENCH_V2.md):
 Uso:
   python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB1
   python3 tools/bench_v2.py --quick            (menos pontos e repetições)
+  python3 tools/bench_v2.py --irq              (fim da NPU e do DMA por interrupção, sem consultar registradores)
 """
 import argparse
 import csv
@@ -31,7 +32,7 @@ import serial
 
 KIND_DENSE, KIND_CONV, KIND_CNN = 0, 1, 2
 (F_RESIDENT, F_SEQ, F_OUT_DMA, F_GEMV, F_IM2COL, F_BATCH4, F_CPU_REF,
- F_STREAM, F_OVERLAP, F_FUSE, F_RBIAS, F_DESC) = (1 << i for i in range(12))
+ F_STREAM, F_OVERLAP, F_FUSE, F_RBIAS, F_DESC, F_IRQ) = (1 << i for i in range(13))
 FLAG_NAMES = [(F_RESIDENT, "resid"), (F_SEQ, "seq"), (F_OUT_DMA, "outdma"), (F_GEMV, "gemv"),
               (F_IM2COL, "im2col"), (F_BATCH4, "lote4"), (F_OVERLAP, "encad"), (F_STREAM, "stream"),
               (F_FUSE, "fusao"), (F_RBIAS, "rbias"), (F_DESC, "desc")]
@@ -48,8 +49,9 @@ def flag_str(flags):
 
 
 class Bench:
-    def __init__(self, port, baud=921600):
+    def __init__(self, port, baud=921600, irq=False):
         self.ser = serial.Serial(port, baud, timeout=30)
+        self.extra = F_IRQ if irq else 0      # --irq: todas as esperas por interrupção
 
     def upload(self, path):
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,7 +66,7 @@ class Bench:
         self.ser.reset_input_buffer()
 
     def run(self, kind, flags, k=0, n=0, in_w=0, in_h=0, ksz=0, stride=0, sparsity=0, seed=1):
-        self.ser.write(struct.pack(">cBHBBIBBBB", b"X", kind, flags, sparsity, seed,
+        self.ser.write(struct.pack(">cBHBBIBBBB", b"X", kind, flags | self.extra, sparsity, seed,
                                    (k << 16) | n, in_w, in_h, ksz, stride))
         raw = self.ser.read(4 * len(FIELDS))
         if len(raw) != 4 * len(FIELDS):
@@ -345,6 +347,8 @@ def main():
     ap.add_argument("--upload", help="sobe este binário do bench_server antes de medir")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--irq", action="store_true",
+                    help="espera o fim da NPU e do DMA por interrupção (WFI), sem consultar registradores")
     ap.add_argument("--out", default="build/bench_v2")
     ap.add_argument("--only", help="lista de experimentos, ex.: E1,E3")
     ap.add_argument("--replot", action="store_true", help="só refaz as figuras a partir do CSV de --out")
@@ -359,7 +363,7 @@ def main():
     reps = 3 if a.quick else a.reps
     os.makedirs(a.out, exist_ok=True)
 
-    b = Bench(a.port)
+    b = Bench(a.port, irq=a.irq)
     if a.upload:
         b.upload(a.upload)
 

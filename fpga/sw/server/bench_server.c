@@ -14,6 +14,8 @@
 #include "hal/hal_uart.h"
 #include "hal/hal_timer.h"
 #include "hal/hal_dma.h"
+#include "hal/hal_npu.h"
+#include "hal/hal_irq.h"
 
 #define MAX_K_DIM 8192
 
@@ -90,6 +92,30 @@ void uart_write_u64(uint64_t val) {
 #define V2_F_FUSE       (1u << 9)   // CNN: saída da Conv direto na RAM de Inputs da NPU
 #define V2_F_RBIAS      (1u << 10)  // CNN: biases residentes (gravados fora da janela, um banco por camada)
 #define V2_F_DESC       (1u << 11)  // CNN: configuração por descritores de camada (exige V2_F_FUSE)
+#define V2_F_IRQ        (1u << 12)  // espera o fim da NPU e do DMA por interrupção (WFI), sem consultar o STATUS
+
+// Modo de espera. Sem V2_F_IRQ (padrão, como nas medições do artigo), as interrupções ficam desligadas e a
+// HAL consulta o STATUS da NPU e o CTRL do DMA em laço. Com V2_F_IRQ, elas ficam ligadas: a HAL dorme em WFI
+// até a interrupção de fim, e a leitura da saída usa só a espera da própria O_DATA (a NPU segura a leitura
+// até o dado chegar), sem consultar o OUT_VLD.
+static int v2_irq;
+
+static void v2_irq_mode(int on) {
+    static int ligado_uma_vez;
+    if (on && !ligado_uma_vez) {
+        hal_irq_init();
+        hal_dma_irq_enable();
+        hal_npu_irq_enable();
+        ligado_uma_vez = 1;
+    }
+    v2_irq = on;
+    if (on) hal_irq_global_enable();
+    else    hal_irq_global_disable();
+}
+
+// Fim da NPU: o laço no DONE de sempre ou, com V2_F_IRQ, a espera da HAL (WFI até a interrupção)
+#define V2_WAIT_DONE()  do { if (v2_irq) hal_npu_wait_done(); \
+                             else while (!(MMIO32(NPU_BASE_ADDR) & NPU_STATUS_DONE)); } while (0)
 
 static uint32_t v2_prog[256];                                    // Programa de descritores (CNN)
 static uint32_t v2_prog_len;
@@ -171,7 +197,7 @@ static int v2_log2_ceil(uint32_t x) { int l = 0; while ((1u << l) < x) l++; retu
 // Lê `words` palavras da FIFO de saída pela CPU (consulta OUT_VALID antes de cada leitura)
 static void v2_cpu_read_out(uint32_t* dst, uint32_t words) {
     for (uint32_t i = 0; i < words; i++) {
-        while (!(NPU(0x00) & NPU_STATUS_OUT_VLD));
+        if (!v2_irq) while (!(NPU(0x00) & NPU_STATUS_OUT_VLD));
         dst[i] = NPU(0x18);
     }
 }
@@ -347,7 +373,7 @@ static __attribute__((noinline)) void v2_run(const v2_req_t* q, v2_res_t* r) {
         t2 = V2_NOW();
         if (odma) hal_dma_drain(NPU_BASE_ADDR + 0x18, (uint32_t)v2_out_words, out_words);
         else      v2_cpu_read_out(v2_out_words, out_words);
-        while (!(NPU(0x00) & NPU_STATUS_DONE));
+        V2_WAIT_DONE();
     } else {
         if (!(q->flags & V2_F_RESIDENT)) {
             NPU(0x04) = 0x40;
@@ -375,14 +401,14 @@ static __attribute__((noinline)) void v2_run(const v2_req_t* q, v2_res_t* r) {
             NPU(0x04) = 0x36;
             if (odma) hal_dma_drain(NPU_BASE_ADDR + 0x18, (uint32_t)v2_out_words, out_words);
             else      v2_cpu_read_out(v2_out_words, out_words);
-            while (!(NPU(0x00) & NPU_STATUS_DONE));
+            V2_WAIT_DONE();
         } else {
             NPU(0x34) = 0;
             for (uint32_t j = 0; j < T; j++) {
                 if (dense) for (int c = 0; c < 4; c++) NPU(0x80 + 4 * c) = (uint32_t)v2_bias[4 * j + c];
                 uint32_t cmd = (j == 0) ? 0x36 : (dense ? 0x26 : 0x16);
                 NPU(0x04) = cmd;
-                while (!(NPU(0x00) & NPU_STATUS_DONE));
+                V2_WAIT_DONE();
                 v2_cpu_read_out(&v2_out_words[j * wpt], wpt);
             }
         }
@@ -547,7 +573,7 @@ static __attribute__((noinline)) void v2_run_cnn(const v2_req_t* q, v2_res_t* r)
             if (odma) hal_dma_drain(NPU_BASE_ADDR + 0x18, (uint32_t)v2_out_words, Tc * 4);
             else      v2_cpu_read_out(v2_out_words, Tc * 4);
         }
-        while (!(NPU(0x00) & NPU_STATUS_DONE));
+        V2_WAIT_DONE();
         NPU(0x28) = 0; NPU(0x34) = 0; NPU(0x38) = 0; NPU(0x3C) = 0;
         t1 = V2_NOW();
 
@@ -567,7 +593,7 @@ static __attribute__((noinline)) void v2_run_cnn(const v2_req_t* q, v2_res_t* r)
             }
         }
         v2_cpu_read_out(y_words, Td);
-        while (!(NPU(0x00) & NPU_STATUS_DONE));
+        V2_WAIT_DONE();
         NPU(0x34) = 0; NPU(0x3C) = 0; NPU(0x20) = 0;
         t3 = V2_NOW();
     }
@@ -610,9 +636,11 @@ static void bench_v2_experiment(void) {
     q.ksz = uart_read_byte(); q.stride = uart_read_byte();
 
     v2_res_t r = {0};
+    v2_irq_mode((q.flags & V2_F_IRQ) != 0);
     if (q.kind == V2_KIND_CNN) v2_run_cnn(&q, &r);
     else                       v2_run(&q, &r);
 
+    v2_irq_mode(0);
     const uint32_t* f = (const uint32_t*)&r;
     for (unsigned i = 0; i < sizeof(r) / 4; i++) uart_write_u32(f[i]);
 }

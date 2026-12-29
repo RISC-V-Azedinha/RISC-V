@@ -73,6 +73,9 @@ O `tools/bench_v2.py` conduz os experimentos do *benchmark* v2 e gera as figuras
 ```bash
 python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB1
 python3 tools/bench_v2.py --replot --out build/bench_v2    # refaz as figuras a partir do CSV
+python3 tools/bench_v2.py --irq --out build/bench_v2_irq    # esperas por interrupção, sem consultar registradores
 ```
+
+Por padrão, como nas medições do artigo, o servidor espera o fim da NPU e do DMA consultando o `STATUS` e o `CTRL` em laço. Com `--irq`, as interrupções ficam ligadas: a CPU dorme em `wfi` até a interrupção de fim, e a leitura da saída usa só a espera da própria `O_DATA`. Os resultados conferem nos dois modos; a diferença é o custo de atender as interrupções (ver [Custo e desempenho](../soc/interconexao.md#custo-e-desempenho)).
 
 Os resultados estão em [Desempenho da NPU](https://risc-v-azedinha.github.io/NPU/avaliacao/desempenho/) e no [benchmark dos mecanismos](https://risc-v-azedinha.github.io/NPU/avaliacao/benchmark-mecanismos/), na documentação da NPU.
