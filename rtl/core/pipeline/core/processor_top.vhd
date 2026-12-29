@@ -10,7 +10,7 @@
 --  ╚═╝     ╚═╝╚═╝     ╚══════╝╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
 --
 -- Descrição : Núcleo RV32IM_Zicsr em pipeline de cinco estágios (IF, ID, EX, MEM, WB), com a mesma interface
---             do multiciclo (mais a saída dbg_pc_o, para os breakpoints do depurador).
+--             do multiciclo (mais dbg_pc_o e dbg_bkp_i, para os breakpoints do depurador).
 --
 --             Busca      Um pedido por ciclo na porta de instruções, com a resposta no ciclo seguinte (a BRAM e a
 --                        Boot ROM no modo em pipeline). Uma fila de duas entradas guarda as respostas que chegam
@@ -68,7 +68,8 @@ entity processor_top is
     soc_en_i            : in  std_logic;                          -- 0 congela o núcleo (só com ele parado)
     is_fetch_stage_o    : out std_logic;                          -- Núcleo parado e vazio
     dbg_wake_i          : in  std_logic := '0';                   -- Pedido de parada (e acorda o WFI)
-    dbg_pc_o            : out std_logic_vector(31 downto 0);      -- PC da instrução em MEM (breakpoints)
+    dbg_pc_o            : out std_logic_vector(31 downto 0);      -- PC da instrução em EX (breakpoints)
+    dbg_bkp_i           : in  std_logic := '0';                   -- Breakpoint em dbg_pc_o: para em MEM
     debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);
     debug_reg_data_o    : out std_logic_vector(31 downto 0);
     debug_wdata_i       : in  std_logic_vector(31 downto 0) := (others => '0');
@@ -133,6 +134,7 @@ architecture rtl of processor_top is
     signal s_md_rst   : std_logic;
     signal s_md_res   : std_logic_vector(31 downto 0);
     signal r_md_ack   : std_logic := '0';                                   -- Resultado da unidade M já usado
+    signal r_md_flush : std_logic := '0';                                   -- EX foi descartado no ciclo anterior
 
     -- === MEM ====================================================================================================
     signal r_exmem      : t_exmem;
@@ -482,11 +484,12 @@ begin
     s_e_target <= s_alu_res(31 downto 1) & '0' when r_idex.ctrl.jalr = '1' else r_idex.target;
 
     -- Unidade M: start/done; o start cai por um ciclo entre duas operações (a unidade volta ao repouso) e a
-    -- unidade é reiniciada quando a instrução em EX é descartada
+    -- unidade é reiniciada quando a instrução em EX é descartada. O reinício vem um ciclo depois do descarte
+    -- (EX fica com uma bolha por pelo menos dois ciclos depois dele), fora do caminho do rdy da memória.
     s_md_req   <= r_idex.valid and r_idex.ctrl.muldiv;
     s_md_start <= s_md_req and not r_md_ack;
     s_md_ready <= s_md_done and not r_md_ack;
-    s_md_rst   <= Reset_i or (s_run and s_m_redir);
+    s_md_rst   <= Reset_i or r_md_flush;
 
     U_MULDIV: entity work.muldiv_unit
         port map (
@@ -531,7 +534,7 @@ begin
     s_take_irq <= s_mie_global and s_irq_any;
 
     -- Só no primeiro ciclo em MEM, antes de um acesso começar. A parada do depurador vem antes de tudo.
-    s_halt_now <= r_exmem.valid and s_m_first and dbg_wake_i and not r_allow;
+    s_halt_now <= r_exmem.valid and s_m_first and (dbg_wake_i or r_exmem.bkp) and not r_allow;
     s_irq_now  <= r_exmem.valid and s_m_first and s_take_irq and not s_halt_now;
 
     -- Exceções da instrução: as anotadas antes, CSR inválido e EBREAK sem o depurador
@@ -651,7 +654,9 @@ begin
 
     -- EBREAK com o depurador: faz o commit como NOP, e a instrução seguinte para
     dbg_ebreak_o <= s_run and s_commit and r_exmem.ctrl.ebreak;
-    dbg_pc_o     <= r_exmem.pc;
+    -- Breakpoints: o depurador compara o PC da instrução em EX, e o resultado segue com ela para MEM (a
+    -- comparação fica fora do caminho do stall)
+    dbg_pc_o     <= r_idex.pc;
 
     -- ============================================================================================================
     -- Controle do pipeline: um stall no estágio k congela IF..k e põe uma bolha em k+1
@@ -669,6 +674,7 @@ begin
                 r_memwb.valid <= '0';
                 r_m_started   <= '0';
                 r_md_ack      <= '0';
+                r_md_flush    <= '0';
             elsif s_run = '1' then
 
                 -- MEM/WB
@@ -694,6 +700,7 @@ begin
                     r_exmem.ctrl   <= r_idex.ctrl;
                     r_exmem.exc    <= r_idex.exc;
                     r_exmem.cause  <= r_idex.cause;
+                    r_exmem.bkp    <= dbg_bkp_i;
                 end if;
 
                 if s_m_redir = '1' or s_stall_m = '0' then
@@ -723,7 +730,8 @@ begin
                     r_idex.rs2v <= s_fwd_b;
                 end if;
 
-                r_md_ack <= s_md_ready and not s_stall_e and not s_m_redir;
+                r_md_ack   <= s_md_ready and not s_stall_e and not s_m_redir;
+                r_md_flush <= s_m_redir;
             end if;
         end if;
     end process;

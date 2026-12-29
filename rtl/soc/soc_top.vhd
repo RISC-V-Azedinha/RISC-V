@@ -156,6 +156,7 @@ architecture rtl of soc_top is
 
     signal s_soc_en                   : std_logic;
     signal s_dbg_pc                   : std_logic_vector(31 downto 0);
+    signal s_dbg_bkp                  : std_logic;
     signal s_soc_en_sys               : std_logic := '1'; -- PIPELINE: Atraso de 1 ciclo para periféricos
     signal s_is_fetch_stage           : std_logic;
     signal s_dbg_wake                 : std_logic;
@@ -253,6 +254,7 @@ begin
             soc_en_o         => s_soc_en,
             dbg_wake_o       => s_dbg_wake,
             dbg_pc_i         => s_dbg_pc,
+            dbg_bkp_o        => s_dbg_bkp,
             debug_rst_o      => s_debug_rst,
             soc_tx_busy_i    => s_uart_tx_busy,
             tx_sel_o         => s_dbg_tx_sel,
@@ -301,6 +303,7 @@ begin
             is_fetch_stage_o    => s_is_fetch_stage,
             dbg_wake_i          => s_dbg_wake,
             dbg_pc_o            => s_dbg_pc,
+            dbg_bkp_i           => s_dbg_bkp,
             debug_reg_addr_i    => s_debug_reg_addr,
             debug_reg_data_o    => s_debug_reg_data,
             debug_wdata_i       => s_dbg_wdata,

@@ -95,6 +95,7 @@ entity processor_top is
     is_fetch_stage_o    : out std_logic;                          -- Avisa o Debugger que está no Fetch
     dbg_wake_i          : in  std_logic := '0';                   -- Debugger quer o núcleo na busca (acorda o WFI)
     dbg_pc_o            : out std_logic_vector(31 downto 0);      -- PC da busca (a mesma interface do pipeline)
+    dbg_bkp_i           : in  std_logic := '0';                   -- Só no pipeline (breakpoint em dbg_pc_o)
     debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);      -- Registrador lido (e escrito) pelo Debugger
     debug_reg_data_o    : out std_logic_vector(31 downto 0);      -- Dado lido do reg
     -- Com o núcleo parado na busca (soc_en_i = 0):

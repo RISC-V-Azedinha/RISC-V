@@ -77,6 +77,7 @@ package riscv_uarch_pkg is
         ctrl   : t_ctrl;
         exc    : std_logic;
         cause  : std_logic_vector(3 downto 0);
+        bkp    : std_logic;                           -- Breakpoint do depurador (visto em EX)
     end record;
 
     -- === MEM/WB =================================================================================================
