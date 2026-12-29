@@ -17,7 +17,7 @@ def main():
         
         # Desvio para a estrutura assimétrica:
         # Se for do core, desce um nível a mais. Se não, busca direto na raiz.
-        if arch in ['single_cycle', 'multi_cycle']:
+        if arch in ['single_cycle', 'multi_cycle', 'pipeline']:
             target_data = targets_dict.get("core", {}).get(arch, {}).get(target, {})
         else:
             target_data = targets_dict.get(arch, {}).get(target, {})

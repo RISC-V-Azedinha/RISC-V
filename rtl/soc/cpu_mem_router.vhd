@@ -11,8 +11,12 @@
 --             como uma TCM). Os demais viram transações AXI4-Lite no mestre da CPU: um acesso por vez, com o
 --             RRESP/BRESP de erro virando load/store access fault no núcleo.
 --
---             Interface do núcleo (a mesma para o multiciclo e para o futuro pipeline): o pedido (vld, endereço,
---             dado e máscara de bytes) fica estável até rdy = 1; err = 1 junto com rdy marca o erro.
+--             Interface de dados do núcleo: o pedido (vld, endereço, dado e máscara de bytes) fica estável até
+--             rdy = 1; err = 1 junto com rdy marca o erro.
+--
+--             Instruções com PIPE_IF (núcleo pipeline): um pedido por ciclo, e a resposta, inclusive o erro de
+--             região não executável, vem sempre no ciclo seguinte. A escolha da resposta (ROM ou RAM) e o erro
+--             são registrados junto com o pedido, porque o endereço já é outro quando a resposta chega.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -22,6 +26,9 @@ use work.soc_map_pkg.all;
 use work.bus_pkg.all;
 
 entity cpu_mem_router is
+    generic (
+        PIPE_IF : boolean := false             -- Busca em pipeline (resposta das instruções no ciclo seguinte)
+    );
     port (
         clk_i        : in  std_logic;
         rst_i        : in  std_logic;
@@ -73,6 +80,10 @@ architecture rtl of cpu_mem_router is
     signal s_axi_wr  : std_logic;          -- Pedido de escrita para o AXI, em repouso
     signal s_aw_hs   : std_logic;
     signal s_w_hs    : std_logic;
+    -- Busca em pipeline: de onde vem a resposta deste ciclo e se ela é um erro
+    signal r_if_rom  : std_logic := '0';
+    signal r_if_ram  : std_logic := '0';
+    signal r_if_err  : std_logic := '0';
 
 begin
 
@@ -93,14 +104,42 @@ begin
     ram_a_req_o.we   <= "0000";
     ram_a_req_o.vld  <= imem_vld_i when s_if_slv = SLV_RAM and s_if_ok else '0';
 
-    imem_data_o <= rom_a_rsp_i.data when s_if_slv = SLV_ROM else
-                   ram_a_rsp_i.data when s_if_slv = SLV_RAM else
-                   (others => '0');
-    imem_rdy_o  <= imem_vld_i       when not s_if_ok    else
-                   rom_a_rsp_i.rdy  when s_if_slv = SLV_ROM else
-                   ram_a_rsp_i.rdy  when s_if_slv = SLV_RAM else
-                   imem_vld_i;
-    imem_err_o  <= '0' when s_if_ok and (s_if_slv = SLV_ROM or s_if_slv = SLV_RAM) else imem_vld_i;
+    GEN_IF_MULTI: if not PIPE_IF generate
+        imem_data_o <= rom_a_rsp_i.data when s_if_slv = SLV_ROM else
+                       ram_a_rsp_i.data when s_if_slv = SLV_RAM else
+                       (others => '0');
+        imem_rdy_o  <= imem_vld_i       when not s_if_ok    else
+                       rom_a_rsp_i.rdy  when s_if_slv = SLV_ROM else
+                       ram_a_rsp_i.rdy  when s_if_slv = SLV_RAM else
+                       imem_vld_i;
+        imem_err_o  <= '0' when s_if_ok and (s_if_slv = SLV_ROM or s_if_slv = SLV_RAM) else imem_vld_i;
+    end generate;
+
+    GEN_IF_PIPE: if PIPE_IF generate
+        process(clk_i)
+        begin
+            if rising_edge(clk_i) then
+                r_if_rom <= '0';
+                r_if_ram <= '0';
+                r_if_err <= '0';
+                if rst_i = '0' and imem_vld_i = '1' then
+                    if s_if_ok and s_if_slv = SLV_ROM then
+                        r_if_rom <= '1';
+                    elsif s_if_ok and s_if_slv = SLV_RAM then
+                        r_if_ram <= '1';
+                    else
+                        r_if_err <= '1';
+                    end if;
+                end if;
+            end if;
+        end process;
+
+        imem_data_o <= rom_a_rsp_i.data when r_if_rom = '1' else
+                       ram_a_rsp_i.data when r_if_ram = '1' else
+                       (others => '0');
+        imem_rdy_o  <= (r_if_rom and rom_a_rsp_i.rdy) or (r_if_ram and ram_a_rsp_i.rdy) or r_if_err;
+        imem_err_o  <= r_if_err;
+    end generate;
 
     -- =============================================================================================================
     -- Dados: RAM direta ou AXI4-Lite

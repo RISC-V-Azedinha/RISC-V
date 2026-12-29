@@ -69,6 +69,7 @@ jobs:
       hardware: ${{ steps.filter.outputs.hardware }}
       single_cycle: ${{ steps.filter.outputs.single_cycle }}
       multi_cycle: ${{ steps.filter.outputs.multi_cycle }}
+      pipeline: ${{ steps.filter.outputs.pipeline }}
       compliance: ${{ steps.filter.outputs.compliance }}
       software: ${{ steps.filter.outputs.software }}
       docs: ${{ steps.filter.outputs.docs }}
@@ -93,7 +94,10 @@ jobs:
               - 'rtl/core/single_cycle/**'
             multi_cycle:
               - 'rtl/core/multi_cycle/**'
-            # Mudança na suíte ou no makefile roda a conformidade nos dois núcleos
+            pipeline:
+              - 'rtl/core/pipeline/**'
+              - 'sim/core/pipeline/**'
+            # Mudança na suíte ou no makefile roda a conformidade em todos os núcleos
             compliance:
               - 'sim/compliance/**'
               - 'makefile'
@@ -159,7 +163,7 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
     
     # Roda se um núcleo ou a própria suíte (sim/compliance) mudou
-    if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.compliance == 'true' }}
+    if: ${{ needs.changes.outputs.single_cycle == 'true' || needs.changes.outputs.multi_cycle == 'true' || needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.compliance == 'true' }}
 
     steps:
       - name: Checkout do código
@@ -198,6 +202,23 @@ jobs:
       - name: Programa de teste das exceções de acesso (Multi Cycle, E2E)
         if: ${{ needs.changes.outputs.multi_cycle == 'true' }}
         run: make test-e2e-processor_top CORE_ARCH=multi_cycle APP=test_acesso
+
+      - name: Executar Compliance Oficial (Pipeline)
+        if: ${{ needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.compliance == 'true' }}
+        run: make test-compliance CORE_ARCH=pipeline
+
+      - name: Executar Compliance Oficial das Extensões M e Zifencei (Pipeline)
+        if: ${{ needs.changes.outputs.pipeline == 'true' || needs.changes.outputs.compliance == 'true' }}
+        run: |
+          make test-compliance CORE_ARCH=pipeline EXT=M
+          make test-compliance CORE_ARCH=pipeline EXT=Zifencei
+
+      - name: Programas de teste E2E (Pipeline)
+        if: ${{ needs.changes.outputs.pipeline == 'true' }}
+        run: |
+          for app in test_muldiv test_csrs_maquina test_wfi test_acesso test_irq test_csr test_hazards; do
+            make test-e2e-processor_top CORE_ARCH=pipeline APP=$app
+          done
 
   # ================================================
   # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)

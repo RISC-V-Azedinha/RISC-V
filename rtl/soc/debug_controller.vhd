@@ -51,7 +51,8 @@ entity debug_controller is
         CLK_FREQ    : integer  := 100_000_000;
         BAUD_RATE   : integer  := 115_200;
         N_BKP       : positive := 4;                -- Breakpoints de hardware
-        N_WATCH     : positive := 2                 -- Watchpoints de hardware
+        N_WATCH     : positive := 2;                -- Watchpoints de hardware
+        PIPELINE    : boolean  := false             -- Núcleo pipeline: parada no commit (ver abaixo)
     );
     port (
         clk_i            : in  std_logic;
@@ -66,6 +67,7 @@ entity debug_controller is
         is_fetch_stage_i : in  std_logic;
         soc_en_o         : out std_logic;
         dbg_wake_o       : out std_logic;   -- Pede o núcleo no estágio de busca (acorda um WFI em espera)
+        dbg_pc_i         : in  std_logic_vector(31 downto 0) := (others => '0'); -- Pipeline: PC em MEM
         debug_rst_o      : out std_logic;
         dbg_boot_addr_o  : out std_logic_vector(31 downto 0);
         dbg_reg_clr_o    : out std_logic;
@@ -211,6 +213,8 @@ architecture rtl of debug_controller is
     signal r_hit            : std_logic := '0';    -- Núcleo parado por breakpoint ou EBREAK
     signal r_bkp_bypass     : std_logic := '0';    -- Ignora os breakpoints na instrução em que parou
     signal s_bkp_match      : std_logic;
+    signal s_bkp_mem        : std_logic := '0';    -- Pipeline: breakpoint na instrução em MEM
+    signal s_wake_cmd       : std_logic;
     signal r_pc_match       : std_logic := '0';    -- O PC do ciclo anterior bate com um breakpoint
     signal r_fetch_q        : std_logic := '0';    -- O núcleo já estava na busca no ciclo anterior
     signal r_soc_en         : std_logic := '1';
@@ -256,7 +260,17 @@ begin
 
     s_bkp_match <= r_pc_match and r_fetch_q and is_fetch_stage_i and not r_bkp_bypass;
 
-    soc_en_o <= '0' when (r_hit = '1' or s_bkp_match = '1') else r_soc_en;
+    -- Núcleo pipeline: não há um estado de busca com o núcleo rodando. Um pedido de parada (dbg_wake_o) faz a
+    -- instrução que chega ao commit (MEM) não executar; quando o pipeline esvazia, o núcleo fica parado
+    -- (is_fetch_stage_i = 1), com o PC nela, e só então é congelado. Os breakpoints comparam o PC da instrução
+    -- em MEM (dbg_pc_i) e pedem a parada; o motivo (BKP) é confirmado depois, com o núcleo parado, pela mesma
+    -- comparação registrada do multiciclo. Na retomada, o núcleo deixa a primeira instrução executar.
+    GEN_SOC_EN_MULTI: if not PIPELINE generate
+        soc_en_o <= '0' when (r_hit = '1' or s_bkp_match = '1') else r_soc_en;
+    end generate;
+    GEN_SOC_EN_PIPE: if PIPELINE generate
+        soc_en_o <= '0' when is_fetch_stage_i = '1' and (r_hit = '1' or s_bkp_match = '1') else r_soc_en;
+    end generate;
 
     -- Watchpoints: o acesso do núcleo terminou (vld e rdy) na palavra vigiada, do tipo vigiado. O acesso é
     -- registrado e comparado no ciclo seguinte (o rdy chega tarde); a parada ainda pega o núcleo na busca, que
@@ -284,8 +298,28 @@ begin
     end process;
 
     -- Pausa e passo a passo esperam o núcleo chegar ao estágio de busca; um WFI em espera nunca chegaria
-    dbg_wake_o <= '1' when dbg_state = ARMED_WAIT_FETCH or dbg_state = STEP_EXEC or dbg_state = STEP_FETCH
+    s_wake_cmd <= '1' when dbg_state = ARMED_WAIT_FETCH or dbg_state = STEP_EXEC or dbg_state = STEP_FETCH
                   else '0';
+
+    GEN_WAKE_MULTI: if not PIPELINE generate
+        dbg_wake_o <= s_wake_cmd;
+    end generate;
+
+    -- Pipeline: também pedem a parada um breakpoint na instrução em MEM, um EBREAK ou watchpoint já visto
+    -- (r_hit) e o watchpoint no ciclo em que é detectado (a instrução seguinte ao acesso para)
+    GEN_WAKE_PIPE: if PIPELINE generate
+        process(r_bkp_en, r_bkp_addr, dbg_pc_i)
+            variable v : std_logic;
+        begin
+            v := '0';
+            for i in 0 to N_BKP-1 loop
+                if r_bkp_en(i) = '1' and dbg_pc_i = r_bkp_addr(i) then v := '1'; end if;
+            end loop;
+            s_bkp_mem <= v;
+        end process;
+
+        dbg_wake_o <= s_wake_cmd or r_hit or s_watch_hit or s_bkp_mem;
+    end generate;
 
     -- Registradores e CSRs
     reg_addr_o     <= std_logic_vector(to_unsigned(reg_idx mod 32, 5));

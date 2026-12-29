@@ -1,0 +1,765 @@
+------------------------------------------------------------------------------------------------------------------
+--
+-- File: processor_top.vhd
+--
+--  ██████╗ ██╗██████╗ ███████╗██╗     ██╗███╗   ██╗███████╗
+--  ██╔══██╗██║██╔══██╗██╔════╝██║     ██║████╗  ██║██╔════╝
+--  ██████╔╝██║██████╔╝█████╗  ██║     ██║██╔██╗ ██║█████╗
+--  ██╔═══╝ ██║██╔═══╝ ██╔══╝  ██║     ██║██║╚██╗██║██╔══╝
+--  ██║     ██║██║     ███████╗███████╗██║██║ ╚████║███████╗
+--  ╚═╝     ╚═╝╚═╝     ╚══════╝╚══════╝╚═╝╚═╝  ╚═══╝╚══════╝
+--
+-- Descrição : Núcleo RV32IM_Zicsr em pipeline de cinco estágios (IF, ID, EX, MEM, WB), com a mesma interface
+--             do multiciclo (mais a saída dbg_pc_o, para os breakpoints do depurador).
+--
+--             Busca      Um pedido por ciclo na porta de instruções, com a resposta no ciclo seguinte (a BRAM e a
+--                        Boot ROM no modo em pipeline). Uma fila de duas entradas guarda as respostas que chegam
+--                        com o ID parado, e o pedido só depende de registradores.
+--             Hazards    Encaminhamento EX/MEM -> EX e MEM/WB -> EX; o banco escreve antes de ler; uma bolha no
+--                        load-use e no CSR-use. Previsão "não tomado": JAL redireciona em ID (1 ciclo), desvios
+--                        tomados e JALR em EX (2 ciclos), traps, MRET e FENCE.I em MEM (3 ciclos).
+--             Commit     MEM é o ponto de commit: exceções anotadas nos estágios anteriores, interrupções, CSRs,
+--                        MRET, WFI e o pedido de parada do depurador são tratados ali, em ordem.
+--             Depurador  O pedido de parada (dbg_wake_i) faz a instrução que chega a MEM não executar: o PC recebe
+--                        o endereço dela, o pipeline é descartado e, quando a instrução em WB termina, o núcleo
+--                        está vazio (is_fetch_stage_o = 1), no mesmo estado em que o multiciclo para na busca. Ao
+--                        sair da parada, a primeira instrução que chega a MEM sempre executa (passo a passo e
+--                        retomada a partir de um breakpoint).
+--
+--             Ver docs/processador/pipeline.md.
+--
+-- Autor     : [André Maiolini]
+-- Data      : [29/12/2026]
+--
+-------------------------------------------------------------------------------------------------------------------
+
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use work.riscv_isa_pkg.all;
+use work.riscv_uarch_pkg.all;
+
+entity processor_top is
+  port (
+    CLK_i               : in  std_logic;
+    Reset_i             : in  std_logic;
+    dbg_boot_addr_i     : in  std_logic_vector(31 downto 0);
+    dbg_reg_clr_i       : in  std_logic;
+    -- Instruções: um pedido por ciclo (vld), resposta (rdy, dado, erro) no ciclo seguinte
+    IMem_addr_o         : out std_logic_vector(31 downto 0);
+    IMem_data_i         : in  std_logic_vector(31 downto 0);
+    IMem_rdy_i          : in  std_logic;
+    IMem_err_i          : in  std_logic := '0';
+    IMem_vld_o          : out std_logic;
+    -- Dados: o pedido fica estável até rdy
+    DMem_addr_o         : out std_logic_vector(31 downto 0);
+    DMem_data_o         : out std_logic_vector(31 downto 0);
+    DMem_data_i         : in  std_logic_vector(31 downto 0);
+    DMem_we_o           : out std_logic_vector( 3 downto 0);
+    DMem_rdy_i          : in  std_logic;
+    DMem_err_i          : in  std_logic := '0';
+    DMem_vld_o          : out std_logic;
+    -- Interrupções
+    Irq_External_i      : in  std_logic;
+    Irq_Timer_i         : in  std_logic;
+    Irq_Software_i      : in  std_logic;
+    Mtime_i             : in  std_logic_vector(63 downto 0) := (others => '0');
+    -- Depurador
+    soc_en_i            : in  std_logic;                          -- 0 congela o núcleo (só com ele parado)
+    is_fetch_stage_o    : out std_logic;                          -- Núcleo parado e vazio
+    dbg_wake_i          : in  std_logic := '0';                   -- Pedido de parada (e acorda o WFI)
+    dbg_pc_o            : out std_logic_vector(31 downto 0);      -- PC da instrução em MEM (breakpoints)
+    debug_reg_addr_i    : in  std_logic_vector( 4 downto 0);
+    debug_reg_data_o    : out std_logic_vector(31 downto 0);
+    debug_wdata_i       : in  std_logic_vector(31 downto 0) := (others => '0');
+    debug_reg_we_i      : in  std_logic := '0';
+    debug_pc_we_i       : in  std_logic := '0';
+    debug_csr_sel_i     : in  std_logic := '0';
+    debug_csr_addr_i    : in  std_logic_vector(11 downto 0) := (others => '0');
+    debug_csr_data_o    : out std_logic_vector(31 downto 0);
+    dbg_ebreak_en_i     : in  std_logic := '0';
+    dbg_ebreak_o        : out std_logic
+  );
+end processor_top;
+
+architecture rtl of processor_top is
+
+    -- === Busca ==================================================================================================
+    type t_fq is record                                     -- Entrada da fila de instruções buscadas
+        valid : std_logic;
+        pc    : std_logic_vector(31 downto 0);
+        instr : std_logic_vector(31 downto 0);
+        fault : std_logic;                                  -- Busca com erro (instruction access fault)
+    end record;
+    constant C_FQ_EMPTY : t_fq := (valid => '0', pc => (others => '0'), instr => (others => '0'), fault => '0');
+
+    signal r_pc       : std_logic_vector(31 downto 0) := (others => '0');   -- Próximo endereço a buscar
+    signal r_pend     : std_logic := '0';                                   -- Pedido do ciclo anterior em voo
+    signal r_pend_pc  : std_logic_vector(31 downto 0) := (others => '0');
+    signal r_q0, r_q1 : t_fq := C_FQ_EMPTY;                                 -- Fila (r_q0 é a cabeça)
+    signal s_resp     : t_fq;                                               -- Resposta que chega neste ciclo
+    signal s_issue    : std_logic;
+    signal s_lost     : std_logic;                                          -- Pedido em voo sem resposta
+
+    -- === ID =====================================================================================================
+    signal s_d        : t_fq;                                               -- Instrução em ID
+    signal s_d_ctrl   : t_ctrl;
+    signal s_d_exc    : std_logic;
+    signal s_d_cause  : std_logic_vector(3 downto 0);
+    signal s_d_use1   : std_logic;                                          -- A instrução lê rs1
+    signal s_d_use2   : std_logic;                                          -- A instrução lê rs2
+    signal s_d_imm    : std_logic_vector(31 downto 0);
+    signal s_d_target : std_logic_vector(31 downto 0);
+    signal s_d_rs1v   : std_logic_vector(31 downto 0);
+    signal s_d_rs2v   : std_logic_vector(31 downto 0);
+    signal s_load_use : std_logic;
+
+    -- === EX =====================================================================================================
+    signal r_idex     : t_idex;
+    signal s_fwd_a    : std_logic_vector(31 downto 0);                      -- rs1 já encaminhado
+    signal s_fwd_b    : std_logic_vector(31 downto 0);                      -- rs2 já encaminhado
+    signal s_alu_a    : std_logic_vector(31 downto 0);
+    signal s_alu_b    : std_logic_vector(31 downto 0);
+    signal s_alu_ctl  : std_logic_vector(3 downto 0);
+    signal s_alu_res  : std_logic_vector(31 downto 0);
+    signal s_alu_zero : std_logic;
+    signal s_e_taken  : std_logic;                                          -- Desvio tomado ou JALR
+    signal s_e_target : std_logic_vector(31 downto 0);
+    signal s_e_result : std_logic_vector(31 downto 0);
+    signal s_md_req   : std_logic;
+    signal s_md_start : std_logic;
+    signal s_md_done  : std_logic;
+    signal s_md_ready : std_logic;
+    signal s_md_rst   : std_logic;
+    signal s_md_res   : std_logic_vector(31 downto 0);
+    signal r_md_ack   : std_logic := '0';                                   -- Resultado da unidade M já usado
+
+    -- === MEM ====================================================================================================
+    signal r_exmem      : t_exmem;
+    signal r_m_started  : std_logic := '0';                                 -- A instrução já está em MEM há 1+ ciclo
+    signal s_m_first    : std_logic;
+    signal s_irq_any    : std_logic;                                        -- Interrupção pendente e habilitada em mie
+    signal s_take_irq   : std_logic;
+    signal s_halt_now   : std_logic;
+    signal s_irq_now    : std_logic;
+    signal s_m_exc      : std_logic;                                        -- Exceção da instrução em MEM
+    signal s_m_cause    : std_logic_vector(3 downto 0);
+    signal s_access     : std_logic;                                        -- Load ou store em andamento
+    signal s_acc_fault  : std_logic;
+    signal s_trap       : std_logic;
+    signal s_trap_cause : std_logic_vector(31 downto 0);
+    signal s_trap_val   : std_logic_vector(31 downto 0);
+    signal s_commit     : std_logic;
+    signal s_load_data  : std_logic_vector(31 downto 0);
+    signal s_csr_rdata  : std_logic_vector(31 downto 0);
+    signal s_csr_valid  : std_logic;
+    signal s_csr_addr   : std_logic_vector(11 downto 0);
+    signal s_mtvec      : std_logic_vector(31 downto 0);
+    signal s_mepc       : std_logic_vector(31 downto 0);
+    signal s_mie_global : std_logic;
+    signal s_mie        : std_logic_vector(31 downto 0);
+    signal s_mip        : std_logic_vector(31 downto 0);
+    signal s_m_pc4      : std_logic_vector(31 downto 0);
+    signal s_mem_we     : std_logic;
+    signal s_csr_we     : std_logic;
+    signal s_csr_src0   : std_logic;
+    signal s_trap_enter : std_logic;
+    signal s_trap_ret   : std_logic;
+    signal s_instret    : std_logic;
+
+    -- === WB =====================================================================================================
+    signal r_memwb    : t_memwb;
+    signal s_reg_we   : std_logic;
+    signal s_reg_wa   : std_logic_vector(4 downto 0);
+    signal s_reg_wd   : std_logic_vector(31 downto 0);
+
+    -- === Controle do pipeline ===================================================================================
+    signal s_run      : std_logic;                                          -- soc_en_i
+    signal s_stall_m  : std_logic;
+    signal s_stall_e  : std_logic;
+    signal s_stall_d  : std_logic;
+    signal s_m_redir  : std_logic;                                          -- Trap, MRET, FENCE.I ou parada
+    signal s_m_target : std_logic_vector(31 downto 0);
+    signal s_e_redir  : std_logic;
+    signal s_d_redir  : std_logic;
+    signal s_kill_f   : std_logic;                                          -- Descarta a fila e o pedido em voo
+
+    -- === Parada do depurador ====================================================================================
+    signal r_halted   : std_logic := '1';                                   -- Núcleo parado e vazio
+    signal r_frozen   : std_logic := '1';                                   -- Já foi congelado (soc_en_i = 0) parado
+    signal r_allow    : std_logic := '0';                                   -- A próxima instrução em MEM executa
+
+    function rd_of(i : std_logic_vector(31 downto 0)) return std_logic_vector is
+    begin
+        return i(11 downto 7);
+    end function;
+
+begin
+
+    s_run <= soc_en_i;
+
+    -- ============================================================================================================
+    -- IF: busca
+    -- ============================================================================================================
+
+    s_resp.valid <= r_pend and IMem_rdy_i;
+    s_resp.pc    <= r_pend_pc;
+    s_resp.instr <= IMem_data_i;
+    s_resp.fault <= IMem_err_i;
+
+    -- Um pedido novo só se a fila tiver lugar para ele e para o que já está em voo (só registradores no caminho)
+    process(s_run, r_halted, r_q0, r_q1, r_pend)
+        variable v_n : integer range 0 to 3;
+    begin
+        v_n := 0;
+        if r_q0.valid = '1' then v_n := v_n + 1; end if;
+        if r_q1.valid = '1' then v_n := v_n + 1; end if;
+        if r_pend = '1'     then v_n := v_n + 1; end if;
+        if s_run = '1' and r_halted = '0' and v_n < 2 then
+            s_issue <= '1';
+        else
+            s_issue <= '0';
+        end if;
+    end process;
+
+    IMem_addr_o <= r_pc;
+    IMem_vld_o  <= s_issue;
+
+    -- A instrução em ID: a cabeça da fila ou, com a fila vazia, a resposta que chega
+    s_d <= r_q0 when r_q0.valid = '1' else s_resp;
+
+    s_kill_f <= s_m_redir or s_e_redir or s_d_redir;
+
+    -- A BRAM e a Boot ROM sempre respondem no ciclo seguinte; se um pedido ficar sem resposta, ele é refeito
+    -- (e o pedido deste ciclo, mais novo, é ignorado)
+    s_lost <= r_pend and not IMem_rdy_i;
+
+    process(CLK_i)
+        variable v_take : std_logic;
+    begin
+        if rising_edge(CLK_i) then
+            if Reset_i = '1' then
+                r_pc      <= dbg_boot_addr_i;
+                r_pend    <= '0';
+                r_q0      <= C_FQ_EMPTY;
+                r_q1      <= C_FQ_EMPTY;
+            else
+                if debug_pc_we_i = '1' then
+                    r_pc <= debug_wdata_i;                          -- Depurador, com o núcleo parado
+                elsif s_run = '1' then
+                    if s_m_redir = '1' then
+                        r_pc <= s_m_target;
+                    elsif s_e_redir = '1' then
+                        r_pc <= s_e_target;
+                    elsif s_d_redir = '1' then
+                        r_pc <= s_d_target;
+                    elsif s_lost = '1' then
+                        r_pc <= r_pend_pc;
+                    elsif s_issue = '1' then
+                        r_pc <= std_logic_vector(unsigned(r_pc) + 4);
+                    end if;
+                end if;
+
+                if s_run = '1' then
+                    r_pend    <= s_issue and not s_kill_f and not s_lost;
+                    r_pend_pc <= r_pc;
+
+                    v_take := s_d.valid and not s_stall_d;          -- ID passa a instrução para EX
+                    if s_kill_f = '1' then
+                        r_q0 <= C_FQ_EMPTY;
+                        r_q1 <= C_FQ_EMPTY;
+                    elsif r_q0.valid = '1' and v_take = '1' then
+                        -- Sai a cabeça; a resposta que chega entra no primeiro lugar livre
+                        if r_q1.valid = '1' then
+                            r_q0 <= r_q1;
+                            r_q1 <= s_resp;
+                        else
+                            r_q0 <= s_resp;
+                            r_q1 <= C_FQ_EMPTY;
+                        end if;
+                    elsif r_q0.valid = '0' then
+                        -- Fila vazia: a resposta foi direto para ID; se ID não a levou, fica na fila
+                        if v_take = '0' then
+                            r_q0 <= s_resp;
+                        end if;
+                    elsif s_resp.valid = '1' then
+                        r_q1 <= s_resp;                             -- ID parado com a cabeça: a resposta vai atrás
+                    end if;
+                end if;
+            end if;
+        end if;
+    end process;
+
+    -- ============================================================================================================
+    -- ID: decodificação, banco de registradores e detecção de hazards
+    -- ============================================================================================================
+
+    process(s_d)
+        variable c      : t_ctrl;
+        variable v_exc  : std_logic;
+        variable v_cau  : std_logic_vector(3 downto 0);
+        variable v_u1   : std_logic;
+        variable v_u2   : std_logic;
+        variable v_op   : std_logic_vector(6 downto 0);
+        variable v_f3   : std_logic_vector(2 downto 0);
+    begin
+        c     := C_CTRL_NOP;
+        v_exc := '0';
+        v_cau := "0000";
+        v_u1  := '0';
+        v_u2  := '0';
+        v_op  := s_d.instr(6 downto 0);
+        v_f3  := s_d.instr(14 downto 12);
+
+        case v_op is
+            when c_OPCODE_R_TYPE =>
+                c.reg_write := '1'; c.alu_op := "10"; v_u1 := '1'; v_u2 := '1';
+                if s_d.instr(31 downto 25) = c_FUNCT7_MULDIV then c.muldiv := '1'; end if;
+            when c_OPCODE_I_TYPE =>
+                c.reg_write := '1'; c.alu_op := "11"; c.alu_src_b := '1'; v_u1 := '1';
+            when c_OPCODE_LOAD =>
+                c.reg_write := '1'; c.mem_read := '1'; c.alu_src_b := '1'; v_u1 := '1';
+            when c_OPCODE_STORE =>
+                c.mem_write := '1'; c.alu_src_b := '1'; v_u1 := '1'; v_u2 := '1';
+            when c_OPCODE_BRANCH =>
+                c.branch := '1'; v_u1 := '1'; v_u2 := '1';
+            when c_OPCODE_JAL =>
+                c.jal := '1'; c.reg_write := '1'; c.link := '1';
+            when c_OPCODE_JALR =>
+                c.jalr := '1'; c.reg_write := '1'; c.link := '1'; c.alu_src_b := '1'; v_u1 := '1';
+            when c_OPCODE_LUI =>
+                c.reg_write := '1'; c.alu_src_a := "10"; c.alu_src_b := '1';
+            when c_OPCODE_AUIPC =>
+                c.reg_write := '1'; c.alu_src_a := "01"; c.alu_src_b := '1';
+            when c_OPCODE_FENCE =>
+                if v_f3 = "001" then c.fencei := '1'; end if;       -- FENCE comum: NOP (um hart, sem caches)
+            when c_OPCODE_SYSTEM =>
+                if v_f3 = "000" then
+                    case s_d.instr(31 downto 20) is
+                        when c_FUNCT12_ECALL  => v_exc := '1'; v_cau := x"B";
+                        when c_FUNCT12_EBREAK => c.ebreak := '1';   -- Trap ou parada: decidido em MEM
+                        when c_FUNCT12_MRET   => c.mret := '1';
+                        when c_FUNCT12_WFI    => c.wfi := '1';
+                        when others           => v_exc := '1'; v_cau := x"2";
+                    end case;
+                else
+                    -- Zicsr: o CSR é lido e escrito em MEM; a validade do endereço também é vista lá
+                    c.csr := '1'; c.reg_write := '1'; v_u1 := not v_f3(2);
+                end if;
+            when others =>
+                v_exc := '1'; v_cau := x"2";                        -- Opcode desconhecido: instrução ilegal
+        end case;
+
+        if s_d.fault = '1' then                                     -- Falha de busca: a instrução não existe
+            v_exc := '1'; v_cau := x"1";
+        end if;
+        if v_exc = '1' then                                         -- Instrução anotada não faz mais nada
+            c := C_CTRL_NOP; v_u1 := '0'; v_u2 := '0';
+        end if;
+
+        s_d_ctrl  <= c;
+        s_d_exc   <= v_exc;
+        s_d_cause <= v_cau;
+        s_d_use1  <= v_u1;
+        s_d_use2  <= v_u2;
+    end process;
+
+    U_IMM_GEN: entity work.imm_gen
+        port map (
+            Instruction_i => s_d.instr,
+            Immediate_o   => s_d_imm
+        );
+
+    s_d_target <= std_logic_vector(signed(s_d.pc) + signed(s_d_imm));
+
+    -- O depurador escreve pela mesma porta, com o núcleo parado (sem write-back de instrução)
+    s_reg_we <= (r_memwb.valid and s_run) or debug_reg_we_i;
+    s_reg_wa <= debug_reg_addr_i when debug_reg_we_i = '1' else r_memwb.rd;
+    s_reg_wd <= debug_wdata_i    when debug_reg_we_i = '1' else r_memwb.data;
+
+    U_REG_FILE: entity work.reg_file
+        port map (
+            clk_i        => CLK_i,
+            clr_i        => dbg_reg_clr_i,
+            RegWrite_i   => s_reg_we,
+            ReadAddr1_i  => s_d.instr(19 downto 15),
+            ReadAddr2_i  => s_d.instr(24 downto 20),
+            WriteAddr_i  => s_reg_wa,
+            WriteData_i  => s_reg_wd,
+            ReadData1_o  => s_d_rs1v,
+            ReadData2_o  => s_d_rs2v,
+            debug_addr_i => debug_reg_addr_i,
+            debug_data_o => debug_reg_data_o
+        );
+
+    -- Load-use e CSR-use: o valor só existe no fim de MEM; a instrução dependente espera um ciclo em ID
+    s_load_use <= '1' when s_d.valid = '1' and r_idex.valid = '1' and
+                           (r_idex.ctrl.mem_read = '1' or r_idex.ctrl.csr = '1') and
+                           rd_of(r_idex.instr) /= "00000" and
+                           ((rd_of(r_idex.instr) = s_d.instr(19 downto 15) and s_d_use1 = '1') or
+                            (rd_of(r_idex.instr) = s_d.instr(24 downto 20) and s_d_use2 = '1'))
+                  else '0';
+
+    -- JAL: o alvo não depende de registradores e é conhecido aqui
+    s_d_redir <= s_d.valid and s_d_ctrl.jal and not s_stall_d and not s_e_redir and not s_m_redir;
+
+    -- ============================================================================================================
+    -- EX: encaminhamento, ULA, desvios e unidade M
+    -- ============================================================================================================
+
+    -- O mais recente vence (EX/MEM antes de MEM/WB); x0 nunca é encaminhado. Loads e CSRs em EX/MEM ainda não
+    -- têm o valor, mas o load-use garante que nenhuma instrução dependente esteja em EX nesse caso.
+    process(r_idex, r_exmem, r_memwb)
+        variable v_rs : std_logic_vector(4 downto 0);
+        variable v_ok : boolean;
+    begin
+        v_ok := r_exmem.valid = '1' and r_exmem.ctrl.reg_write = '1' and r_exmem.ctrl.mem_read = '0' and
+                r_exmem.ctrl.csr = '0' and rd_of(r_exmem.instr) /= "00000";
+
+        v_rs := r_idex.instr(19 downto 15);
+        if v_ok and rd_of(r_exmem.instr) = v_rs then
+            s_fwd_a <= r_exmem.result;
+        elsif r_memwb.valid = '1' and r_memwb.rd /= "00000" and r_memwb.rd = v_rs then
+            s_fwd_a <= r_memwb.data;
+        else
+            s_fwd_a <= r_idex.rs1v;
+        end if;
+
+        v_rs := r_idex.instr(24 downto 20);
+        if v_ok and rd_of(r_exmem.instr) = v_rs then
+            s_fwd_b <= r_exmem.result;
+        elsif r_memwb.valid = '1' and r_memwb.rd /= "00000" and r_memwb.rd = v_rs then
+            s_fwd_b <= r_memwb.data;
+        else
+            s_fwd_b <= r_idex.rs2v;
+        end if;
+    end process;
+
+    with r_idex.ctrl.alu_src_a select
+        s_alu_a <= r_idex.pc       when "01",
+                   (others => '0') when "10",
+                   s_fwd_a         when others;
+
+    s_alu_b <= r_idex.imm when r_idex.ctrl.alu_src_b = '1' else s_fwd_b;
+
+    U_ALU_CONTROL: entity work.alu_control
+        port map (
+            ALUOp_i      => r_idex.ctrl.alu_op,
+            Funct3_i     => r_idex.instr(14 downto 12),
+            Funct7_i     => r_idex.instr(31 downto 25),
+            ALUControl_o => s_alu_ctl
+        );
+
+    U_ALU: entity work.alu
+        port map (
+            A_i          => s_alu_a,
+            B_i          => s_alu_b,
+            ALUControl_i => s_alu_ctl,
+            Result_o     => s_alu_res,
+            Zero_o       => s_alu_zero
+        );
+
+    -- Comparador de desvios, sobre os operandos já encaminhados
+    process(r_idex, s_fwd_a, s_fwd_b)
+        variable v_cond : boolean;
+    begin
+        case r_idex.instr(14 downto 12) is
+            when c_FUNCT3_BEQ  => v_cond := s_fwd_a = s_fwd_b;
+            when c_FUNCT3_BNE  => v_cond := s_fwd_a /= s_fwd_b;
+            when c_FUNCT3_BLT  => v_cond := signed(s_fwd_a) <  signed(s_fwd_b);
+            when c_FUNCT3_BGE  => v_cond := signed(s_fwd_a) >= signed(s_fwd_b);
+            when c_FUNCT3_BLTU => v_cond := unsigned(s_fwd_a) <  unsigned(s_fwd_b);
+            when c_FUNCT3_BGEU => v_cond := unsigned(s_fwd_a) >= unsigned(s_fwd_b);
+            when others        => v_cond := false;
+        end case;
+        if r_idex.valid = '1' and (r_idex.ctrl.jalr = '1' or (r_idex.ctrl.branch = '1' and v_cond)) then
+            s_e_taken <= '1';
+        else
+            s_e_taken <= '0';
+        end if;
+    end process;
+
+    s_e_target <= s_alu_res(31 downto 1) & '0' when r_idex.ctrl.jalr = '1' else r_idex.target;
+
+    -- Unidade M: start/done; o start cai por um ciclo entre duas operações (a unidade volta ao repouso) e a
+    -- unidade é reiniciada quando a instrução em EX é descartada
+    s_md_req   <= r_idex.valid and r_idex.ctrl.muldiv;
+    s_md_start <= s_md_req and not r_md_ack;
+    s_md_ready <= s_md_done and not r_md_ack;
+    s_md_rst   <= Reset_i or (s_run and s_m_redir);
+
+    U_MULDIV: entity work.muldiv_unit
+        port map (
+            Clk_i    => CLK_i,
+            Reset_i  => s_md_rst,
+            Start_i  => s_md_start,
+            Funct3_i => r_idex.instr(14 downto 12),
+            A_i      => s_fwd_a,
+            B_i      => s_fwd_b,
+            Result_o => s_md_res,
+            Done_o   => s_md_done
+        );
+
+    -- Resultado único de EX (uma fonte de encaminhamento por estágio)
+    process(r_idex, s_alu_res, s_md_res, s_fwd_a)
+    begin
+        if r_idex.ctrl.link = '1' then
+            s_e_result <= std_logic_vector(unsigned(r_idex.pc) + 4);
+        elsif r_idex.ctrl.muldiv = '1' then
+            s_e_result <= s_md_res;
+        elsif r_idex.ctrl.csr = '1' then
+            if r_idex.instr(14) = '0' then                          -- Operando do CSR: rs1 ou uimm
+                s_e_result <= s_fwd_a;
+            else
+                s_e_result <= std_logic_vector(resize(unsigned(r_idex.instr(19 downto 15)), 32));
+            end if;
+        else
+            s_e_result <= s_alu_res;
+        end if;
+    end process;
+
+    s_e_redir <= s_e_taken and not s_stall_e and not s_m_redir;
+
+    -- ============================================================================================================
+    -- MEM: memória de dados, CSRs e commit
+    -- ============================================================================================================
+
+    s_m_first <= not r_m_started;
+
+    -- Interrupções: mip & mie; a tomada também exige mstatus.MIE. Prioridade: externa, software, timer.
+    s_irq_any  <= (s_mip(11) and s_mie(11)) or (s_mip(3) and s_mie(3)) or (s_mip(7) and s_mie(7));
+    s_take_irq <= s_mie_global and s_irq_any;
+
+    -- Só no primeiro ciclo em MEM, antes de um acesso começar. A parada do depurador vem antes de tudo.
+    s_halt_now <= r_exmem.valid and s_m_first and dbg_wake_i and not r_allow;
+    s_irq_now  <= r_exmem.valid and s_m_first and s_take_irq and not s_halt_now;
+
+    -- Exceções da instrução: as anotadas antes, CSR inválido e EBREAK sem o depurador
+    process(r_exmem, s_csr_valid, dbg_ebreak_en_i)
+    begin
+        s_m_exc   <= '0';
+        s_m_cause <= x"0";
+        if r_exmem.exc = '1' then
+            s_m_exc <= '1'; s_m_cause <= r_exmem.cause;
+        elsif r_exmem.ctrl.csr = '1' and s_csr_valid = '0' then
+            s_m_exc <= '1'; s_m_cause <= x"2";
+        elsif r_exmem.ctrl.ebreak = '1' and dbg_ebreak_en_i = '0' then
+            s_m_exc <= '1'; s_m_cause <= x"3";
+        end if;
+    end process;
+
+    s_access    <= r_exmem.valid and (r_exmem.ctrl.mem_read or r_exmem.ctrl.mem_write) and
+                   not s_halt_now and not s_irq_now and not s_m_exc;
+    s_acc_fault <= s_access and DMem_rdy_i and DMem_err_i;
+
+    s_trap <= s_irq_now or (r_exmem.valid and s_m_exc and not s_halt_now and not s_irq_now) or s_acc_fault;
+
+    s_stall_m <= (s_access and not DMem_rdy_i) or
+                 (r_exmem.valid and r_exmem.ctrl.wfi and not s_halt_now and not s_irq_now and
+                  not (s_irq_any or dbg_wake_i));                   -- WFI: acorda sem olhar mstatus.MIE
+
+    s_commit <= r_exmem.valid and not s_halt_now and not s_trap and not s_stall_m;
+
+    process(s_irq_now, s_acc_fault, s_mip, s_mie, r_exmem, s_m_cause)
+    begin
+        if s_irq_now = '1' then
+            if s_mip(11) = '1' and s_mie(11) = '1' then
+                s_trap_cause <= x"8000000B";
+            elsif s_mip(3) = '1' and s_mie(3) = '1' then
+                s_trap_cause <= x"80000003";
+            else
+                s_trap_cause <= x"80000007";
+            end if;
+        elsif s_acc_fault = '1' then
+            if r_exmem.ctrl.mem_write = '1' then
+                s_trap_cause <= x"00000007";
+            else
+                s_trap_cause <= x"00000005";
+            end if;
+        else
+            s_trap_cause <= x"0000000" & s_m_cause;
+        end if;
+    end process;
+
+    -- MTVAL: o endereço nas falhas de acesso (o PC na de busca); a instrução nos demais (o csr_file só a guarda
+    -- na instrução ilegal)
+    s_trap_val <= r_exmem.result when s_acc_fault = '1' else
+                  r_exmem.pc     when s_m_cause = x"1" else
+                  r_exmem.instr;
+
+    s_m_pc4 <= std_logic_vector(unsigned(r_exmem.pc) + 4);
+
+    s_m_redir  <= s_halt_now or s_trap or (s_commit and (r_exmem.ctrl.mret or r_exmem.ctrl.fencei));
+    s_m_target <= r_exmem.pc when s_halt_now = '1' else
+                  s_mtvec    when s_trap = '1'     else
+                  s_mepc     when r_exmem.ctrl.mret = '1' else
+                  s_m_pc4;
+
+    s_mem_we     <= s_access and r_exmem.ctrl.mem_write;
+    s_csr_we     <= s_run and s_commit and r_exmem.ctrl.csr;
+    s_csr_src0   <= '1' when r_exmem.instr(19 downto 15) = "00000" else '0';
+    s_trap_enter <= s_run and s_trap;
+    s_trap_ret   <= s_run and s_commit and r_exmem.ctrl.mret;
+    s_instret    <= s_run and s_commit and not r_exmem.ctrl.ebreak;     -- EBREAK do depurador não conta
+
+    U_LSU: entity work.lsu
+        port map (
+            Addr_i      => r_exmem.result,
+            WriteData_i => r_exmem.sdata,
+            MemWrite_i  => s_mem_we,
+            Funct3_i    => r_exmem.instr(14 downto 12),
+            DMem_data_i => DMem_data_i,
+            DMem_addr_o => DMem_addr_o,
+            DMem_data_o => DMem_data_o,
+            DMem_we_o   => DMem_we_o,
+            LoadData_o  => s_load_data
+        );
+
+    DMem_vld_o <= s_access;
+
+    -- Com o núcleo parado, o depurador lê os CSRs pela mesma porta
+    s_csr_addr       <= debug_csr_addr_i when debug_csr_sel_i = '1' else r_exmem.instr(31 downto 20);
+    debug_csr_data_o <= s_csr_rdata;
+
+    U_CSR_FILE: entity work.csr_file
+        port map (
+            Clk_i           => CLK_i,
+            Reset_i         => Reset_i,
+            Csr_Addr_i      => s_csr_addr,
+            Csr_Op_i        => r_exmem.instr(13 downto 12),
+            Csr_Write_i     => s_csr_we,
+            Csr_WData_i     => r_exmem.result,
+            Csr_RData_o     => s_csr_rdata,
+            Csr_Valid_o     => s_csr_valid,
+            Csr_Src_Zero_i  => s_csr_src0,
+            Trap_Enter_i    => s_trap_enter,
+            Trap_Return_i   => s_trap_ret,
+            Trap_PC_i       => r_exmem.pc,
+            Trap_Cause_i    => s_trap_cause,
+            Trap_Instr_i    => s_trap_val,
+            Instret_i       => s_instret,
+            Mtime_i         => Mtime_i,
+            Irq_Ext_i       => Irq_External_i,
+            Irq_Timer_i     => Irq_Timer_i,
+            Irq_Soft_i      => Irq_Software_i,
+            Mtvec_o         => s_mtvec,
+            Mepc_o          => s_mepc,
+            Global_Irq_En_o => s_mie_global,
+            Mie_o           => s_mie,
+            Mip_o           => s_mip
+        );
+
+    -- EBREAK com o depurador: faz o commit como NOP, e a instrução seguinte para
+    dbg_ebreak_o <= s_run and s_commit and r_exmem.ctrl.ebreak;
+    dbg_pc_o     <= r_exmem.pc;
+
+    -- ============================================================================================================
+    -- Controle do pipeline: um stall no estágio k congela IF..k e põe uma bolha em k+1
+    -- ============================================================================================================
+
+    s_stall_e <= s_stall_m or (s_md_req and not s_md_ready);
+    s_stall_d <= s_stall_e or s_load_use;
+
+    process(CLK_i)
+    begin
+        if rising_edge(CLK_i) then
+            if Reset_i = '1' then
+                r_idex.valid  <= '0';
+                r_exmem.valid <= '0';
+                r_memwb.valid <= '0';
+                r_m_started   <= '0';
+                r_md_ack      <= '0';
+            elsif s_run = '1' then
+
+                -- MEM/WB
+                r_memwb.valid <= s_commit and r_exmem.ctrl.reg_write;
+                r_memwb.rd    <= rd_of(r_exmem.instr);
+                if r_exmem.ctrl.mem_read = '1' then
+                    r_memwb.data <= s_load_data;
+                elsif r_exmem.ctrl.csr = '1' then
+                    r_memwb.data <= s_csr_rdata;
+                else
+                    r_memwb.data <= r_exmem.result;
+                end if;
+
+                -- EX/MEM
+                if s_m_redir = '1' then
+                    r_exmem.valid <= '0';
+                elsif s_stall_m = '0' then
+                    r_exmem.valid  <= r_idex.valid and not s_stall_e;
+                    r_exmem.pc     <= r_idex.pc;
+                    r_exmem.instr  <= r_idex.instr;
+                    r_exmem.result <= s_e_result;
+                    r_exmem.sdata  <= s_fwd_b;
+                    r_exmem.ctrl   <= r_idex.ctrl;
+                    r_exmem.exc    <= r_idex.exc;
+                    r_exmem.cause  <= r_idex.cause;
+                end if;
+
+                if s_m_redir = '1' or s_stall_m = '0' then
+                    r_m_started <= '0';
+                else
+                    r_m_started <= '1';
+                end if;
+
+                -- ID/EX
+                if s_m_redir = '1' then
+                    r_idex.valid <= '0';
+                elsif s_stall_e = '0' then
+                    r_idex.valid  <= s_d.valid and not s_load_use and not s_e_redir;
+                    r_idex.pc     <= s_d.pc;
+                    r_idex.instr  <= s_d.instr;
+                    r_idex.target <= s_d_target;
+                    r_idex.rs1v   <= s_d_rs1v;
+                    r_idex.rs2v   <= s_d_rs2v;
+                    r_idex.imm    <= s_d_imm;
+                    r_idex.ctrl   <= s_d_ctrl;
+                    r_idex.exc    <= s_d_exc;
+                    r_idex.cause  <= s_d_cause;
+                else
+                    -- EX parado: as fontes do encaminhamento seguem adiante (e escrevem no banco), então os
+                    -- operandos já encaminhados ficam guardados no próprio ID/EX
+                    r_idex.rs1v <= s_fwd_a;
+                    r_idex.rs2v <= s_fwd_b;
+                end if;
+
+                r_md_ack <= s_md_ready and not s_stall_e and not s_m_redir;
+            end if;
+        end if;
+    end process;
+
+    -- ============================================================================================================
+    -- Parada do depurador
+    -- ============================================================================================================
+    -- Parado: sem buscas, pipeline vazio, PC na próxima instrução. Sai da parada depois de ter sido congelado
+    -- (soc_en_i = 0) e solto: retomada (dbg_wake_i = 0) ou passo (dbg_wake_i = 1, que para de novo na instrução
+    -- seguinte). Em ambos, a primeira instrução que chega a MEM executa (r_allow).
+    process(CLK_i)
+    begin
+        if rising_edge(CLK_i) then
+            if Reset_i = '1' then
+                r_halted <= '1';
+                r_frozen <= '1';
+                r_allow  <= '0';
+            elsif r_halted = '1' then
+                if soc_en_i = '0' then
+                    r_frozen <= '1';
+                elsif r_frozen = '1' then
+                    r_halted <= '0';
+                    r_frozen <= '0';
+                    r_allow  <= '1';
+                end if;
+            elsif s_run = '1' then
+                if s_halt_now = '1' then
+                    r_halted <= '1';
+                end if;
+                if s_trap = '1' or s_commit = '1' then
+                    r_allow <= '0';
+                end if;
+            end if;
+        end if;
+    end process;
+
+    is_fetch_stage_o <= r_halted;
+
+end architecture rtl;
