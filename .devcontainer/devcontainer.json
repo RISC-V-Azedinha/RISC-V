@@ -10,7 +10,7 @@
     // Ativa os git hooks do projeto e baixa o submódulo da NPU
     "postCreateCommand": "git config core.hooksPath .githooks && git submodule update --init --recursive",
     // Para enviar programas à placa de dentro do container, descomente e ajuste a porta serial:
-    // "runArgs": ["--device=/dev/ttyUSB1"],
+    // "runArgs": ["--device=/dev/ttyUSB0"],
     "customizations": {
         "vscode": {
             "extensions": [

@@ -85,4 +85,4 @@ int main(void) {
 }
 ```
 
-Para executar, salve o programa em `fpga/sw/apps/demo_gpio.c` e envie-o com `make upload SW=demo_gpio`.
+Para executar, salve o programa em `sw/apps/demo_gpio.c` e envie-o com `make upload SW=demo_gpio`.

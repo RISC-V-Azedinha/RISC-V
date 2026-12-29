@@ -4,8 +4,8 @@ As ferramentas em Python se comunicam com a placa pela UART do USB, a 921.600 bi
 
 | Ferramenta | Função |
 |---|---|
-| `fpga/upload.py` | Envia um programa ao bootloader pela UART; opcionalmente o grava no cartão microSD |
-| `fpga/sd_image.py` | Grava um programa no cartão microSD direto pelo computador |
+| `tools/upload.py` | Envia um programa ao bootloader pela UART; opcionalmente o grava no cartão microSD |
+| `tools/sd_image.py` | Grava um programa no cartão microSD direto pelo computador |
 | `tools/debugger.py` | Depurador interativo: pausa, passo a passo, *breakpoint* e registradores |
 | `tools/cnn_client.py` | Cliente do [servidor da CNN](servidores-npu.md#servidor-da-cnn-cnn_serverc), com treino, quantização e interface de desenho |
 | `tools/bench_client.py`, `tools/bench_v2.py` | Clientes do [servidor de *benchmark*](servidores-npu.md#servidor-de-benchmark-bench_serverc) |
@@ -15,9 +15,9 @@ As ferramentas em Python se comunicam com a placa pela UART do USB, a 921.600 bi
 O `upload.py` reinicia o SoC no bootloader pelo [controlador de depuração](../soc/depuracao.md), envia o binário e, ao final, passa a mostrar o que o programa escreve na UART. É chamado pelo `make upload`, mas também pode ser usado diretamente:
 
 ```bash
-python3 fpga/upload.py -p /dev/ttyUSB1 -f build/fpga/bin/blink.bin           # envia e executa
-python3 fpga/upload.py -p /dev/ttyUSB1 -f build/fpga/bin/blink.bin --save    # e grava no cartão
-python3 fpga/upload.py -p /dev/ttyUSB1 --erase-sd                            # apaga o cartão
+python3 tools/upload.py -p /dev/ttyUSB0 -f build/fpga/bin/blink.bin           # envia e executa
+python3 tools/upload.py -p /dev/ttyUSB0 -f build/fpga/bin/blink.bin --save    # e grava no cartão
+python3 tools/upload.py -p /dev/ttyUSB0 --erase-sd                            # apaga o cartão
 ```
 
 | Opção | Padrão | Função |
@@ -35,7 +35,7 @@ O protocolo (palavra mágica `0xCAFEBABE`, tamanho, blocos de 64 bytes e confirm
 O caminho alternativo ao `make upload SAVE=1`: grava o programa no cartão microSD inserido no computador, no mesmo formato que o bootloader lê. O cabeçalho (`"RVSD"`, tamanho e *checksum*) vai no bloco 1 e o programa a partir do bloco 2, no espaço livre entre o MBR e a primeira partição; o cartão continua funcionando normalmente no computador.
 
 ```bash
-sudo python3 fpga/sd_image.py /dev/sdX build/fpga/bin/blink.bin   # o cartão inteiro, não uma partição
+sudo python3 tools/sd_image.py /dev/sdX build/fpga/bin/blink.bin   # o cartão inteiro, não uma partição
 ```
 
 ## Depurador (`debugger.py`)

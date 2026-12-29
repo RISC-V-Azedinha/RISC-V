@@ -8,7 +8,7 @@ A HAL funciona igual em programas *bare-metal* e sob o [FreeRTOS](../software/fr
 | `hal_os_sem_take` | Dorme com `wfi` até a interrupção que libera o semáforo | A tarefa fica bloqueada e a CPU vai para as outras |
 | `hal_os_sem_give_isr` | Marca o semáforo | `xSemaphoreGiveFromISR` e troca de tarefa se acordou uma mais prioritária |
 
-O `makefile` define `HAL_OS_FREERTOS` só para os programas em `fpga/sw/rtos/`. Os demais programas e o *bootloader* compilam como antes. Os objetos do *kernel* são alocados estaticamente, dentro das estruturas da HAL, sem usar o *heap*.
+O `makefile` define `HAL_OS_FREERTOS` só para os programas em `sw/rtos/`. Os demais programas e o *bootloader* compilam como antes. Os objetos do *kernel* são alocados estaticamente, dentro das estruturas da HAL, sem usar o *heap*.
 
 ## Quem usa
 
@@ -47,7 +47,7 @@ Se a interrupção chegar entre o teste e o `wfi`, ela fica pendente e o `wfi` r
 
 ## Exemplo: tarefas dividindo a UART e o DMA
 
-O programa `fpga/sw/rtos/rtos_hal.c` tem três tarefas de mesma prioridade. Cada uma copia *buffers* com o DMA e escreve linhas longas na UART, enquanto uma quarta ecoa o que chega pela recepção por interrupção. O trecho essencial:
+O programa `sw/rtos/rtos_hal.c` tem três tarefas de mesma prioridade. Cada uma copia *buffers* com o DMA e escreve linhas longas na UART, enquanto uma quarta ecoa o que chega pela recepção por interrupção. O trecho essencial:
 
 ```c
 static void tarefa_trabalhadora(void *arg) {

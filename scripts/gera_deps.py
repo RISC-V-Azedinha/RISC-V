@@ -4,7 +4,7 @@ import yaml
 
 RTL_DIR = 'rtl'
 SIM_DIR = 'sim'
-OUTPUT_YAML = 'soc_deps.yml'
+OUTPUT_YAML = 'scripts/soc_deps.yml'
 
 # Testes com alvo e job de CI próprios, fora da seleção automática (test-unit/int/e2e-<nome>):
 # o FreeRTOS no SoC roda com "make test-rtos" (cerca de 11 minutos de simulação)

@@ -5,8 +5,8 @@
 # >>> Descrição: FreeRTOS no SoC completo (núcleo multiciclo, CLINT, PLIC, UART, RAM), como na placa:
 #
 #     1. O bootloader real da FPGA (build/fpga/boot/bootloader.hex) roda da ROM e imprime "BOOT".
-#     2. O testbench faz o papel do fpga/upload.py pela UART: magic word, tamanho e o binário de um programa
-#        de fpga/sw/rtos/ (rtos_teste ou rtos_hal; compilado com um tick mais rápido e -DRTOS_SIM, ver o alvo
+#     2. O testbench faz o papel do tools/upload.py pela UART: magic word, tamanho e o binário de um programa
+#        de sw/rtos/ (rtos_teste ou rtos_hal; compilado com um tick mais rápido e -DRTOS_SIM, ver o alvo
 #        test-rtos do makefile).
 #     3. O programa sobe o escalonador e roda os seus testes (rtos_teste: preempção, tick, filas, mutex e
 #        contexto; rtos_hal: UART e DMA compartilhados por várias tarefas).

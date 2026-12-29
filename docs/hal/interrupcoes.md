@@ -60,4 +60,4 @@ int main(void) {
 }
 ```
 
-Para executar, salve o programa em `fpga/sw/apps/demo_plic.c` e envie-o com `make upload SW=demo_plic`.
+Para executar, salve o programa em `sw/apps/demo_plic.c` e envie-o com `make upload SW=demo_plic`.

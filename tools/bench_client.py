@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 # =========================================================================
 # CONFIGURAÇÃO DA COMUNICAÇÃO SÉRIE
 # =========================================================================
-PORT = '/dev/ttyUSB1'  # Altera para a tua porta (ex: 'COM3' no Windows)
+PORT = '/dev/ttyUSB0'  # Altera para a tua porta (ex: 'COM3' no Windows)
 BAUD = 921600
 
 def run_benchmark(ser, k_dim, sparsity):

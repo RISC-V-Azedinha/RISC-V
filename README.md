@@ -41,7 +41,7 @@ make test-e2e-soc_top
 # Sintetizar, programar a placa e enviar um programa
 make fpga-build BOARD=nexys_a7
 make fpga-prog  BOARD=nexys_a7
-make upload SW=fibonacci COM=/dev/ttyUSB1
+make upload SW=fibonacci COM=/dev/ttyUSB0
 ```
 
 Sem argumentos, `make` lista todos os alvos disponíveis.
@@ -63,19 +63,17 @@ Depois abra `http://127.0.0.1:8000`.
 
 ```text
 RISC-V/
-├── docs/            # Documentação (MkDocs)
 ├── rtl/
-│   ├── core/        # Núcleos monociclo e multiciclo
-│   ├── soc/         # soc_top, interconexão, memórias, DMA, CLINT, PLIC e depuração
+│   ├── core/        # Núcleos multiciclo (RV32IM) e monociclo (RV32I)
+│   ├── soc/         # soc_top, interconexão AXI4-Lite/APB, memórias, DMA, CLINT, PLIC e depuração
 │   └── perips/      # GPIO, UART, VGA, cartão SD e NPU (submódulo)
 ├── sim/             # Testes Cocotb e suíte de conformidade (sim/compliance)
-├── fpga/
-│   ├── constraints/ # XDC das placas Nexys A7 e Nexys 4
-│   ├── scripts/     # Síntese, programação e gravação da flash (Vivado)
-│   ├── sw/          # Bootloader, BSP/HAL, apps, testes, servidores da NPU e FreeRTOS (submódulo)
-│   └── upload.py    # Envio de programas pela UART
-├── tools/           # Clientes da NPU, benchmarks e depurador
-├── scripts/         # Seleção de testes da integração contínua
+├── sw/              # Software do SoC: bootloader, HAL, programas, testes de placa e FreeRTOS (submódulo)
+├── fpga/            # Síntese no Vivado: constraints das placas e scripts TCL
+├── tools/           # Ferramentas do computador: envio de programas, cartão SD, depurador, benchmarks
+├── scripts/         # Geração de configuração e seleção de testes da CI
+├── docs/            # Documentação (MkDocs)
+├── soc_config.yml   # Configuração do SoC: mapa de memória, periféricos e IRQs
 └── makefile         # Testes, compilação, síntese e upload
 ```
 

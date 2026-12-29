@@ -14,7 +14,7 @@ O DMA copia blocos de palavras de 32 bits sem a CPU, a perto de uma palavra por 
 
 Com `hal_dma_irq_enable()` (depois de `hal_irq_init()` ou `freertos_plataforma_init()`), quem chama `hal_dma_memcpy` espera o fim **bloqueado** sob o FreeRTOS, liberando a CPU para as outras tarefas, ou dormindo com `wfi` em *bare-metal*. Sob o FreeRTOS, cada transferência é exclusiva: duas tarefas que usam o DMA esperam a vez em vez de reprogramar o controlador no meio da transferência da outra (ver [Sincronização e RTOS](sincronizacao.md)).
 
-Os endereços são físicos, em bytes, e a quantidade é em **palavras**. Para disparar uma transferência sem esperar e ser avisado por interrupção (`PLIC_SOURCE_DMA`), o programa escreve diretamente nos registradores da estrutura `DMA` (`DMA->SRC`, `DMA->DST`, `DMA->CNT` e, por último, `DMA->CTRL = DMA_CTRL_START`), como faz o teste `fpga/sw/tests/dma_irq_test.c`.
+Os endereços são físicos, em bytes, e a quantidade é em **palavras**. Para disparar uma transferência sem esperar e ser avisado por interrupção (`PLIC_SOURCE_DMA`), o programa escreve diretamente nos registradores da estrutura `DMA` (`DMA->SRC`, `DMA->DST`, `DMA->CNT` e, por último, `DMA->CTRL = DMA_CTRL_START`), como faz o teste `sw/tests/dma_irq_test.c`.
 
 ## Exemplo: CPU contra DMA
 
@@ -56,4 +56,4 @@ int main(void) {
 
 Na CPU multiciclo, cada palavra copiada custa um *load*, um *store* e o controle do laço, mais de uma dezena de ciclos; o DMA copia perto de uma palavra por ciclo, e, numa transferência assíncrona, a CPU fica livre durante a cópia.
 
-Para executar, salve o programa em `fpga/sw/apps/demo_dma.c` e envie-o com `make upload SW=demo_dma`.
+Para executar, salve o programa em `sw/apps/demo_dma.c` e envie-o com `make upload SW=demo_dma`.

@@ -1,6 +1,6 @@
 # Programas e testes
 
-Os programas do SoC executam em ***bare-metal***: não há sistema operacional, e cada programa controla diretamente a memória e os periféricos, pelos registradores mapeados em memória. O acesso é feito pela HAL de `fpga/sw/platform/bsp/hal/`, uma camada fina de funções que encapsula os registradores de cada periférico (`hal_uart_puts`, `hal_vga_plot`, `hal_leds_write`...).
+Os programas do SoC executam em ***bare-metal***: não há sistema operacional, e cada programa controla diretamente a memória e os periféricos, pelos registradores mapeados em memória. O acesso é feito pela HAL de `sw/platform/bsp/hal/`, uma camada fina de funções que encapsula os registradores de cada periférico (`hal_uart_puts`, `hal_vga_plot`, `hal_leds_write`...).
 
 ## Estrutura de um programa
 
@@ -26,7 +26,7 @@ O programa é ligado a partir de `0x8000_0800`, depois da área reservada ao boo
 make upload SW=<programa>
 ```
 
-## Programas de exemplo (`fpga/sw/apps/`)
+## Programas de exemplo (`sw/apps/`)
 
 | Programa | O que faz | Periféricos |
 |---|---|---|
@@ -38,7 +38,7 @@ make upload SW=<programa>
 | `pong` | Jogo de *pong* na tela, controlado pelo teclado do computador (`a` e `d`) pela UART | VGA, UART |
 | `benchmark` | Mede a NPU isolada: transferência por escrita da CPU (PIO) contra DMA, e reuso de dados contra sem reuso | NPU, DMA, CLINT |
 
-## Testes na placa (`fpga/sw/tests/`)
+## Testes na placa (`sw/tests/`)
 
 Cada teste exercita um bloco do SoC no hardware real e informa o resultado pela UART:
 
@@ -54,7 +54,7 @@ Cada teste exercita um bloco do SoC no hardware real e informa o resultado pela 
 | `debug_test` | O controlador de depuração |
 | `muldiv_test` | As 8 instruções da extensão M contra referências em software (21.568 casos) e os ciclos de cada uma |
 
-## Programas com FreeRTOS (`fpga/sw/rtos/`)
+## Programas com FreeRTOS (`sw/rtos/`)
 
 Compilados junto com o *kernel* do FreeRTOS; veja [FreeRTOS](../software/freertos.md).
 
@@ -64,6 +64,6 @@ Compilados junto com o *kernel* do FreeRTOS; veja [FreeRTOS](../software/freerto
 | `rtos_teste` | Teste autoverificável do *port*: preempção, contexto, precisão do *tick*, filas, mutex e interrupção externa; termina com `RTOS PASS` |
 | `rtos_hal` | Teste autoverificável da HAL sob o RTOS: três tarefas dividindo o DMA e a UART, com recepção e fim do DMA por interrupção; termina com `RTOS PASS` |
 
-## Servidores da NPU (`fpga/sw/server/`)
+## Servidores da NPU (`sw/server/`)
 
 Os servidores mantêm o SoC atendendo um cliente no computador: recebem modelos e dados pela UART, executam na NPU e devolvem os resultados. Eles estão descritos em [Servidores da NPU](servidores-npu.md).

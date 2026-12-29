@@ -1,7 +1,7 @@
 /*
  * freertos_port.h - Integração do FreeRTOS com o SoC.
  *
- * Uso numa aplicação (fpga/sw/rtos/):
+ * Uso numa aplicação (sw/rtos/):
  *
  *     hal_uart_init();
  *     freertos_plataforma_init();          // PLIC + mtvec apontando para o tratador do FreeRTOS

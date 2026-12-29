@@ -52,15 +52,15 @@ make fpga-prog  BOARD=nexys_a7    # programa a FPGA pelo JTAG (volátil)
 make fpga-flash BOARD=nexys_a7    # grava a flash: a placa passa a iniciar com o SoC sozinha
 ```
 
-`BOARD` aceita `nexys4` (padrão) e `nexys_a7`. O bootloader é compilado e embutido na Boot ROM durante a síntese. O fluxo está descrito em [Síntese em FPGA](desenvolvimento/sintese.md).
+`BOARD` aceita `nexys_a7` (padrão) e `nexys4`. O bootloader é compilado e embutido na Boot ROM durante a síntese. O fluxo está descrito em [Síntese em FPGA](desenvolvimento/sintese.md).
 
 ### Enviar um programa
 
-Com a placa programada, o bootloader espera um programa pela UART. Para compilar e enviar um programa de `fpga/sw/apps/`, `fpga/sw/tests/` ou `fpga/sw/server/`:
+Com a placa programada, o bootloader espera um programa pela UART. Para compilar e enviar um programa de `sw/apps/`, `sw/tests/` ou `sw/server/`:
 
 ```bash
 make list-apps                              # lista os programas disponíveis
-make upload SW=fibonacci COM=/dev/ttyUSB1   # compila e envia pela UART
+make upload SW=fibonacci COM=/dev/ttyUSB0   # compila e envia pela UART
 make upload SW=demo SAVE=1                  # envia e grava também no cartão microSD
 make sd-erase                               # apaga o programa do cartão
 ```

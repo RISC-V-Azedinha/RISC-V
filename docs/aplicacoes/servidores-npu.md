@@ -71,7 +71,7 @@ O `tools/bench_v2.py` conduz os experimentos do *benchmark* v2 e gera as figuras
 | E7 | Por tipo de operação: convolução e camada densa |
 
 ```bash
-python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB1
+python3 tools/bench_v2.py --upload build/fpga/bin/bench_server.bin --port /dev/ttyUSB0
 python3 tools/bench_v2.py --replot --out build/bench_v2    # refaz as figuras a partir do CSV
 python3 tools/bench_v2.py --irq --out build/bench_v2_irq    # esperas por interrupção, sem consultar registradores
 ```

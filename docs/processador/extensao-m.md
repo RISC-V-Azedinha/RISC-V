@@ -137,4 +137,4 @@ O ganho da NPU continua grande, mas a comparação justa passa a ser contra a CP
 - **FSM, controle e caminho de dados**: o fluxo `S_EX_MULDIV` → `S_WB_REG`, o congelamento pelo depurador e o resultado chegando ao banco de registradores.
 - **Ponta a ponta** (`test_muldiv.c`): 576 casos gerados pelo modelo de referência, executados com *assembly* inline, e código C comum compilado com `-march=rv32im`.
 - **Conformidade**: os oito testes do conjunto M da `riscv-arch-test` (`make test-compliance CORE_ARCH=multi_cycle EXT=M`).
-- **Placa**: o `muldiv_test.c` (`fpga/sw/tests/`) e o próprio `bench_v2`, que compara cada resultado da NPU com o da CPU byte a byte.
+- **Placa**: o `muldiv_test.c` (`sw/tests/`) e o próprio `bench_v2`, que compara cada resultado da NPU com o da CPU byte a byte.

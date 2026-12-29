@@ -89,4 +89,4 @@ int main(void) {
 }
 ```
 
-Para executar, salve o programa em `fpga/sw/apps/demo_uart.c` e envie-o com `make upload SW=demo_uart`.
+Para executar, salve o programa em `sw/apps/demo_uart.c` e envie-o com `make upload SW=demo_uart`.

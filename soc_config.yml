@@ -8,7 +8,7 @@
 #
 # Arquivos gerados (não edite à mão; a CI confere se estão em dia):
 #   rtl/soc/soc_map_pkg.vhd                 constantes e decodificação para o RTL
-#   fpga/sw/platform/bsp/soc_config.h       endereços, IRQs e SOC_HAS_* para o software
+#   sw/platform/bsp/soc_config.h       endereços, IRQs e SOC_HAS_* para o software
 #   sim/soc/soc_map.py                      constantes para os testes Cocotb
 #   docs/soc/memoria-dma.md                 tabela do mapa de memória (entre os marcadores)
 #

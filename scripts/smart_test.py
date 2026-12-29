@@ -5,7 +5,7 @@ import os
 import yaml
 import argparse
 
-CONFIG_FILE = "soc_deps.yml"
+CONFIG_FILE = "scripts/soc_deps.yml"
 
 def get_changed_files():
     """Obtém a lista de arquivos alterados, incluindo staged e unstaged."""

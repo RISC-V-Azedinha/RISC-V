@@ -127,7 +127,7 @@ O PLIC (implementado em `rtl/soc/plic.vhd`) suporta até 32 fontes de interrupç
 | 4 | GPIO | Borda habilitada em algum pino de qualquer porta |
 | 5 | UART2 | Há dados na FIFO de recepção da UART2 (Pmod JA) |
 
-O ID 0 significa "nenhuma interrupção". As constantes ficam em `fpga/sw/platform/bsp/hal/hal_plic.h` (`PLIC_SOURCE_UART`, `PLIC_SOURCE_DMA`...).
+O ID 0 significa "nenhuma interrupção". As constantes ficam em `sw/platform/bsp/hal/hal_plic.h` (`PLIC_SOURCE_UART`, `PLIC_SOURCE_DMA`...).
 
 ### Mapa de Memória do PLIC
 
@@ -170,7 +170,7 @@ Como o `mip` é só um espelho das linhas, o software não "limpa" uma interrup�
 
 ### O Central Trap Handler (Software)
 
-O fluxo de software começa no arquivo `fpga/sw/platform/bsp/irq/irq_dispatch.c`. A função principal utiliza o atributo de compilador `interrupt("machine")`, que instrui o GCC a gerar código de salvamento de contexto seguro e a instrução `mret` no final.
+O fluxo de software começa no arquivo `sw/platform/bsp/irq/irq_dispatch.c`. A função principal utiliza o atributo de compilador `interrupt("machine")`, que instrui o GCC a gerar código de salvamento de contexto seguro e a instrução `mret` no final.
 
 O despachante lê o `MCAUSE` para rotear o fluxo (versão simplificada):
 
@@ -191,4 +191,4 @@ void __attribute__((interrupt("machine"))) irq_dispatch_handler(void) {
 }
 ```
 
-A `hal_irq_exception()` padrão é fraca (`__attribute__((weak))`): escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo, porque voltar para a mesma instrução repetiria o erro para sempre. Um programa pode definir a sua versão para tratar a exceção e devolver o endereço de retorno; o `fpga/sw/tests/acesso_test.c` faz isso para conferir as exceções de acesso na placa.
+A `hal_irq_exception()` padrão é fraca (`__attribute__((weak))`): escreve a causa, o `mepc` e o `mtval` na UART e para o núcleo, porque voltar para a mesma instrução repetiria o erro para sempre. Um programa pode definir a sua versão para tratar a exceção e devolver o endereço de retorno; o `sw/tests/acesso_test.c` faz isso para conferir as exceções de acesso na placa.

@@ -3,7 +3,7 @@
 Gera, a partir de soc_config.yml, os arquivos que dependem do mapa de memória do SoC:
 
     rtl/soc/soc_map_pkg.vhd                 package VHDL (escravos, decodificação, bases, IRQs, C_EN_*)
-    fpga/sw/platform/bsp/soc_config.h       cabeçalho C (SOC_*_BASE, SOC_*_IRQ, SOC_HAS_*)
+    sw/platform/bsp/soc_config.h       cabeçalho C (SOC_*_BASE, SOC_*_IRQ, SOC_HAS_*)
     sim/soc/soc_map.py                      constantes Python para os testes Cocotb
     docs/soc/memoria-dma.md                 tabela do mapa de memória, entre os marcadores
 
@@ -25,7 +25,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CONFIG = os.path.join(ROOT, 'soc_config.yml')
 
 OUT_VHDL = 'rtl/soc/soc_map_pkg.vhd'
-OUT_C = 'fpga/sw/platform/bsp/soc_config.h'
+OUT_C = 'sw/platform/bsp/soc_config.h'
 OUT_PY = 'sim/soc/soc_map.py'
 OUT_DOC = 'docs/soc/memoria-dma.md'
 

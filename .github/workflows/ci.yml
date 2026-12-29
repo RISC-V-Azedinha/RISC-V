@@ -38,7 +38,6 @@ jobs:
               - 'rtl/**'
               - 'sim/**'
               - 'scripts/**'
-              - 'soc_deps.yml'
               - 'soc_config.yml'
               - 'makefile'
               - '.github/workflows/ci.yml'
@@ -51,7 +50,7 @@ jobs:
               - 'sim/compliance/**'
               - 'makefile'
             software:
-              - 'fpga/sw/**'
+              - 'sw/**'
               - 'soc_config.yml'
               - 'scripts/gen_soc_config.py'
               - 'rtl/soc/soc_map_pkg.vhd'
@@ -195,7 +194,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Baixar o kernel do FreeRTOS (submódulo)
-        run: git submodule update --init --depth 1 fpga/sw/third_party/FreeRTOS-Kernel
+        run: git submodule update --init --depth 1 sw/third_party/FreeRTOS-Kernel
 
       - name: Cache dos pacotes .deb
         uses: actions/cache@v4

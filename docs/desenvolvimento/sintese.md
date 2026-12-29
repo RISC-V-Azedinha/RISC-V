@@ -263,7 +263,7 @@ O protocolo implementado segue uma sequência de handshake:
 
 | Aspecto | Valor |
 |---------|-------|
-| Porta | `COM=/dev/ttyUSB1` no `make upload` (o `upload.py` usa `COM6` se chamado sem `-p`) |
+| Porta | `/dev/ttyUSB0` por padrão; `COM=<porta>` no `make upload` ou `-p <porta>` no `upload.py` |
 | Baud rate | 921600 |
 | Tamanho do bloco | 64 bytes |
 | Endereço de carregamento | 0x80000800 |

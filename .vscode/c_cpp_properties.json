@@ -4,7 +4,7 @@
             "name": "RISC-V",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${workspaceFolder}/fpga/sw/platform/bsp"
+                "${workspaceFolder}/sw/platform/bsp"
             ],
             "defines": [],
             "compilerPath": "riscv64-unknown-elf-gcc",

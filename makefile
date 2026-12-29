@@ -40,19 +40,19 @@ CC           = riscv64-unknown-elf-gcc
 OBJCOPY      = riscv64-unknown-elf-objcopy
 VIVADO_BIN  ?= vivado
 PYTHON_BIN  ?= python3
-COM         ?= /dev/ttyUSB1
+COM         ?= /dev/ttyUSB0
 
 # Placa alvo: nexys4 | nexys_a7
-BOARD       ?= nexys4
+BOARD       ?= nexys_a7
 FPGA_BOARDS := nexys4 nexys_a7
 
-FPGA_SW_DIR     := $(PWD)/fpga/sw
+FPGA_SW_DIR     := $(PWD)/sw
 
 # Diretórios com programas da FPGA (cada .c é um programa). Os de rtos/ são ligados ao FreeRTOS.
 FPGA_APP_DIRS   := $(addprefix $(FPGA_SW_DIR)/,apps tests server rtos)
 
-# FreeRTOS (submódulo em fpga/sw/third_party/FreeRTOS-Kernel): kernel, port RISC-V oficial com o CLINT do
-# SoC (mtime/mtimecmp), heap_4 e a integração com a PLIC em fpga/sw/platform/freertos/
+# FreeRTOS (submódulo em sw/third_party/FreeRTOS-Kernel): kernel, port RISC-V oficial com o CLINT do
+# SoC (mtime/mtimecmp), heap_4 e a integração com a PLIC em sw/platform/freertos/
 FREERTOS_DIR    := $(FPGA_SW_DIR)/third_party/FreeRTOS-Kernel
 FREERTOS_PORT   := $(FREERTOS_DIR)/portable/GCC/RISC-V
 FREERTOS_INC    := -I$(FPGA_SW_DIR)/platform/freertos -I$(FREERTOS_DIR)/include -I$(FREERTOS_PORT) \
@@ -117,8 +117,8 @@ help:
 	@echo "   make fpga-build            Sintetiza e gera o Bitstream/MCS (build.tcl)"
 	@echo "   make fpga-prog             Programa a placa via JTAG (program.tcl)"
 	@echo "   make fpga-flash            Grava o SoC na memória Flash (flash.tcl)"
-	@echo "                              Placa: BOARD=nexys4 (padrão) | BOARD=nexys_a7"
-	@echo "   make upload SW=<app>       Compila o C e envia via UART (ex: COM=/dev/ttyUSB1)"
+	@echo "                              Placa: BOARD=nexys_a7 (padrão) | BOARD=nexys4"
+	@echo "   make upload SW=<app>       Compila o C e envia via UART (ex: COM=/dev/ttyUSB0)"
 	@echo "   make upload SW=<app> SAVE=1  Envia e grava também no cartão microSD (boot sem PC)"
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
@@ -261,14 +261,14 @@ test-e2e-%:
 # ---------------------------------------------------------
 # 🕒 FreeRTOS na simulação do SoC ("make test-rtos")
 # ---------------------------------------------------------
-# Roda o soc_top completo com o bootloader real; o testbench envia o fpga/sw/rtos/rtos_teste.c pela UART
+# Roda o soc_top completo com o bootloader real; o testbench envia o sw/rtos/rtos_teste.c pela UART
 # (acelerada para 16 ciclos por bit; com 8, o laço de recepção do bootloader, que lê a UART pela ponte APB,
 # fica mais lento que a chegada dos bytes e a fila transborda) e espera "RTOS PASS". O tick vai a 10 kHz (10 mil ciclos) para o
 # teste caber em poucos milhões de ciclos, e o programa é compilado com -Os (menos bytes para enviar pela
 # UART). Usa o núcleo multiciclo (o do SoC).
 #
 # Não roda na CI: cada programa leva ~15 min aqui e mais de 30 min nos runners do GitHub. Rode
-# "make test-rtos-all" antes de abrir um PR que mexa no núcleo, no SoC, na HAL ou em fpga/sw/rtos/.
+# "make test-rtos-all" antes de abrir um PR que mexa no núcleo, no SoC, na HAL ou em sw/rtos/.
 RTOS_SIM_TICK_HZ ?= 10000
 RTOS_SIM_BIT_NS  ?= 160
 RTOS_SIM_DIR     := $(PWD)/build/multi_cycle/freertos
@@ -320,7 +320,7 @@ sw-fpga:
 	rtos=""; \
 	case "$$src_file" in $(FPGA_SW_DIR)/rtos/*) \
 		if [ ! -f $(FREERTOS_DIR)/tasks.c ]; then \
-			echo "❌ FreeRTOS ausente: rode 'git submodule update --init fpga/sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
+			echo "❌ FreeRTOS ausente: rode 'git submodule update --init sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
 		rtos="-DHAL_OS_FREERTOS $(FREERTOS_INC) $(FREERTOS_SRCS)";; \
 	esac; \
 	mkdir -p $(BUILD_FPGA_BIN); \
@@ -347,7 +347,7 @@ docs-release:
 	@$(MIKE) deploy --push --update-aliases --title "v$(VERSION)" $(VERSION) latest
 
 # Configuração do SoC: soc_config.yml é a fonte única do mapa de memória, das IRQs e dos periféricos
-# presentes. Gera rtl/soc/soc_map_pkg.vhd, fpga/sw/platform/bsp/soc_config.h, sim/soc/soc_map.py e a
+# presentes. Gera rtl/soc/soc_map_pkg.vhd, sw/platform/bsp/soc_config.h, sim/soc/soc_map.py e a
 # tabela de docs/soc/memoria-dma.md.
 soc-config:
 	@$(PYTHON_BIN) scripts/gen_soc_config.py
@@ -355,7 +355,7 @@ soc-config:
 soc-config-check:
 	@$(PYTHON_BIN) scripts/gen_soc_config.py --check
 
-# Compila o bootloader e todos os programas de fpga/sw (apps, testes e servidores).
+# Compila o bootloader e todos os programas de sw (apps, testes e servidores).
 # Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
 sw-all: boot-fpga
 	@progs=$$(find $(FPGA_APP_DIRS) -type f \( -name "*.c" -o -name "*.s" \) \
@@ -390,10 +390,10 @@ fpga-flash: check-board
 
 upload: sw-fpga
 	@echo ">>> 🚀 Enviando $(SW) para a FPGA via porta $(COM)..."
-	@$(PYTHON_BIN) fpga/upload.py -p $(COM) -f $(BUILD_FPGA_BIN)/$(SW).bin $(if $(filter 1,$(SAVE)),--save)
+	@$(PYTHON_BIN) tools/upload.py -p $(COM) -f $(BUILD_FPGA_BIN)/$(SW).bin $(if $(filter 1,$(SAVE)),--save)
 
 sd-erase:
-	@$(PYTHON_BIN) fpga/upload.py -p $(COM) --erase-sd
+	@$(PYTHON_BIN) tools/upload.py -p $(COM) --erase-sd
 
 # ---------------------------------------------------------
 # 🏆 SUÍTE DE COMPLIANCE OFICIAL RISC-V
