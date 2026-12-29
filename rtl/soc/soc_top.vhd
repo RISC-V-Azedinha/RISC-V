@@ -359,7 +359,8 @@ begin
     U_APB_CLINT: entity work.apb_to_bus port map (apb_i => s_apb_req(APS_CLINT), apb_o => s_apb_rsp(APS_CLINT), bus_req_o => s_slv_req(SLV_CLINT), bus_rsp_i => s_slv_rsp(SLV_CLINT));
     U_APB_PLIC:  entity work.apb_to_bus port map (apb_i => s_apb_req(APS_PLIC),  apb_o => s_apb_rsp(APS_PLIC),  bus_req_o => s_slv_req(SLV_PLIC),  bus_rsp_i => s_slv_rsp(SLV_PLIC));
 
-    -- Escravos do AXI4-Lite ainda no barramento legado: AXI4-Lite → vld/rdy (a NPU e a VGA até a #51)
+    -- Escravos do AXI4-Lite ainda no barramento legado: AXI4-Lite → vld/rdy (a VGA até a #51). A NPU já é
+    -- AXI4-Lite nativa (npu_axil, no fim do arquivo).
     U_AXI_ROM: entity work.axil_to_bus
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
                   bus_req_o => s_slv_req(SLV_ROM), bus_rsp_i => s_slv_rsp(SLV_ROM));
@@ -369,10 +370,6 @@ begin
         generic map (G_BUBBLE => false)
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_RAM), s_axil_o => s_axs_rsp(AXS_RAM),
                   bus_req_o => s_ram_b_axi_req, bus_rsp_i => s_ram_b_axi_rsp);
-
-    U_AXI_NPU: entity work.axil_to_bus
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_NPU), s_axil_o => s_axs_rsp(AXS_NPU),
-                  bus_req_o => s_slv_req(SLV_NPU), bus_rsp_i => s_slv_rsp(SLV_NPU));
 
     U_AXI_VGA: entity work.axil_to_bus
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_VGA), s_axil_o => s_axs_rsp(AXS_VGA),
@@ -538,17 +535,44 @@ begin
 
     s_npu_rst_n <= not s_sys_rst;
 
+    -- NPU: escravo AXI4-Lite nativo, direto no crossbar. Escrita e leitura em canais independentes: o DMA
+    -- pode carregar uma porta enquanto outro mestre esvazia a O_DATA no mesmo ciclo.
+    s_slv_req(SLV_NPU) <= C_BUS_REQ_IDLE;              -- Sem uso: a NPU não passa pelo barramento legado
+    s_slv_rsp(SLV_NPU) <= C_BUS_RSP_NONE;
+
     GEN_NPU: if C_EN_NPU generate
-        U_NPU: entity work.npu_top
+        U_NPU: entity work.npu_axil
             generic map (
                 DOUBLE_BUFFER => true
             )
             port map (
-                clk => CLK_i, rst_n => s_npu_rst_n, soc_en_i => s_soc_en_sys, vld_i => s_slv_req(SLV_NPU).vld, we_i => s_slv_we(SLV_NPU), addr_i => s_slv_req(SLV_NPU).addr, data_i => s_slv_req(SLV_NPU).data, data_o => s_slv_rsp(SLV_NPU).data, rdy_o => s_slv_rsp(SLV_NPU).rdy, irq_done_o => s_npu_irq
+                clk            => CLK_i,
+                rst_n          => s_npu_rst_n,
+                soc_en_i       => s_soc_en_sys,
+                s_axil_awaddr  => s_axs_req(AXS_NPU).awaddr,
+                s_axil_awprot  => s_axs_req(AXS_NPU).awprot,
+                s_axil_awvalid => s_axs_req(AXS_NPU).awvalid,
+                s_axil_awready => s_axs_rsp(AXS_NPU).awready,
+                s_axil_wdata   => s_axs_req(AXS_NPU).wdata,
+                s_axil_wstrb   => s_axs_req(AXS_NPU).wstrb,
+                s_axil_wvalid  => s_axs_req(AXS_NPU).wvalid,
+                s_axil_wready  => s_axs_rsp(AXS_NPU).wready,
+                s_axil_bresp   => s_axs_rsp(AXS_NPU).bresp,
+                s_axil_bvalid  => s_axs_rsp(AXS_NPU).bvalid,
+                s_axil_bready  => s_axs_req(AXS_NPU).bready,
+                s_axil_araddr  => s_axs_req(AXS_NPU).araddr,
+                s_axil_arprot  => s_axs_req(AXS_NPU).arprot,
+                s_axil_arvalid => s_axs_req(AXS_NPU).arvalid,
+                s_axil_arready => s_axs_rsp(AXS_NPU).arready,
+                s_axil_rdata   => s_axs_rsp(AXS_NPU).rdata,
+                s_axil_rresp   => s_axs_rsp(AXS_NPU).rresp,
+                s_axil_rvalid  => s_axs_rsp(AXS_NPU).rvalid,
+                s_axil_rready  => s_axs_req(AXS_NPU).rready,
+                irq_done_o     => s_npu_irq
             );
     end generate;
     GEN_NPU_OFF: if not C_EN_NPU generate
-        s_slv_rsp(SLV_NPU) <= C_BUS_RSP_NONE;
+        s_axs_rsp(AXS_NPU) <= C_AXIL_RSP_IDLE;          -- O decodificador já responde DECERR
         s_npu_irq <= '0';
     end generate;
 

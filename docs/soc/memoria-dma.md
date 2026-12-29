@@ -426,7 +426,7 @@ O DMA tem dois mestres AXI4-Lite independentes, um de leitura (canais AR e R) e 
 - **Erro:** uma resposta de erro (`DECERR` ou `SLVERR`) em R ou B para a transferência. O DMA não emite endereços novos, espera as transações pendentes e termina com o bit `ERROR` aceso e a interrupção de fim.
 - **Fim:** quando a última palavra é escrita, o DMA baixa `BUSY` e gera um pulso em `irq_done_o`, ligado ao [PLIC](../processador/interrupcoes.md).
 
-Como origem e destino costumam ser escravos diferentes (a RAM e a NPU, por exemplo), o [*crossbar*](interconexao.md) atende a leitura e a escrita no mesmo ciclo. Com as transações pendentes cobrindo a latência dos *register slices*, o DMA sustenta perto de uma palavra por ciclo. Medido na placa da RAM para a porta de pesos da NPU (`fpga/sw/tests/dma_vazao_test.c`): 0,941 palavra por ciclo em 64 palavras, 0,984 em 256 e 0,996 em 1024. Antes da versão 2.0, com o barramento antigo, eram 0,916.
+Como origem e destino costumam ser escravos diferentes (a RAM e a NPU, por exemplo), o [*crossbar*](interconexao.md) atende a leitura e a escrita no mesmo ciclo. Com as transações pendentes cobrindo a latência dos *register slices*, o DMA sustenta perto de uma palavra por ciclo. Medido na placa da RAM para a porta de pesos da NPU (`fpga/sw/tests/dma_vazao_test.c`): 0,941 palavra por ciclo em 64 palavras, 0,984 em 256 e 0,996 em 1024. Com o barramento antigo, o mesmo teste dá 0,991 em 1024 palavras: a migração manteve a vazão. (O valor de 0,916, citado no projeto da versão 2.0, veio de outra medição e não é comparável com este teste.)
 
 ### Origem e destino fixos
 
