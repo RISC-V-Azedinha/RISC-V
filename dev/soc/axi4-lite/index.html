@@ -2240,10 +2240,10 @@
 <h1 id="projeto-barramentos-axi4-lite-e-apb">Projeto: barramentos AXI4-Lite e APB<a class="headerlink" href="#projeto-barramentos-axi4-lite-e-apb" title="Permanent link">&para;</a></h1>
 <div class="admonition abstract">
 <p class="admonition-title">Situação</p>
-<p>Documento de projeto da versão 2.0 (issue #48), escrito <strong>antes</strong> do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
+<p>Documento de projeto da versão 2.0, escrito <strong>antes</strong> do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
 </div>
 <figure class="ax-figura">
-<p><img alt="Arquitetura do SoC na versão 2.3" src="../../assets/figuras/soc_v2.svg" width="100%" />
+<p><img alt="Arquitetura do SoC na versão 2.4" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
 <figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
@@ -2294,7 +2294,7 @@
 <li><strong>Migrar aos poucos:</strong> cada PR deixa o SoC funcionando, com a E2E, a conformidade e os testes de placa passando.</li>
 <li><strong>Folga de <em>setup</em> maior</strong> que a atual (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.</li>
 <li><strong>Não modificar o submódulo da NPU</strong> sem combinar com o repositório dela: a adaptação fica do lado do SoC.</li>
-<li><strong>Servir aos dois núcleos:</strong> o multiciclo de hoje e o <em>pipeline</em> do roteiro (#58–#60), que busca instruções e acessa dados ao mesmo tempo.</li>
+<li><strong>Servir aos dois núcleos:</strong> o multiciclo e o <a href="../../processador/pipeline/"><em>pipeline</em></a>, que busca instruções e acessa dados ao mesmo tempo.</li>
 <li><strong>Não fechar a porta para a hierarquia de memória:</strong> <em>caches</em>, MMU e DDR2 entram depois sem refazer a interconexão.</li>
 </ol>
 <h2 id="por-que-dividir-os-barramentos">Por que dividir os barramentos<a class="headerlink" href="#por-que-dividir-os-barramentos" title="Permanent link">&para;</a></h2>
@@ -2373,7 +2373,7 @@
 </tr>
 <tr>
 <td><strong>APB</strong></td>
-<td>UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a <a href="../identificacao/">identificação do SoC</a>. No futuro, SPI, I²C e timers (#53–#55)</td>
+<td>UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a <a href="../identificacao/">identificação do SoC</a>. No futuro, SPI, I²C e timers</td>
 <td>Só registradores de controle: um acesso por vez basta</td>
 </tr>
 </tbody>
@@ -2505,7 +2505,7 @@
 6. <strong>Cada memória no seu papel:</strong> código e dados críticos (o <em>kernel</em> do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2.</p>
 <p><strong>Dois cuidados:</strong>
 - <strong>Simulação:</strong> o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do <code>cocotbext-axi</code> (<code>AxiRam</code>) com latência configurável, e o MIG real só roda na placa.
-- <strong>BRAM:</strong> as <em>caches</em> precisam de BRAM, que já está em ~80% de uso. Liberar a memória de vídeo (#68) é pré-requisito.</p>
+- <strong>BRAM:</strong> as <em>caches</em> precisam de BRAM, que já está em ~80% de uso. Liberar BRAM, redimensionando a memória de vídeo, é pré-requisito.</p>
 <h3 id="6-dma-axi4-lite-com-transacoes-pendentes-nao-rajadas">6. DMA: AXI4-Lite com transações pendentes, não rajadas<a class="headerlink" href="#6-dma-axi4-lite-com-transacoes-pendentes-nao-rajadas" title="Permanent link">&para;</a></h3>
 <p>O DMA continua <strong>AXI4-Lite</strong>, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (<strong>até 8 transações pendentes por motor</strong>; o projeto previa 4, mas a medida na placa mostrou que 8 são necessárias para cobrir a latência dos <em>slices</em>). Rajadas AXI4 ficam de fora nesta versão:</p>
 <ul>
@@ -2570,15 +2570,15 @@
 - <code>vld</code> = <code>PSEL and PENABLE</code>;
 - <code>PREADY</code> = <code>rdy</code>;
 - <code>PSLVERR</code> = '0'.</p>
-<p>A <strong>#49</strong> troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A <strong>#51</strong> converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:</p>
+<p>A <strong>primeira etapa</strong> troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A <strong>etapa dos periféricos</strong> converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:</p>
 <ul>
 <li><strong>NPU:</strong> um <em>wrapper</em> AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o <code>bench_v2</code> mede. <em>Feito de outro jeito:</em> o topo AXI4-Lite (<code>npu_axil</code>) entrou no próprio submódulo, com o banco de registradores dividido em canais de leitura e de escrita, para que a NPU seja reutilizável fora deste SoC e atenda leitura e escrita no mesmo ciclo.</li>
 <li><strong>VGA:</strong> um <em>wrapper</em> AXI4-Lite com escrita a uma palavra por ciclo. <em>Feito de outro jeito:</em> a interface AXI4-Lite entrou no próprio <code>vga_peripheral</code>, sem <em>wrapper</em>.</li>
 <li><strong>Boot ROM e RAM:</strong> adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.</li>
 </ul>
-<p><strong>Ordem da #51:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. <em>Feito:</em> os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o <code>apb_to_bus</code> saiu do projeto.</p>
+<p><strong>Ordem da conversão dos periféricos:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. <em>Feito:</em> os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o <code>apb_to_bus</code> saiu do projeto.</p>
 <h3 id="9-verificacao-cocotbext-axi">9. Verificação: <code>cocotbext-axi</code><a class="headerlink" href="#9-verificacao-cocotbext-axi" title="Permanent link">&para;</a></h3>
-<p>Os testes usam a biblioteca <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a>: <code>AxiLiteMaster</code>, <code>AxiLiteRam</code> e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes da biblioteca (<code>s_axil_awaddr</code>, <code>s_axil_awvalid</code>, …), em <code>sim/soc/wrappers/</code>.</p>
+<p>Os testes usam a biblioteca <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a>: <code>AxiLiteMaster</code>, <code>AxiLiteRam</code> e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da interconexão é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes da biblioteca (<code>s_axil_awaddr</code>, <code>s_axil_awvalid</code>, …), em <code>sim/soc/wrappers/</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2688,9 +2688,9 @@
 <li>A CPU configura a NPU com algumas dezenas de escritas por camada, ~2 ciclos a mais cada, menos de 1% das camadas do E1.</li>
 <li>O E5 usa descritores (<code>F_DESC</code>), que reduzem essas escritas.</li>
 <li>O DMA domina o resto e não passa pelo APB.</li>
-<li>Os números reais saem na #52.</li>
+<li>Os números reais saem na etapa de medição.</li>
 <li><strong>Área:</strong> +~600 FFs dos <em>slices</em>. O <em>crossbar</em> fica menor que o de hoje (5 escravos em vez de 11); a ponte e o barramento APB são pequenos.</li>
-<li><strong>Temporização:</strong> nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da #49 é WNS &gt; +0,006 ns a 100 MHz; a da #52, medir a 125 MHz.</li>
+<li><strong>Temporização:</strong> nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da interconexão é WNS &gt; +0,006 ns a 100 MHz; a da etapa de medição, medir a 125 MHz.</li>
 </ul>
 <h2 id="fora-do-escopo-da-v20">Fora do escopo da v2.0<a class="headerlink" href="#fora-do-escopo-da-v20" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2699,7 +2699,7 @@
 <li><strong>Domínios de relógio:</strong> tudo continua no relógio único de 100 MHz, inclusive o APB.</li>
 </ul>
 <h2 id="medicoes-de-referencia-antes-da-migracao">Medições de referência (antes da migração)<a class="headerlink" href="#medicoes-de-referencia-antes-da-migracao" title="Permanent link">&para;</a></h2>
-<p>Registradas para a comparação da #52, a partir da <code>main</code> com o PR #75 (WFI e correção de temporização):</p>
+<p>Registradas para a comparação da etapa de medição, a partir da versão com o WFI e a correção de temporização:</p>
 <table>
 <thead>
 <tr>
@@ -2722,7 +2722,7 @@
 </tr>
 <tr>
 <td>CPI e <code>bench_v2</code> (E1 e E5)</td>
-<td style="text-align: right;">a medir no início da #50, com o mesmo <em>bitstream</em></td>
+<td style="text-align: right;">a medir no início dos caminhos de alto desempenho, com o mesmo <em>bitstream</em></td>
 </tr>
 </tbody>
 </table>
@@ -2765,7 +2765,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 20:16:10 UTC">29 de dezembro de 2026 20:16:10</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 23:13:15 UTC">29 de dezembro de 2026 23:13:15</span>
   </span>
 
     

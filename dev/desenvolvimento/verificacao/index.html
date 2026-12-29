@@ -2299,12 +2299,12 @@
 <tr>
 <td>Conformidade</td>
 <td><code>make test-compliance</code></td>
-<td>A suíte oficial de testes de arquitetura (conjuntos I e M)</td>
-<td>todas as instruções da ISA base e da extensão M</td>
+<td>A suíte oficial de testes de arquitetura (conjuntos I, M e Zifencei)</td>
+<td>todas as instruções da ISA base, da extensão M e o <code>fence.i</code></td>
 </tr>
 </tbody>
 </table>
-<p>Os testes do núcleo existem para as duas microarquiteturas, escolhidas por <code>CORE_ARCH=multi_cycle</code> (padrão) ou <code>CORE_ARCH=single_cycle</code>. Os testes de periféricos ficam em <code>sim/perips/</code>, e os do SoC, em <code>sim/soc/</code>. Para listar todos:</p>
+<p>Os testes do núcleo existem para as três microarquiteturas, escolhidas por <code>CORE_ARCH=pipeline</code> (padrão), <code>CORE_ARCH=multi_cycle</code> ou <code>CORE_ARCH=single_cycle</code>. O mesmo <code>CORE_ARCH</code> escolhe o núcleo dos testes do SoC, do FreeRTOS e da síntese (<code>make fpga-build CORE_ARCH=multi_cycle</code>); com <code>CORE_ARCH=soc</code> ou <code>perips</code>, o núcleo é o pipeline, ou o de <code>SOC_CORE</code>. Os testes de periféricos ficam em <code>sim/perips/</code>, e os do SoC, em <code>sim/soc/</code>. Para listar todos:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>list-tests
 </span></code></pre></div>
 <h3 id="testes-end-to-end">Testes <em>end-to-end</em><a class="headerlink" href="#testes-end-to-end" title="Permanent link">&para;</a></h3>
@@ -2314,8 +2314,8 @@
 <p>No teste <code>soc_top</code>, o bootloader real é compilado e embutido na Boot ROM, e o SoC inteiro é simulado a partir do <em>reset</em>. O <code>make test-rtos</code> vai além: o testbench envia o <code>rtos_teste</code> pela UART ao bootloader, como o <code>upload.py</code> faz na placa, e o FreeRTOS roda no SoC simulado (veja <a href="../../software/freertos/#simulacao">FreeRTOS</a>).</p>
 <h3 id="suite-de-conformidade">Suíte de conformidade<a class="headerlink" href="#suite-de-conformidade" title="Permanent link">&para;</a></h3>
 <p>A suíte oficial (<code>riscv-arch-test</code>) fica em <code>sim/compliance/</code> e é <strong>compartilhada</strong> pelos núcleos: os testes descrevem a especificação, não a microarquitetura. Cada teste é compilado, executado no <code>processor_top</code> do núcleo escolhido e tem a assinatura de memória comparada com a referência em <code>sim/compliance/references/</code>.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>test-compliance<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>multi_cycle<span class="w">            </span><span class="c1"># conjunto I (padrão)</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>make<span class="w"> </span>test-compliance<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>multi_cycle<span class="w"> </span><span class="nv">EXT</span><span class="o">=</span>M<span class="w">      </span><span class="c1"># outro conjunto de rv32i_m/</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>test-compliance<span class="w">                                  </span><span class="c1"># conjunto I no pipeline (padrão)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>make<span class="w"> </span>test-compliance<span class="w"> </span><span class="nv">CORE_ARCH</span><span class="o">=</span>multi_cycle<span class="w"> </span><span class="nv">EXT</span><span class="o">=</span>M<span class="w">      </span><span class="c1"># outro conjunto, outro núcleo</span>
 </span></code></pre></div>
 <p>Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (<code>I</code>, <code>M</code>, <code>A</code>, <code>C</code>, <code>Zifencei</code> e <code>privilege</code>). Os conjuntos <code>I</code> e <code>M</code> têm as assinaturas de referência: as do <code>I</code> vêm da própria <code>riscv-arch-test</code>, e as do <code>M</code> foram geradas executando cada teste no QEMU, um modelo da ISA independente do RTL:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>python3<span class="w"> </span>scripts/gera_referencias_qemu.py<span class="w"> </span>M<span class="w">            </span><span class="c1"># gera references/ do conjunto M</span>
@@ -2325,7 +2325,7 @@
 <h3 id="formas-de-onda">Formas de onda<a class="headerlink" href="#formas-de-onda" title="Permanent link">&para;</a></h3>
 <p>Cada teste grava as formas de onda em <code>build/&lt;núcleo&gt;/&lt;teste&gt;/wave.vcd</code> e os resultados em <code>results.xml</code> no mesmo diretório:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>test-unit-alu
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gtkwave<span class="w"> </span>build/multi_cycle/alu/wave.vcd
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>gtkwave<span class="w"> </span>build/pipeline/alu/wave.vcd
 </span></code></pre></div>
 <h2 id="tecnicas-de-teste">Técnicas de teste<a class="headerlink" href="#tecnicas-de-teste" title="Permanent link">&para;</a></h2>
 <p>Os níveis acima dizem <strong>o que</strong> é testado; esta seção diz <strong>como</strong>. Cada teste combina uma ou mais das técnicas abaixo, escolhidas pelo tipo de erro que cada uma costuma revelar.</p>
@@ -2519,7 +2519,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 23:13:15 UTC">29 de dezembro de 2026 23:13:15</span>
   </span>
 
     

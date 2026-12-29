@@ -2230,8 +2230,8 @@
 <h1 id="microarquitetura-pipeline">Microarquitetura pipeline<a class="headerlink" href="#microarquitetura-pipeline" title="Permanent link">&para;</a></h1>
 <div class="admonition info">
 <p class="admonition-title">Núcleo implementado</p>
-<p>Esta página nasceu como o <strong>planejamento</strong> do núcleo pipeline (issues <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a>, <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a> e <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a>): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em <code>rtl/core/pipeline</code> e os números medidos na placa estão em <a href="#resultados">Resultados</a>.</p>
-<p>O SoC usa o pipeline com <code>CORE_ARCH=pipeline</code> (<code>make fpga-build CORE_ARCH=pipeline</code>, <code>make test-rtos CORE_ARCH=pipeline</code>); o padrão continua sendo o <a href="../multiciclo/">multiciclo</a>, o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo.</p>
+<p>Esta página nasceu como o <strong>planejamento</strong> do núcleo pipeline: as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em <code>rtl/core/pipeline</code> e os números medidos na placa estão em <a href="#resultados">Resultados</a>.</p>
+<p>Desde a v2.4, o pipeline é o <strong>núcleo padrão do SoC</strong>: os <em>bitstreams</em> da release, o <code>make fpga-build</code> e os testes do SoC usam este núcleo. O <a href="../multiciclo/">multiciclo</a> continua disponível com <code>CORE_ARCH=multi_cycle</code> e é o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo; para ela, use os <em>bitstreams</em> da v2.3.</p>
 </div>
 <h2 id="por-que-um-pipeline">Por que um pipeline<a class="headerlink" href="#por-que-um-pipeline" title="Permanent link">&para;</a></h2>
 <p>O multiciclo executa uma instrução de cada vez: a próxima só é buscada quando a anterior termina. Medido na placa com o programa <code>sw/apps/cpi_bench.c</code> (contadores <code>minstret</code> e <code>mcycle</code>), ele gasta <strong>5,2 ciclos por instrução</strong> em média:</p>
@@ -2838,47 +2838,52 @@
 <li><code>chamadas</code> (1,45): <code>jal</code> (uma bolha) e <code>jalr</code> de retorno (duas bolhas) a cada chamada.</li>
 <li><code>mul</code> (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.</li>
 </ul>
-<p><strong>Recursos e frequência.</strong> O SoC completo com o pipeline usa 13.868 LUTs e 10.431 <em>flip-flops</em> (contra 12.997 e 10.098 com o multiciclo: +7% e +3%), as mesmas BRAMs e os mesmos 20 DSPs, e fecha a 100 MHz. A folga é pequena: os caminhos mais longos do núcleo e os da NPU ficam todos a poucas dezenas de picossegundos do limite, e o ajuste entre eles varia com o posicionamento. Os caminhos mais longos do núcleo são:</p>
+<p><strong>Recursos e frequência.</strong> O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 <em>flip-flops</em>, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 <em>flip-flops</em>, cerca de 700 LUTs e 400 <em>flip-flops</em> a mais que o multiciclo (veja <a href="../../desenvolvimento/resultados-sintese/">Resultados da síntese</a>).</p>
+<p>A folga fica entre 0 e 40 ps, conforme a síntese. Na primeira versão do RTL ela era de −1,97 ns, e o diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é <strong>roteamento</strong>: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos <em>flip-flops</em> espalhados pelo chip. O que foi feito, sem custo de CPI:</p>
 <ul>
-<li>da saída da BRAM de instruções ao controle da fila de busca e ao PC, passando pela detecção de <em>load-use</em> e pelo <code>jal</code> em ID;</li>
-<li>do pedido à memória de dados ao <code>rdy</code> que volta pelo crossbar e decide o <em>stall</em> de MEM.</li>
+<li>o pedido à memória de dados sai só de registradores: a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes, e a comparação dos <em>breakpoints</em> é feita com o PC da instrução em EX;</li>
+<li>o <code>rdy</code> da memória não chega aos CSRs nem ao PC: CSRs, <code>mret</code>, <code>fence.i</code> e <code>ebreak</code> nunca acessam a memória e fazem o <em>commit</em> sem olhar o <code>rdy</code>; a falha de acesso e o <code>minstret</code> dos <em>loads</em> e <em>stores</em> ficam um ciclo depois;</li>
+<li>os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de <code>r_exmem.result</code> serve só ao encaminhamento;</li>
+<li>o alvo do <code>jalr</code> tem somador próprio, e o do <code>jal</code> e dos desvios sai direto dos bits da instrução, sem o <code>imm_gen</code>; o <em>load-use</em> é detectado pelo <em>opcode</em>;</li>
+<li>o descarte da fila de busca zera só os bits <code>valid</code>, e não as ~130 entradas;</li>
+<li>na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).</li>
 </ul>
-<p>Por isso o pedido à memória de dados sai só de registradores (a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes), e o <code>rdy</code> não chega aos CSRs nem ao PC: CSRs, <code>mret</code>, <code>fence.i</code> e <code>ebreak</code> nunca acessam a memória e fazem o <em>commit</em> sem olhar o <code>rdy</code>.</p>
+<p>O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o <code>jal</code> em ID e carrega o PC. Ganhar mais folga a partir daqui exige um registrador na saída da BRAM de instruções, o que custa um ciclo em cada desvio tomado.</p>
 <p><strong>Critérios de aceitação.</strong> Conformidade I, M e Zifencei, todos os E2E (incluindo o <code>test_hazards</code>), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (<em>breakpoints</em>, passo a passo, <em>watchpoints</em>) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.</p>
 <h2 id="roteiro">Roteiro<a class="headerlink" href="#roteiro" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
 <th>Etapa</th>
-<th>Issue</th>
 <th>Conteúdo</th>
+<th>Situação</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>0</td>
-<td>—</td>
 <td><em>Release</em> v2.3.0: multiciclo estável, última compatível com o GUI-TCC</td>
+<td>feita</td>
 </tr>
 <tr>
 <td>1</td>
-<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/58">#58</a></td>
 <td>RV32I em 5 estágios: encaminhamento, <em>load-use</em>, desvios, busca em <em>pipeline</em>; conformidade I</td>
+<td>feita</td>
 </tr>
 <tr>
 <td>2</td>
-<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/59">#59</a></td>
 <td>Exceções precisas, interrupções, CSRs, <code>wfi</code>, extensão M e depurador</td>
+<td>feita</td>
 </tr>
 <tr>
 <td>3</td>
-<td><a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/60">#60</a></td>
 <td>Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página</td>
+<td>feita (v2.4.0)</td>
 </tr>
 <tr>
 <td>4</td>
-<td>novas</td>
 <td>Otimizações: leitura antecipada da RAM (<em>loads</em> sem <em>stall</em>) e previsão estática BTFN (desvios para trás tomados, decididos em ID)</td>
+<td>futura</td>
 </tr>
 </tbody>
 </table>
@@ -2902,7 +2907,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 22:18:28 UTC">29 de dezembro de 2026 22:18:28</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 23:49:14 UTC">29 de dezembro de 2026 23:49:14</span>
   </span>
 
     
