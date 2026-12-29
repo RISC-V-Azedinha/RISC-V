@@ -21,6 +21,7 @@ PHDRS
 SECTIONS
 {
     .text : {
+        KEEP(*(.text.start))   /* _start (start.s) primeiro: o bootloader salta para o início do programa */
         *(.text*)
     } > ram :text
 
