@@ -10,6 +10,7 @@ CORE_ARCH ?= pipeline
 # CORE_ARCH=multi_cycle); com CORE_ARCH=soc ou perips, escolha com SOC_CORE (padrão: pipeline).
 SOC_CORE ?= $(if $(filter perips soc,$(CORE_ARCH)),pipeline,$(CORE_ARCH))
 PKG_ARCH := $(if $(filter perips soc,$(CORE_ARCH)),$(SOC_CORE),$(CORE_ARCH))
+export PKG_ARCH
 
 PKG := $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_isa_pkg.vhd \
        $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_uarch_pkg.vhd
