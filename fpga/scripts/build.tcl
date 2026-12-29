@@ -8,8 +8,8 @@ set topEntity "soc_top"
 # Placa alvo (define targetPart, xdcFiles e outputDir)
 source [file join [file dirname [info script]] board.tcl]
 
-# Arquitetura do Core: multi_cycle (padrão) ou pipeline, pela variável SOC_CORE (make fpga-build SOC_CORE=pipeline)
-set coreArch [expr {[info exists ::env(SOC_CORE)] && $::env(SOC_CORE) ne "" ? $::env(SOC_CORE) : "multi_cycle"}]
+# Arquitetura do Core: pipeline (padrão) ou multi_cycle, pela variável SOC_CORE (make fpga-build CORE_ARCH=multi_cycle)
+set coreArch [expr {[info exists ::env(SOC_CORE)] && $::env(SOC_CORE) ne "" ? $::env(SOC_CORE) : "pipeline"}]
 puts "    + Núcleo: $coreArch"
 
 # Define diretórios de saída

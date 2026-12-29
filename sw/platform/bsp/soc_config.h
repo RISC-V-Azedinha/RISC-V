@@ -16,9 +16,9 @@
 
 /* Versão do SoC para a qual o software é compilado (o sysid da placa diz a do bitstream) */
 #define SOC_VERSION_MAJOR   2
-#define SOC_VERSION_MINOR   3
+#define SOC_VERSION_MINOR   4
 #define SOC_VERSION_PATCH   0
-#define SOC_VERSION         0x020300u
+#define SOC_VERSION         0x020400u
 
 /* Endereços base */
 #define SOC_ROM_BASE         0x00000000u

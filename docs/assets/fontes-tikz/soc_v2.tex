@@ -1,4 +1,4 @@
-% Arquitetura do SoC na v2.3: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
+% Arquitetura do SoC na v2.4: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
 % A v3 planejada, com caches, MMU e DDR2, está em soc_v3.tex. Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
@@ -44,7 +44,7 @@
 \node[anchor=north,align=center] at (6.60,-4.05)
       {\textbf{CPU}\\ (\texttt{processor\_top})};
 \node[anchor=north,align=center] at (6.60,-5.25)
-      {RV32IM + Zicsr\\ multiciclo};
+      {RV32IM + Zicsr\\ pipeline de 5 estágios};
 \node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
       {portas de instrução (IMem) e\\ de dados (DMem) independentes};
 

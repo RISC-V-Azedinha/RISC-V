@@ -1,10 +1,10 @@
 # Projeto: barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
-    Documento de projeto da versão 2.0 (issue #48), escrito **antes** do RTL. As decisões abaixo orientam as issues de implementação: #49 (interconexão e ponte), #50 (caminhos de alto desempenho), #51 (periféricos) e #52 (medição). A interconexão da #49, as transações pendentes do DMA da #50 e as interfaces nativas dos periféricos da #51 estão implementadas: veja [Interconexão](interconexao.md).
+    Documento de projeto da versão 2.0, escrito **antes** do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.3](../assets/figuras/soc_v2.svg){ width="100%" }
+  ![Arquitetura do SoC na versão 2.4](../assets/figuras/soc_v2.svg){ width="100%" }
   <figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 
@@ -34,7 +34,7 @@ A migração tem três objetivos:
 3. **Migrar aos poucos:** cada PR deixa o SoC funcionando, com a E2E, a conformidade e os testes de placa passando.
 4. **Folga de *setup* maior** que a atual (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.
 5. **Não modificar o submódulo da NPU** sem combinar com o repositório dela: a adaptação fica do lado do SoC.
-6. **Servir aos dois núcleos:** o multiciclo de hoje e o *pipeline* do roteiro (#58–#60), que busca instruções e acessa dados ao mesmo tempo.
+6. **Servir aos dois núcleos:** o multiciclo e o [*pipeline*](../processador/pipeline.md), que busca instruções e acessa dados ao mesmo tempo.
 7. **Não fechar a porta para a hierarquia de memória:** *caches*, MMU e DDR2 entram depois sem refazer a interconexão.
 
 ## Por que dividir os barramentos
@@ -97,7 +97,7 @@ O **APB** é um barramento de um acesso por vez, em duas fases: a de preparaçã
 | Barramento | Escravos | Por quê |
 |---|---|---|
 | **AXI4-Lite** (*crossbar*) | Boot ROM (dados), RAM (porta do DMA), NPU, VGA e a ponte para o APB. No futuro, a DDR2 | Recebem dados em volume, quase sempre pelo DMA |
-| **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md). No futuro, SPI, I²C e timers (#53–#55) | Só registradores de controle: um acesso por vez basta |
+| **APB** | UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md). No futuro, SPI, I²C e timers | Só registradores de controle: um acesso por vez basta |
 
 Os motivos estão em [Por que dividir os barramentos](#por-que-dividir-os-barramentos). As interrupções continuam por fios diretos, fora dos dois barramentos.
 
@@ -219,7 +219,7 @@ Na energização, o controlador calibra a interface. O *bootloader* espera o sin
 
 **Dois cuidados:**
 - **Simulação:** o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do `cocotbext-axi` (`AxiRam`) com latência configurável, e o MIG real só roda na placa.
-- **BRAM:** as *caches* precisam de BRAM, que já está em ~80% de uso. Liberar a memória de vídeo (#68) é pré-requisito.
+- **BRAM:** as *caches* precisam de BRAM, que já está em ~80% de uso. Liberar BRAM, redimensionando a memória de vídeo, é pré-requisito.
 
 ### 6. DMA: AXI4-Lite com transações pendentes, não rajadas
 
@@ -266,17 +266,17 @@ Para migrar sem quebrar nada, cada periférico atual entra no APB por um adaptad
 - `PREADY` = `rdy`;
 - `PSLVERR` = '0'.
 
-A **#49** troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A **#51** converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:
+A **primeira etapa** troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A **etapa dos periféricos** converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:
 
 - **NPU:** um *wrapper* AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o `bench_v2` mede. *Feito de outro jeito:* o topo AXI4-Lite (`npu_axil`) entrou no próprio submódulo, com o banco de registradores dividido em canais de leitura e de escrita, para que a NPU seja reutilizável fora deste SoC e atenda leitura e escrita no mesmo ciclo.
 - **VGA:** um *wrapper* AXI4-Lite com escrita a uma palavra por ciclo. *Feito de outro jeito:* a interface AXI4-Lite entrou no próprio `vga_peripheral`, sem *wrapper*.
 - **Boot ROM e RAM:** adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.
 
-**Ordem da #51:** NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. *Feito:* os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o `apb_to_bus` saiu do projeto.
+**Ordem da conversão dos periféricos:** NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. *Feito:* os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o `apb_to_bus` saiu do projeto.
 
 ### 9. Verificação: `cocotbext-axi`
 
-Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da #49 é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), em `sim/soc/wrappers/`.
+Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/cocotbext-axi): `AxiLiteMaster`, `AxiLiteRam` e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da interconexão é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper* de simulação com portas planas no padrão de nomes da biblioteca (`s_axil_awaddr`, `s_axil_awvalid`, …), em `sim/soc/wrappers/`.
 
 | Teste | O que confere |
 |---|---|
@@ -313,9 +313,9 @@ Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/c
   - A CPU configura a NPU com algumas dezenas de escritas por camada, ~2 ciclos a mais cada, menos de 1% das camadas do E1.
   - O E5 usa descritores (`F_DESC`), que reduzem essas escritas.
   - O DMA domina o resto e não passa pelo APB.
-  - Os números reais saem na #52.
+  - Os números reais saem na etapa de medição.
 - **Área:** +~600 FFs dos *slices*. O *crossbar* fica menor que o de hoje (5 escravos em vez de 11); a ponte e o barramento APB são pequenos.
-- **Temporização:** nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da #49 é WNS > +0,006 ns a 100 MHz; a da #52, medir a 125 MHz.
+- **Temporização:** nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da interconexão é WNS > +0,006 ns a 100 MHz; a da etapa de medição, medir a 125 MHz.
 
 ## Fora do escopo da v2.0
 
@@ -325,14 +325,14 @@ Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/c
 
 ## Medições de referência (antes da migração)
 
-Registradas para a comparação da #52, a partir da `main` com o PR #75 (WFI e correção de temporização):
+Registradas para a comparação da etapa de medição, a partir da versão com o WFI e a correção de temporização:
 
 | Item | Valor |
 |---|---:|
 | WNS (*setup*), 100 MHz | +0,006 ns |
 | LUTs / FFs | 12.633 / 7.984 |
 | Vazão do DMA RAM → NPU (placa) | 0,916 palavra/ciclo |
-| CPI e `bench_v2` (E1 e E5) | a medir no início da #50, com o mesmo *bitstream* |
+| CPI e `bench_v2` (E1 e E5) | a medir no início dos caminhos de alto desempenho, com o mesmo *bitstream* |
 
 ## Para estudar
 

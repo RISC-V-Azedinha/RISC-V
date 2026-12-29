@@ -1,6 +1,6 @@
 # Extensão M (multiplicação e divisão)
 
-A extensão M do RISC-V acrescenta oito instruções de multiplicação e divisão inteiras. Sem ela, o GCC troca cada `a * b` por uma chamada à rotina `__mulsi3`, que soma e desloca bit a bit e custa centenas de ciclos (veja [Aritmética em software](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/aritmetica/)). Com ela, o núcleo passa a ser **RV32IM**. A extensão entrou na versão 1.6 (PR #71) e é o padrão de compilação do software da FPGA (`ISA=rv32im`).
+A extensão M do RISC-V acrescenta oito instruções de multiplicação e divisão inteiras. Sem ela, o GCC troca cada `a * b` por uma chamada à rotina `__mulsi3`, que soma e desloca bit a bit e custa centenas de ciclos (veja [Aritmética em software](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/aritmetica/)). Com ela, o núcleo passa a ser **RV32IM**. A extensão entrou na versão 1.6 e é o padrão de compilação do software da FPGA (`ISA=rv32im`).
 
 ## As instruções
 

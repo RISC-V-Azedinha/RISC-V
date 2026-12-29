@@ -1,9 +1,9 @@
 # Microarquitetura pipeline
 
 !!! info "Núcleo implementado"
-    Esta página nasceu como o **planejamento** do núcleo pipeline (issues [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58), [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) e [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60)): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em `rtl/core/pipeline` e os números medidos na placa estão em [Resultados](#resultados).
+    Esta página nasceu como o **planejamento** do núcleo pipeline: as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em `rtl/core/pipeline` e os números medidos na placa estão em [Resultados](#resultados).
 
-    O SoC usa o pipeline com `CORE_ARCH=pipeline` (`make fpga-build CORE_ARCH=pipeline`, `make test-rtos CORE_ARCH=pipeline`); o padrão continua sendo o [multiciclo](multiciclo.md), o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo.
+    Desde a v2.4, o pipeline é o **núcleo padrão do SoC**: os *bitstreams* da release, o `make fpga-build` e os testes do SoC usam este núcleo. O [multiciclo](multiciclo.md) continua disponível com `CORE_ARCH=multi_cycle` e é o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo; para ela, use os *bitstreams* da v2.3.
 
 ## Por que um pipeline
 
@@ -306,21 +306,28 @@ Onde os ciclos vão, núcleo por núcleo:
 - `chamadas` (1,45): `jal` (uma bolha) e `jalr` de retorno (duas bolhas) a cada chamada.
 - `mul` (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.
 
-**Recursos e frequência.** O SoC completo com o pipeline usa 13.868 LUTs e 10.431 *flip-flops* (contra 12.997 e 10.098 com o multiciclo: +7% e +3%), as mesmas BRAMs e os mesmos 20 DSPs, e fecha a 100 MHz. A folga é pequena: os caminhos mais longos do núcleo e os da NPU ficam todos a poucas dezenas de picossegundos do limite, e o ajuste entre eles varia com o posicionamento. Os caminhos mais longos do núcleo são:
+**Recursos e frequência.** O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 *flip-flops*, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 *flip-flops*, cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo (veja [Resultados da síntese](../desenvolvimento/resultados-sintese.md)).
 
-- da saída da BRAM de instruções ao controle da fila de busca e ao PC, passando pela detecção de *load-use* e pelo `jal` em ID;
-- do pedido à memória de dados ao `rdy` que volta pelo crossbar e decide o *stall* de MEM.
+A folga fica entre 0 e 40 ps, conforme a síntese. Na primeira versão do RTL ela era de −1,97 ns, e o diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é **roteamento**: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos *flip-flops* espalhados pelo chip. O que foi feito, sem custo de CPI:
 
-Por isso o pedido à memória de dados sai só de registradores (a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes), e o `rdy` não chega aos CSRs nem ao PC: CSRs, `mret`, `fence.i` e `ebreak` nunca acessam a memória e fazem o *commit* sem olhar o `rdy`.
+- o pedido à memória de dados sai só de registradores: a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes, e a comparação dos *breakpoints* é feita com o PC da instrução em EX;
+- o `rdy` da memória não chega aos CSRs nem ao PC: CSRs, `mret`, `fence.i` e `ebreak` nunca acessam a memória e fazem o *commit* sem olhar o `rdy`; a falha de acesso e o `minstret` dos *loads* e *stores* ficam um ciclo depois;
+- os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de `r_exmem.result` serve só ao encaminhamento;
+- o alvo do `jalr` tem somador próprio, e o do `jal` e dos desvios sai direto dos bits da instrução, sem o `imm_gen`; o *load-use* é detectado pelo *opcode*;
+- o descarte da fila de busca zera só os bits `valid`, e não as ~130 entradas;
+- na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).
+
+O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o `jal` em ID e carrega o PC. Ganhar mais folga a partir daqui exige um registrador na saída da BRAM de instruções, o que custa um ciclo em cada desvio tomado.
 
 **Critérios de aceitação.** Conformidade I, M e Zifencei, todos os E2E (incluindo o `test_hazards`), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (*breakpoints*, passo a passo, *watchpoints*) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.
 
 ## Roteiro
 
-| Etapa | Issue | Conteúdo |
+| Etapa | Conteúdo | Situação |
 |---|---|---|
-| 0 | — | *Release* v2.3.0: multiciclo estável, última compatível com o GUI-TCC |
-| 1 | [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58) | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I |
-| 2 | [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador |
-| 3 | [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60) | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página |
-| 4 | novas | Otimizações: leitura antecipada da RAM (*loads* sem *stall*) e previsão estática BTFN (desvios para trás tomados, decididos em ID) |
+| 0 | *Release* v2.3.0: multiciclo estável, última compatível com o GUI-TCC | feita |
+| 1 | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I | feita |
+| 2 | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador | feita |
+| 3 | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página | feita (v2.4.0) |
+| 4 | Otimizações: leitura antecipada da RAM (*loads* sem *stall*) e previsão estática BTFN (desvios para trás tomados, decididos em ID) | futura |
+

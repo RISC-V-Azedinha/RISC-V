@@ -3,13 +3,14 @@
 # =========================================================
 
 PWD := $(shell pwd)
-CORE_ARCH ?= multi_cycle
+CORE_ARCH ?= pipeline
 
-# Núcleo do SoC (testes de soc/perips, FreeRTOS e programas no SoC simulado, síntese): multi_cycle ou pipeline.
-# Segue o CORE_ARCH quando ele é um núcleo (make test-rtos CORE_ARCH=pipeline, make fpga-build CORE_ARCH=pipeline);
-# com CORE_ARCH=soc ou perips, escolha com SOC_CORE (padrão: multi_cycle).
-SOC_CORE ?= $(if $(filter perips soc,$(CORE_ARCH)),multi_cycle,$(CORE_ARCH))
+# Núcleo do SoC (testes de soc/perips, FreeRTOS e programas no SoC simulado, síntese): pipeline ou multi_cycle.
+# Segue o CORE_ARCH quando ele é um núcleo (make fpga-build CORE_ARCH=multi_cycle, make test-rtos
+# CORE_ARCH=multi_cycle); com CORE_ARCH=soc ou perips, escolha com SOC_CORE (padrão: pipeline).
+SOC_CORE ?= $(if $(filter perips soc,$(CORE_ARCH)),pipeline,$(CORE_ARCH))
 PKG_ARCH := $(if $(filter perips soc,$(CORE_ARCH)),$(SOC_CORE),$(CORE_ARCH))
+export PKG_ARCH
 
 PKG := $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_isa_pkg.vhd \
        $(PWD)/rtl/core/$(PKG_ARCH)/pkg/riscv_uarch_pkg.vhd

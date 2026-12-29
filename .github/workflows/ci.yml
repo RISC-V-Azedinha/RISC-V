@@ -219,6 +219,13 @@ jobs:
             make test-e2e-processor_top CORE_ARCH=pipeline APP=$app
           done
 
+      - name: Testes unitários (Pipeline)
+        if: ${{ needs.changes.outputs.pipeline == 'true' }}
+        run: |
+          for t in alu alu_control imm_gen lsu muldiv_unit reg_file csr_file; do
+            make test-unit-$t CORE_ARCH=pipeline
+          done
+
   # ================================================
   # JOB 4: SOFTWARE (bootloader, apps, testes e servidores)
   # ================================================

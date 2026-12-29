@@ -10,9 +10,9 @@ A verificação do SoC usa testes **Cocotb**, escritos em Python, sobre o simula
 | Integração | `make test-int-<bloco>` | Vários blocos do núcleo juntos | `datapath`, `control` |
 | *End-to-end* | `make test-e2e-<topo>` | Um programa em C compilado e executado | `processor_top` (núcleo + memória), `soc_top` (SoC com o bootloader) |
 | Sistema operacional | `make test-rtos-all` (só local) | O FreeRTOS no SoC completo, carregado pelo bootloader pela UART | `rtos_teste` (preempção, contexto, *tick*, filas, mutex, interrupção externa) e `rtos_hal` (UART e DMA compartilhados por tarefas, com as linhas conferidas pelo testbench) |
-| Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura (conjuntos I e M) | todas as instruções da ISA base e da extensão M |
+| Conformidade | `make test-compliance` | A suíte oficial de testes de arquitetura (conjuntos I, M e Zifencei) | todas as instruções da ISA base, da extensão M e o `fence.i` |
 
-Os testes do núcleo existem para as duas microarquiteturas, escolhidas por `CORE_ARCH=multi_cycle` (padrão) ou `CORE_ARCH=single_cycle`. Os testes de periféricos ficam em `sim/perips/`, e os do SoC, em `sim/soc/`. Para listar todos:
+Os testes do núcleo existem para as três microarquiteturas, escolhidas por `CORE_ARCH=pipeline` (padrão), `CORE_ARCH=multi_cycle` ou `CORE_ARCH=single_cycle`. O mesmo `CORE_ARCH` escolhe o núcleo dos testes do SoC, do FreeRTOS e da síntese (`make fpga-build CORE_ARCH=multi_cycle`); com `CORE_ARCH=soc` ou `perips`, o núcleo é o pipeline, ou o de `SOC_CORE`. Os testes de periféricos ficam em `sim/perips/`, e os do SoC, em `sim/soc/`. Para listar todos:
 
 ```bash
 make list-tests
@@ -33,8 +33,8 @@ No teste `soc_top`, o bootloader real é compilado e embutido na Boot ROM, e o S
 A suíte oficial (`riscv-arch-test`) fica em `sim/compliance/` e é **compartilhada** pelos núcleos: os testes descrevem a especificação, não a microarquitetura. Cada teste é compilado, executado no `processor_top` do núcleo escolhido e tem a assinatura de memória comparada com a referência em `sim/compliance/references/`.
 
 ```bash
-make test-compliance CORE_ARCH=multi_cycle            # conjunto I (padrão)
-make test-compliance CORE_ARCH=multi_cycle EXT=M      # outro conjunto de rv32i_m/
+make test-compliance                                  # conjunto I no pipeline (padrão)
+make test-compliance CORE_ARCH=multi_cycle EXT=M      # outro conjunto, outro núcleo
 ```
 
 Estão no repositório os conjuntos que o projeto usa ou deve usar em breve (`I`, `M`, `A`, `C`, `Zifencei` e `privilege`). Os conjuntos `I` e `M` têm as assinaturas de referência: as do `I` vêm da própria `riscv-arch-test`, e as do `M` foram geradas executando cada teste no QEMU, um modelo da ISA independente do RTL:
@@ -52,7 +52,7 @@ Cada teste grava as formas de onda em `build/<núcleo>/<teste>/wave.vcd` e os re
 
 ```bash
 make test-unit-alu
-gtkwave build/multi_cycle/alu/wave.vcd
+gtkwave build/pipeline/alu/wave.vcd
 ```
 
 ## Técnicas de teste
