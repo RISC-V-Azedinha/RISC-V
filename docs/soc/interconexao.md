@@ -150,7 +150,9 @@ A CPU rodando da RAM e a vazão do DMA não mudam. O que ficou mais caro é **a 
 | `bench_v2` E1 + E5, soma | Barramento antigo | Versão 2.0, NPU nativa |
 |---|--:|--:|
 | Consultando o registrador | 563.009 ciclos | 587.753 ciclos (+4,4%) |
-| Só com interrupção | 675.410 ciclos | 697.583 ciclos (+3,3%) |
+| Só com interrupção | 675.410 ciclos | 700.404 ciclos (+3,7%) |
+
+Com a correção do `hal_os_sem_take`, que deixou de ler o relógio em esperas sem prazo, a versão 2.0 com interrupção cai para 697.583 ciclos.
 
 Nas duas versões, esperar por interrupção custa uns 19% a mais. Cada interrupção atendida leva cerca de 300 ciclos: o tratador em C (`irq_dispatch_handler`) executa umas 67 instruções, metade delas para salvar e restaurar 16 registradores, e o núcleo multiciclo gasta de 5 a 6 ciclos por instrução. O barramento entra com uns 20 desses ciclos, no *claim* e no *complete* do PLIC. Em camadas curtas, consultar o registrador é mais rápido; a interrupção vale quando a CPU tem outro trabalho a fazer durante o cálculo.
 
