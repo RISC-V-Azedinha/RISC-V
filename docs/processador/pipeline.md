@@ -1,9 +1,9 @@
 # Microarquitetura pipeline
 
-!!! info "Projeto em andamento"
-    Esta página é o **planejamento** do núcleo pipeline (issues [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58), [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) e [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60)): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. Quando o núcleo existir, os números medidos substituem as metas.
+!!! info "Núcleo implementado"
+    Esta página nasceu como o **planejamento** do núcleo pipeline (issues [#58](https://github.com/RISC-V-Azedinha/RISC-V/issues/58), [#59](https://github.com/RISC-V-Azedinha/RISC-V/issues/59) e [#60](https://github.com/RISC-V-Azedinha/RISC-V/issues/60)): as decisões, os mecanismos de tratamento de hazards e o plano de verificação, escritos antes da primeira linha de RTL. O núcleo está em `rtl/core/pipeline` e os números medidos na placa estão em [Resultados](#resultados).
 
-    A **v2.3** é a última versão só com o [multiciclo](multiciclo.md) e a última compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo. O desenvolvimento do pipeline começa depois dela.
+    O SoC usa o pipeline com `CORE_ARCH=pipeline` (`make fpga-build CORE_ARCH=pipeline`, `make test-rtos CORE_ARCH=pipeline`); o padrão continua sendo o [multiciclo](multiciclo.md), o único compatível com a interface gráfica do TCC (GUI-TCC), que lê os sinais internos da FSM multiciclo.
 
 ## Por que um pipeline
 
@@ -128,7 +128,7 @@ Com `load_use = 1`, o PC e o IF/ID seguram o valor (*stall*: na BRAM, a habilita
   <figcaption><em>Load-use</em>: o hazard é detectado no ciclo 3 (o <code>lw</code> está em EX, a <code>add</code> em ID), custa uma bolha no ciclo 4 e é resolvido pelo encaminhamento MEM/WB → EX no ciclo 5.</figcaption>
 </figure>
 
-Os sinais `usa_rs1` e `usa_rs2` vêm da decodificação e evitam paradas falsas: no `lui`, no `jal` e nas instruções do tipo I, os bits do campo `rs2` são parte do imediato, e uma coincidência com o `rd` do *load* não é uma dependência.
+Os sinais `usa_rs1` e `usa_rs2` evitam paradas falsas: no `lui`, no `jal` e nas instruções do tipo I, os bits do campo `rs2` são parte do imediato, e uma coincidência com o `rd` do *load* não é uma dependência. Na implementação eles saem direto dos bits 5..2 do *opcode*, sem o decodificador completo, porque a instrução chega da BRAM e este é um dos caminhos mais longos do núcleo (da memória ao controle da fila de busca). A regra é conservadora: `usa_rs1` vale para tudo menos `lui`, `auipc`, `jal` e `fence`, e `usa_rs2`, para desvios, *stores*, instruções do tipo R e SYSTEM. Só o CSR com imediato espera um ciclo sem precisar, o que não aparece no `cpi_bench`.
 
 O mesmo mecanismo cobre a leitura de CSRs (**CSR-use**). O banco de CSRs fica em MEM, então o valor de um `csrr` também só existe no fim de MEM, como o de um *load*. Para a detecção, basta tratar as instruções Zicsr como *loads* (`idex.mem_read or idex.is_csr`).
 
@@ -205,9 +205,13 @@ Uma instrução buscada no caminho errado, atrás de um desvio tomado, pode ter 
 
 **Interrupções.** Uma interrupção pendente e habilitada (`mip & mie ≠ 0` e `mstatus.MIE = 1`) é tratada como uma exceção da instrução que chega a MEM: essa instrução não executa (um *store* não escreve, um *load* não lê), `mepc` recebe o PC dela, e o resto é igual ao trap de uma exceção. Ela é aceita só no ciclo em que a instrução **entra** em MEM, e nunca no meio de um acesso que já começou (um *load* esperando o AXI termina antes). Depois de um *flush* o pipeline fica vazio por alguns ciclos; a interrupção espera a próxima instrução válida, o que custa no máximo três ciclos de latência.
 
+Na implementação, a decisão de tomar a interrupção usa valores registrados no ciclo anterior (`mip & mie` e `MIE`), porque ela também decide se o pedido à memória de dados sai, e esse pedido não pode depender de lógica longa. Para que um `csrc mie`, um `csrc mstatus` ou o *claim* do PLIC (um *load*) valha para a instrução seguinte, a interrupção fica dois ciclos sem ser tomada depois do *commit* de um CSR, *load* ou *store*. O efeito é só alguns ciclos a mais de latência.
+
+**Falha de acesso.** Um acesso que termina com erro (`rdy` com `err`) fica mais um ciclo em MEM, com a falha registrada, e o trap é tomado no ciclo seguinte. Assim o `rdy` da memória não chega à lógica de trap, aos CSRs e ao PC.
+
 **WFI.** O `wfi` espera em MEM, como um acesso à memória sem `rdy`: congela os estágios de trás, que não buscam nada, e deixa o barramento livre para o DMA. Ele termina quando alguma interrupção está pendente e habilitada em `mie` (com qualquer valor de `mstatus.MIE`) ou quando o depurador pede uma parada. Com `MIE = 1`, a interrupção é tomada na instrução seguinte, e o `mepc` aponta para ela, como no multiciclo ([WFI](interrupcoes.md#espera-por-interrupcao-wfi)).
 
-**Contadores.** O `minstret` conta as instruções que passam do *commit* sem exceção; o `mcycle` conta todos os ciclos.
+**Contadores.** O `minstret` conta as instruções que passam do *commit* sem exceção; o `mcycle` conta todos os ciclos. Os *loads* e *stores* são somados ao `minstret` um ciclo depois (pelo mesmo motivo: o `rdy` da memória fica fora do contador de 64 bits), e a leitura do contador soma o pendente, então o software sempre vê o valor exato.
 
 **`fence.i`.** Com várias instruções já buscadas, um programa que escreve código na memória (o *bootloader*, por exemplo) precisa garantir que as próximas buscas vejam o código novo. O `fence.i` faz isso: no *commit*, ele redireciona o PC para a instrução seguinte e descarta as três mais novas, que serão buscadas de novo. O `fence` comum é um NOP, porque o núcleo tem um só *hart*, executa os acessos em ordem e não tem *caches*.
 
@@ -268,6 +272,48 @@ O termo $f_\mathrm{load}$ é o ciclo extra de cada *load* da RAM na primeira ver
 - Conformidade I e M, E2E, FreeRTOS na simulação e todos os testes de placa com `CORE_ARCH=pipeline`.
 - `cpi_bench` com CPI total **≤ 1,5** e as mesmas saídas de conferência (`chk`) do multiciclo.
 - SoC fechando a 100 MHz com o pipeline; núcleo isolado (síntese fora de contexto) a 125 MHz.
+
+## Resultados
+
+Medidos na Nexys A7 a 100 MHz com o `cpi_bench`, nos dois núcleos e nos dois conjuntos de instruções. As saídas de conferência (`chk`) e o número de instruções são idênticos nos dois núcleos, e os números da placa batem, ciclo a ciclo, com a simulação do SoC.
+
+| Núcleo de teste | Instruções (rv32im) | Ciclos multiciclo | CPI multiciclo | Ciclos pipeline | CPI pipeline | Aceleração |
+|---|---:|---:|---:|---:|---:|---:|
+| `ula` | 16.010 | 80.042 | 5,00 | 20.012 | **1,25** | 4,0× |
+| `memoria` | 10.276 | 55.468 | 5,40 | 16.414 | **1,60** | 3,4× |
+| `desvios` | 4.554 | 24.348 | 5,35 | 7.498 | **1,65** | 3,2× |
+| `chamadas` | 19.256 | 102.372 | 5,32 | 27.995 | **1,45** | 3,7× |
+| `mul` | 4.540 | 26.788 | 5,90 | 9.276 | **2,04** | 2,9× |
+| `crc32` | 15.373 | 76.857 | 5,00 | 19.471 | **1,27** | 3,9× |
+| **total** | **70.009** | **365.875** | **5,23** | **100.666** | **1,44** | **3,6×** |
+
+Sem a extensão M (`ISA=rv32i`), a multiplicação vira uma rotina de software:
+
+| Configuração | Instruções | Ciclos | CPI | Tempo relativo |
+|---|---:|---:|---:|---:|
+| multiciclo, rv32i | 102.974 | 528.480 | 5,13 | 5,25 |
+| multiciclo, rv32im | 70.009 | 365.875 | 5,23 | 3,63 |
+| pipeline, rv32i | 102.974 | 144.017 | 1,40 | 1,43 |
+| pipeline, rv32im | 70.009 | 100.666 | 1,44 | **1,00** |
+
+O CPI sem M é um pouco menor (as instruções da rotina são simples e quase não param), mas o programa executa 47% mais instruções. No `mul`, a extensão M reduz o tempo do pipeline de 52.197 para 9.276 ciclos (5,6×).
+
+Onde os ciclos vão, núcleo por núcleo:
+
+- `ula` (1,25): o encaminhamento resolve toda a cadeia de dependências; o que sobra são os desvios do laço.
+- `memoria` (1,60): *loads* seguidos do uso do dado (*load-use*) e as esperas da porta de dados da RAM.
+- `desvios` (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (a previsão é "não tomado").
+- `chamadas` (1,45): `jal` (uma bolha) e `jalr` de retorno (duas bolhas) a cada chamada.
+- `mul` (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.
+
+**Recursos e frequência.** O SoC completo com o pipeline usa 13.868 LUTs e 10.431 *flip-flops* (contra 12.997 e 10.098 com o multiciclo: +7% e +3%), as mesmas BRAMs e os mesmos 20 DSPs, e fecha a 100 MHz. A folga é pequena: os caminhos mais longos do núcleo e os da NPU ficam todos a poucas dezenas de picossegundos do limite, e o ajuste entre eles varia com o posicionamento. Os caminhos mais longos do núcleo são:
+
+- da saída da BRAM de instruções ao controle da fila de busca e ao PC, passando pela detecção de *load-use* e pelo `jal` em ID;
+- do pedido à memória de dados ao `rdy` que volta pelo crossbar e decide o *stall* de MEM.
+
+Por isso o pedido à memória de dados sai só de registradores (a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes), e o `rdy` não chega aos CSRs nem ao PC: CSRs, `mret`, `fence.i` e `ebreak` nunca acessam a memória e fazem o *commit* sem olhar o `rdy`.
+
+**Critérios de aceitação.** Conformidade I, M e Zifencei, todos os E2E (incluindo o `test_hazards`), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (*breakpoints*, passo a passo, *watchpoints*) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.
 
 ## Roteiro
 
