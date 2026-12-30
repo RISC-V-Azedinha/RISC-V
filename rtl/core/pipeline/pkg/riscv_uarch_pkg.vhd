@@ -58,7 +58,8 @@ package riscv_uarch_pkg is
         valid  : std_logic;
         pc     : std_logic_vector(31 downto 0);
         instr  : std_logic_vector(31 downto 0);
-        target : std_logic_vector(31 downto 0);       -- PC + imm (alvo do desvio e do JAL)
+        target : std_logic_vector(31 downto 0);       -- Para onde EX desvia: PC + imm, ou PC + 4 se previsto tomado
+        pred   : std_logic;                           -- Desvio previsto como tomado em ID (BTFN)
         rs1v   : std_logic_vector(31 downto 0);
         rs2v   : std_logic_vector(31 downto 0);
         imm    : std_logic_vector(31 downto 0);

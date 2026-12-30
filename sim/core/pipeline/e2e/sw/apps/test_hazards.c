@@ -6,7 +6,8 @@
  *      o mais recente vence; x0 nunca é encaminhado;
  *   2. load-use: load seguido de ULA (rs1 e rs2), de store (dado e endereço), de desvio, de JALR e de MUL;
  *   3. dado de store vindo da ULA; load logo depois de um store no mesmo endereço;
- *   4. desvios e JALR atrás de uma dependência; o endereço de retorno do JAL e do JALR;
+ *   4. desvios e JALR atrás de uma dependência; o endereço de retorno do JAL e do JALR; a previsão BTFN
+ *      (desvio para trás previsto tomado em ID), inclusive errada e com exceção no caminho previsto;
  *   5. CSR-use e operando de CSR encaminhado;
  *   6. extensão M: dependências antes e depois, e operações seguidas;
  *   7. exceções no caminho errado (instrução ilegal e ECALL atrás de um desvio tomado ou de um JAL): o trap
@@ -154,6 +155,19 @@ int main(void) {
     asm volatile ("li %0, 0 \n li t0, 1 \n beq t0, t0, 1f \n 1: bne t0, zero, 2f \n li %0, 9 \n"
                   "2: addi %0, %0, 1" : "=&r"(r) :: "t0");                                /* desvios seguidos */
     confere(r, 1, 48);
+    /* Previsão BTFN: desvio para trás é previsto tomado em ID; EX corrige quando ele não é tomado */
+    asm volatile ("li %0, 0 \n j 2f \n 1: li %0, 9 \n j 3f \n 2: li t0, 1 \n beq t0, zero, 1b \n"
+                  "addi %0, %0, 1 \n 3:" : "=&r"(r) :: "t0");                            /* previsão errada */
+    confere(r, 1, 49);
+    asm volatile ("li %0, 0 \n li t2, 3 \n 1: addi %0, %0, 1 \n sw %0, 0(%1) \n lw t0, 0(%1) \n bne t0, t2, 1b"
+                  : "=&r"(r) : "r"(m) : "t0", "t2", "memory");                            /* laço com load-use */
+    confere(r, 3, 50);
+    asm volatile ("li %0, 0 \n li t0, 4 \n 1: addi t0, t0, -1 \n jal zero, 2f \n li %0, 99 \n 2: addi %0, %0, 1 \n"
+                  "bne t0, zero, 1b" : "=&r"(r) :: "t0");                                 /* JAL dentro do laço */
+    confere(r, 4, 51);
+    s = g_traps;
+    asm volatile ("li t0, 1 \n j 2f \n 1: ecall \n .word 0 \n 2: beq t0, zero, 1b \n nop" ::: "t0");
+    confere(g_traps, s, 52);                                                              /* trap no caminho previsto */
 
     /* 5. CSRs ---------------------------------------------------------------------------------------------- */
     print_str("HAZARDS: csr\n");

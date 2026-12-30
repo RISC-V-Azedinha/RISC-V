@@ -110,6 +110,8 @@ architecture rtl of processor_top is
     signal s_d_imm    : std_logic_vector(31 downto 0);
     signal s_d_target : std_logic_vector(31 downto 0);
     signal s_d_timm   : std_logic_vector(31 downto 0);
+    signal s_d_pc4    : std_logic_vector(31 downto 0);
+    signal s_d_bt     : std_logic;                                          -- Desvio para trás: previsto tomado
     signal s_d_rd1, s_d_rd2 : std_logic;                                    -- Lê rs1 / rs2 (pelo opcode, conservador)                      -- Imediato J (JAL) ou B (desvios)
     signal s_d_rs1v   : std_logic_vector(31 downto 0);
     signal s_d_rs2v   : std_logic_vector(31 downto 0);
@@ -445,8 +447,14 @@ begin
                             (rd_of(r_idex.instr) = s_d.instr(24 downto 20) and s_d_rd2 = '1'))
                   else '0';
 
-    -- JAL: o alvo não depende de registradores e é conhecido aqui
-    s_d_redir <= s_d.valid and s_d_ctrl.jal and not s_stall_d and not s_e_redir;   -- (o desvio de MEM tem prioridade onde importa)
+    -- Previsão estática BTFN: desvio para trás (imediato negativo, bit 31) é tomado, para a frente não. Os
+    -- laços fecham com um desvio para trás, que passa a custar 1 ciclo em vez de 2. EX confirma: se errar,
+    -- desvia para o outro caminho (PC + 4, guardado em r_idex.target).
+    s_d_bt  <= s_d_ctrl.branch and s_d.instr(31);
+    s_d_pc4 <= std_logic_vector(unsigned(s_d.pc) + 4);
+
+    -- JAL e desvio previsto tomado: o alvo não depende de registradores e é conhecido aqui
+    s_d_redir <= s_d.valid and (s_d_ctrl.jal or s_d_bt) and not s_stall_d and not s_e_redir;   -- (o desvio de MEM tem prioridade onde importa)
 
     -- ============================================================================================================
     -- EX: encaminhamento, ULA, desvios e unidade M
@@ -520,7 +528,8 @@ begin
             when c_FUNCT3_BGEU => v_cond := unsigned(s_fwd_a) >= unsigned(s_fwd_b);
             when others        => v_cond := false;
         end case;
-        if r_idex.valid = '1' and (r_idex.ctrl.jalr = '1' or (r_idex.ctrl.branch = '1' and v_cond)) then
+        -- Redireciona no JALR e quando a previsão do desvio errou (tomado sem previsão, ou previsto e não tomado)
+        if r_idex.valid = '1' and (r_idex.ctrl.jalr = '1' or (r_idex.ctrl.branch = '1' and (v_cond xor (r_idex.pred = '1')))) then
             s_e_taken <= '1';
         else
             s_e_taken <= '0';
@@ -789,7 +798,12 @@ begin
                     r_idex.valid  <= s_d.valid and not s_load_use and not s_e_redir;
                     r_idex.pc     <= s_d.pc;
                     r_idex.instr  <= s_d.instr;
-                    r_idex.target <= s_d_target;
+                    if s_d_bt = '1' then
+                        r_idex.target <= s_d_pc4;                   -- Previsto tomado: o outro caminho é PC + 4
+                    else
+                        r_idex.target <= s_d_target;
+                    end if;
+                    r_idex.pred   <= s_d_bt;
                     r_idex.rs1v   <= s_d_rs1v;
                     r_idex.rs2v   <= s_d_rs2v;
                     r_idex.imm    <= s_d_imm;
