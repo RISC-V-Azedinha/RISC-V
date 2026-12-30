@@ -718,7 +718,7 @@ Prefira commits pequenos e coerentes: um commit que muda o RTL junto com o seu t
 - [ ] `make soc-config-check` passa, se mexeu no `soc_config.yml`.
 - [ ] `python3 scripts/gera_deps.py` foi rodado, se criou ou moveu arquivos VHDL ou de teste.
 - [ ] A síntese fecha a temporização (WNS ≥ 0), se mexeu em RTL.
-- [ ] `make test-rtos-all` passa, se mexeu no núcleo multiciclo, no SoC, na HAL ou em `sw/rtos/` (cerca de 30 minutos; esse teste não roda na CI).
+- [ ] `make test-rtos-all` passa, se mexeu num núcleo (pipeline ou multiciclo), no SoC, na HAL ou em `sw/rtos/` (cerca de 30 minutos; esse teste não roda na CI).
 - [ ] A documentação foi atualizada e `mkdocs build --strict` passa.
 
 ### A integração contínua

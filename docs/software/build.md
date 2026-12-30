@@ -23,7 +23,7 @@ Apesar do "64" no nome, o mesmo *toolchain* gera código de 32 bits quando receb
 - `--specs=picolibc.specs`: os cabeçalhos da *picolibc*, uma libc pequena para sistemas embarcados.
 
 !!! note "Multiplicação em hardware ou em software"
-    O núcleo multiciclo implementa a extensão M, e por padrão o GCC emite `mul`, `div` e `rem` diretamente. A variável `ISA` troca o conjunto de instruções de todo o software da FPGA:
+    Os núcleos pipeline e multiciclo implementam a extensão M, e por padrão o GCC emite `mul`, `div` e `rem` diretamente. A variável `ISA` troca o conjunto de instruções de todo o software da FPGA:
 
     ```bash
     make upload SW=bench_server              # padrão: ISA=rv32im

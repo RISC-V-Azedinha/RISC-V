@@ -34,7 +34,7 @@ make test-e2e-soc_top           # end-to-end: o SoC completo, com o bootloader
 make test-compliance            # suíte oficial de conformidade RV32I (EXT=M: extensão M)
 ```
 
-Por padrão, os testes usam o núcleo multiciclo; para o monociclo, acrescente `CORE_ARCH=single_cycle`. Nos testes *end-to-end* do processador, `APP=<programa>` escolhe o programa de `sim/core/<núcleo>/e2e/sw/apps/` (o padrão é `hello`). Cada teste grava as formas de onda em `build/<núcleo>/<teste>/wave.vcd`, que podem ser abertas no GTKWave:
+Por padrão, os testes usam o núcleo pipeline; para o multiciclo, acrescente `CORE_ARCH=multi_cycle`, e para o monociclo, `CORE_ARCH=single_cycle`. Nos testes *end-to-end* do processador, `APP=<programa>` escolhe o programa de `sim/core/<núcleo>/e2e/sw/apps/` (o padrão é `hello`). Cada teste grava as formas de onda em `build/<núcleo>/<teste>/wave.vcd`, que podem ser abertas no GTKWave:
 
 ```bash
 gtkwave build/multi_cycle/alu/wave.vcd

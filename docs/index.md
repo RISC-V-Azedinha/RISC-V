@@ -26,13 +26,13 @@ $$
 T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{ciclo}},
 $$
 
-em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por instrução) da microarquitetura e $T_{\text{ciclo}}$ do caminho crítico. Uma organização [monociclo](processador/monociclo.md) tem CPI igual a 1, mas o período do relógio precisa acomodar a instrução mais lenta; a organização [multiciclo](processador/multiciclo.md), usada no SoC, divide cada instrução em estágios, reaproveita as unidades funcionais e permite um relógio mais rápido.
+em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por instrução) da microarquitetura e $T_{\text{ciclo}}$ do caminho crítico. Uma organização [monociclo](processador/monociclo.md) tem CPI igual a 1, mas o período do relógio precisa acomodar a instrução mais lenta; a organização [multiciclo](processador/multiciclo.md) divide cada instrução em estágios, reaproveita as unidades funcionais e permite um relógio mais rápido; e a [pipeline](processador/pipeline.md), usada no SoC, sobrepõe os estágios de instruções seguidas e chega perto de uma instrução por ciclo, com o relógio do multiciclo.
 
 ## Recursos
 
 | Bloco | Descrição |
 |---|---|
-| Núcleo | RV32IM_Zicsr multiciclo, modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC) |
+| Núcleo | RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,36 medido na placa), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível |
 | Interconexão | *Crossbar* com arbitragem por escravo: mestres que acessam escravos diferentes são atendidos no mesmo ciclo |
 | Memórias | Boot ROM de 4 KB (bootloader) e RAM de 256 KB de porta dupla |
 | DMA | Controlador de acesso direto à memória, mestre do barramento ao lado da CPU |

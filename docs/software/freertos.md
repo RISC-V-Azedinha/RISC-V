@@ -2,7 +2,7 @@
 
 O SoC roda o [FreeRTOS](https://www.freertos.org/), um sistema operacional de tempo real (RTOS) pequeno, usado em microcontroladores e no ESP-IDF da Espressif. Com ele, um programa se divide em **tarefas** independentes, que o *kernel* alterna sozinho: uma tarefa pisca um LED, outra atende a UART, outra calcula, e cada uma é escrita como se tivesse a CPU só para ela.
 
-O porte usa o *port* oficial do FreeRTOS para RISC-V (`portable/GCC/RISC-V`), sem modificações: o núcleo multiciclo implementa tudo o que ele exige do *hardware*.
+O porte usa o *port* oficial do FreeRTOS para RISC-V (`portable/GCC/RISC-V`), sem modificações: os núcleos pipeline e multiciclo implementam tudo o que ele exige do *hardware*.
 
 | Item | Valor |
 |---|---|
@@ -246,11 +246,11 @@ O programa é compilado com `-DRTOS_SIM`, que o `rtos_hal` usa para reduzir o n�
 
 Para caber num tempo razoável, a simulação usa um *tick* de 10 kHz (`RTOS_SIM_TICK_HZ`, 10 mil ciclos por *tick*), o programa é compilado com `-Os` e a UART é acelerada para 16 ciclos por bit (`RTOS_SIM_BIT_NS`, pelo *generic* `BAUD_RATE` do `soc_top`; com 8, o laço de recepção do *bootloader*, que lê a UART pela ponte APB, não acompanha a chegada dos bytes). Mesmo assim, simular o SoC inteiro é lento (alguns milhares de ciclos por segundo): o envio dos 28 KB pela UART domina o tempo, e cada programa leva de 12 a 15 minutos.
 
-Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa no núcleo multiciclo, no SoC, na HAL ou em `sw/rtos/`, rode os dois localmente:
+Por isso esse teste **não roda na CI**, onde os dois programas levavam mais de uma hora. Antes de abrir um *pull request* que mexa num núcleo (pipeline ou multiciclo), no SoC, na HAL ou em `sw/rtos/`, rode os dois localmente:
 
 ```bash
 make test-rtos-all                   # rtos_teste e rtos_hal, cerca de 30 minutos
 ```
 
 !!! note "Custo da troca de contexto"
-    No núcleo multiciclo, salvar e restaurar os 31 registradores e escolher a próxima tarefa custa cerca de 2.400 ciclos (24 µs a 100 MHz). Com o *tick* de 1 ms da placa, isso é 2,4% da CPU por *tick*; na simulação, com 10 mil ciclos por *tick*, chega a um quarto do tempo, por isso as tarefas de carga do teste só rodam depois das demais.
+    No núcleo multiciclo, salvar e restaurar os 31 registradores e escolher a próxima tarefa custa cerca de 2.400 ciclos (24 µs a 100 MHz). Com o *tick* de 1 ms da placa, isso é 2,4% da CPU por *tick*. No pipeline, que executa as mesmas instruções com um CPI quase 4 vezes menor, o custo cai na mesma proporção; na simulação, com 10 mil ciclos por *tick*, chega a um quarto do tempo, por isso as tarefas de carga do teste só rodam depois das demais.
