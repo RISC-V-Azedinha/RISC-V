@@ -2,7 +2,7 @@ import os
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 # -----------------------------------------------------------------------------
 # Utilitários de Log
@@ -26,11 +26,11 @@ def log_error(msg):
 # -----------------------------------------------------------------------------
 async def bus_write(dut, addr, data):
     """Escrita pelo APB (SETUP + ACCESS)."""
-    await ApbMaster(dut).write(addr, data)
+    await ApbManager(dut).write(addr, data)
 
 async def bus_read(dut, addr):
     """Leitura pelo APB (SETUP + ACCESS)."""
-    return await ApbMaster(dut).read(addr)
+    return await ApbManager(dut).read(addr)
 
 # -----------------------------------------------------------------------------
 # Reset e Setup
@@ -40,7 +40,7 @@ async def setup_dut(dut):
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     
     dut.rst_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     dut.paddr_i.value = 0
     dut.pwdata_i.value = 0
     dut.Irq_Sources_i.value = 0

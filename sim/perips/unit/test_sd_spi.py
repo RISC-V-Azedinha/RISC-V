@@ -2,7 +2,7 @@
 # File: test_sd_spi.py
 # =====================================================================================================================
 #
-# >>> Descrição: Testbench do mestre SPI do slot de microSD. Um modelo de escravo SPI (modo 0) recebe os bytes
+# >>> Descrição: Testbench do controlador SPI do slot de microSD. Um modelo de subordinado SPI (modo 0) recebe os bytes
 #       enviados pelo controlador e devolve uma fila de bytes programada, para conferir o protocolo bit a bit.
 #
 # =====================================================================================================================
@@ -13,7 +13,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, FallingEdge, ReadOnly, ClockCycles, Edge
 
 from sim.core.single_cycle.include.test_utils import log_header, log_info, log_success, log_error
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 # =====================================================================================================================
 # MAPA DE REGISTRADORES
@@ -29,7 +29,7 @@ STATUS_BUSY, STATUS_CD = 1 << 0, 1 << 1
 
 async def reset_dut(dut):
     dut.rst_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     dut.paddr_i.value = 0
     dut.pwdata_i.value = 0
     dut.sd_miso_i.value = 1
@@ -39,10 +39,10 @@ async def reset_dut(dut):
     await RisingEdge(dut.clk_i)
 
 async def bus_write(dut, address, data):
-    await ApbMaster(dut).write(address, data)
+    await ApbManager(dut).write(address, data)
 
 async def bus_read(dut, address):
-    return await ApbMaster(dut).read(address)
+    return await ApbManager(dut).read(address)
 
 async def transfer(dut, byte):
     """Envia um byte como o driver faz: escreve DATA, espera BUSY baixar e lê o byte recebido."""
@@ -57,10 +57,10 @@ def check(cond, msg):
         assert False, msg
 
 # =====================================================================================================================
-# MODELO DO CARTÃO (ESCRAVO SPI MODO 0)
+# MODELO DO CARTÃO (SUBORDINADO SPI MODO 0)
 # =====================================================================================================================
 
-class SpiSlave:
+class SpiPeripheral:
     """Amostra o MOSI na subida do SCK e muda o MISO na descida, como o cartão no modo SPI."""
 
     def __init__(self, dut):
@@ -160,7 +160,7 @@ async def test_transfer(dut):
     log_header("TRANSFERÊNCIA DE UM BYTE")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
-    card = SpiSlave(dut)
+    card = SpiPeripheral(dut)
 
     await bus_write(dut, REG_DIV, 3)
     card.load([0x3C])
@@ -181,7 +181,7 @@ async def test_write_while_busy(dut):
     log_header("ESCRITA COM BUSY")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
-    card = SpiSlave(dut)
+    card = SpiPeripheral(dut)
 
     await bus_write(dut, REG_DIV, 5)
     await bus_write(dut, REG_DATA, 0x12)
@@ -199,7 +199,7 @@ async def test_random_stream(dut):
     log_header("SEQUÊNCIA ALEATÓRIA")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
-    card = SpiSlave(dut)
+    card = SpiPeripheral(dut)
     rng = random.Random(1234)
 
     sent = []

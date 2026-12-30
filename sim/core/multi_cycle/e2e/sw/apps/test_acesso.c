@@ -2,7 +2,7 @@
  * test_acesso.c - Teste ponta a ponta das exceções de acesso no processor_top multiciclo.
  *
  * O testbench (test_processor_top.py) responde com erro (rdy e err juntos) a qualquer acesso a partir de
- * 0xF0000000, nas duas portas, como o roteador e o crossbar do SoC fazem com uma região sem escravo.
+ * 0xF0000000, nas duas portas, como o roteador e o crossbar do SoC fazem com uma região sem subordinado.
  * Confere, para cada caso, mcause, mtval (o endereço), mepc e o efeito na instrução:
  *   1. load  com erro: load access fault (5); o registrador de destino não muda;
  *   2. store com erro: store access fault (7);

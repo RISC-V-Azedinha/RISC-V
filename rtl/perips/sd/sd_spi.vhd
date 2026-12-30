@@ -2,7 +2,7 @@
 --
 -- File: sd_spi.vhd
 --
--- Descrição : Mestre SPI para o slot de microSD da placa (modo SPI do cartão, SPI modo 0).
+-- Descrição : Controlador SPI para o slot de microSD da placa (modo SPI do cartão, SPI modo 0).
 --
 --             O controlador só transfere bytes: a CPU escreve um byte em DATA, espera BUSY baixar e lê o byte
 --             que o cartão devolveu. Os comandos do cartão (CMD0, CMD17, ...) ficam no software.
@@ -32,7 +32,7 @@ entity sd_spi is
         clk_i        : in  std_logic;
         rst_i        : in  std_logic;
 
-        -- APB (escravo, sem estados de espera)
+        -- APB (subordinado, sem estados de espera)
         psel_i     : in  std_logic;
         penable_i  : in  std_logic;
         pwrite_i   : in  std_logic;

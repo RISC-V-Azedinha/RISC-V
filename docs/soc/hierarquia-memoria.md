@@ -27,9 +27,9 @@ Antes de tudo, uma medida de referência da disputa pela porta B:
 
 ## RAM em bancos
 
-- **Divisão:** os 256 KB em 4 bancos de 64 KB, entrelaçados por palavra (bits [3:2] do endereço). Assim, varreduras sequenciais da CPU, do DMA e da NPU se espalham pelos bancos, e dois mestres em bancos diferentes trabalham no mesmo ciclo.
+- **Divisão:** os 256 KB em 4 bancos de 64 KB, entrelaçados por palavra (bits [3:2] do endereço). Assim, varreduras sequenciais da CPU, do DMA e da NPU se espalham pelos bancos, e dois gerenciadores em bancos diferentes trabalham no mesmo ciclo.
 - **Porta A:** cada banco é um `dual_port_ram` próprio. A porta A continua só das instruções, com o banco escolhido pelo endereço da busca e a resposta registrada, como o roteador do núcleo já faz.
-- **Porta B:** cada banco ganha um árbitro de três mestres (CPU, adaptador AXI do DMA e NPU), com prioridade fixa e o mesmo *lock* do `bus_mux2` atual.
+- **Porta B:** cada banco ganha um árbitro de três gerenciadores (CPU, adaptador AXI do DMA e NPU), com prioridade fixa e o mesmo *lock* do `bus_mux2` atual.
 - **Adaptador AXI:** o `axil_to_bus` da RAM, no começo, continua um só e distribui os pedidos pelo endereço, para não mudar o *crossbar*. Um adaptador por banco fica para depois.
 - **Pré-busca sequencial:** com o entrelaçamento por palavra, a próxima palavra está no banco seguinte. A pré-busca vira "ler o banco seguinte em paralelo", o que dá até quatro palavras por ciclo ao DMA.
 - **Leitura antecipada do pipeline:** volta aqui, com a dica do endereço indo só ao banco certo, um caminho bem mais curto que o atual até as 64 BRAMs.
@@ -37,7 +37,7 @@ Antes de tudo, uma medida de referência da disputa pela porta B:
 - **Alternativa,** se a temporização não fechar: entrelaçar por bloco (bits altos do endereço). Os *buffers* da NPU e do DMA ficam num banco, e a pilha e os dados da CPU noutro, organizados pelo `link.ld`.
 - **Critérios de aceitação:**
     - banda agregada CPU + DMA medida;
-    - CPI sem regressão com um mestre só;
+    - CPI sem regressão com um gerenciador só;
     - WNS ≥ 0 a 100 MHz.
 
 ## DDR2 e caches

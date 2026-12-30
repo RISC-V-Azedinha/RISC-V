@@ -5,9 +5,9 @@
 -- ARQUIVO GERADO por scripts/gen_soc_config.py a partir de soc_config.yml. NÃO EDITE: mude o YAML e rode
 -- "make soc-config".
 --
--- Descrição : Mapa de memória do SoC: escravos da interconexão, decodificação de endereços, endereços base,
+-- Descrição : Mapa de memória do SoC: subordinados da interconexão, decodificação de endereços, endereços base,
 --             fontes de interrupção da PLIC, habilitação de cada periférico e parâmetros.
---             Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.
+--             Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -19,15 +19,15 @@ package soc_map_pkg is
     -- Frequência do relógio do sistema (Hz)
     constant C_CLK_FREQ : integer := 100000000;
 
-    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo escravo)
+    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)
     constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00020401";
     constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"00000FFF";
 
-    -- Escravos da interconexão (SLV_NONE = endereço não mapeado)
-    type slave_t is (SLV_NONE, SLV_ROM, SLV_RAM, SLV_UART, SLV_GPIO, SLV_VGA, SLV_NPU, SLV_DMA, SLV_CLINT, SLV_PLIC, SLV_SD, SLV_UART2, SLV_SYSID);
+    -- Subordinados da interconexão (SUB_NONE = endereço não mapeado)
+    type subordinate_t is (SUB_NONE, SUB_ROM, SUB_RAM, SUB_UART, SUB_GPIO, SUB_VGA, SUB_NPU, SUB_DMA, SUB_CLINT, SUB_PLIC, SUB_SD, SUB_UART2, SUB_SYSID);
 
     -- Subtipo usado como índice dos arrays do barramento
-    subtype valid_slave_t is slave_t range SLV_ROM to SLV_SYSID;
+    subtype valid_subordinate_t is subordinate_t range SUB_ROM to SUB_SYSID;
 
     -- Endereços base
     constant C_BASE_ROM   : std_logic_vector(31 downto 0) := x"00000000";
@@ -68,22 +68,22 @@ package soc_map_pkg is
     constant C_UART_BAUD  : integer := 921600;
     constant C_UART2_BAUD : integer := 115200;
 
-    -- Escravos do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)
-    type axi_slave_t is (AXS_NONE, AXS_ROM, AXS_RAM, AXS_VGA, AXS_NPU, AXS_APB);
-    subtype valid_axi_slave_t is axi_slave_t range AXS_ROM to AXS_APB;
+    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)
+    type axi_subordinate_t is (AXS_NONE, AXS_ROM, AXS_RAM, AXS_VGA, AXS_NPU, AXS_APB);
+    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_ROM to AXS_APB;
 
-    -- Escravos do APB, atrás da ponte (APS_NONE = DECERR na ponte)
-    type apb_slave_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID);
-    subtype valid_apb_slave_t is apb_slave_t range APS_UART to APS_SYSID;
+    -- Subordinados do APB, atrás da ponte (APS_NONE = DECERR na ponte)
+    type apb_subordinate_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID);
+    subtype valid_apb_subordinate_t is apb_subordinate_t range APS_UART to APS_SYSID;
 
-    -- Escravo que atende um endereço
-    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;
+    -- Subordinado que atende um endereço
+    function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t;
 
-    -- Escravo do crossbar: regiões do APB vão à ponte; escravo AXI desabilitado ou região livre dá AXS_NONE
-    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t;
+    -- Subordinado do crossbar: regiões do APB vão à ponte; subordinado AXI desabilitado ou região livre dá AXS_NONE
+    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t;
 
-    -- Escravo do APB: periférico desabilitado ou região fora do APB dá APS_NONE
-    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t;
+    -- Subordinado do APB: periférico desabilitado ou região fora do APB dá APS_NONE
+    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t;
 
     -- Atributos de região (PMA)
     function regiao_exec(addr : std_logic_vector(31 downto 0)) return boolean;   -- executável: aceita busca de instruções
@@ -94,26 +94,26 @@ end package;
 
 package body soc_map_pkg is
 
-    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t is
+    function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t is
     begin
         case addr(31 downto 28) is
-            when x"0" => return SLV_ROM;
-            when x"1" => return SLV_UART;
-            when x"2" => return SLV_GPIO;
-            when x"3" => return SLV_VGA;
-            when x"4" => return SLV_DMA;
-            when x"5" => return SLV_CLINT;
-            when x"6" => return SLV_PLIC;
-            when x"7" => return SLV_SD;
-            when x"8" => return SLV_RAM;
-            when x"9" => return SLV_NPU;
-            when x"A" => return SLV_UART2;
-            when x"B" => return SLV_SYSID;
-            when others => return SLV_NONE;
+            when x"0" => return SUB_ROM;
+            when x"1" => return SUB_UART;
+            when x"2" => return SUB_GPIO;
+            when x"3" => return SUB_VGA;
+            when x"4" => return SUB_DMA;
+            when x"5" => return SUB_CLINT;
+            when x"6" => return SUB_PLIC;
+            when x"7" => return SUB_SD;
+            when x"8" => return SUB_RAM;
+            when x"9" => return SUB_NPU;
+            when x"A" => return SUB_UART2;
+            when x"B" => return SUB_SYSID;
+            when others => return SUB_NONE;
         end case;
     end function;
 
-    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t is
+    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t is
     begin
         case addr(31 downto 28) is
             when x"0" => return AXS_ROM;
@@ -132,7 +132,7 @@ package body soc_map_pkg is
         end case;
     end function;
 
-    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t is
+    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t is
     begin
         case addr(31 downto 28) is
             when x"1" => return APS_UART;

@@ -39,7 +39,7 @@
 #define MTIME_LO        (*(volatile uint32_t *)(SOC_CLINT_BASE + 0x10)) /**< Contador do CLINT (1 tick por ciclo). */
 #define TICKS_MS        (SOC_CLK_HZ / 1000u)                            /**< Ticks por milissegundo. */
 
-#define SD_BASE         SOC_SD_BASE /**< Mestre SPI do slot de microSD. */
+#define SD_BASE         SOC_SD_BASE /**< Controlador SPI do slot de microSD. */
 #define SD_DATA         (*(volatile uint32_t *)(SD_BASE + 0x0))
 #define SD_CTRL         (*(volatile uint32_t *)(SD_BASE + 0x4))
 #define SD_DIV          (*(volatile uint32_t *)(SD_BASE + 0x8))

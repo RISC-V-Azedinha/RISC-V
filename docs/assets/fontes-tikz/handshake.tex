@@ -1,10 +1,10 @@
-% Handshake vld/rdy entre um mestre e um escravo do barramento.
+% Handshake vld/rdy entre um gerenciador e um subordinado do barramento.
 \begin{tikzpicture}[font=\footnotesize,>={Stealth[length=1.6mm]},
   mod/.style={draw,thick,rounded corners=3pt,align=center,minimum width=26mm,minimum height=22mm,font=\footnotesize\bfseries},
   sig/.style={font=\scriptsize\ttfamily}]
   % ---------------- blocos
-  \node[mod,fill=blue!14] (m) at (0,0) {Mestre\\[-1pt]{\scriptsize\normalfont (CPU ou DMA)}};
-  \node[mod,fill=green!16] (s) at (6.4,0) {Escravo\\[-1pt]{\scriptsize\normalfont (memória ou periférico)}};
+  \node[mod,fill=blue!14] (m) at (0,0) {Gerenciador\\[-1pt]{\scriptsize\normalfont (CPU ou DMA)}};
+  \node[mod,fill=green!16] (s) at (6.4,0) {Subordinado\\[-1pt]{\scriptsize\normalfont (memória ou periférico)}};
   \draw[->,thick] ($(m.east)+(0,0.65)$) -- node[sig,above]{vld} ($(s.west)+(0,0.65)$);
   \draw[->,thick] ($(m.east)+(0,0.2)$) -- node[sig,above]{addr, we, data} ($(s.west)+(0,0.2)$);
   \draw[<-,thick] ($(m.east)+(0,-0.3)$) -- node[sig,above]{rdy} ($(s.west)+(0,-0.3)$);

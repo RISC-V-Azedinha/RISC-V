@@ -13,26 +13,26 @@
 #   docs/soc/memoria-dma.md                 tabela do mapa de memória (entre os marcadores)
 #
 # Regras:
-#   - Cada escravo ocupa uma região de 256 MB: a base precisa ter os 28 bits inferiores em zero.
+#   - Cada subordinado ocupa uma região de 256 MB: a base precisa ter os 28 bits inferiores em zero.
 #   - Endereços e IRQs são fixos, mesmo com o periférico desabilitado: um binário compilado para
 #     uma configuração continua com os mesmos endereços em outra.
 #   - "enabled: false" tira o periférico da síntese. Um acesso a ele responde com erro de decodificação
 #     (DECERR): a CPU recebe uma exceção de acesso e o DMA para com erro. As saídas do periférico ficam
 #     em repouso, e os pinos da entidade de topo continuam existindo.
-#   - "bus" diz onde o escravo fica: "axi" (crossbar AXI4-Lite: memórias e quem recebe dados em volume)
+#   - "bus" diz onde o subordinado fica: "axi" (crossbar AXI4-Lite: memórias e quem recebe dados em volume)
 #     ou "apb" (atrás da ponte: registradores de controle). O padrão é "apb".
 #   - "pma" lista os atributos da região: "exec" (aceita busca de instruções), "cacheable" (pode ficar
 #     em cache) e "idempotent" (leitura sem efeito colateral). Só a ROM e a RAM têm atributos.
 #   - "required: true" marca os blocos sem os quais o SoC não inicializa; não podem ser desabilitados.
-#   - A ordem da lista é a ordem do tipo slave_t no VHDL e a dos bits de FEATURES no sysid (bit i = i-ésimo
-#     escravo). Acrescente escravos novos no fim, para os bits dos antigos não mudarem.
+#   - A ordem da lista é a ordem do tipo subordinate_t no VHDL e a dos bits de FEATURES no sysid (bit i = i-ésimo
+#     subordinado). Acrescente subordinados novos no fim, para os bits dos antigos não mudarem.
 #   - "version" é a versão do SoC (maior.menor.correção), lida pelo software no registrador VERSION do sysid.
 # ==================================================================================================
 
 version: 2.4.1
 clock_hz: 100000000
 
-slaves:
+subordinates:
   - name: rom
     description: Boot ROM (bootloader)
     base: 0x00000000
@@ -98,7 +98,7 @@ slaves:
     enabled: true
 
   - name: sd
-    description: Cartão microSD (mestre SPI)
+    description: Cartão microSD (controlador SPI)
     base: 0x70000000
     bus: apb
     enabled: true

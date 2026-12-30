@@ -8,7 +8,7 @@
 --             (atributo "exec" do soc_config.yml) termina na hora com erro: instruction access fault.
 --
 --             Dados: os da RAM (região 0x8) vão à porta B dela, direto, com a latência de hoje (memória local,
---             como uma TCM). Os demais viram transações AXI4-Lite no mestre da CPU: um acesso por vez, com o
+--             como uma TCM). Os demais viram transações AXI4-Lite no gerenciador da CPU: um acesso por vez, com o
 --             RRESP/BRESP de erro virando load/store access fault no núcleo.
 --
 --             Interface de dados do núcleo: o pedido (vld, endereço, dado e máscara de bytes) fica estável até
@@ -59,7 +59,7 @@ entity cpu_mem_router is
         ram_b_req_o  : out bus_req_t;
         ram_b_rsp_i  : in  bus_rsp_t;
 
-        -- Mestre AXI4-Lite da CPU
+        -- Gerenciador AXI4-Lite da CPU
         m_axil_o     : out axil_req_t;
         m_axil_i     : in  axil_rsp_t
     );
@@ -73,7 +73,7 @@ architecture rtl of cpu_mem_router is
     signal r_aw_done : std_logic := '0';
     signal r_w_done  : std_logic := '0';
 
-    signal s_if_slv  : slave_t;
+    signal s_if_sub  : subordinate_t;
     signal s_if_ok   : boolean;
     signal s_d_ram   : std_logic;
     signal s_axi_rd  : std_logic;          -- Pedido de leitura para o AXI, em repouso
@@ -91,28 +91,28 @@ begin
     -- Instruções
     -- =============================================================================================================
 
-    s_if_slv <= decodifica(imem_addr_i);
+    s_if_sub <= decodifica(imem_addr_i);
     s_if_ok  <= regiao_exec(imem_addr_i);
 
     rom_a_req_o.addr <= imem_addr_i;
     rom_a_req_o.data <= (others => '0');
     rom_a_req_o.we   <= "0000";
-    rom_a_req_o.vld  <= imem_vld_i when s_if_slv = SLV_ROM and s_if_ok else '0';
+    rom_a_req_o.vld  <= imem_vld_i when s_if_sub = SUB_ROM and s_if_ok else '0';
 
     ram_a_req_o.addr <= imem_addr_i;
     ram_a_req_o.data <= (others => '0');
     ram_a_req_o.we   <= "0000";
-    ram_a_req_o.vld  <= imem_vld_i when s_if_slv = SLV_RAM and s_if_ok else '0';
+    ram_a_req_o.vld  <= imem_vld_i when s_if_sub = SUB_RAM and s_if_ok else '0';
 
     GEN_IF_MULTI: if not PIPE_IF generate
-        imem_data_o <= rom_a_rsp_i.data when s_if_slv = SLV_ROM else
-                       ram_a_rsp_i.data when s_if_slv = SLV_RAM else
+        imem_data_o <= rom_a_rsp_i.data when s_if_sub = SUB_ROM else
+                       ram_a_rsp_i.data when s_if_sub = SUB_RAM else
                        (others => '0');
         imem_rdy_o  <= imem_vld_i       when not s_if_ok    else
-                       rom_a_rsp_i.rdy  when s_if_slv = SLV_ROM else
-                       ram_a_rsp_i.rdy  when s_if_slv = SLV_RAM else
+                       rom_a_rsp_i.rdy  when s_if_sub = SUB_ROM else
+                       ram_a_rsp_i.rdy  when s_if_sub = SUB_RAM else
                        imem_vld_i;
-        imem_err_o  <= '0' when s_if_ok and (s_if_slv = SLV_ROM or s_if_slv = SLV_RAM) else imem_vld_i;
+        imem_err_o  <= '0' when s_if_ok and (s_if_sub = SUB_ROM or s_if_sub = SUB_RAM) else imem_vld_i;
     end generate;
 
     GEN_IF_PIPE: if PIPE_IF generate
@@ -123,9 +123,9 @@ begin
                 r_if_ram <= '0';
                 r_if_err <= '0';
                 if rst_i = '0' and imem_vld_i = '1' then
-                    if s_if_ok and s_if_slv = SLV_ROM then
+                    if s_if_ok and s_if_sub = SUB_ROM then
                         r_if_rom <= '1';
-                    elsif s_if_ok and s_if_slv = SLV_RAM then
+                    elsif s_if_ok and s_if_sub = SUB_RAM then
                         r_if_ram <= '1';
                     else
                         r_if_err <= '1';
@@ -145,7 +145,7 @@ begin
     -- Dados: RAM direta ou AXI4-Lite
     -- =============================================================================================================
 
-    s_d_ram <= '1' when decodifica(dmem_addr_i) = SLV_RAM else '0';
+    s_d_ram <= '1' when decodifica(dmem_addr_i) = SUB_RAM else '0';
 
     ram_b_req_o.addr <= dmem_addr_i;
     ram_b_req_o.data <= dmem_data_i;

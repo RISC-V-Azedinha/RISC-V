@@ -38,7 +38,7 @@ void hal_irq_dispatch_external(void);
 
 /**
  * @brief Chamada pelo despachante do BSP numa exceção síncrona (mcause com o bit 31 em 0): acesso a endereço
- *        sem escravo ou a periférico fora da síntese (mcause 1, 5 e 7), instrução ilegal (2), ECALL (11) etc.
+ *        sem subordinado ou a periférico fora da síntese (mcause 1, 5 e 7), instrução ilegal (2), ECALL (11) etc.
  *
  * A versão padrão (fraca) escreve a causa, o mepc e o mtval na UART e para o núcleo: voltar para a mesma
  * instrução repetiria o erro para sempre. Um programa pode definir a sua para tratar a exceção; para continuar

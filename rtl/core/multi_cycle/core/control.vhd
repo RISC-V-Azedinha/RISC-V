@@ -41,7 +41,7 @@ entity control is
         -- Entradas
             
             Clk_i          : in  std_logic;                          -- CLOCK global
-            Reset_i        : in  std_logic;                          -- Sinal de Master-Reset (IF)
+            Reset_i        : in  std_logic;                          -- Sinal de reset geral (IF)
 
         ----------------------------------------------------------------------------------------------------------
         -- Interface de Handshake

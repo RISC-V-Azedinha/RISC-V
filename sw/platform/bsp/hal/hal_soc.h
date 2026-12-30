@@ -21,7 +21,7 @@
 typedef struct {
     uint32_t version;       // maior << 16 | menor << 8 | correção
     uint32_t clk_hz;
-    uint32_t features;      // bit i = i-ésimo escravo (SOC_FEATURE_*)
+    uint32_t features;      // bit i = i-ésimo subordinado (SOC_FEATURE_*)
     uint32_t core;          // SOC_CORE_*
     uint32_t build;         // commit do bitstream (8 dígitos hexadecimais), 0 sem build.tcl
 } soc_info_t;
@@ -36,7 +36,7 @@ typedef enum {
 
 /*
  * Lê a identificação. Retorna false (e não toca em *info) se o bitstream não tem o sysid: a leitura de um
- * endereço sem escravo não derruba o programa, a HAL a sonda com um tratador de exceção temporário.
+ * endereço sem subordinado não derruba o programa, a HAL a sonda com um tratador de exceção temporário.
  */
 bool hal_soc_info(soc_info_t *info);
 

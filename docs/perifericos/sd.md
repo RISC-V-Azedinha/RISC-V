@@ -5,7 +5,7 @@ O SoC usa o slot de microSD da placa (Nexys A7 ou Nexys 4) para **guardar um pro
 
 | Parte | Arquivo | Função |
 | --- | --- | --- |
-| Mestre SPI | `rtl/perips/sd/sd_spi.vhd` | Transfere bytes com o cartão (modo SPI do cartão, SPI modo 0) |
+| Controlador SPI | `rtl/perips/sd/sd_spi.vhd` | Transfere bytes com o cartão (modo SPI do cartão, SPI modo 0) |
 | Bootloader | `sw/platform/bootloader/boot.c` | Inicializa o cartão, grava e carrega o programa |
 | Uploader | `tools/upload.py` | `--save` grava o programa no cartão; `--erase-sd` apaga |
 | Gravação pelo computador | `tools/sd_image.py` | Grava o mesmo formato com o cartão num leitor USB |
@@ -62,7 +62,7 @@ Cartões formatados pelo padrão da SD Association deixam livre o começo do car
 
 A gravação primeiro apaga o cabeçalho, depois grava o programa e só no fim grava o cabeçalho novo: se a energia cair no meio, o cartão fica sem programa, nunca com um programa pela metade.
 
-## O Mestre SPI
+## O controlador SPI
 
 ### Pinos
 
@@ -116,7 +116,7 @@ Medido na Nexys A7 com esse cartão: inicialização + gravação de 5 KB em 65 
 
 ## Verificação
 
-`make test-unit-sd_spi` usa um modelo de cartão (escravo SPI modo 0) no testbench:
+`make test-unit-sd_spi` usa um modelo de cartão (subordinado SPI modo 0) no testbench:
 
 | Teste | O que confere |
 | --- | --- |

@@ -2,7 +2,7 @@
 """
 Gera, a partir de soc_config.yml, os arquivos que dependem do mapa de memória do SoC:
 
-    rtl/soc/soc_map_pkg.vhd                 package VHDL (escravos, decodificação, bases, IRQs, C_EN_*)
+    rtl/soc/soc_map_pkg.vhd                 package VHDL (subordinados, decodificação, bases, IRQs, C_EN_*)
     sw/platform/bsp/soc_config.h       cabeçalho C (SOC_*_BASE, SOC_*_IRQ, SOC_HAS_*)
     sim/soc/soc_map.py                      constantes Python para os testes Cocotb
     docs/soc/memoria-dma.md                 tabela do mapa de memória, entre os marcadores
@@ -32,7 +32,7 @@ OUT_DOC = 'docs/soc/memoria-dma.md'
 DOC_BEGIN = '<!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->'
 DOC_END = '<!-- END soc_config -->'
 
-REGION_BITS = 28            # cada escravo ocupa 2^28 bytes (256 MB), escolhido pelo nibble superior
+REGION_BITS = 28            # cada subordinado ocupa 2^28 bytes (256 MB), escolhido pelo nibble superior
 PLIC_SOURCES = 32           # fontes da PLIC (0 = nenhuma)
 PMA_ATTRS = ('exec', 'cacheable', 'idempotent')   # atributos de região (PMA)
 
@@ -49,8 +49,8 @@ def load_config(path):
     with open(path, encoding='utf-8') as f:
         cfg = yaml.safe_load(f)
 
-    if not isinstance(cfg, dict) or 'slaves' not in cfg or 'clock_hz' not in cfg:
-        raise ConfigError("soc_config.yml precisa das chaves 'clock_hz' e 'slaves'")
+    if not isinstance(cfg, dict) or 'subordinates' not in cfg or 'clock_hz' not in cfg:
+        raise ConfigError("soc_config.yml precisa das chaves 'clock_hz' e 'subordinates'")
 
     clock = cfg['clock_hz']
     if not isinstance(clock, int) or clock <= 0:
@@ -62,14 +62,14 @@ def load_config(path):
         raise ConfigError("version precisa ser maior.menor.correção, cada parte de 0 a 255 (ex.: 2.3.0)")
     version = tuple(int(x) for x in m.groups())
 
-    slaves = []
+    subordinates = []
     names, bases, irqs = set(), {}, {}
-    for s in cfg['slaves']:
+    for s in cfg['subordinates']:
         name = s.get('name')
         if not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', name):
             raise ConfigError(f"nome inválido: {name!r} (use minúsculas, dígitos e _)")
         if name in names:
-            raise ConfigError(f"escravo repetido: {name}")
+            raise ConfigError(f"subordinado repetido: {name}")
         names.add(name)
 
         base = s.get('base')
@@ -104,7 +104,7 @@ def load_config(path):
         if 'exec' in pma and bus != 'axi':
             raise ConfigError(f"{name}: região executável precisa estar no AXI4-Lite (a busca usa a porta direta)")
 
-        slaves.append({
+        subordinates.append({
             'name': name,
             'bus': bus,
             'pma': pma,
@@ -117,21 +117,21 @@ def load_config(path):
             'params': s.get('params', {}) or {},
         })
 
-    if len(slaves) > 32:
-        raise ConfigError("no máximo 32 escravos (um bit de FEATURES para cada)")
+    if len(subordinates) > 32:
+        raise ConfigError("no máximo 32 subordinados (um bit de FEATURES para cada)")
     for must in ('rom', 'ram', 'uart', 'clint', 'sysid'):
         if must not in names:
-            raise ConfigError(f"o escravo '{must}' é obrigatório na lista")
-    for s in slaves:
+            raise ConfigError(f"o subordinado '{must}' é obrigatório na lista")
+    for s in subordinates:
         if s['name'] in ('rom', 'ram') and (s['bus'] != 'axi' or 'exec' not in s['pma']):
             raise ConfigError(f"{s['name']}: precisa de 'bus: axi' e 'pma: [exec, ...]' (as instruções vêm dela)")
 
-    return {'clock_hz': clock, 'version': version, 'slaves': slaves}
+    return {'clock_hz': clock, 'version': version, 'subordinates': subordinates}
 
 
 def features(cfg):
-    """Máscara de periféricos presentes: bit i = i-ésimo escravo da lista, 1 se está na síntese."""
-    return sum(1 << i for i, s in enumerate(cfg['slaves']) if s['enabled'])
+    """Máscara de periféricos presentes: bit i = i-ésimo subordinado da lista, 1 se está na síntese."""
+    return sum(1 << i for i, s in enumerate(cfg['subordinates']) if s['enabled'])
 
 
 def version_word(cfg):
@@ -144,13 +144,13 @@ def version_word(cfg):
 # =================================================================================================
 
 def vhdl_name(s):
-    return 'SLV_' + s['name'].upper()
+    return 'SUB_' + s['name'].upper()
 
 
 def gen_vhdl(cfg):
-    slaves = cfg['slaves']
-    nw = max(len(s['name']) for s in slaves)          # largura para alinhar as constantes
-    enum = ', '.join(['SLV_NONE'] + [vhdl_name(s) for s in slaves])
+    subordinates = cfg['subordinates']
+    nw = max(len(s['name']) for s in subordinates)          # largura para alinhar as constantes
+    enum = ', '.join(['SUB_NONE'] + [vhdl_name(s) for s in subordinates])
     L = []
     w = L.append
     w('-' * 114)
@@ -160,9 +160,9 @@ def gen_vhdl(cfg):
     w('-- ARQUIVO GERADO por scripts/gen_soc_config.py a partir de soc_config.yml. NÃO EDITE: mude o YAML e rode')
     w('-- "make soc-config".')
     w('--')
-    w('-- Descrição : Mapa de memória do SoC: escravos da interconexão, decodificação de endereços, endereços base,')
+    w('-- Descrição : Mapa de memória do SoC: subordinados da interconexão, decodificação de endereços, endereços base,')
     w('--             fontes de interrupção da PLIC, habilitação de cada periférico e parâmetros.')
-    w('--             Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.')
+    w('--             Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.')
     w('--')
     w('-' * 114)
     w('')
@@ -174,53 +174,53 @@ def gen_vhdl(cfg):
     w('    -- Frequência do relógio do sistema (Hz)')
     w(f"    constant C_CLK_FREQ : integer := {cfg['clock_hz']};")
     w('')
-    w('    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo escravo)')
+    w('    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)')
     w(f'    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"{version_word(cfg):08X}";')
     w(f'    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"{features(cfg):08X}";')
     w('')
-    w('    -- Escravos da interconexão (SLV_NONE = endereço não mapeado)')
-    w(f'    type slave_t is ({enum});')
+    w('    -- Subordinados da interconexão (SUB_NONE = endereço não mapeado)')
+    w(f'    type subordinate_t is ({enum});')
     w('')
     w('    -- Subtipo usado como índice dos arrays do barramento')
-    w(f'    subtype valid_slave_t is slave_t range {vhdl_name(slaves[0])} to {vhdl_name(slaves[-1])};')
+    w(f'    subtype valid_subordinate_t is subordinate_t range {vhdl_name(subordinates[0])} to {vhdl_name(subordinates[-1])};')
     w('')
     w('    -- Endereços base')
-    for s in slaves:
+    for s in subordinates:
         w(f"    constant C_BASE_{s['name'].upper():<{nw}} : std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
     w('')
     w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação)')
-    for s in slaves:
+    for s in subordinates:
         w(f"    constant C_EN_{s['name'].upper():<{nw}} : boolean := {'true' if s['enabled'] else 'false'};")
     w('')
     w('    -- Fontes de interrupção da PLIC (0 = sem interrupção)')
-    for s in slaves:
+    for s in subordinates:
         if s['irq'] is not None:
             w(f"    constant C_IRQ_{s['name'].upper():<{nw}} : natural := {s['irq']};")
-    params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
+    params = [(s, k, v) for s in subordinates for k, v in s['params'].items()]
     if params:
         w('')
         w('    -- Parâmetros dos periféricos')
         for s, k, v in params:
             w(f"    constant {'C_' + (s['name'] + '_' + k).upper():<{nw + 7}} : integer := {int(v)};")
     w('')
-    axi = [s for s in slaves if s['bus'] == 'axi']
-    apb = [s for s in slaves if s['bus'] == 'apb']
-    w('    -- Escravos do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)')
-    w(f"    type axi_slave_t is ({', '.join(['AXS_NONE'] + ['AXS_' + s['name'].upper() for s in axi] + ['AXS_APB'])});")
-    w(f"    subtype valid_axi_slave_t is axi_slave_t range AXS_{axi[0]['name'].upper()} to AXS_APB;")
+    axi = [s for s in subordinates if s['bus'] == 'axi']
+    apb = [s for s in subordinates if s['bus'] == 'apb']
+    w('    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)')
+    w(f"    type axi_subordinate_t is ({', '.join(['AXS_NONE'] + ['AXS_' + s['name'].upper() for s in axi] + ['AXS_APB'])});")
+    w(f"    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_{axi[0]['name'].upper()} to AXS_APB;")
     w('')
-    w('    -- Escravos do APB, atrás da ponte (APS_NONE = DECERR na ponte)')
-    w(f"    type apb_slave_t is ({', '.join(['APS_NONE'] + ['APS_' + s['name'].upper() for s in apb])});")
-    w(f"    subtype valid_apb_slave_t is apb_slave_t range APS_{apb[0]['name'].upper()} to APS_{apb[-1]['name'].upper()};")
+    w('    -- Subordinados do APB, atrás da ponte (APS_NONE = DECERR na ponte)')
+    w(f"    type apb_subordinate_t is ({', '.join(['APS_NONE'] + ['APS_' + s['name'].upper() for s in apb])});")
+    w(f"    subtype valid_apb_subordinate_t is apb_subordinate_t range APS_{apb[0]['name'].upper()} to APS_{apb[-1]['name'].upper()};")
     w('')
-    w('    -- Escravo que atende um endereço')
-    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t;')
+    w('    -- Subordinado que atende um endereço')
+    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t;')
     w('')
-    w('    -- Escravo do crossbar: regiões do APB vão à ponte; escravo AXI desabilitado ou região livre dá AXS_NONE')
-    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t;')
+    w('    -- Subordinado do crossbar: regiões do APB vão à ponte; subordinado AXI desabilitado ou região livre dá AXS_NONE')
+    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t;')
     w('')
-    w('    -- Escravo do APB: periférico desabilitado ou região fora do APB dá APS_NONE')
-    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t;')
+    w('    -- Subordinado do APB: periférico desabilitado ou região fora do APB dá APS_NONE')
+    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t;')
     w('')
     w('    -- Atributos de região (PMA)')
     for a, txt in (('exec', 'executável: aceita busca de instruções'), ('cacheable', 'pode ficar em cache'),
@@ -231,19 +231,19 @@ def gen_vhdl(cfg):
     w('')
     w('package body soc_map_pkg is')
     w('')
-    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return slave_t is')
+    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t is')
     w('    begin')
     w('        case addr(31 downto 28) is')
-    for s in sorted(slaves, key=lambda s: s['base']):
+    for s in sorted(subordinates, key=lambda s: s['base']):
         w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return {vhdl_name(s)};")
-    w('            when others => return SLV_NONE;')
+    w('            when others => return SUB_NONE;')
     w('        end case;')
     w('    end function;')
     w('')
-    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_slave_t is')
+    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t is')
     w('    begin')
     w('        case addr(31 downto 28) is')
-    for s in sorted(slaves, key=lambda s: s['base']):
+    for s in sorted(subordinates, key=lambda s: s['base']):
         if s['bus'] == 'apb':
             dest = 'AXS_APB'
         elif s['enabled']:
@@ -255,7 +255,7 @@ def gen_vhdl(cfg):
     w('        end case;')
     w('    end function;')
     w('')
-    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_slave_t is')
+    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t is')
     w('    begin')
     w('        case addr(31 downto 28) is')
     for s in sorted(apb, key=lambda s: s['base']):
@@ -269,7 +269,7 @@ def gen_vhdl(cfg):
         w(f'    function regiao_{a}(addr : std_logic_vector(31 downto 0)) return boolean is')
         w('    begin')
         w('        case addr(31 downto 28) is')
-        regs = [s for s in sorted(slaves, key=lambda s: s['base']) if a in s['pma']]
+        regs = [s for s in sorted(subordinates, key=lambda s: s['base']) if a in s['pma']]
         if regs:
             w(f"            when {' | '.join(chr(120) + chr(34) + format(s['base'] >> REGION_BITS, 'X') + chr(34) for s in regs)} => return true;")
         w('            when others => return false;')
@@ -281,8 +281,8 @@ def gen_vhdl(cfg):
 
 
 def gen_c(cfg):
-    slaves = cfg['slaves']
-    cw = max(len(s['name']) for s in slaves) + 12      # largura para alinhar os valores
+    subordinates = cfg['subordinates']
+    cw = max(len(s['name']) for s in subordinates) + 12      # largura para alinhar os valores
     L = []
     w = L.append
     w('/*')
@@ -309,30 +309,30 @@ def gen_c(cfg):
     w(f"#define SOC_VERSION         0x{version_word(cfg):06X}u")
     w('')
     w('/* Endereços base */')
-    for s in slaves:
+    for s in subordinates:
         w(f"#define SOC_{s['name'].upper() + '_BASE':<{cw}}0x{s['base']:08X}u")
     w('')
     w('/* Tamanhos das memórias (bytes) */')
-    for s in slaves:
+    for s in subordinates:
         if s['size'] is not None:
             w(f"#define SOC_{s['name'].upper() + '_SIZE':<{cw}}{int(s['size'])}u")
     w('')
     w('/* Periféricos presentes (1) ou fora da síntese (0) */')
-    for s in slaves:
+    for s in subordinates:
         w(f"#define SOC_HAS_{s['name'].upper():<{cw - 4}}{1 if s['enabled'] else 0}")
     w('')
-    w('/* Bits do registrador FEATURES do sysid (um por escravo) e a máscara desta configuração */')
-    for i, s in enumerate(slaves):
+    w('/* Bits do registrador FEATURES do sysid (um por subordinado) e a máscara desta configuração */')
+    for i, s in enumerate(subordinates):
         w(f"#define SOC_FEATURE_{s['name'].upper():<{cw - 8}}(1u << {i})")
     w(f"#define SOC_FEATURES        0x{features(cfg):08X}u")
-    w(f"#define SOC_FEATURE_COUNT   {len(slaves)}")
-    w('#define SOC_FEATURE_NAMES   { ' + ', '.join(f'"{s["name"]}"' for s in slaves) + ' }')
+    w(f"#define SOC_FEATURE_COUNT   {len(subordinates)}")
+    w('#define SOC_FEATURE_NAMES   { ' + ', '.join(f'"{s["name"]}"' for s in subordinates) + ' }')
     w('')
     w('/* Fontes de interrupção da PLIC */')
-    for s in slaves:
+    for s in subordinates:
         if s['irq'] is not None:
             w(f"#define SOC_{s['name'].upper() + '_IRQ':<{cw}}{s['irq']}")
-    params = [(s, k, v) for s in slaves for k, v in s['params'].items()]
+    params = [(s, k, v) for s in subordinates for k, v in s['params'].items()]
     if params:
         w('')
         w('/* Parâmetros dos periféricos */')
@@ -344,7 +344,7 @@ def gen_c(cfg):
 
 
 def gen_py(cfg):
-    slaves = cfg['slaves']
+    subordinates = cfg['subordinates']
     L = []
     w = L.append
     w('"""')
@@ -361,34 +361,34 @@ def gen_py(cfg):
     w(f"VERSION_WORD = 0x{version_word(cfg):06X}")
     w(f"FEATURES = 0x{features(cfg):08X}")
     w('')
-    for s in slaves:
-        w(f"{s['name'].upper() + '_BASE':<{len(max(slaves, key=lambda x: len(x['name']))['name']) + 6}}= 0x{s['base']:08X}")
+    for s in subordinates:
+        w(f"{s['name'].upper() + '_BASE':<{len(max(subordinates, key=lambda x: len(x['name']))['name']) + 6}}= 0x{s['base']:08X}")
     w('')
-    for s in slaves:
+    for s in subordinates:
         if s['irq'] is not None:
-            w(f"{s['name'].upper() + '_IRQ':<{len(max(slaves, key=lambda x: len(x['name']))['name']) + 6}}= {s['irq']}")
+            w(f"{s['name'].upper() + '_IRQ':<{len(max(subordinates, key=lambda x: len(x['name']))['name']) + 6}}= {s['irq']}")
     w('')
     w('ENABLED = {')
-    for s in slaves:
+    for s in subordinates:
         w(f"    {s['name']!r}: {s['enabled']},")
     w('}')
     w('')
     w('BUS = {')
-    for s in slaves:
+    for s in subordinates:
         w(f"    {s['name']!r}: {s['bus']!r},")
     w('}')
     w('')
     w('PMA = {')
-    for s in slaves:
+    for s in subordinates:
         w(f"    {s['name']!r}: {tuple(s['pma'])!r},")
     w('}')
     return '\n'.join(L) + '\n'
 
 
 def gen_doc_table(cfg):
-    L = ['| Base | Escravo | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |',
+    L = ['| Base | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |',
          '| :--- | :--- | :--- | :---: | :--- | :---: | :---: |']
-    for s in sorted(cfg['slaves'], key=lambda s: s['base']):
+    for s in sorted(cfg['subordinates'], key=lambda s: s['base']):
         base = f"`0x{s['base'] >> 16:04X}_{s['base'] & 0xFFFF:04X}`"
         irq = str(s['irq']) if s['irq'] is not None else '—'
         if s['required']:

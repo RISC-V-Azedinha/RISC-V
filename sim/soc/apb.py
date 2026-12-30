@@ -1,5 +1,5 @@
 """
-Mestre APB para os testes unitários dos periféricos.
+Gerenciador APB para os testes unitários dos periféricos.
 
 Conduz as duas fases do protocolo, como a ponte axil_to_apb_bridge:
 - SETUP: PSEL = 1, PENABLE = 0, endereço e dado estáveis;
@@ -13,7 +13,7 @@ ocioso() põe o barramento em repouso (use-a antes do reset).
 from cocotb.triggers import RisingEdge, ReadOnly
 
 
-class ApbMaster:
+class ApbManager:
 
     def __init__(self, dut, clk=None):
         self.dut = dut

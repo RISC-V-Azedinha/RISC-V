@@ -1,7 +1,7 @@
 /*
  * acesso_test.c - Exceções de acesso na placa (v2.0: crossbar AXI4-Lite e ponte APB).
  *
- * Um acesso a uma região sem escravo volta com DECERR do crossbar e vira exceção no núcleo. O programa define
+ * Um acesso a uma região sem subordinado volta com DECERR do crossbar e vira exceção no núcleo. O programa define
  * o seu hal_irq_exception (o padrão da HAL informa e para), guarda a causa e continua. Confere:
  *   1. load  em 0xB0000000: load access fault (mcause 5), mtval = endereço, destino inalterado;
  *   2. store em 0xB0000004: store access fault (mcause 7);

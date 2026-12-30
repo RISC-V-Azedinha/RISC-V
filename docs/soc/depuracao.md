@@ -166,7 +166,7 @@ s_rt_dmem_addr <= s_dbg_mem_addr when s_dbg_mem_sel = '1' else s_cpu_dmem_addr;
 -- ... o mesmo para o dado, a máscara de bytes e o vld
 ```
 
-O depurador vê, assim, **o mesmo mapa de memória da CPU**, com a mesma interface (pedido estável até `rdy`, erro junto com `rdy`): a RAM pela porta direta e os periféricos pelo *crossbar* AXI4-Lite, sem um quarto mestre no barramento. O custo é um multiplexador de 69 bits na entrada do roteador.
+O depurador vê, assim, **o mesmo mapa de memória da CPU**, com a mesma interface (pedido estável até `rdy`, erro junto com `rdy`): a RAM pela porta direta e os periféricos pelo *crossbar* AXI4-Lite, sem um quarto gerenciador no barramento. O custo é um multiplexador de 69 bits na entrada do roteador.
 
 A leitura de um periférico pelo depurador tem os mesmos efeitos da leitura pela CPU: ler o dado da UART, por exemplo, tira um byte da fila. Os periféricos que param junto com o núcleo (o `mtime` do CLINT, o DMA e o processador de comandos da NPU) continuam respondendo ao barramento.
 

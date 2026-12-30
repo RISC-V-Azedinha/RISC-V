@@ -64,10 +64,10 @@ Os níveis acima dizem **o que** é testado; esta seção diz **como**. Cada tes
 | Modelo de referência (*golden model*) | O resultado esperado é calculado por um modelo independente em Python | Erros de lógica e de especificação | ULA, gerador de imediatos, banco de registradores, RAM, DMA, GPIO, NPU |
 | Estímulos aleatórios (*fuzzing*) | Milhares de entradas sorteadas, comparadas com o modelo | Casos que ninguém pensou em testar | ULA, barramento, DMA, RAM, GPIO, cartão SD, NPU |
 | Casos de borda | Valores extremos escolhidos a dedo | Erros de "um a mais", estouros, saturação | ULA (deslocamentos, comparações), DMA (`COUNT` 0 e 1), NPU |
-| Concorrência e arbitragem | Vários mestres disputando o mesmo recurso no mesmo ciclo | Erros de arbitragem, travas e prioridade | Barramento, PLIC |
+| Concorrência e arbitragem | Vários gerenciadores disputando o mesmo recurso no mesmo ciclo | Erros de arbitragem, travas e prioridade | Barramento, PLIC |
 | Robustez a uso indevido (*chaos monkey*) | Ações proibidas no meio de uma operação | Corrupção de estado por software mal-comportado | DMA, cartão SD, NPU |
 | Contrapressão (*backpressure*) | O outro lado do *handshake* demora de propósito | Dados perdidos ou duplicados quando o fluxo para | FSM do núcleo, DMA, NPU |
-| Modelos de dispositivos externos | O periférico conversa com uma imitação do dispositivo real | Erros de protocolo com o mundo externo | Cartão SD, memória do processador, escravos do DMA |
+| Modelos de dispositivos externos | O periférico conversa com uma imitação do dispositivo real | Erros de protocolo com o mundo externo | Cartão SD, memória do processador, subordinados do DMA |
 | Teste de regressão de bug | Cada bug corrigido vira um teste que o reproduz | O mesmo bug voltando | RAM (escrita dupla), barramento |
 | Ponta a ponta com *software* real | Programas em C compilados executam no RTL | Erros de integração entre *hardware* e *software* | `processor_top`, `soc_top` |
 | Conformidade com a especificação | A suíte oficial compara a memória com assinaturas de referência | Desvios da ISA RV32I e da extensão M | Os dois núcleos (o M só no multiciclo) |
@@ -80,7 +80,7 @@ O teste não traz respostas prontas: um modelo em Python, escrito a partir da es
 
 - `test_alu.py` implementa a ULA em Python (soma, deslocamentos, comparações com e sem sinal) e confere cada operação.
 - `test_dual_port_ram.py` mantém uma memória espelho (`golden_mem`), atualizada a cada escrita, para conferir cada leitura.
-- `test_dma_controller.py` liga o DMA a uma memória AXI4-Lite do `cocotbext-axi` e confere o conteúdo depois de cada cópia; `test_axil_crossbar.py` compara o tráfego aleatório dos três mestres com um modelo da memória de cada escravo.
+- `test_dma_controller.py` liga o DMA a uma memória AXI4-Lite do `cocotbext-axi` e confere o conteúdo depois de cada cópia; `test_axil_crossbar.py` compara o tráfego aleatório dos três gerenciadores com um modelo da memória de cada subordinado.
 - `test_gpio_controller.py` compara leituras e escritas aleatórias com um modelo das portas.
 
 A independência é o que dá valor à técnica: se o modelo fosse uma tradução do VHDL, os dois errariam juntos.
@@ -90,8 +90,8 @@ A independência é o que dá valor à técnica: se o modelo fosse uma traduçã
 Em vez de poucos casos escolhidos, o teste sorteia muitos e confere todos com o modelo:
 
 - `test_alu.py::test_randomized`: 1.000 operações com operandos aleatórios de 32 bits;
-- `test_axil_crossbar.py::test_trafego_aleatorio`: leituras e escritas sorteadas dos três mestres, com máscara de bytes, em todos os escravos;
-- `test_dma_controller.py::test_fuzzing`: 40 cópias com origem, destino e tamanho aleatórios, com o escravo parando os canais AXI ao acaso;
+- `test_axil_crossbar.py::test_trafego_aleatorio`: leituras e escritas sorteadas dos três gerenciadores, com máscara de bytes, em todos os subordinados;
+- `test_dma_controller.py::test_fuzzing`: 40 cópias com origem, destino e tamanho aleatórios, com o subordinado parando os canais AXI ao acaso;
 - `test_dual_port_ram.py::test_random_stress`, `test_gpio_controller.py::test_random_stress` e `test_sd_spi.py::test_random_stream` (bytes aleatórios com vários divisores de relógio).
 
 Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (`Seeding Python random module with ...`) e no `results.xml`. Para reproduzir exatamente uma execução que falhou:
@@ -107,13 +107,13 @@ Complementam o *fuzzing* nos pontos onde a chance de erro é maior e a chance de
 - `test_alu.py::test_shifts` e `test_slt_logic`: deslocamento de um número negativo nas três variantes (SLL, SRL e SRA), onde a extensão de sinal faz diferença, e comparações entre os mesmos valores com e sem sinal (SLT e SLTU);
 - `test_dma_controller.py::test_tamanho_zero_e_ocupado` e `test_memcpy`: uma cópia com `COUNT = 0` não pode acessar nada, e os tamanhos em volta da profundidade da FIFO (31, 32 e 33 palavras) são conferidos;
 - `test_dma_controller.py::test_erro_leitura` e `test_erro_escrita`: um erro de barramento no meio da cópia para o DMA, acende o bit de erro e gera a interrupção; o início seguinte apaga o bit;
-- `test_acesso.c` (E2E do núcleo): *load*, *store* e busca em endereços sem escravo geram as exceções de acesso, com `mcause`, `mtval` e `mepc` certos, sem escrever no registrador de destino e sem contar no `minstret`.
+- `test_acesso.c` (E2E do núcleo): *load*, *store* e busca em endereços sem subordinado geram as exceções de acesso, com `mcause`, `mtval` e `mepc` certos, sem escrever no registrador de destino e sem contar no `minstret`.
 
 ### Concorrência e arbitragem
 
-Testam o que acontece quando vários mestres agem ao mesmo tempo, onde estão os erros mais difíceis de achar à mão:
+Testam o que acontece quando vários gerenciadores agem ao mesmo tempo, onde estão os erros mais difíceis de achar à mão:
 
-- `test_axil_crossbar.py`: os três mestres ao mesmo tempo, em escravos diferentes e no mesmo escravo (`test_concorrencia`), e as transações pendentes de um mestre que troca de escravo, com as respostas na ordem dos pedidos (`test_pendentes_em_ordem`);
+- `test_axil_crossbar.py`: os três gerenciadores ao mesmo tempo, em subordinados diferentes e no mesmo subordinado (`test_concorrencia`), e as transações pendentes de um gerenciador que troca de subordinado, com as respostas na ordem dos pedidos (`test_pendentes_em_ordem`);
 - `test_axil_to_apb_bridge.py`: leitura e escrita chegando juntas à ponte, atendidas uma por vez;
 - `test_plic.py::test_plic_arbitration`: interrupções simultâneas resolvidas pela prioridade.
 
@@ -130,7 +130,7 @@ Simulam um *software* mal-comportado: durante uma operação, o teste faz exatam
 Num *handshake* (`vld`/`rdy`, VALID/READY do AXI4-Lite ou PREADY do APB), o outro lado pode demorar. Os testes inserem esperas de propósito para conferir que nada se perde nem se duplica quando o fluxo para:
 
 - `test_main_fsm.py::test_load_stall_flow`: a memória segura o `rdy` e a FSM do núcleo precisa esperar sem avançar;
-- os escravos simulados do DMA respondem com latência configurável (`latency_cycles`);
+- os subordinados simulados do DMA respondem com latência configurável (`latency_cycles`);
 - `test_vga_peripheral.py::test_vga_vazao`: uma rajada de escritas com o BREADY oscilando ao acaso; nenhuma resposta B pode se perder;
 - `test_axil_to_apb_bridge.py`: periféricos simulados que seguram o PREADY por alguns ciclos;
 - na NPU, `test_backpressure_torture` lê os resultados com atrasos aleatórios e longos, forçando a fila de saída a encher.
@@ -141,7 +141,7 @@ Quando o periférico conversa com algo de fora do chip, o teste imita esse algo:
 
 - `test_sd_spi.py` traz um modelo de cartão microSD em modo SPI;
 - o teste do `processor_top` tem um controlador de memória em Python que atende o núcleo e implementa endereços especiais de console (imprimir caractere e número) e de encerramento da simulação;
-- o DMA é testado contra escravos de barramento simulados.
+- o DMA é testado contra subordinados de barramento simulados.
 
 ### Teste de regressão de bug
 

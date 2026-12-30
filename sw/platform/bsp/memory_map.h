@@ -92,7 +92,7 @@
 #define RGB_REG(n)              MMIO32(RGB_BASE_ADDR + 4 * (n))  // n = 0 (LD16) ou 1 (LD17)
 
 /* ============================================================================================================== */
-/* CARTÃO MICROSD (MESTRE SPI)                                                                                    */
+/* CARTÃO MICROSD (CONTROLADOR SPI)                                                                                    */
 /* ============================================================================================================== */
 
 #define SD_REG_DATA         MMIO32(SD_BASE_ADDR + 0x00)        // Escrita: envia um byte; leitura: byte recebido
@@ -231,7 +231,7 @@
 #define SYSID_REG_ID        MMIO32(SYSID_BASE_ADDR + 0x00)      // "AZED" (0x44455A41)
 #define SYSID_REG_VERSION   MMIO32(SYSID_BASE_ADDR + 0x04)      // maior << 16 | menor << 8 | correção
 #define SYSID_REG_CLK_HZ    MMIO32(SYSID_BASE_ADDR + 0x08)      // Frequência do relógio do sistema
-#define SYSID_REG_FEATURES  MMIO32(SYSID_BASE_ADDR + 0x0C)      // Bit i = i-ésimo escravo (SOC_FEATURE_*)
+#define SYSID_REG_FEATURES  MMIO32(SYSID_BASE_ADDR + 0x0C)      // Bit i = i-ésimo subordinado (SOC_FEATURE_*)
 #define SYSID_REG_CORE      MMIO32(SYSID_BASE_ADDR + 0x10)      // 1 monociclo, 2 multiciclo, 3 pipeline
 #define SYSID_REG_BUILD     MMIO32(SYSID_BASE_ADDR + 0x14)      // Commit do bitstream (0 sem build.tcl)
 

@@ -194,7 +194,7 @@ begin
     s_irq_ext_pending   <= Irq_Mip_Reg_i(11) AND Irq_Mie_Reg_i(11);
     s_irq_soft_pending  <= Irq_Mip_Reg_i(3)  AND Irq_Mie_Reg_i(3);
 
-    -- Sinal mestre de "Devemos interromper agora?"
+    -- Sinal gerenciador de "Devemos interromper agora?"
     s_take_irq <= Irq_MIE_i AND (s_irq_timer_pending OR s_irq_ext_pending OR s_irq_soft_pending);
 
     -- WFI acorda com qualquer interrupção pendente e habilitada em mie, independente de mstatus.MIE (a

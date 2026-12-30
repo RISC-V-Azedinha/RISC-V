@@ -52,7 +52,7 @@
 #define SOC_HAS_UART2        1
 #define SOC_HAS_SYSID        1
 
-/* Bits do registrador FEATURES do sysid (um por escravo) e a máscara desta configuração */
+/* Bits do registrador FEATURES do sysid (um por subordinado) e a máscara desta configuração */
 #define SOC_FEATURE_ROM      (1u << 0)
 #define SOC_FEATURE_RAM      (1u << 1)
 #define SOC_FEATURE_UART     (1u << 2)

@@ -176,7 +176,7 @@ begin
                 r_pf_addr <= r_pf_addr + 1;
 
             elsif r_rdy_b = '1' then
-                -- Ciclo da resposta: o mestre ainda mostra o pedido atendido; pré-busca o seguinte
+                -- Ciclo da resposta: o gerenciador ainda mostra o pedido atendido; pré-busca o seguinte
                 r_pf_addr  <= r_pf_addr + 1;
                 r_pf_valid <= '1';
 

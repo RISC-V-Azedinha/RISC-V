@@ -9,7 +9,7 @@
 -- ██████╔╝██║ ╚═╝ ██║██║  ██║
 -- ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═╝
 --                            
--- Descrição : Controlador de DMA 1D (memória → memória e memória → periférico), mestre AXI4-Lite.
+-- Descrição : Controlador de DMA 1D (memória → memória e memória → periférico), gerenciador AXI4-Lite.
 --
 --             Dois motores independentes, cada um com até G_MAX_PEND transações pendentes (sem rajadas):
 --               - leitura (AR/R): lê da origem e enche uma FIFO de 32 palavras;
@@ -20,7 +20,7 @@
 --             A leitura só emite um endereço se houver lugar reservado na FIFO para o dado (r_space conta as
 --             posições livres menos as leituras em andamento), então o R é sempre aceito (RREADY = 1).
 --
---             Registradores de configuração (escravo APB sem estados de espera):
+--             Registradores de configuração (subordinado APB sem estados de espera):
 --               0x0 SRC   endereço de origem
 --               0x4 DST   endereço de destino
 --               0x8 LEN   número de palavras; lido, dá as palavras que faltam escrever
@@ -51,7 +51,7 @@ entity dma_controller is
         rst_i       : in  std_logic;
         soc_en_i    : in  std_logic;
 
-        -- Configuração: APB (escravo, sem estados de espera)
+        -- Configuração: APB (subordinado, sem estados de espera)
         psel_i      : in  std_logic;
         penable_i   : in  std_logic;
         pwrite_i    : in  std_logic;
@@ -61,7 +61,7 @@ entity dma_controller is
         pready_o    : out std_logic;
         pslverr_o   : out std_logic;
 
-        -- Mestre AXI4-Lite de leitura (só AR e R) e de escrita (só AW, W e B)
+        -- Gerenciador AXI4-Lite de leitura (só AR e R) e de escrita (só AW, W e B)
         m_rd_o      : out axil_req_t;
         m_rd_i      : in  axil_rsp_t;
         m_wr_o      : out axil_req_t;

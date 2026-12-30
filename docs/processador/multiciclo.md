@@ -224,7 +224,7 @@ O núcleo tem duas interfaces de memória, uma para instruções (`IMem_*`) e ou
 
 <figure class="ax-figura" markdown>
   ![Handshake vld/rdy](../assets/figuras/handshake.svg){ width="620" }
-  <figcaption><em>Handshake</em> <code>vld</code>/<code>rdy</code> do barramento. O mestre ergue <code>vld</code> e mantém endereço e dados estáveis até o escravo responder com <code>rdy</code>; a transferência acontece no ciclo em que os dois estão em 1, e o mestre fica parado (<em>stall</em>) enquanto espera.</figcaption>
+  <figcaption><em>Handshake</em> <code>vld</code>/<code>rdy</code> do barramento. O gerenciador ergue <code>vld</code> e mantém endereço e dados estáveis até o subordinado responder com <code>rdy</code>; a transferência acontece no ciclo em que os dois estão em 1, e o gerenciador fica parado (<em>stall</em>) enquanto espera.</figcaption>
 </figure>
 
 #### Espera na máquina de estados

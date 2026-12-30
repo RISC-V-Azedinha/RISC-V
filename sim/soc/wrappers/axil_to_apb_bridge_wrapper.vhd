@@ -3,7 +3,7 @@
 -- File: axil_to_apb_bridge_wrapper.vhd
 --
 -- Descrição : Wrapper de simulação da axil_to_apb_bridge: AXI4-Lite com portas planas (cocotbext-axi) e o
---             APB com os sinais comuns, um PSEL por periférico (bit 0 = primeiro de apb_slave_t) e uma resposta
+--             APB com os sinais comuns, um PSEL por periférico (bit 0 = primeiro de apb_subordinate_t) e uma resposta
 --             só, entregue ao periférico selecionado.
 --
 ------------------------------------------------------------------------------------------------------------------
@@ -36,7 +36,7 @@ entity axil_to_apb_bridge_wrapper is
         s_axil_rresp          : out std_logic_vector(1 downto 0);
         s_axil_rvalid         : out std_logic;
         s_axil_rready         : in  std_logic;
-        apb_psel              : out std_logic_vector(apb_slave_t'pos(valid_apb_slave_t'high) - 1 downto 0);  -- um por escravo APB
+        apb_psel              : out std_logic_vector(apb_subordinate_t'pos(valid_apb_subordinate_t'high) - 1 downto 0);  -- um por subordinado APB
         apb_penable           : out std_logic;
         apb_pwrite            : out std_logic;
         apb_paddr             : out std_logic_vector(31 downto 0);
@@ -77,8 +77,8 @@ begin
     s_axil_rresp <= s_rsp.rresp;
     s_axil_rvalid <= s_rsp.rvalid;
 
-    GEN_P: for p in valid_apb_slave_t generate
-        apb_psel(apb_slave_t'pos(p) - 1) <= s_apb_req(p).psel;
+    GEN_P: for p in valid_apb_subordinate_t generate
+        apb_psel(apb_subordinate_t'pos(p) - 1) <= s_apb_req(p).psel;
         s_apb_rsp(p) <= (prdata => apb_prdata, pready => apb_pready, pslverr => apb_pslverr);
     end generate;
 

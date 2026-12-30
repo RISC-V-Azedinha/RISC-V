@@ -18,7 +18,7 @@ A interrupção do GPIO é a **fonte 4 do PLIC** (`PLIC_SOURCE_GPIO`): o OU das 
 
 | Arquivo | Função |
 | --- | --- |
-| `gpio_controller.vhd` | Escravo APB: decodifica o endereço, instancia os blocos e registra a leitura na fase SETUP |
+| `gpio_controller.vhd` | Subordinado APB: decodifica o endereço, instancia os blocos e registra a leitura na fase SETUP |
 | `gpio_port.vhd` | Uma porta: registradores, sincronização dos pinos, filtro de repique e detecção de borda |
 | `seg7_controller.vhd` | Multiplexação dos 8 dígitos, decodificador hexadecimal |
 | `rgb_pwm.vhd` | Contador de PWM e comparação com o brilho de cada cor |
@@ -117,7 +117,7 @@ O programa `sw/tests/gpio_test.c` testa todos os blocos na placa (com autoverifi
 
 ## Interface de barramento
 
-O GPIO é um escravo APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-escravos)):
+O GPIO é um subordinado APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-subordinados)):
 
 | Ciclo | `psel_i` | `penable_i` | Ação |
 |-------|----------|-------------|------|

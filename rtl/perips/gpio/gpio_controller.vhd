@@ -50,7 +50,7 @@ entity gpio_controller is
         clk_i         : in  std_logic;
         rst_i         : in  std_logic;
 
-        -- APB (escravo, sem estados de espera)
+        -- APB (subordinado, sem estados de espera)
         psel_i      : in  std_logic;
         penable_i   : in  std_logic;
         pwrite_i    : in  std_logic;
