@@ -81,6 +81,8 @@ entity processor_top is
     DMem_rdy_i          : in  std_logic;                          -- Barramento indica que dado está pronto/escrito
     DMem_err_i          : in  std_logic := '0';                   -- Com DMem_rdy_i: acesso com erro (load/store access fault)
     DMem_vld_o          : out std_logic;                          -- Processador indica intenção de transação
+    DMem_pre_addr_o     : out std_logic_vector(31 downto 0);      -- Só no pipeline (leitura antecipada da RAM)
+    DMem_pre_vld_o      : out std_logic;
 
     -- Interface de Interrupções
 
@@ -231,6 +233,9 @@ begin
             -- Os breakpoints do multiciclo comparam o PC da busca (IMem_addr_o); esta saída existe para o SoC
             -- ligar os dois núcleos do mesmo jeito (no pipeline, é o PC da instrução em MEM)
             dbg_pc_o <= IMem_addr_o;
+
+    DMem_pre_addr_o <= (others => '0');
+    DMem_pre_vld_o  <= '0';
 
 end architecture rtl; -- rtl
 

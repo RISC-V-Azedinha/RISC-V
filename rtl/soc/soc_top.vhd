@@ -193,6 +193,10 @@ architecture rtl of soc_top is
     signal s_rt_dmem_wdata            : std_logic_vector(31 downto 0);
     signal s_rt_dmem_we               : std_logic_vector( 3 downto 0);
     signal s_rt_dmem_vld              : std_logic;
+    signal s_cpu_pre_addr             : std_logic_vector(31 downto 0);
+    signal s_cpu_pre_vld              : std_logic;
+    signal s_rt_spec                  : std_logic;       -- Leitura antecipada na porta B da CPU
+    signal s_ram_spec                 : std_logic;       -- ... e a porta B é da CPU neste ciclo
 
 begin
 
@@ -326,6 +330,8 @@ begin
             DMem_rdy_i          => s_cpu_dmem_rdy,
             DMem_err_i          => s_cpu_dmem_err,
             DMem_vld_o          => s_cpu_dmem_vld,
+            DMem_pre_addr_o     => s_cpu_pre_addr,
+            DMem_pre_vld_o      => s_cpu_pre_vld,
             Irq_External_i      => s_irq_external,
             Irq_Timer_i         => s_irq_timer,
             Irq_Software_i      => s_irq_soft,
@@ -387,6 +393,9 @@ begin
             dmem_data_o => s_cpu_dmem_rdata,
             dmem_rdy_o  => s_cpu_dmem_rdy,
             dmem_err_o  => s_cpu_dmem_err,
+            dmem_pre_addr_i => s_cpu_pre_addr,
+            dmem_pre_vld_i  => s_cpu_pre_vld,
+            ram_b_spec_o    => s_rt_spec,
             rom_a_req_o => s_rom_a_req,
             rom_a_rsp_i => s_rom_a_rsp,
             ram_a_req_o => s_ram_a_req,
@@ -468,13 +477,18 @@ begin
             data_b_o => s_rom_b_rsp.data, rdy_b_o  => s_rom_b_rsp.rdy
         );
 
+    -- Leitura antecipada do núcleo: só quando o DMA não pede a porta B neste ciclo (ele tem prioridade no mux;
+    -- um DMA esperando a resposta mantém o vld, então o lock dele também fica de fora)
+    s_ram_spec <= s_rt_spec and not s_ram_b_axi_req.vld;
+
     U_RAM: entity work.dual_port_ram
         generic map (ADDR_WIDTH => 16, PIPE_A => C_PIPE)
         port map (
             clk_i      => CLK_i,
             vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
             vld_b_i  => s_ram_b_req.vld, we_b => s_ram_b_req.we, addr_b => s_ram_b_req.addr(17 downto 2),
-            data_b_i => s_ram_b_req.data, data_b_o => s_ram_b_rsp.data, rdy_b_o => s_ram_b_rsp.rdy
+            data_b_i => s_ram_b_req.data, data_b_o => s_ram_b_rsp.data, rdy_b_o => s_ram_b_rsp.rdy,
+            spec_b_i => s_ram_spec
         );
 
     U_UART : entity work.uart_controller

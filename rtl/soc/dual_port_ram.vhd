@@ -51,7 +51,11 @@ entity dual_port_ram is
         addr_b     : in  std_logic_vector(ADDR_WIDTH-1 downto 0);
         data_b_i   : in  std_logic_vector(DATA_WIDTH-1 downto 0);
         data_b_o   : out std_logic_vector(DATA_WIDTH-1 downto 0);
-        rdy_b_o    : out std_logic
+        rdy_b_o    : out std_logic;
+        -- Leitura antecipada do núcleo: sempre uma leitura nova, respondida no ciclo seguinte, mesmo com a
+        -- pré-busca sequencial ativa (que ela descarta); nunca no mesmo ciclo, porque o núcleo só usa o dado
+        -- no ciclo seguinte. Só não é atendida no ciclo da resposta de outra leitura.
+        spec_b_i   : in  std_logic := '0'
 
     );
 end entity;
@@ -106,11 +110,12 @@ begin
     -- Roteamento contínuo
     rdy_a_o <= r_rdy_a;
     s_wr_b   <= '1' when we_b /= (we_b'range => '0') else '0';
-    s_pf_hit <= '1' when vld_b_i = '1' and s_wr_b = '0' and r_pf_valid = '1' and unsigned(addr_b) = r_pf_addr else '0';
+    s_pf_hit <= '1' when vld_b_i = '1' and s_wr_b = '0' and r_pf_valid = '1' and spec_b_i = '0' and
+                         unsigned(addr_b) = r_pf_addr else '0';
 
     -- Um único endereço por ciclo na porta B: com pré-busca ativa (ou no ciclo da resposta de
     -- uma leitura nova), o seguinte ao pré-buscado; senão, o do pedido
-    s_pf_sel <= r_pf_valid or r_rdy_b;
+    s_pf_sel <= (r_pf_valid and not spec_b_i) or r_rdy_b;
     s_addr_b <= r_pf_addr + 1 when s_pf_sel = '1' else unsigned(addr_b);
     s_wr_ok  <= vld_b_i and s_wr_b and not s_pf_sel;
 
@@ -184,7 +189,7 @@ begin
                 -- Escrita: confirmada neste ciclo (rdy combinacional)
                 null;
 
-            elsif vld_b_i = '1' and r_pf_valid = '1' then
+            elsif vld_b_i = '1' and r_pf_valid = '1' and spec_b_i = '0' then
                 -- Pedido fora da sequência: descarta a pré-busca e atende no ciclo seguinte
                 r_pf_valid <= '0';
 
