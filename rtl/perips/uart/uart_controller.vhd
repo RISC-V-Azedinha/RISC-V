@@ -10,7 +10,7 @@
 --  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝   ╚═╝   
 -- 
 -- Descrição : Módulo Controlador UART (TX + RX)
---             Escravo APB sem estados de espera: o dado de leitura é registrado na fase SETUP e a
+--             Subordinado APB sem estados de espera: o dado de leitura é registrado na fase SETUP e a
 --             escrita acontece na fase ACCESS (uma vez por transação).
 --             Registrador EN (0x8), usado pela UART2 para tomar os pinos do Pmod.
 -- 
@@ -40,7 +40,7 @@ entity uart_controller is
         clk_i         : in  std_logic;
         rst_i         : in  std_logic;
 
-        -- APB (escravo)
+        -- APB (subordinado)
 
         psel_i      : in  std_logic;
         penable_i   : in  std_logic;

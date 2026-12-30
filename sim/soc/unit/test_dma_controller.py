@@ -1,5 +1,5 @@
 """
-test_dma_controller.py - Testes do controlador de DMA (rtl/soc/dma_controller.vhd), mestre AXI4-Lite.
+test_dma_controller.py - Testes do controlador de DMA (rtl/soc/dma_controller.vhd), gerenciador AXI4-Lite.
 
 O wrapper junta os dois motores num só barramento (AR/R da leitura, AW/W/B da escrita), ligado a uma memória
 do cocotbext-axi (AxiLiteRam) com registro dos acessos, FIFO de origem fixa e injeção de erro. Confere:
@@ -20,7 +20,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly, Timer
 from cocotbext.axi import AxiLiteBus, AxiLiteRam
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 REG_SRC, REG_DST, REG_LEN, REG_CTRL = 0x0, 0x4, 0x8, 0xC
 CTRL_START, CTRL_FIXED_DST, CTRL_FIXED_SRC = 0x1, 0x2, 0x4
@@ -66,7 +66,7 @@ async def setup(dut):
     logging.getLogger("cocotb.tb").setLevel(logging.WARNING)
     dut.rst_i.value = 1
     dut.soc_en_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     dut.paddr_i.value = 0
     dut.pwdata_i.value = 0
     await Timer(1, unit="ns")
@@ -82,12 +82,12 @@ async def setup(dut):
 
 async def cfg_write(dut, addr, data):
     """Escrita de configuração pelo APB."""
-    await ApbMaster(dut).write(addr, data)
+    await ApbManager(dut).write(addr, data)
 
 
 async def cfg_read(dut, addr):
     """Leitura de configuração pelo APB."""
-    return await ApbMaster(dut).read(addr)
+    return await ApbManager(dut).read(addr)
 
 
 async def inicia(dut, src, dst, n, flags=0):
@@ -272,7 +272,7 @@ def pausas(rng, prob):
 
 @cocotb.test()
 async def test_fuzzing(dut):
-    """40 cópias sorteadas, com o escravo parando os canais ao acaso (contrapressão em AR, AW e W; atraso em R e B)."""
+    """40 cópias sorteadas, com o subordinado parando os canais ao acaso (contrapressão em AR, AW e W; atraso em R e B)."""
     mem = await setup(dut)
     rng = random.Random()
     canais = (mem.read_if.ar_channel, mem.read_if.r_channel,

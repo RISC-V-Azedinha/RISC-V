@@ -2,8 +2,8 @@
 --
 -- File: axil_crossbar_wrapper.vhd
 --
--- Descrição : Wrapper de simulação do axil_crossbar (3 mestres) com portas planas no padrão de nomes do
---             cocotbext-axi: s<m>_axil_* para os mestres e m_<escravo>_axil_* para os escravos.
+-- Descrição : Wrapper de simulação do axil_crossbar (3 gerenciadores) com portas planas no padrão de nomes do
+--             cocotbext-axi: s<m>_axil_* para os gerenciadores e m_<subordinado>_axil_* para os subordinados.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -16,7 +16,7 @@ entity axil_crossbar_wrapper is
     generic (
         G_SLICE_REQ   : boolean := true;
         G_SLICE_RSP   : boolean := true;
-        G_SLICE_SLV   : boolean := true;          -- Como no soc_top
+        G_SLICE_SUB   : boolean := true;          -- Como no soc_top
         G_ROUND_ROBIN : boolean := false
     );
     port (
@@ -185,7 +185,7 @@ architecture sim of axil_crossbar_wrapper is
 begin
     U_DUT: entity work.axil_crossbar
         generic map (G_NM => 3, G_SLICE_REQ => G_SLICE_REQ, G_SLICE_RSP => G_SLICE_RSP,
-                     G_SLICE_SLV => G_SLICE_SLV, G_ROUND_ROBIN => G_ROUND_ROBIN)
+                     G_SLICE_SUB => G_SLICE_SUB, G_ROUND_ROBIN => G_ROUND_ROBIN)
         port map (clk_i => clk_i, rst_i => rst_i, m_req_i => s_mreq, m_rsp_o => s_mrsp, s_req_o => s_sreq, s_rsp_i => s_srsp);
 
     s_mreq(0).awaddr <= s0_axil_awaddr;

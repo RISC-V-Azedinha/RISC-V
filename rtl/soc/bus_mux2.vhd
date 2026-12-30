@@ -2,11 +2,11 @@
 --
 -- File: bus_mux2.vhd
 --
--- Descrição : Dois mestres do barramento legado (vld/rdy) num escravo, com prioridade fixa e posse travada.
+-- Descrição : Dois gerenciadores do barramento legado (vld/rdy) num subordinado, com prioridade fixa e posse travada.
 --
---             Usado na porta B da RAM: o mestre A é o adaptador AXI4-Lite (o DMA chega por ele) e o B é a CPU,
+--             Usado na porta B da RAM: o gerenciador A é o adaptador AXI4-Lite (o DMA chega por ele) e o B é a CPU,
 --             que acessa a RAM direto. A prioridade do A é a de antes da migração (DMA primeiro). Um pedido
---             que já começou e espera o rdy mantém o escravo até terminar, mesmo que o outro mestre peça.
+--             que já começou e espera o rdy mantém o subordinado até terminar, mesmo que o outro gerenciador peça.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -19,7 +19,7 @@ entity bus_mux2 is
         clk_i   : in  std_logic;
         rst_i   : in  std_logic;
 
-        a_req_i : in  bus_req_t;          -- Mestre prioritário
+        a_req_i : in  bus_req_t;          -- Gerenciador prioritário
         a_rsp_o : out bus_rsp_t;
         b_req_i : in  bus_req_t;
         b_rsp_o : out bus_rsp_t;

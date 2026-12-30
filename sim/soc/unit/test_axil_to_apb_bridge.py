@@ -22,12 +22,12 @@ from cocotbext.axi.constants import AxiResp
 
 import sim.soc.soc_map as soc
 
-# Ordem de apb_slave_t (bit de apb_psel): a dos periféricos APB no soc_config.yml
+# Ordem de apb_subordinate_t (bit de apb_psel): a dos periféricos APB no soc_config.yml
 APB_NAMES = [n for n, b in soc.BUS.items() if b == 'apb']
 APB_BASE = {n: getattr(soc, n.upper() + '_BASE') for n in APB_NAMES}
 
 
-class ApbSlave:
+class ApbSubordinate:
     """Periférico APB de teste: memória por endereço, espera aleatória e erro em endereços marcados."""
 
     def __init__(self, dut, max_wait=0, seed=1):
@@ -92,7 +92,7 @@ async def setup(dut, max_wait=0):
     await Timer(1, unit="ns")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     m = AxiLiteMaster(AxiLiteBus.from_prefix(dut, "s_axil"), dut.clk_i, dut.rst_i)
-    apb = ApbSlave(dut, max_wait=max_wait)
+    apb = ApbSubordinate(dut, max_wait=max_wait)
     for _ in range(4):
         await RisingEdge(dut.clk_i)
     dut.rst_i.value = 0

@@ -2,28 +2,28 @@
 --
 -- File: axil_crossbar.vhd
 --
--- Descrição : Crossbar AXI4-Lite: G_NM mestres e os escravos de valid_axi_slave_t (soc_map_pkg).
+-- Descrição : Crossbar AXI4-Lite: G_NM gerenciadores e os subordinados de valid_axi_subordinate_t (soc_map_pkg).
 --
---             Decodificação: decodifica_axi (gerada a partir do soc_config.yml). Um endereço sem escravo, ou de
---             um escravo desabilitado, é respondido aqui mesmo com DECERR (leitura com dado zero; escrita sem
+--             Decodificação: decodifica_axi (gerada a partir do soc_config.yml). Um endereço sem subordinado, ou de
+--             um subordinado desabilitado, é respondido aqui mesmo com DECERR (leitura com dado zero; escrita sem
 --             efeito).
 --
---             Arbitragem: cada escravo tem um árbitro de leitura (AR/R) e um de escrita (AW/W/B), independentes;
---             mestres que miram escravos diferentes andam em paralelo. A prioridade é fixa pelo índice do mestre
+--             Arbitragem: cada subordinado tem um árbitro de leitura (AR/R) e um de escrita (AW/W/B), independentes;
+--             gerenciadores que miram subordinados diferentes andam em paralelo. A prioridade é fixa pelo índice do gerenciador
 --             (0 é o mais prioritário), ou rotativa com G_ROUND_ROBIN.
 --
---             Ordem das respostas (o AXI4-Lite não tem IDs): cada mestre guarda o escravo atual e quantas
---             transações tem pendentes nele (até G_MAX_PEND), e só troca de escravo com o contador em zero. Do
---             outro lado, o escravo fica preso ao mestre enquanto houver transação dele pendente. Assim, cada
---             escravo atende um mestre por vez, e cada mestre recebe as respostas na ordem em que pediu.
+--             Ordem das respostas (o AXI4-Lite não tem IDs): cada gerenciador guarda o subordinado atual e quantas
+--             transações tem pendentes nele (até G_MAX_PEND), e só troca de subordinado com o contador em zero. Do
+--             outro lado, o subordinado fica preso ao gerenciador enquanto houver transação dele pendente. Assim, cada
+--             subordinado atende um gerenciador por vez, e cada gerenciador recebe as respostas na ordem em que pediu.
 --
---             Escrita: AW e W de uma mesma escrita vão ao mesmo escravo e podem ser aceitos em ciclos
---             diferentes. A escrita fica comprometida com o escravo no primeiro dos dois aceites; a outra metade
---             segue para ele, e a próxima escrita do mestre espera. O W só é oferecido depois que o AW
+--             Escrita: AW e W de uma mesma escrita vão ao mesmo subordinado e podem ser aceitos em ciclos
+--             diferentes. A escrita fica comprometida com o subordinado no primeiro dos dois aceites; a outra metade
+--             segue para ele, e a próxima escrita do gerenciador espera. O W só é oferecido depois que o AW
 --             correspondente chegou (o destino sai do endereço).
 --
---             Register slices (axil_slice): G_SLICE_REQ registra os pedidos de cada mestre (AR, AW e W),
---             G_SLICE_RSP as respostas (R e B), e G_SLICE_SLV os cinco canais de cada escravo.
+--             Register slices (axil_slice): G_SLICE_REQ registra os pedidos de cada gerenciador (AR, AW e W),
+--             G_SLICE_RSP as respostas (R e B), e G_SLICE_SUB os cinco canais de cada subordinado.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -34,11 +34,11 @@ use work.bus_pkg.all;
 
 entity axil_crossbar is
     generic (
-        G_NM          : positive := 3;        -- Número de mestres
-        G_MAX_PEND    : positive := 8;        -- Transações pendentes por mestre e sentido (cobre a ida e volta de ~7 ciclos)
+        G_NM          : positive := 3;        -- Número de gerenciadores
+        G_MAX_PEND    : positive := 8;        -- Transações pendentes por gerenciador e sentido (cobre a ida e volta de ~7 ciclos)
         G_SLICE_REQ   : boolean  := true;
         G_SLICE_RSP   : boolean  := true;
-        G_SLICE_SLV   : boolean  := false;
+        G_SLICE_SUB   : boolean  := false;
         G_ROUND_ROBIN : boolean  := false
     );
     port (
@@ -66,12 +66,12 @@ architecture rtl of axil_crossbar is
     type a35_m_t   is array (0 to G_NM-1) of std_logic_vector(34 downto 0);
     type a36_m_t   is array (0 to G_NM-1) of std_logic_vector(35 downto 0);
     type a34_m_t   is array (0 to G_NM-1) of std_logic_vector(33 downto 0);
-    type tgt_m_t   is array (0 to G_NM-1) of axi_slave_t;
+    type tgt_m_t   is array (0 to G_NM-1) of axi_subordinate_t;
     type cnt_m_t   is array (0 to G_NM-1) of cnt_t;
-    type own_s_t   is array (valid_axi_slave_t) of midx_t;
-    type sl_s_t    is array (valid_axi_slave_t) of std_logic;
+    type own_s_t   is array (valid_axi_subordinate_t) of midx_t;
+    type sl_s_t    is array (valid_axi_subordinate_t) of std_logic;
 
-    -- Lado dos mestres, depois dos slices de pedido e antes dos de resposta
+    -- Lado dos gerenciadores, depois dos slices de pedido e antes dos de resposta
     signal mi_ar_valid, mi_ar_ready : sl_m_t;
     signal mi_ar_data               : a35_m_t;                 -- araddr & arprot
     signal mi_aw_valid, mi_aw_ready : sl_m_t;
@@ -83,10 +83,10 @@ architecture rtl of axil_crossbar is
     signal mi_b_valid,  mi_b_ready  : sl_m_t;
     signal mi_b_data                : a2_m_t;                  -- bresp
 
-    -- Lado dos escravos, antes dos slices de escravo. Os pedidos ficam em arrays separados por canal: cada
+    -- Lado dos subordinados, antes dos slices de subordinado. Os pedidos ficam em arrays separados por canal: cada
     -- um é escrito por um só processo (P_READ ou P_WRITE), que o indexa por variável de laço.
-    type a35_s_t is array (valid_axi_slave_t) of std_logic_vector(34 downto 0);
-    type a36_s_t is array (valid_axi_slave_t) of std_logic_vector(35 downto 0);
+    type a35_s_t is array (valid_axi_subordinate_t) of std_logic_vector(34 downto 0);
+    type a36_s_t is array (valid_axi_subordinate_t) of std_logic_vector(35 downto 0);
     signal so_ar_data   : a35_s_t;
     signal so_ar_valid  : sl_s_t;
     signal so_r_ready   : sl_s_t;
@@ -97,26 +97,26 @@ architecture rtl of axil_crossbar is
     signal so_b_ready   : sl_s_t;
     signal so_rsp       : axil_rsp_arr_t;
 
-    -- Estado de leitura por mestre
+    -- Estado de leitura por gerenciador
     signal r_rd_tgt : tgt_m_t := (others => AXS_NONE);
     signal r_rd_cnt : cnt_m_t := (others => 0);
 
-    -- Estado de escrita por mestre
+    -- Estado de escrita por gerenciador
     signal r_wr_tgt  : tgt_m_t := (others => AXS_NONE);
     signal r_wr_cnt  : cnt_m_t := (others => 0);
     signal r_aw_done : sl_m_t  := (others => '0');            -- AW aceito, W pendente
     signal r_w_done  : sl_m_t  := (others => '0');            -- W aceito, AW pendente
 
-    -- Último mestre servido por escravo (para o round-robin)
+    -- Último gerenciador servido por subordinado (para o round-robin)
     signal r_rd_last, r_wr_last : own_s_t := (others => G_NM-1);
 
     -- Sinais combinacionais
     signal s_ar_hs, s_r_hs, s_aw_hs, s_w_hs, s_b_hs : sl_m_t;
     signal s_ar_dec, s_w_dec                         : tgt_m_t;
-    signal s_rd_grant, s_wr_grant                    : sl_s_t;  -- Árbitro do escravo escolheu um mestre
-    signal s_rd_own, s_wr_own                        : own_s_t; -- Mestre escolhido (válido com grant)
+    signal s_rd_grant, s_wr_grant                    : sl_s_t;  -- Árbitro do subordinado escolheu um gerenciador
+    signal s_rd_own, s_wr_own                        : own_s_t; -- Gerenciador escolhido (válido com grant)
 
-    -- Escolhe o mestre: prioridade fixa (menor índice) ou rotativa a partir do último servido
+    -- Escolhe o gerenciador: prioridade fixa (menor índice) ou rotativa a partir do último servido
     function escolhe(cand : sl_m_t; last : midx_t; rr : boolean) return integer is
         variable idx : integer;
     begin
@@ -136,10 +136,10 @@ architecture rtl of axil_crossbar is
 begin
 
     -- =============================================================================================================
-    -- Slices dos mestres
+    -- Slices dos gerenciadores
     -- =============================================================================================================
 
-    GEN_MASTERS: for m in 0 to G_NM-1 generate
+    GEN_MANAGERS: for m in 0 to G_NM-1 generate
         signal s_r_out : std_logic_vector(33 downto 0);
         signal s_b_out : std_logic_vector( 1 downto 0);
     begin
@@ -182,45 +182,45 @@ begin
     end generate;
 
     -- =============================================================================================================
-    -- Slices dos escravos
+    -- Slices dos subordinados
     -- =============================================================================================================
 
-    GEN_SLAVES: for s in valid_axi_slave_t generate
+    GEN_SUBORDINATES: for s in valid_axi_subordinate_t generate
         signal s_ar_out, s_aw_out : std_logic_vector(34 downto 0);
         signal s_w_out            : std_logic_vector(35 downto 0);
         signal s_r_out            : std_logic_vector(33 downto 0);
         signal s_b_out            : std_logic_vector( 1 downto 0);
     begin
         U_AR: entity work.axil_slice
-            generic map (G_WIDTH => 35, G_EN => G_SLICE_SLV)
+            generic map (G_WIDTH => 35, G_EN => G_SLICE_SUB)
             port map (clk_i => clk_i, rst_i => rst_i,
                       s_valid_i => so_ar_valid(s), s_ready_o => so_rsp(s).arready,
                       s_data_i  => so_ar_data(s),
                       m_valid_o => s_req_o(s).arvalid, m_ready_i => s_rsp_i(s).arready, m_data_o => s_ar_out);
 
         U_AW: entity work.axil_slice
-            generic map (G_WIDTH => 35, G_EN => G_SLICE_SLV)
+            generic map (G_WIDTH => 35, G_EN => G_SLICE_SUB)
             port map (clk_i => clk_i, rst_i => rst_i,
                       s_valid_i => so_aw_valid(s), s_ready_o => so_rsp(s).awready,
                       s_data_i  => so_aw_data(s),
                       m_valid_o => s_req_o(s).awvalid, m_ready_i => s_rsp_i(s).awready, m_data_o => s_aw_out);
 
         U_W: entity work.axil_slice
-            generic map (G_WIDTH => 36, G_EN => G_SLICE_SLV)
+            generic map (G_WIDTH => 36, G_EN => G_SLICE_SUB)
             port map (clk_i => clk_i, rst_i => rst_i,
                       s_valid_i => so_w_valid(s), s_ready_o => so_rsp(s).wready,
                       s_data_i  => so_w_data(s),
                       m_valid_o => s_req_o(s).wvalid, m_ready_i => s_rsp_i(s).wready, m_data_o => s_w_out);
 
         U_R: entity work.axil_slice
-            generic map (G_WIDTH => 34, G_EN => G_SLICE_SLV)
+            generic map (G_WIDTH => 34, G_EN => G_SLICE_SUB)
             port map (clk_i => clk_i, rst_i => rst_i,
                       s_valid_i => s_rsp_i(s).rvalid, s_ready_o => s_req_o(s).rready,
                       s_data_i  => s_rsp_i(s).rdata & s_rsp_i(s).rresp,
                       m_valid_o => so_rsp(s).rvalid, m_ready_i => so_r_ready(s), m_data_o => s_r_out);
 
         U_B: entity work.axil_slice
-            generic map (G_WIDTH => 2, G_EN => G_SLICE_SLV)
+            generic map (G_WIDTH => 2, G_EN => G_SLICE_SUB)
             port map (clk_i => clk_i, rst_i => rst_i,
                       s_valid_i => s_rsp_i(s).bvalid, s_ready_o => s_req_o(s).bready, s_data_i => s_rsp_i(s).bresp,
                       m_valid_o => so_rsp(s).bvalid, m_ready_i => so_b_ready(s), m_data_o => s_b_out);
@@ -242,7 +242,7 @@ begin
 
     P_READ: process(all)
         variable v_dec     : tgt_m_t;
-        variable v_ok      : sl_m_t;           -- Mestre pode emitir para o destino decodificado
+        variable v_ok      : sl_m_t;           -- Gerenciador pode emitir para o destino decodificado
         variable v_cand    : sl_m_t;
         variable v_lock    : boolean;
         variable v_own     : integer;
@@ -264,8 +264,8 @@ begin
             v_ar_rdy(m) := '0';
         end loop;
 
-        -- Árbitro de cada escravo
-        for s in valid_axi_slave_t loop
+        -- Árbitro de cada subordinado
+        for s in valid_axi_subordinate_t loop
             v_lock := false;
             v_own  := -1;
             for m in 0 to G_NM-1 loop
@@ -309,7 +309,7 @@ begin
             end if;
         end loop;
 
-        -- Respostas: cada mestre ouve o escravo em que tem leituras pendentes
+        -- Respostas: cada gerenciador ouve o subordinado em que tem leituras pendentes
         for m in 0 to G_NM-1 loop
             v_r_vld(m)  := '0';
             v_r_data(m) := (others => '0');
@@ -324,8 +324,8 @@ begin
             end if;
         end loop;
 
-        -- RREADY de cada escravo: o do mestre que o ocupa
-        for s in valid_axi_slave_t loop
+        -- RREADY de cada subordinado: o do gerenciador que o ocupa
+        for s in valid_axi_subordinate_t loop
             so_r_ready(s) <= '0';
             for m in 0 to G_NM-1 loop
                 if r_rd_tgt(m) = s and r_rd_cnt(m) /= 0 then
@@ -386,7 +386,7 @@ begin
             v_w_rdy(m)  := '0';
         end loop;
 
-        for s in valid_axi_slave_t loop
+        for s in valid_axi_subordinate_t loop
             v_lock := false;
             v_own  := -1;
             for m in 0 to G_NM-1 loop
@@ -450,7 +450,7 @@ begin
             end if;
         end loop;
 
-        for s in valid_axi_slave_t loop
+        for s in valid_axi_subordinate_t loop
             so_b_ready(s) <= '0';
             for m in 0 to G_NM-1 loop
                 if r_wr_tgt(m) = s and r_wr_cnt(m) /= 0 then
@@ -533,7 +533,7 @@ begin
                     end if;
                 end loop;
 
-                for s in valid_axi_slave_t loop
+                for s in valid_axi_subordinate_t loop
                     if s_rd_grant(s) = '1' and s_ar_hs(s_rd_own(s)) = '1' then
                         r_rd_last(s) <= s_rd_own(s);
                     end if;

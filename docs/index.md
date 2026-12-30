@@ -4,14 +4,14 @@ Este repositório contém um **sistema-em-chip (SoC) RISC-V didático**, escrito
 
 <figure class="ax-figura" markdown>
   ![Diagrama de blocos do SoC](assets/figuras/soc.svg){ width="720" }
-  <figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): mestres (CPU e DMA) e escravos mapeados em memória, ligados por uma interconexão <em>crossbar</em>.</figcaption>
+  <figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): gerenciadores (CPU e DMA) e subordinados mapeados em memória, ligados por uma interconexão <em>crossbar</em>.</figcaption>
 </figure>
 
 ## Motivação
 
 O ensino de Arquitetura de Computadores costuma se apoiar em processadores escalares clássicos, enquanto os sistemas atuais são heterogêneos e combinam núcleos de uso geral com aceleradores de domínio específico. Simuladores didáticos abstraem o hardware, e projetos sintetizáveis de código aberto raramente são pensados para o ensino; nenhum dos ecossistemas didáticos analisados explora a aceleração neural.
 
-Este projeto propõe uma plataforma que expõe, em hardware real, as decisões de projeto de um SoC completo: do caminho de dados do processador ao barramento, à hierarquia entre mestres e escravos, às interrupções e à integração de um acelerador. Todos os blocos são escritos para serem lidos e modificados, com testes automatizados e uma documentação que acompanha o código.
+Este projeto propõe uma plataforma que expõe, em hardware real, as decisões de projeto de um SoC completo: do caminho de dados do processador ao barramento, à hierarquia entre gerenciadores e subordinados, às interrupções e à integração de um acelerador. Todos os blocos são escritos para serem lidos e modificados, com testes automatizados e uma documentação que acompanha o código.
 
 ## A ISA RISC-V
 
@@ -33,9 +33,9 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 | Bloco | Descrição |
 |---|---|
 | Núcleo | RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,36 medido na placa), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível |
-| Interconexão | *Crossbar* com arbitragem por escravo: mestres que acessam escravos diferentes são atendidos no mesmo ciclo |
+| Interconexão | *Crossbar* com arbitragem por subordinado: gerenciadores que acessam subordinados diferentes são atendidos no mesmo ciclo |
 | Memórias | Boot ROM de 4 KB (bootloader) e RAM de 256 KB de porta dupla |
-| DMA | Controlador de acesso direto à memória, mestre do barramento ao lado da CPU |
+| DMA | Controlador de acesso direto à memória, gerenciador do barramento ao lado da CPU |
 | Periféricos | GPIO (LEDs, chaves, botões, *displays* de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD |
 | NPU | Arranjo sistólico 4×4 INT8 para inferência de redes neurais ([documentação própria](https://risc-v-azedinha.github.io/NPU/)) |
 | Depuração | Controlador pela UART: pausa, passo a passo, *breakpoint* em hardware e leitura dos registradores |

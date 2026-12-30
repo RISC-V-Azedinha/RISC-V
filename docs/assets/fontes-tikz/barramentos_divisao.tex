@@ -11,7 +11,7 @@
   sub/.style    = {draw,fill=blue!5,align=center},
   arr/.style    = {draw,fill=red!16,align=center},
   cmd/.style    = {draw,fill=yellow!22,align=center},
-  mst/.style    = {minimum width=1.75cm,minimum height=0.55cm,font=\footnotesize},
+  mgr/.style    = {minimum width=1.75cm,minimum height=0.55cm,font=\footnotesize},
   arb/.style    = {draw,fill=white,minimum width=0.42cm,minimum height=0.30cm,inner sep=0pt,font=\tiny},
   chave/.style  = {circle,fill=black,inner sep=0pt,minimum size=4.2pt},
   fio/.style    = {gray!55,line width=0.7pt},
@@ -25,9 +25,9 @@
 % ==================================================================== %
 \node[titulo] at (-0.10,1.95) {(a) Um barramento só (v1.x)};
 
-\node[blk,mst]  (ma) at (0.80,-1.20) {CPU (dados)};
-\node[fifo,mst] (mb) at (0.80,-2.00) {DMA leitura};
-\node[fifo,mst] (mc) at (0.80,-2.80) {DMA escrita};
+\node[blk,mgr]  (ma) at (0.80,-1.20) {CPU (dados)};
+\node[fifo,mgr] (mb) at (0.80,-2.00) {DMA leitura};
+\node[fifo,mgr] (mc) at (0.80,-2.80) {DMA escrita};
 
 \foreach \y in {-1.20,-2.00,-2.80}
   \draw[fio] (1.675,\y) -- (8.75,\y);
@@ -45,9 +45,9 @@
 \draw[decorate,decoration={brace,amplitude=5pt,mirror}] (1.95,-3.75) -- (8.85,-3.75);
 \node[nota] at (1.95,-4.00)
   {33 chaves e 11 árbitros num único \emph{crossbar}.\\
-   Todo escravo, rápido ou lento, fica no mesmo\\
-   caminho combinacional: mestre $\rightarrow$ árbitro $\rightarrow$\\
-   escravo $\rightarrow$ seleção da resposta $\rightarrow$ mestre.};
+   Todo subordinado, rápido ou lento, fica no mesmo\\
+   caminho combinacional: gerenciador $\rightarrow$ árbitro $\rightarrow$\\
+   subordinado $\rightarrow$ seleção da resposta $\rightarrow$ gerenciador.};
 
 % ==================================================================== %
 %  (b) HIERARQUIA AXI4-LITE + APB
@@ -55,9 +55,9 @@
 \begin{scope}[xshift=11.40cm]
 \node[titulo] at (-0.10,1.95) {(b) Hierarquia AXI4-Lite + APB (v2.0)};
 
-\node[blk,mst]  (na) at (0.80,-1.20) {CPU (dados)};
-\node[fifo,mst] (nb) at (0.80,-2.00) {DMA leitura};
-\node[fifo,mst] (nc) at (0.80,-2.80) {DMA escrita};
+\node[blk,mgr]  (na) at (0.80,-1.20) {CPU (dados)};
+\node[fifo,mgr] (nb) at (0.80,-2.00) {DMA leitura};
+\node[fifo,mgr] (nc) at (0.80,-2.80) {DMA escrita};
 
 \foreach \y in {-1.20,-2.00,-2.80}
   \draw[fio] (1.675,\y) -- (5.05,\y);
@@ -83,7 +83,7 @@
 }
 \node[nota] at (5.55,-0.55)
   {Um seletor (\texttt{PSEL}) por periférico, sem árbitro:\\
-   só a ponte é mestre do APB. Periférico novo\\
+   só a ponte é gerenciador do APB. Periférico novo\\
    (SPI, I\textsuperscript{2}C, \emph{timers}) entra aqui, não no \emph{crossbar}.};
 
 \draw[decorate,decoration={brace,amplitude=5pt,mirror}] (1.95,-3.75) -- (5.05,-3.75);

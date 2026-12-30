@@ -9,7 +9,7 @@
 --  ╚═╝     ╚══════╝╚═╝ ╚═════╝
 --                       
 -- Descrição : Mini-PLIC (Platform-Level Interrupt Controller) para RISC-V.
---             Escravo APB sem estados de espera; o claim marca o ID lido na fase SETUP.
+--             Subordinado APB sem estados de espera; o claim marca o ID lido na fase SETUP.
 --
 -- Autor     : [André Maiolini]
 -- Data      : [31/01/2026]   
@@ -28,7 +28,7 @@ entity plic is
         clk_i         : in  std_logic;
         rst_i       : in  std_logic;
 
-        -- APB (escravo, sem estados de espera)
+        -- APB (subordinado, sem estados de espera)
         psel_i        : in  std_logic;
         penable_i     : in  std_logic;
         pwrite_i      : in  std_logic;

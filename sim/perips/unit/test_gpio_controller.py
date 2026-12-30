@@ -14,7 +14,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ReadOnly, ClockCycles
 
 from sim.core.single_cycle.include.test_utils import log_header, log_info, log_success, log_error
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 # =====================================================================================================================
 # MAPA DE REGISTRADORES
@@ -37,7 +37,7 @@ def port_addr(port, reg):
 
 async def reset_dut(dut):
     dut.rst_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     dut.paddr_i.value = 0
     dut.pwdata_i.value = 0
     for sig in (dut.ja_i, dut.jb_i, dut.jc_i, dut.jd_i, dut.gpio_sw, dut.gpio_btn):
@@ -47,10 +47,10 @@ async def reset_dut(dut):
     await RisingEdge(dut.clk_i)
 
 async def bus_write(dut, address, data):
-    await ApbMaster(dut).write(address, data)
+    await ApbManager(dut).write(address, data)
 
 async def bus_read(dut, address):
-    return await ApbMaster(dut).read(address)
+    return await ApbManager(dut).read(address)
 
 def check(cond, msg):
     if not cond:

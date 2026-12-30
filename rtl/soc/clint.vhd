@@ -9,7 +9,7 @@
 --   ╚═════╝╚══════╝╚═╝╚═╝  ╚═══╝   ╚═╝   
 --
 -- Descrição : Core Local Interruptor (Compacto) para RISC-V Single Core
---             Escravo APB sem estados de espera.
+--             Subordinado APB sem estados de espera.
 --
 -- Autor     : [André Maiolini]
 -- Data      : [31/01/2026]   
@@ -29,7 +29,7 @@ entity clint is
         rst_i       : in  std_logic;
         soc_en_i    : in  std_logic;
         
-        -- APB (escravo, sem estados de espera)
+        -- APB (subordinado, sem estados de espera)
         psel_i      : in  std_logic;
         penable_i   : in  std_logic;
         pwrite_i    : in  std_logic;

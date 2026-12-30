@@ -1,6 +1,6 @@
 # Dependências Python da simulação e dos scripts (CI e devcontainer)
 cocotb==2.1.0          # conferido com GHDL 4.1 (Ubuntu 24.04) e GHDL 5 (Ubuntu 26.04, devcontainer e CI)
-cocotbext-axi==0.1.28  # mestres e escravos AXI4-Lite dos testes do barramento
+cocotbext-axi==0.1.28  # gerenciadores e subordinados AXI4-Lite dos testes do barramento
 pytest
 pyyaml
 pyserial

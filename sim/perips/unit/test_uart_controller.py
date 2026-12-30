@@ -28,7 +28,7 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer, ReadOnly, FallingEdge
 from sim.core.single_cycle.include.test_utils import log_header, log_info, log_success, log_error, log_console
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 # =====================================================================================================
 # CONFIGURAÇÕES GLOBAIS
@@ -54,7 +54,7 @@ async def setup_dut(dut):
     
     # Inicializa entradas ANTES de qualquer borda de clock
     dut.rst_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     dut.paddr_i.value = 0
     dut.pwdata_i.value = 0
     dut.uart_rx_pin.value = 1 # Idle High
@@ -66,11 +66,11 @@ async def setup_dut(dut):
 
 async def cpu_write(dut, addr, data):
     """Escrita pelo APB"""
-    await ApbMaster(dut).write(addr, data)
+    await ApbManager(dut).write(addr, data)
 
 async def cpu_read(dut, addr):
     """Leitura pelo APB"""
-    return await ApbMaster(dut).read(addr)
+    return await ApbManager(dut).read(addr)
 
 async def sniff_tx_pin(dut):
     """Monitora passivamente o pino TX físico e decodifica os bits"""
@@ -208,7 +208,7 @@ async def test_uart_apb_uma_escrita(dut):
             pulsos += int(dut.tx_start_pulse.value)
     monitor = cocotb.start_soon(conta_pulsos())
 
-    apb = ApbMaster(dut)
+    apb = ApbManager(dut)
     await apb.write(ADDR_DATA, 0xAA)
     assert apb.ciclos == 2, f"A escrita levou {apb.ciclos} ciclos (esperado: 2)"
     assert (await apb.read(ADDR_STAT)) & 1 == 1, "TX_BUSY deveria estar em 1 logo após a escrita"

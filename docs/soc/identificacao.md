@@ -1,6 +1,6 @@
 # Identificação do SoC
 
-O `sysid` (`rtl/soc/sysid.vhd`) é um escravo APB pequeno e somente leitura que diz qual SoC está na placa: a versão, o relógio, o núcleo, os periféricos presentes e o commit de que o bitstream foi sintetizado. Ele existe desde a v2.3.
+O `sysid` (`rtl/soc/sysid.vhd`) é um subordinado APB pequeno e somente leitura que diz qual SoC está na placa: a versão, o relógio, o núcleo, os periféricos presentes e o commit de que o bitstream foi sintetizado. Ele existe desde a v2.3.
 
 ## Por que um periférico de identificação
 
@@ -10,7 +10,7 @@ Sem um jeito de perguntar ao hardware quem ele é, a diferença aparece como def
 
 | Situação | O que se vê sem o `sysid` | O que se vê com ele |
 |---|---|---|
-| Programa novo, que usa o cartão SD, num bitstream sintetizado com o SD desligado | Um acesso a uma região sem escravo e uma exceção de acesso (`mcause` 5 ou 7) no meio da inicialização | `hal_soc_check()` avisa que o bit `SOC_FEATURE_SD` está faltando |
+| Programa novo, que usa o cartão SD, num bitstream sintetizado com o SD desligado | Um acesso a uma região sem subordinado e uma exceção de acesso (`mcause` 5 ou 7) no meio da inicialização | `hal_soc_check()` avisa que o bit `SOC_FEATURE_SD` está faltando |
 | Bitstream de uma release antiga, depois de uma mudança no mapa de memória | Periférico que "não responde", ou responde errado | A versão maior.menor não bate, e o aviso diz qual é qual |
 | Placa gravada com o núcleo errado (multiciclo × pipeline) | Diferenças de desempenho sem explicação; ferramentas que contam com um comportamento do depurador | O `upload.py` e o GDB mostram o núcleo ao conectar |
 | Relatório de defeito de outra pessoa | "Na minha placa não funciona", sem saber o que está gravado | O *build* diz o commit exato do bitstream |
@@ -30,7 +30,7 @@ O `sysid` segue o modelo do *System ID Peripheral*: poucos registradores fixos n
 ### Decisões de projeto
 
 - **Somente leitura, valores fixos na síntese.** Nada no `sysid` muda em execução; ele é uma tabela de constantes. Isso o deixa pequeno e impossível de corromper por software.
-- **No APB, numa região própria (`0xB`).** Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos escravos lentos e raros. A leitura acontece uma vez por programa.
+- **No APB, numa região própria (`0xB`).** Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos subordinados lentos e raros. A leitura acontece uma vez por programa.
 - **Um número mágico (`AZED`) antes de tudo.** Permite distinguir "SoC sem `sysid`" (exceção de acesso ou um valor qualquer) de "`sysid` com outra versão". Por isso a HAL lê o `ID` primeiro, com um tratador de exceção temporário.
 - **Valores tirados da mesma fonte do software.** `VERSION`, `CLK_HZ` e `FEATURES` vêm do `soc_config.yml`, como o `soc_config.h`. Não há uma segunda lista para manter em dia, e a comparação usa as mesmas máscaras dos dois lados.
 - **O commit no bitstream.** O `BUILD` amarra a placa a um ponto exato do histórico, o que nenhum número de versão faz entre duas releases.
@@ -49,18 +49,18 @@ Base `0xB000_0000`. Todos são somente leitura; uma escrita responde com erro (`
 | `0x00` | `ID` | `0x44455A41`, os caracteres `AZED` na ordem da memória |
 | `0x04` | `VERSION` | Versão do SoC: `maior << 16 \| menor << 8 \| correção`. A v2.4.1 é `0x00020401` |
 | `0x08` | `CLK_HZ` | Frequência do relógio do sistema, em Hz |
-| `0x0C` | `FEATURES` | Periféricos presentes: o bit *i* é o *i*-ésimo escravo do `soc_config.yml` (`SOC_FEATURE_*`) |
+| `0x0C` | `FEATURES` | Periféricos presentes: o bit *i* é o *i*-ésimo subordinado do `soc_config.yml` (`SOC_FEATURE_*`) |
 | `0x10` | `CORE` | Núcleo sintetizado: 1 monociclo, 2 multiciclo, 3 pipeline |
 | `0x14` | `BUILD` | Os 8 primeiros dígitos hexadecimais do commit do bitstream; 0 numa simulação |
 
 De onde vem cada valor:
 
-- **`VERSION`, `CLK_HZ` e `FEATURES`** saem do `soc_config.yml` (`version`, `clock_hz` e o `enabled` de cada escravo), pelas constantes `C_SOC_VERSION`, `C_CLK_FREQ` e `C_SOC_FEATURES` do `soc_map_pkg.vhd`. O mesmo gerador escreve `SOC_VERSION`, `SOC_FEATURES` e `SOC_FEATURE_<X>` no `soc_config.h`, então o software compara os dois lados com as mesmas máscaras.
+- **`VERSION`, `CLK_HZ` e `FEATURES`** saem do `soc_config.yml` (`version`, `clock_hz` e o `enabled` de cada subordinado), pelas constantes `C_SOC_VERSION`, `C_CLK_FREQ` e `C_SOC_FEATURES` do `soc_map_pkg.vhd`. O mesmo gerador escreve `SOC_VERSION`, `SOC_FEATURES` e `SOC_FEATURE_<X>` no `soc_config.h`, então o software compara os dois lados com as mesmas máscaras.
 - **`CORE`** é a constante `C_CORE_ID` do `riscv_uarch_pkg` do núcleo. Cada núcleo tem a própria cópia desse pacote, então o valor acompanha o núcleo que entrou na síntese, sem configuração à parte.
 - **`BUILD`** é o *generic* `BUILD_ID` do `soc_top`. O `build.tcl` o preenche com `git rev-parse --short=8 HEAD`.
 
 !!! note "A ordem dos bits de `FEATURES`"
-    O bit de cada periférico é a posição dele na lista `slaves` do `soc_config.yml`. Um escravo novo entra no fim da lista, para os bits dos antigos não mudarem.
+    O bit de cada periférico é a posição dele na lista `subordinates` do `soc_config.yml`. Um subordinado novo entra no fim da lista, para os bits dos antigos não mudarem.
 
 ## Quem usa
 

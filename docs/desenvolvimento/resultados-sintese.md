@@ -53,7 +53,7 @@ O que a tabela mostra:
 
 * **A NPU continua o maior bloco,** com 38% das LUTs e 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para cerca de 4.640 LUTs e saiu da lista de caminhos críticos.
 * **O núcleo pipeline custa cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo** (3.321 contra 2.679 LUTs): os registradores de pipeline, a fila de busca, o encaminhamento e a detecção de *hazards*. Com a economia na NPU, o SoC da v2.4 ficou menor que o da v2.3.
-* **A interconexão nova custa cerca de 2.100 LUTs e 1.500 *flip-flops*** (*crossbar*, *slices* e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.
+* **A interconexão nova custa cerca de 2.100 LUTs e 1.500 *flip-flops*** (*crossbar*, *slices* e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos gerenciadores AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.
 * **A ponte APB não é tão grande quanto parece.** Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no `mtime` do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no *checkpoint*.
 * **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.
 * **O depurador para o GDB custou cerca de 440 LUTs e 410 *flip-flops*** na v2.1 (de 167 para 608 LUTs): leitura e escrita da memória, escrita de registradores, leitura de CSRs, quatro *breakpoints* e dois *watchpoints* de 32 bits cada. O SoC inteiro cresceu 3,3% (de 12.577 para 12.991 LUTs); o núcleo encolheu um pouco, pela variação normal da otimização entre sínteses.
@@ -94,7 +94,7 @@ Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898
 | Núcleo | 1.012 | −0,873 ns | Do registrador de instrução à escrita no banco de registradores |
 | *Crossbar* | 263 | −0,851 ns | Do contador de transações pendentes à aceitação nos *slices* |
 
-Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do mestre da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o [núcleo *pipeline*](../processador/pipeline.md)) e pré-calcular a aceitação do *crossbar*. Além disso, um MMCM para gerar o relógio, com `clock_hz` atualizado no `soc_config.yml`.
+Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do gerenciador da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o [núcleo *pipeline*](../processador/pipeline.md)) e pré-calcular a aceitação do *crossbar*. Além disso, um MMCM para gerar o relógio, com `clock_hz` atualizado no `soc_config.yml`.
 
 ## Extensão M
 

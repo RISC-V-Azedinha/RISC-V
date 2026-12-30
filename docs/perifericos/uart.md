@@ -227,7 +227,7 @@ O contador `r_count` sobe a cada byte recebido (se a fila não estiver cheia) e 
 
 ### Protocolo APB
 
-A UART é um escravo APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-escravos)). Cada transação leva dois ciclos: na fase SETUP (`psel_i = 1`, `penable_i = 0`), uma leitura registra o dado do registrador endereçado; na fase ACCESS (`penable_i = 1`), `pready_o` já está em 1, a leitura devolve esse dado e a escrita acontece, uma única vez. O efeito de uma escrita aparece já na transação seguinte: o `POP` e o `FLUSH` agem no próprio ciclo do ACCESS, e `TX_BUSY` sobe junto com o pulso que inicia a transmissão.
+A UART é um subordinado APB sem estados de espera, como os demais periféricos de controle (veja [Interconexão](../soc/interconexao.md#interfaces-dos-subordinados)). Cada transação leva dois ciclos: na fase SETUP (`psel_i = 1`, `penable_i = 0`), uma leitura registra o dado do registrador endereçado; na fase ACCESS (`penable_i = 1`), `pready_o` já está em 1, a leitura devolve esse dado e a escrita acontece, uma única vez. O efeito de uma escrita aparece já na transação seguinte: o `POP` e o `FLUSH` agem no próprio ciclo do ACCESS, e `TX_BUSY` sobe junto com o pulso que inicia a transmissão.
 
 ### Mapeamento de Operações
 

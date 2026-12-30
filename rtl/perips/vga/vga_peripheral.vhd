@@ -10,7 +10,7 @@
 --   ╚═══╝   ╚═════╝ ╚═╝  ╚═╝
 -- 
 -- Descrição : Controlador do Periférico VGA para o SoC RISC-V.
---             Escravo AXI4-Lite: aceita uma escrita por ciclo (AW e W juntos) e responde em B e R pelos
+--             Subordinado AXI4-Lite: aceita uma escrita por ciclo (AW e W juntos) e responde em B e R pelos
 --             próprios registradores. Escrita de um byte na VRAM, escolhido por addr[1:0]; a única leitura é o
 --             VSYNC (palavra 0x1FFFC, bit 0 e byte 3, para a leitura de byte em 0x1FFFF).
 --             WSTRB e PROT são ignorados e a resposta é sempre OKAY.
@@ -39,7 +39,7 @@ entity vga_peripheral is
         clk_i         : in  std_logic;                       -- Clock de entrada (100MHz)
         rst_i         : in  std_logic;                       -- Sinal de reset
         
-        -- === AXI4-Lite (escravo) === -----------------------------------------------------------------------------
+        -- === AXI4-Lite (subordinado) === -----------------------------------------------------------------------------
         s_axil_awaddr   : in  std_logic_vector(31 downto 0);
         s_axil_awprot   : in  std_logic_vector(2 downto 0) := "000";
         s_axil_awvalid  : in  std_logic;

@@ -2,19 +2,19 @@
 --
 -- File: axil_to_bus.vhd
 --
--- Descrição : Escravo AXI4-Lite que conduz um escravo do barramento legado (vld/rdy).
+-- Descrição : Subordinado AXI4-Lite que conduz um subordinado do barramento legado (vld/rdy).
 --
---             Liga ao crossbar os escravos que ainda não têm interface AXI4-Lite nativa (a VGA, até a #51)
+--             Liga ao crossbar os subordinados que ainda não têm interface AXI4-Lite nativa (a VGA, até a #51)
 --             e as portas B da Boot ROM e da RAM. Um acesso por vez no barramento legado; a leitura tem
 --             prioridade sobre a escrita quando as duas chegam juntas.
 --
 --             O pedido vai direto dos canais AR (ou AW e W) para o barramento legado, sem registro, e o READY
---             do canal é o rdy do escravo. O dado de leitura e as respostas R e B ficam em registradores. Assim,
---             um escravo que responde rdy no mesmo ciclo do vld (escrita e pré-busca da
+--             do canal é o rdy do subordinado. O dado de leitura e as respostas R e B ficam em registradores. Assim,
+--             um subordinado que responde rdy no mesmo ciclo do vld (escrita e pré-busca da
 --             RAM) atende uma transação por ciclo.
 --
 --             G_BUBBLE: depois de um acesso que esperou o rdy por pelo menos um ciclo, baixa o vld por um ciclo
---             antes do próximo. É o comportamento da CPU no barramento antigo, e alguns escravos dependem dele
+--             antes do próximo. É o comportamento da CPU no barramento antigo, e alguns subordinados dependem dele
 --             para distinguir dois pedidos seguidos (VGA, Boot ROM). A RAM,
 --             com pré-busca, trabalha com vld contínuo: G_BUBBLE = false.
 --

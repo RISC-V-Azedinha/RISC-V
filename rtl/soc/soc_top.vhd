@@ -14,11 +14,11 @@
 --
 --             Interconexão (v2.0, docs/soc/axi4-lite.md):
 --               - o roteador leva as buscas à porta A da ROM ou da RAM e os dados da RAM à porta B dela, direto;
---               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (mestres: DMA leitura, DMA
+--               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (gerenciadores: DMA leitura, DMA
 --                 escrita e CPU, nessa ordem de prioridade);
 --               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
 --               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT, PLIC e sysid).
---             Os periféricos são escravos nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
+--             Os periféricos são subordinados nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
 --             pelo adaptador axil_to_bus, que mantém a pré-busca das portas B.
 -- 
 ------------------------------------------------------------------------------------------------------------------
@@ -108,7 +108,7 @@ architecture rtl of soc_top is
     signal s_ram_b_axi_req            : bus_req_t;
     signal s_ram_b_axi_rsp            : bus_rsp_t;
 
-    -- === AXI4-Lite: mestres (0 = DMA leitura, 1 = DMA escrita, 2 = CPU) e escravos =============================
+    -- === AXI4-Lite: gerenciadores (0 = DMA leitura, 1 = DMA escrita, 2 = CPU) e subordinados =============================
     constant C_M_DMA_RD               : natural := 0;
     constant C_M_DMA_WR               : natural := 1;
     constant C_M_CPU                  : natural := 2;
@@ -121,7 +121,7 @@ architecture rtl of soc_top is
     signal s_apb_req                  : apb_req_arr_t;
     signal s_apb_rsp                  : apb_rsp_arr_t;
 
-    -- === Barramento legado: um pedido e uma resposta por escravo (saída dos adaptadores) ======================
+    -- === Barramento legado: um pedido e uma resposta por subordinado (saída dos adaptadores) ======================
     signal s_rom_b_req                : bus_req_t;       -- Porta B da ROM, pelo adaptador AXI4-Lite
     signal s_rom_b_rsp                : bus_rsp_t;
     signal s_ram_b_req                : bus_req_t;       -- Porta B da RAM, depois do mux DMA/CPU
@@ -333,7 +333,7 @@ begin
         );
 
     -- ============================================================================================================
-    -- DMA CONTROLLER (Dual-Master)
+    -- DMA CONTROLLER (Dual-Manager)
     -- ============================================================================================================
     GEN_DMA: if C_EN_DMA generate
         U_DMA: entity work.dma_controller
@@ -352,7 +352,7 @@ begin
                 pready_o    => s_apb_rsp(APS_DMA).pready,
                 pslverr_o   => s_apb_rsp(APS_DMA).pslverr,
             
-                -- Master Read (Source)
+                -- Manager Read (Source)
                 m_rd_o      => s_axm_req(C_M_DMA_RD),
                 m_rd_i      => s_axm_rsp(C_M_DMA_RD),
                 m_wr_o      => s_axm_req(C_M_DMA_WR),
@@ -400,10 +400,10 @@ begin
     -- ============================================================================================================
     -- CROSSBAR AXI4-LITE
     -- ============================================================================================================
-    -- Slices também nos escravos: sem eles, a arbitragem do crossbar chegava em lógica combinacional ao
+    -- Slices também nos subordinados: sem eles, a arbitragem do crossbar chegava em lógica combinacional ao
     -- multiplexador da porta B da RAM e dali ao rdy da CPU (caminho crítico de 16 níveis, WNS -1,989 ns).
     U_XBAR: entity work.axil_crossbar
-        generic map (G_NM => 3, G_SLICE_SLV => true)
+        generic map (G_NM => 3, G_SLICE_SUB => true)
         port map (
             clk_i   => CLK_i,
             rst_i   => s_sys_rst,
@@ -426,9 +426,9 @@ begin
             apb_i    => s_apb_rsp
         );
 
-    -- Os periféricos de controle são escravos APB nativos, ligados direto às saídas da ponte (abaixo).
+    -- Os periféricos de controle são subordinados APB nativos, ligados direto às saídas da ponte (abaixo).
 
-    -- Boot ROM e RAM: AXI4-Lite → porta B (vld/rdy), com a pré-busca da porta B. A NPU e a VGA são escravos
+    -- Boot ROM e RAM: AXI4-Lite → porta B (vld/rdy), com a pré-busca da porta B. A NPU e a VGA são subordinados
     -- AXI4-Lite nativos, ligados direto ao crossbar.
     U_AXI_ROM: entity work.axil_to_bus
         port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
@@ -634,8 +634,8 @@ begin
 
     s_npu_rst_n <= not s_sys_rst;
 
-    -- NPU: escravo AXI4-Lite nativo, direto no crossbar. Escrita e leitura em canais independentes: o DMA
-    -- pode carregar uma porta enquanto outro mestre esvazia a O_DATA no mesmo ciclo.
+    -- NPU: subordinado AXI4-Lite nativo, direto no crossbar. Escrita e leitura em canais independentes: o DMA
+    -- pode carregar uma porta enquanto outro gerenciador esvazia a O_DATA no mesmo ciclo.
 
     GEN_NPU: if C_EN_NPU generate
         U_NPU: entity work.npu_axil

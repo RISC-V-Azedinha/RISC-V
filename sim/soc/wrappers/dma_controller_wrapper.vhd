@@ -2,7 +2,7 @@
 --
 -- File: dma_controller_wrapper.vhd
 --
--- Descrição : Wrapper de simulação do dma_controller: os dois mestres (leitura e escrita) juntos num só
+-- Descrição : Wrapper de simulação do dma_controller: os dois gerenciadores (leitura e escrita) juntos num só
 --             barramento AXI4-Lite de portas planas (m_axil_*), para um único modelo de memória do cocotbext-axi.
 --
 ------------------------------------------------------------------------------------------------------------------

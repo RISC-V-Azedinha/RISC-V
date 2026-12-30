@@ -25,12 +25,12 @@ O que liga o núcleo às memórias e aos periféricos.
 | `axil_to_apb_bridge.vhd` | Ponte AXI4-Lite → APB para os periféricos de controle |
 | `axil_to_bus.vhd`, `bus_mux2.vhd` | Adaptador AXI4-Lite → protocolo local (ROM e RAM) e multiplexador das portas B |
 | `boot_rom.vhd`, `dual_port_ram.vhd` | Boot ROM (4 KB) e RAM principal (256 KB) |
-| `dma_controller.vhd` | DMA: dois mestres AXI4-Lite e configuração pelo APB |
+| `dma_controller.vhd` | DMA: dois gerenciadores AXI4-Lite e configuração pelo APB |
 | `clint.vhd`, `plic.vhd` | Controladores de interrupção |
 | `debug_controller.vhd` | Depurador pela UART |
 
 ## Periféricos (`rtl/perips/`)
 
-- `uart/`, `gpio/`, `sd/`: escravos APB.
-- `vga/`: escravo AXI4-Lite.
-- `npu/`: a [NPU](https://github.com/RISC-V-Azedinha/NPU), como submódulo; escravo AXI4-Lite.
+- `uart/`, `gpio/`, `sd/`: subordinados APB.
+- `vga/`: subordinado AXI4-Lite.
+- `npu/`: a [NPU](https://github.com/RISC-V-Azedinha/NPU), como submódulo; subordinado AXI4-Lite.

@@ -126,15 +126,15 @@ Duas regras de organização valem a pena guardar:
 
 ## Configurando o SoC
 
-O `soc_config.yml` descreve o SoC: a frequência do relógio, os escravos do barramento com base e IRQ, os parâmetros de cada um e se cada periférico entra na síntese.
+O `soc_config.yml` descreve o SoC: a frequência do relógio, os subordinados do barramento com base e IRQ, os parâmetros de cada um e se cada periférico entra na síntese.
 
 ```yaml
 clock_hz: 100000000
 
-slaves:
-  - name: uart2                  # nome: vira SLV_UART2, C_EN_UART2, SOC_UART2_BASE...
+subordinates:
+  - name: uart2                  # nome: vira SUB_UART2, C_EN_UART2, SOC_UART2_BASE...
     description: UART2 no Pmod JA
-    base: 0xA0000000             # múltiplo de 0x1000_0000 (cada escravo tem 256 MB)
+    base: 0xA0000000             # múltiplo de 0x1000_0000 (cada subordinado tem 256 MB)
     irq: 5                       # fonte na PLIC (1 a 31); omita se não houver interrupção
     enabled: true                # false tira o periférico da síntese
     params:
@@ -161,7 +161,7 @@ make soc-config-check      # só confere (é o que a CI roda)
 
 | Arquivo gerado | Quem usa |
 |---|---|
-| `rtl/soc/soc_map_pkg.vhd` | O RTL: `slave_t`, `decodifica`, `C_BASE_*`, `C_IRQ_*`, `C_EN_*`, `C_CLK_FREQ` e parâmetros |
+| `rtl/soc/soc_map_pkg.vhd` | O RTL: `subordinate_t`, `decodifica`, `C_BASE_*`, `C_IRQ_*`, `C_EN_*`, `C_CLK_FREQ` e parâmetros |
 | `sw/platform/bsp/soc_config.h` | O software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*`, `SOC_CLK_HZ` |
 | `sim/soc/soc_map.py` | Os testes Cocotb |
 | Tabela em `docs/soc/memoria-dma.md` | A documentação |
@@ -250,20 +250,20 @@ A consequência prática do item 2: **um bloco só enxerga os arquivos do própr
 
 ### Esqueleto de um teste
 
-Os testes usam **Cocotb 2**. Este é o padrão dos testes de periféricos: relógio de 100 MHz, reset e funções que fazem acessos pelo APB do mesmo jeito que a ponte, com o mestre de `sim/soc/apb.py`.
+Os testes usam **Cocotb 2**. Este é o padrão dos testes de periféricos: relógio de 100 MHz, reset e funções que fazem acessos pelo APB do mesmo jeito que a ponte, com o gerenciador de `sim/soc/apb.py`.
 
 ```python
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, ClockCycles, ReadOnly
-from sim.soc.apb import ApbMaster
+from sim.soc.apb import ApbManager
 
 
 async def reset(dut):
     """Inicia o relógio de 100 MHz e segura o reset por alguns ciclos."""
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     dut.rst_i.value = 1
-    ApbMaster(dut).ocioso()
+    ApbManager(dut).ocioso()
     await ClockCycles(dut.clk_i, 3)
     dut.rst_i.value = 0
     await RisingEdge(dut.clk_i)
@@ -271,11 +271,11 @@ async def reset(dut):
 
 async def bus_write(dut, addr, data):
     """Escrita como a ponte APB faz: fase SETUP e fase ACCESS."""
-    await ApbMaster(dut).write(addr, data)
+    await ApbManager(dut).write(addr, data)
 
 
 async def bus_read(dut, addr):
-    return await ApbMaster(dut).read(addr)
+    return await ApbManager(dut).read(addr)
 
 
 @cocotb.test()
@@ -286,7 +286,7 @@ async def test_registrador(dut):
     assert await bus_read(dut, 0x4) == 1234, "o registrador não guardou o valor"
 ```
 
-O `ApbMaster` termina cada transação na borda que encerra a fase ACCESS, quando a escrita acabou de acontecer. Para conferir um sinal logo depois, espere `ReadOnly()` antes de lê-lo. `ApbMaster.ciclos` guarda a duração da última transação (2 sem estados de espera) e `ApbMaster.erro`, o `PSLVERR`. Os escravos AXI4-Lite (VGA e NPU) usam o mesmo padrão, com funções que conduzem os canais AW, W e B (ou AR e R); veja `test_vga_peripheral.py`.
+O `ApbManager` termina cada transação na borda que encerra a fase ACCESS, quando a escrita acabou de acontecer. Para conferir um sinal logo depois, espere `ReadOnly()` antes de lê-lo. `ApbManager.ciclos` guarda a duração da última transação (2 sem estados de espera) e `ApbManager.erro`, o `PSLVERR`. Os subordinados AXI4-Lite (VGA e NPU) usam o mesmo padrão, com funções que conduzem os canais AW, W e B (ou AR e R); veja `test_vga_peripheral.py`.
 
 Boas práticas, seguidas pelos testes do projeto:
 
@@ -414,7 +414,7 @@ Este exemplo cria um **contador regressivo com interrupção**, chamado `countdo
 
 ### 1. O RTL
 
-Crie `rtl/perips/countdown/countdown.vhd`. Todo periférico de controle é um **escravo APB** e tem as mesmas portas: `psel_i`, `penable_i`, `pwrite_i`, `paddr_i` (só os bits de offset), `pwdata_i`, `prdata_o`, `pready_o` e `pslverr_o`. A ponte `axil_to_apb_bridge` conduz cada transação em duas fases (AMBA APB, IHI 0024):
+Crie `rtl/perips/countdown/countdown.vhd`. Todo periférico de controle é um **subordinado APB** e tem as mesmas portas: `psel_i`, `penable_i`, `pwrite_i`, `paddr_i` (só os bits de offset), `pwdata_i`, `prdata_o`, `pready_o` e `pslverr_o`. A ponte `axil_to_apb_bridge` conduz cada transação em duas fases (AMBA APB, IHI 0024):
 
 - **SETUP:** `PSEL = 1` e `PENABLE = 0`, com endereço, direção e dado de escrita já estáveis. Dura um ciclo;
 - **ACCESS:** `PENABLE = 1`, com tudo o mais igual. Termina no ciclo em que o periférico responde `PREADY = 1`; numa leitura, o dado vai em `PRDATA` nesse ciclo. `PSLVERR = 1` junto com `PREADY` responde com erro, que vira *access fault* na CPU.
@@ -436,7 +436,7 @@ entity countdown is
         clk_i     : in  std_logic;
         rst_i     : in  std_logic;
 
-        -- Escravo APB (os mesmos sinais em todos os periféricos de controle)
+        -- Subordinado APB (os mesmos sinais em todos os periféricos de controle)
         psel_i    : in  std_logic;
         penable_i : in  std_logic;
         pwrite_i  : in  std_logic;
@@ -552,7 +552,7 @@ python3 scripts/gera_deps.py        # registra o teste novo no soc_deps.yml
 
 ### 3. A configuração
 
-Acrescente o escravo ao fim da lista em `soc_config.yml`, com uma base livre e uma IRQ livre, e regenere:
+Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma base livre e uma IRQ livre, e regenere:
 
 ```yaml
   - name: countdown
@@ -566,7 +566,7 @@ Acrescente o escravo ao fim da lista em `soc_config.yml`, com uma base livre e u
 make soc-config
 ```
 
-Sem o campo `bus`, o escravo vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0xB` para a ponte, e a ponte, para `APS_COUNTDOWN`.
+Sem o campo `bus`, o subordinado vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0xB` para a ponte, e a ponte, para `APS_COUNTDOWN`.
 
 ### 4. A ligação no topo
 
@@ -704,7 +704,7 @@ tipo(escopo opcional): descrição no imperativo, em português
 | `feat` | Funcionalidade nova | `feat(soc): UART2 no Pmod JA` |
 | `fix` | Correção de erro | `fix(sw): zera a .bss no startup` |
 | `perf` | Desempenho | `perf(npu): sobrepõe a carga dos pesos ao cálculo` |
-| `refactor` | Reorganização sem mudar o comportamento | `refactor(soc): escravos em arrays indexados` |
+| `refactor` | Reorganização sem mudar o comportamento | `refactor(soc): subordinados em arrays indexados` |
 | `test` | Só testes | `test(plic): cobre a reivindicação simultânea` |
 | `docs` | Só documentação | `docs: guia de contribuição` |
 | `ci`, `build`, `chore` | CI, build e manutenção | `ci: limites de tempo no apt` |

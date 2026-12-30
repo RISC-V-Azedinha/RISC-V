@@ -2,7 +2,7 @@
 --
 -- File: axil_to_apb_bridge.vhd
 --
--- Descrição : Ponte AXI4-Lite → APB. É um escravo do crossbar e o único mestre do APB.
+-- Descrição : Ponte AXI4-Lite → APB. É um subordinado do crossbar e o único gerenciador do APB.
 --
 --             Uma transação por vez:
 --               - leitura: aceita o AR, conduz o APB e responde em R;
@@ -50,7 +50,7 @@ architecture rtl of axil_to_apb_bridge is
     signal r_wstrb  : std_logic_vector( 3 downto 0) := (others => '0');
     signal r_have_aw: std_logic := '0';
     signal r_have_w : std_logic := '0';
-    signal r_slv    : apb_slave_t := APS_NONE;
+    signal r_sub    : apb_subordinate_t := APS_NONE;
     signal r_rdata  : std_logic_vector(31 downto 0) := (others => '0');
     signal r_resp   : std_logic_vector( 1 downto 0) := C_AXI_OKAY;
 
@@ -76,8 +76,8 @@ begin
     s_axil_o.bresp  <= r_resp;
 
     -- APB: sinais comuns e PSEL do periférico decodificado
-    GEN_APB: for p in valid_apb_slave_t generate
-        apb_o(p).psel    <= '1' when (r_state = S_SETUP or r_state = S_ACCESS) and r_slv = p else '0';
+    GEN_APB: for p in valid_apb_subordinate_t generate
+        apb_o(p).psel    <= '1' when (r_state = S_SETUP or r_state = S_ACCESS) and r_sub = p else '0';
         apb_o(p).penable <= '1' when r_state = S_ACCESS else '0';
         apb_o(p).pwrite  <= r_write;
         apb_o(p).paddr   <= r_addr;
@@ -89,8 +89,8 @@ begin
     process(all)
     begin
         s_rsp_sel <= C_APB_RSP_IDLE;
-        for p in valid_apb_slave_t loop
-            if r_slv = p then
+        for p in valid_apb_subordinate_t loop
+            if r_sub = p then
                 s_rsp_sel <= apb_i(p);
             end if;
         end loop;
@@ -106,7 +106,7 @@ begin
                 r_have_aw <= '0';
                 r_have_w  <= '0';
                 r_write   <= '0';
-                r_slv     <= APS_NONE;
+                r_sub     <= APS_NONE;
             else
                 case r_state is
 
@@ -136,7 +136,7 @@ begin
                             r_write   <= not s_ar_hs;
                             r_have_aw <= '0';
                             r_have_w  <= '0';
-                            r_slv     <= decodifica_apb(v_addr);
+                            r_sub     <= decodifica_apb(v_addr);
                             if decodifica_apb(v_addr) = APS_NONE then
                                 r_rdata <= (others => '0');
                                 r_resp  <= C_AXI_DECERR;
@@ -162,7 +162,7 @@ begin
                     when S_RESP =>
                         if (r_write = '0' and s_axil_i.rready = '1') or (r_write = '1' and s_axil_i.bready = '1') then
                             r_state <= S_IDLE;
-                            r_slv   <= APS_NONE;
+                            r_sub   <= APS_NONE;
                         end if;
 
                 end case;

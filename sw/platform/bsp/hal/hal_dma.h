@@ -27,7 +27,7 @@ typedef struct {
 
 // Retorno de hal_dma_memcpy e hal_dma_drain
 #define HAL_DMA_OK     0
-#define HAL_DMA_ERRO  (-1)           // Erro de barramento (endereço sem escravo ou periférico fora da síntese)
+#define HAL_DMA_ERRO  (-1)           // Erro de barramento (endereço sem subordinado ou periférico fora da síntese)
 
 // =============================================================================
 // PROTÓTIPOS

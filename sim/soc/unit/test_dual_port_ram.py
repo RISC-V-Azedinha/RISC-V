@@ -63,7 +63,7 @@ async def ram_transaction(dut, port, addr, we_mask, data=0):
                 val = dut.data_a_o.value
                 break
                 
-        # Simula o Mestre consumindo o ACK e abaixando o pedido na mesma borda
+        # Simula o Gerenciador consumindo o ACK e abaixando o pedido na mesma borda
         await RisingEdge(dut.clk_i)
         dut.vld_a_i.value = 0
         dut.we_a.value = 0
@@ -174,7 +174,7 @@ async def test_ram_double_write_bug(dut):
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     await reset_dut(dut)
     
-    # 1. Mestre inicia a transação de escrita na Porta A
+    # 1. Gerenciador inicia a transação de escrita na Porta A
     dut.addr_a.value = 0x00000004
     dut.data_a_i.value = 0xCAFEBABE
     dut.we_a.value   = 0xF # Habilita os 4 bytes
@@ -187,11 +187,11 @@ async def test_ram_double_write_bug(dut):
         if int(dut.rdy_a_o.value) == 1:
             break
             
-    # 3. CICLO CEGO DO MESTRE
-    # O mestre abaixa os sinais exatamente na borda de clock que consome o ACK
+    # 3. CICLO CEGO DO GERENCIADOR
+    # O gerenciador abaixa os sinais exatamente na borda de clock que consome o ACK
     await RisingEdge(dut.clk_i)
     
-    # Modificamos antes de checar os sinais (simulando mestre síncrono real)
+    # Modificamos antes de checar os sinais (simulando gerenciador síncrono real)
     dut.vld_a_i.value = 0
     dut.we_a.value  = 0
     
@@ -202,12 +202,12 @@ async def test_ram_double_write_bug(dut):
     # 4. VERIFICAÇÃO DO BUG
     if rdy_no_ciclo_cego == 1:
         log_error("BUG DETECTADO: O rdy_a_o durou 2 ciclos seguidos!")
-        assert False, "Violação de Handshake na RAM: O Mestre está perdendo 1 ciclo à toa."
+        assert False, "Violação de Handshake na RAM: O Gerenciador está perdendo 1 ciclo à toa."
         
     log_success("Edge Guard validado na RAM! Pulso atômico de 1 ciclo.")
 
 async def stream_read_b(dut, base, n, inject_write=None):
-    """ Mestre síncrono estilo DMA na porta B: amostra rdy/dado na borda de subida (valores do
+    """ Gerenciador síncrono estilo DMA na porta B: amostra rdy/dado na borda de subida (valores do
     ciclo que termina), mantém vld e avança o endereço a cada rdy, sem nunca abandonar um
     pedido. Devolve os dados e os ciclos gastos. inject_write = (após_k_leituras, endereço, dado). """
     data, cycles, addr, done_write = [], 0, base, inject_write is None

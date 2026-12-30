@@ -4,8 +4,8 @@
 --
 -- Descrição : Tipos e funções dos barramentos do SoC.
 --
---             AXI4-Lite (crossbar): axil_req_t leva os sinais do mestre para o escravo (canais AW, W e AR e os
---             READY de B e R); axil_rsp_t traz os do escravo para o mestre. Os nomes são os da especificação
+--             AXI4-Lite (crossbar): axil_req_t leva os sinais do gerenciador para o subordinado (canais AW, W e AR e os
+--             READY de B e R); axil_rsp_t traz os do subordinado para o gerenciador. Os nomes são os da especificação
 --             AXI4 (AMBA IHI 0022), em minúsculas. Cada canal transfere na borda em que VALID e READY valem 1;
 --             VALID não pode depender de READY, e o conteúdo do canal fica estável enquanto VALID = 1 sem READY.
 --
@@ -16,10 +16,10 @@
 --             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM, do
 --             roteador do núcleo e do adaptador axil_to_bus (portas B da ROM e da RAM no crossbar):
 --               - vld = '1' marca um pedido; we /= "0000" indica escrita (máscara de bytes) e "0000", leitura;
---               - o escravo responde com rdy = '1' no ciclo em que o pedido termina (dado de leitura em data);
+--               - o subordinado responde com rdy = '1' no ciclo em que o pedido termina (dado de leitura em data);
 --               - enquanto rdy = '0', o pedido é mantido estável.
 --
---             O mapa de memória (slave_t, axi_slave_t, apb_slave_t e as funções de decodificação) mora em
+--             O mapa de memória (subordinate_t, axi_subordinate_t, apb_subordinate_t e as funções de decodificação) mora em
 --             soc_map_pkg, gerado a partir de soc_config.yml.
 --
 ------------------------------------------------------------------------------------------------------------------
@@ -36,10 +36,10 @@ package bus_pkg is
 
     -- Respostas (BRESP e RRESP)
     constant C_AXI_OKAY   : std_logic_vector(1 downto 0) := "00";
-    constant C_AXI_SLVERR : std_logic_vector(1 downto 0) := "10";   -- Erro do escravo (ex.: PSLVERR na ponte)
-    constant C_AXI_DECERR : std_logic_vector(1 downto 0) := "11";   -- Endereço sem escravo (crossbar ou ponte)
+    constant C_AXI_SLVERR : std_logic_vector(1 downto 0) := "10";   -- Erro do subordinado (ex.: PSLVERR na ponte)
+    constant C_AXI_DECERR : std_logic_vector(1 downto 0) := "11";   -- Endereço sem subordinado (crossbar ou ponte)
 
-    -- Mestre → escravo
+    -- Gerenciador → subordinado
     type axil_req_t is record
         awaddr  : std_logic_vector(31 downto 0);
         awprot  : std_logic_vector( 2 downto 0);
@@ -54,7 +54,7 @@ package bus_pkg is
         rready  : std_logic;
     end record;
 
-    -- Escravo → mestre
+    -- Subordinado → gerenciador
     type axil_rsp_t is record
         awready : std_logic;
         wready  : std_logic;
@@ -76,13 +76,13 @@ package bus_pkg is
                                               arready => '0', rdata => (others => '0'), rresp => C_AXI_OKAY,
                                               rvalid => '0');
 
-    -- Mestres do crossbar (índice = prioridade: 0 é o mais prioritário)
+    -- Gerenciadores do crossbar (índice = prioridade: 0 é o mais prioritário)
     type axil_req_vec_t is array (natural range <>) of axil_req_t;
     type axil_rsp_vec_t is array (natural range <>) of axil_rsp_t;
 
-    -- Escravos do crossbar (índice = axi_slave_t, do soc_map_pkg)
-    type axil_req_arr_t is array (valid_axi_slave_t) of axil_req_t;
-    type axil_rsp_arr_t is array (valid_axi_slave_t) of axil_rsp_t;
+    -- Subordinados do crossbar (índice = axi_subordinate_t, do soc_map_pkg)
+    type axil_req_arr_t is array (valid_axi_subordinate_t) of axil_req_t;
+    type axil_rsp_arr_t is array (valid_axi_subordinate_t) of axil_rsp_t;
 
     -- =============================================================================================================
     -- APB
@@ -111,9 +111,9 @@ package bus_pkg is
     -- Resposta de um periférico fora da síntese (a ponte nunca o seleciona; o valor só fecha o array)
     constant C_APB_RSP_IDLE : apb_rsp_t := (prdata => (others => '0'), pready => '1', pslverr => '0');
 
-    -- Periféricos do APB (índice = apb_slave_t, do soc_map_pkg)
-    type apb_req_arr_t is array (valid_apb_slave_t) of apb_req_t;
-    type apb_rsp_arr_t is array (valid_apb_slave_t) of apb_rsp_t;
+    -- Periféricos do APB (índice = apb_subordinate_t, do soc_map_pkg)
+    type apb_req_arr_t is array (valid_apb_subordinate_t) of apb_req_t;
+    type apb_rsp_arr_t is array (valid_apb_subordinate_t) of apb_rsp_t;
 
     -- =============================================================================================================
     -- Barramento local (vld/rdy)

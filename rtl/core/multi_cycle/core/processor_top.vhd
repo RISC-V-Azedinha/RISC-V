@@ -156,7 +156,7 @@ begin
                 port map (
                     -- Sinais de Sincronismo 
                     Clk_i              => CLK_i,          -- CLOCK global
-                    Reset_i            => Reset_i,        -- Master-Reset
+                    Reset_i            => Reset_i,        -- reset geral
 
                     -- Interface de Handshake 
                     imem_rdy_i         => IMem_rdy_i,

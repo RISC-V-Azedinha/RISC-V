@@ -21,6 +21,14 @@ for N in "$@"; do
 \usepackage{mathptmx}
 \usepackage{amsmath}
 \usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing,patterns,shapes.geometric}
+% Paleta do tema da documentação (docs/stylesheets), para as figuras que usam as cores pelo nome
+\definecolor{marinho}{HTML}{14213D}
+\definecolor{azul}{HTML}{1F5FA8}
+\definecolor{verde}{HTML}{2E8B57}
+\definecolor{laranja}{HTML}{E07B1A}
+\definecolor{laranjaesc}{HTML}{A8550D}
+\definecolor{vermelho}{HTML}{C0392B}
+\definecolor{corpo}{HTML}{3A4555}
 \begin{document}
 \input{$FONTE}
 \end{document}

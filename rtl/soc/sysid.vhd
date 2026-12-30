@@ -2,12 +2,12 @@
 -- File: sysid.vhd
 --
 -- Descrição : Identificação do SoC: diz ao software (e ao depurador) qual SoC está na placa.
---             Escravo APB somente leitura, sem estados de espera. Os valores são constantes da síntese:
+--             Subordinado APB somente leitura, sem estados de espera. Os valores são constantes da síntese:
 --
 --             0x00 ID        "AZED" (0x44455A41): confirma que há um SoC RISC-V Azedinha com sysid
 --             0x04 VERSION   versão do SoC, maior << 16 | menor << 8 | correção (soc_config.yml)
 --             0x08 CLK_HZ    frequência do relógio do sistema
---             0x0C FEATURES  periféricos presentes: bit i = i-ésimo escravo de soc_config.yml
+--             0x0C FEATURES  periféricos presentes: bit i = i-ésimo subordinado de soc_config.yml
 --             0x10 CORE      núcleo sintetizado: 1 monociclo, 2 multiciclo, 3 pipeline (C_CORE_ID do núcleo)
 --             0x14 BUILD     commit do bitstream (8 dígitos hexadecimais do git, passados pelo build.tcl;
 --                            0 numa simulação ou síntese avulsa)
@@ -31,7 +31,7 @@ entity sysid is
         BUILD_ID : std_logic_vector(31 downto 0) := x"00000000"
     );
     port (
-        -- APB (escravo, sem estados de espera)
+        -- APB (subordinado, sem estados de espera)
         psel_i      : in  std_logic;
         penable_i   : in  std_logic;
         pwrite_i    : in  std_logic;

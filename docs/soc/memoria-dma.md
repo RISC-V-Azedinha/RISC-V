@@ -8,10 +8,10 @@ A organização deste espaço segue as convenções da especificação RISC-V, o
 
 ### Mapa de Endereços do SoC
 
-Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de `soc_config.yml` (ver [Configuração do SoC](#configuracao-do-soc)):
+Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de `soc_config.yml` (ver [Configuração do SoC](#configuracao-do-soc)):
 
 <!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
-| Base | Escravo | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |
+| Base | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |
 | :--- | :--- | :--- | :---: | :--- | :---: | :---: |
 | `0x0000_0000` | `rom` | Boot ROM (bootloader) | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
 | `0x1000_0000` | `uart` | UART do console (USB) | APB | — | 1 | sempre |
@@ -20,7 +20,7 @@ Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do ende
 | `0x4000_0000` | `dma` | Controlador de DMA (configuração) | APB | — | 2 | sim |
 | `0x5000_0000` | `clint` | CLINT (temporizador e interrupção de software) | APB | — | — | sempre |
 | `0x6000_0000` | `plic` | PLIC (interrupções externas) | APB | — | — | sim |
-| `0x7000_0000` | `sd` | Cartão microSD (mestre SPI) | APB | — | — | sim |
+| `0x7000_0000` | `sd` | Cartão microSD (controlador SPI) | APB | — | — | sim |
 | `0x8000_0000` | `ram` | RAM principal | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
 | `0x9000_0000` | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
 | `0xA000_0000` | `uart2` | UART2 no Pmod JA | APB | — | 5 | sim |
@@ -31,17 +31,17 @@ Cada escravo ocupa uma região de 256 MB, escolhida pelo nibble superior do ende
 
 A decodificação de endereços é feita pelas funções de `rtl/soc/soc_map_pkg.vhd` (`decodifica_axi` no *crossbar*, `decodifica_apb` na ponte e `decodifica` no roteador do núcleo), que utilizam os **bits mais significativos (31-28)** do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.
 
-Cada valor dos 4 bits mais altos escolhe um escravo: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU e `0xA` a UART2. Um acesso a uma região sem escravo é respondido na hora, para que o mestre não fique esperando para sempre.
+Cada valor dos 4 bits mais altos escolhe um subordinado: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU e `0xA` a UART2. Um acesso a uma região sem subordinado é respondido na hora, para que o gerenciador não fique esperando para sempre.
 
 É importante observar que as regiões `0xB` até `0xF` não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.
 
 ### Configuração do SoC
 
-O arquivo `soc_config.yml`, na raiz do repositório, é a **fonte única** do mapa de memória: a frequência do relógio, a base de cada escravo, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, `make soc-config` regenera os arquivos derivados:
+O arquivo `soc_config.yml`, na raiz do repositório, é a **fonte única** do mapa de memória: a frequência do relógio, a base de cada subordinado, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, `make soc-config` regenera os arquivos derivados:
 
 | Arquivo gerado | Para quem |
 |---|---|
-| `rtl/soc/soc_map_pkg.vhd` | RTL: tipo `slave_t`, função `decodifica`, constantes `C_BASE_*`, `C_IRQ_*`, `C_EN_*` e parâmetros |
+| `rtl/soc/soc_map_pkg.vhd` | RTL: tipo `subordinate_t`, função `decodifica`, constantes `C_BASE_*`, `C_IRQ_*`, `C_EN_*` e parâmetros |
 | `sw/platform/bsp/soc_config.h` | Software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*` e `SOC_CLK_HZ` (usados pelo `memory_map.h`, pela HAL e pelo bootloader) |
 | `sim/soc/soc_map.py` | Testes Cocotb |
 | tabela acima | Documentação |
@@ -267,13 +267,13 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 | 0 | `START` | `BUSY` | Escrever 1 inicia a transferência; lido, indica transferência em andamento |
 | 1 | `FIXED_DST` | `FIXED_DST` | 1 = destino fixo (porta de periférico, como as da NPU); 0 = o destino avança 4 bytes por palavra |
 | 2 | `FIXED_SRC` | `FIXED_SRC` | 1 = origem fixa (por exemplo, a porta de saída da NPU); 0 = a origem avança 4 bytes por palavra |
-| 3 | — | `ERROR` | 1 = a última transferência parou num erro de barramento (endereço sem escravo ou periférico fora da síntese). Apaga-se no próximo início |
+| 3 | — | `ERROR` | 1 = a última transferência parou num erro de barramento (endereço sem subordinado ou periférico fora da síntese). Apaga-se no próximo início |
 
 ---
 
 #### Cartão SD (`0x7000_0000`)
 
-**Mestre SPI do slot de microSD** - Transfere bytes com o cartão; os comandos do cartão ficam no software (o bootloader usa o cartão para guardar um programa).
+**Controlador SPI do slot de microSD** - Transfere bytes com o cartão; os comandos do cartão ficam no software (o bootloader usa o cartão para guardar um programa).
 
 | Offset | Nome | Acesso | Descrição |
 |--------|------|--------|-----------|
@@ -384,18 +384,18 @@ A CPU poderia utilizar esses ~655.000 ciclos economizados para:
 
 O **Direct Memory Access (DMA)** é um controlador que permite transferência de dados entre memória e periféricos **sem intervenção do núcleo de processamento**. Enquanto a CPU configura a transferência, o DMA executa a cópia de dados de forma autônoma, permitindo que o processador execute outras tarefas em paralelo.
 
-O DMA deste SoC opera em **modo 1D (linear)**, transferindo um bloco contíguo de palavras de 32 bits de uma região de memória para outra. A arquitetura dual-interface permite que o DMA seja simultaneamente **slave** (configurado pela CPU) e **master** (acesso autônomo ao barramento).
+O DMA deste SoC opera em **modo 1D (linear)**, transferindo um bloco contíguo de palavras de 32 bits de uma região de memória para outra. A arquitetura dual-interface permite que o DMA seja simultaneamente **subordinate** (configurado pela CPU) e **manager** (acesso autônomo ao barramento).
 
 ### Microarquitetura do Controlador DMA
 
 O DMA possui uma arquitetura **dual-interface**:
 
-- **Interface Slave (cfg_*)**: Utilizada pela CPU para configurar registradores de controle
-- **Interface Master (m_*)**: Utilizada para acessar o barramento de memória de forma autônoma
+- **Interface Subordinate (cfg_*)**: Utilizada pela CPU para configurar registradores de controle
+- **Interface Manager (m_*)**: Utilizada para acessar o barramento de memória de forma autônoma
 
 <figure class="ax-figura" markdown>
   ![Controlador DMA](../assets/figuras/dma.svg){ width="720" }
-  <figcaption>Controlador DMA. A CPU configura os registradores pelo escravo de configuração; o motor de leitura e o de escrita são mestres independentes do <em>crossbar</em>, ligados por uma FIFO de 32 palavras. O registrador de saída faz a pré-busca da próxima palavra a cada ciclo livre, de modo que, com a FIFO preenchida, o DMA escreve uma palavra por ciclo.</figcaption>
+  <figcaption>Controlador DMA. A CPU configura os registradores pelo subordinado de configuração; o motor de leitura e o de escrita são gerenciadores independentes do <em>crossbar</em>, ligados por uma FIFO de 32 palavras. O registrador de saída faz a pré-busca da próxima palavra a cada ciclo livre, de modo que, com a FIFO preenchida, o DMA escreve uma palavra por ciclo.</figcaption>
 </figure>
 
 ### Registradores de Configuração
@@ -416,18 +416,18 @@ Estes registradores também estão na [tabela consolidada](#tabela-consolidada-d
 | 0 | `START` | `BUSY` | Escrever 1 inicia a transferência; lido, indica transferência em andamento |
 | 1 | `FIXED_DST` | `FIXED_DST` | 1 = destino fixo (porta de periférico, como as da NPU); 0 = o destino avança 4 bytes por palavra |
 | 2 | `FIXED_SRC` | `FIXED_SRC` | 1 = origem fixa (por exemplo, a porta de saída da NPU); 0 = a origem avança 4 bytes por palavra |
-| 3 | — | `ERROR` | 1 = a última transferência parou num erro de barramento (endereço sem escravo ou periférico fora da síntese). Apaga-se no próximo início |
+| 3 | — | `ERROR` | 1 = a última transferência parou num erro de barramento (endereço sem subordinado ou periférico fora da síntese). Apaga-se no próximo início |
 
 ### Funcionamento
 
-O DMA tem dois mestres AXI4-Lite independentes, um de leitura (canais AR e R) e um de escrita (AW, W e B), ligados entre si por uma FIFO interna de 32 palavras. Em vez de uma máquina de estados que alterna "lê uma palavra, escreve uma palavra", os dois lados trabalham ao mesmo tempo, como um produtor e um consumidor:
+O DMA tem dois gerenciadores AXI4-Lite independentes, um de leitura (canais AR e R) e um de escrita (AW, W e B), ligados entre si por uma FIFO interna de 32 palavras. Em vez de uma máquina de estados que alterna "lê uma palavra, escreve uma palavra", os dois lados trabalham ao mesmo tempo, como um produtor e um consumidor:
 
 - **Leitura (produtor):** enquanto restam palavras a ler, o DMA emite um endereço por ciclo, com até 8 leituras pendentes (o suficiente para cobrir a ida e volta de cerca de 7 ciclos pelo *crossbar*), sem esperar o dado da anterior. Só emite se houver lugar reservado na FIFO para o dado, então a resposta R é sempre aceita. Cada palavra lida entra na FIFO no ciclo seguinte, por um estágio de entrada registrado, e a origem avança 4 bytes (ou fica fixa, com `FIXED_SRC`).
 - **Escrita (consumidor):** sempre que a FIFO tem dado, o DMA apresenta o endereço (AW) e a palavra (W) ao destino, também com até 8 escritas pendentes; o destino avança 4 bytes (ou fica fixo, com `FIXED_DST`). A transferência termina quando a última escrita é confirmada (B).
 - **Erro:** uma resposta de erro (`DECERR` ou `SLVERR`) em R ou B para a transferência. O DMA não emite endereços novos, espera as transações pendentes e termina com o bit `ERROR` aceso e a interrupção de fim.
 - **Fim:** quando a última palavra é escrita, o DMA baixa `BUSY` e gera um pulso em `irq_done_o`, ligado ao [PLIC](../processador/interrupcoes.md).
 
-Como origem e destino costumam ser escravos diferentes (a RAM e a NPU, por exemplo), o [*crossbar*](interconexao.md) atende a leitura e a escrita no mesmo ciclo. Com as transações pendentes cobrindo a latência dos *register slices*, o DMA sustenta perto de uma palavra por ciclo. Medido na placa da RAM para a porta de pesos da NPU (`sw/tests/dma_vazao_test.c`): 0,941 palavra por ciclo em 64 palavras, 0,984 em 256 e 0,996 em 1024. Com o barramento antigo, o mesmo teste dá 0,991 em 1024 palavras: a migração manteve a vazão. (O valor de 0,916, citado no projeto da versão 2.0, veio de outra medição e não é comparável com este teste.)
+Como origem e destino costumam ser subordinados diferentes (a RAM e a NPU, por exemplo), o [*crossbar*](interconexao.md) atende a leitura e a escrita no mesmo ciclo. Com as transações pendentes cobrindo a latência dos *register slices*, o DMA sustenta perto de uma palavra por ciclo. Medido na placa da RAM para a porta de pesos da NPU (`sw/tests/dma_vazao_test.c`): 0,941 palavra por ciclo em 64 palavras, 0,984 em 256 e 0,996 em 1024. Com o barramento antigo, o mesmo teste dá 0,991 em 1024 palavras: a migração manteve a vazão. (O valor de 0,916, citado no projeto da versão 2.0, veio de outra medição e não é comparável com este teste.)
 
 ### Origem e destino fixos
 
@@ -466,11 +466,11 @@ NPU_CMD = NPU_CMD_START;
 
 ### Interação com a interconexão
 
-O DMA disputa os escravos com a CPU no [*crossbar*](interconexao.md), que arbitra cada escravo separadamente:
+O DMA disputa os subordinados com a CPU no [*crossbar*](interconexao.md), que arbitra cada subordinado separadamente:
 
-1. **Escravos diferentes:** CPU e DMA são atendidos no mesmo ciclo, sem espera.
-2. **Mesmo escravo:** o DMA tem prioridade, porque as suas transferências são longas e sequenciais; a CPU espera.
-3. **Posse:** um mestre com transações pendentes num escravo fica com ele até a última resposta, para que as respostas voltem em ordem.
+1. **Subordinados diferentes:** CPU e DMA são atendidos no mesmo ciclo, sem espera.
+2. **Mesmo subordinado:** o DMA tem prioridade, porque as suas transferências são longas e sequenciais; a CPU espera.
+3. **Posse:** um gerenciador com transações pendentes num subordinado fica com ele até a última resposta, para que as respostas voltem em ordem.
 4. **RAM:** a CPU acessa a RAM por um caminho próprio, direto à porta B; o DMA chega à mesma porta pelo *crossbar*, e um multiplexador dá prioridade a ele, com posse travada até o fim do acesso.
 
 ### Eficiência do Sistema: Liberação do Núcleo RISC-V
@@ -550,4 +550,4 @@ Com o DMA em operação, a CPU pode executar **concorrentemente**:
 
 ## Acesso ao barramento
 
-O DMA é o segundo mestre do SoC, ao lado da CPU. Os dois se ligam aos escravos pelo [*crossbar* AXI4-Lite](interconexao.md), com arbitragem por escravo: quando CPU e DMA acessam escravos diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo escravo um deles espera. A busca de instruções e os acessos da CPU à RAM seguem por caminhos próprios, fora do *crossbar*.
+O DMA é o segundo gerenciador do SoC, ao lado da CPU. Os dois se ligam aos subordinados pelo [*crossbar* AXI4-Lite](interconexao.md), com arbitragem por subordinado: quando CPU e DMA acessam subordinados diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo subordinado um deles espera. A busca de instruções e os acessos da CPU à RAM seguem por caminhos próprios, fora do *crossbar*.

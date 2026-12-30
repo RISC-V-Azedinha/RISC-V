@@ -1,7 +1,7 @@
 """
 test_axil_to_bus.py - Testes do adaptador AXI4-Lite → barramento legado (rtl/soc/axil_to_bus.vhd), com G_BUBBLE.
 
-Lado AXI4-Lite: AxiLiteMaster do cocotbext-axi. Lado legado, dois modelos de escravo:
+Lado AXI4-Lite: AxiLiteMaster do cocotbext-axi. Lado legado, dois modelos de subordinado:
   - rápido: rdy no mesmo ciclo do vld (portas de dados da NPU, escrita da RAM): uma transação por ciclo;
   - lento: rdy registrado que só cai quando o vld cai (registradores de controle da NPU). Sem a pausa de um
     ciclo depois de cada acesso, o pedido seguinte seria "respondido" sem ser executado.
@@ -24,7 +24,7 @@ def val(sig):
     return int(v) if v.is_resolvable else 0
 
 
-class Escravo:
+class Subordinado:
     def __init__(self, dut, modo):
         self.dut, self.modo = dut, modo
         self.mem = {}
@@ -84,7 +84,7 @@ async def setup(dut, modo):
     await Timer(1, unit="ns")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
     m = AxiLiteMaster(AxiLiteBus.from_prefix(dut, "s_axil"), dut.clk_i, dut.rst_i)
-    esc = Escravo(dut, modo)
+    esc = Subordinado(dut, modo)
     for _ in range(4):
         await RisingEdge(dut.clk_i)
     dut.rst_i.value = 0
@@ -116,8 +116,8 @@ async def roteiro(m, esc, rng, n=60):
 
 
 @cocotb.test()
-async def test_escravo_lento(dut):
-    """Escravo com rdy registrado: dados certos, um acesso por transação, pausa depois de cada acesso."""
+async def test_subordinado_lento(dut):
+    """Subordinado com rdy registrado: dados certos, um acesso por transação, pausa depois de cada acesso."""
     m, esc = await setup(dut, 'lento')
     await roteiro(m, esc, random.Random(7))
     # Pedidos encadeados: o vld precisa cair entre dois acessos lentos
@@ -130,8 +130,8 @@ async def test_escravo_lento(dut):
 
 
 @cocotb.test()
-async def test_escravo_rapido(dut):
-    """Escravo com rdy no mesmo ciclo: dados certos e escritas encadeadas perto de uma por ciclo."""
+async def test_subordinado_rapido(dut):
+    """Subordinado com rdy no mesmo ciclo: dados certos e escritas encadeadas perto de uma por ciclo."""
     m, esc = await setup(dut, 'rapido')
     await roteiro(m, esc, random.Random(8))
     n = 64
