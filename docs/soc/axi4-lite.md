@@ -32,7 +32,7 @@ A migração tem três objetivos:
 1. **Não perder desempenho onde ele importa:** o CPI do núcleo (busca de instruções e *loads*/*stores* na RAM) e a vazão do DMA (hoje 0,916 palavra por ciclo da RAM para a NPU, medida na placa).
 2. **Preservar a concorrência:** CPU e DMA acessando escravos diferentes no mesmo ciclo, como no *crossbar* atual.
 3. **Migrar aos poucos:** cada PR deixa o SoC funcionando, com a E2E, a conformidade e os testes de placa passando.
-4. **Folga de *setup* maior** que a atual (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.
+4. **Folga de *setup* maior** que a de antes da migração (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.
 5. **Não modificar o submódulo da NPU** sem combinar com o repositório dela: a adaptação fica do lado do SoC.
 6. **Servir aos dois núcleos:** o multiciclo e o [*pipeline*](../processador/pipeline.md), que busca instruções e acessa dados ao mesmo tempo.
 7. **Não fechar a porta para a hierarquia de memória:** *caches*, MMU e DDR2 entram depois sem refazer a interconexão.

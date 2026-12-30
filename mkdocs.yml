@@ -120,6 +120,7 @@ nav:
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
       - Identificação do SoC: soc/identificacao.md
+      - "Projeto: hierarquia de memória": soc/hierarquia-memoria.md
   - Periféricos:
       - GPIO: perifericos/gpio.md
       - UART: perifericos/uart.md

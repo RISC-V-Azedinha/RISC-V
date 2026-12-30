@@ -106,9 +106,9 @@ Após a implementação, o script gera os seguintes relatórios:
 O `fpga/scripts/build.tcl` implementa o fluxo completo, sem a interface gráfica do Vivado, em seis etapas:
 
 1. **Configuração:** o `board.tcl` escolhe, a partir de `BOARD`, o dispositivo (`xc7a100tcsg324-1` nas duas placas), a memória flash e os arquivos de restrições (`common.xdc` e o XDC da placa); as saídas vão para `build/fpga/<placa>/`.
-2. **Leitura das fontes:** os pacotes e o RTL do núcleo multiciclo, o RTL do SoC e dos periféricos e o da NPU, em VHDL-2008.
+2. **Leitura das fontes:** os pacotes e o RTL do núcleo (o pipeline por padrão, ou o multiciclo com `CORE_ARCH=multi_cycle`), o RTL do SoC e dos periféricos e o da NPU, em VHDL-2008.
 3. **Síntese:** `synth_design` com o bootloader injetado na Boot ROM pelo *generic* `INIT_FILE`.
-4. **Implementação:** `opt_design`, `place_design`, `phys_opt_design` e `route_design`; se ainda houver violação de *setup*, uma segunda passada de `phys_opt_design` após o roteamento. Os relatórios de utilização, temporização e potência ficam em `reports/`.
+4. **Implementação:** `opt_design`, `place_design` e `phys_opt_design` com 0,2 ns de incerteza a mais no relógio (super-restrição: o roteamento real costuma custar mais que a estimativa do posicionamento), `route_design` com a restrição normal e uma passada de `phys_opt_design` depois do roteamento. Os relatórios de utilização, temporização e potência ficam em `reports/`.
 5. ***Bitstream* e flash:** `write_bitstream` gera o `.bit` (volátil, carregado pelo JTAG) e `write_cfgmem` gera o `.mcs` para a flash Quad-SPI, com o *bitstream* comprimido para um *boot* mais rápido.
 6. **Resumo:** utilização de recursos e folga de temporização.
 

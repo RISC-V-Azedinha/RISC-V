@@ -47,7 +47,7 @@ Base `0xB000_0000`. Todos são somente leitura; uma escrita responde com erro (`
 | Offset | Nome | Conteúdo |
 |---|---|---|
 | `0x00` | `ID` | `0x44455A41`, os caracteres `AZED` na ordem da memória |
-| `0x04` | `VERSION` | Versão do SoC: `maior << 16 \| menor << 8 \| correção`. A v2.4.0 é `0x00020400` |
+| `0x04` | `VERSION` | Versão do SoC: `maior << 16 \| menor << 8 \| correção`. A v2.4.1 é `0x00020401` |
 | `0x08` | `CLK_HZ` | Frequência do relógio do sistema, em Hz |
 | `0x0C` | `FEATURES` | Periféricos presentes: o bit *i* é o *i*-ésimo escravo do `soc_config.yml` (`SOC_FEATURE_*`) |
 | `0x10` | `CORE` | Núcleo sintetizado: 1 monociclo, 2 multiciclo, 3 pipeline |
@@ -64,13 +64,13 @@ De onde vem cada valor:
 
 ## Quem usa
 
-- **Bootloader:** o *banner* mostra a versão, `[BOOT] v2.4.0`.
+- **Bootloader:** o *banner* mostra a versão, `[BOOT] v2.4.1`.
 - **HAL** (`hal/hal_soc.h`):
     - `hal_soc_info()` lê a identificação;
     - `hal_soc_check(true)` imprime a identificação e avisa quando a versão maior.menor ou os periféricos esperados não batem com o bitstream.
     - Num bitstream sem o `sysid`, a leitura do `ID` geraria uma exceção de acesso. A HAL a faz com um tratador de exceção temporário, que pula o `lw` que falhou, e responde "sem identificação" sem derrubar o programa.
     - A referência está em [HAL → Identificação do SoC](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/soc/).
-- **`upload.py`:** antes de enviar o programa, com o núcleo parado pelo depurador, lê o `sysid` e mostra a placa, por exemplo `Placa: SoC v2.4.0 (pipeline, 100 MHz, build 1a2b3c4d)`.
+- **`upload.py`:** antes de enviar o programa, com o núcleo parado pelo depurador, lê o `sysid` e mostra a placa, por exemplo `Placa: SoC v2.4.1 (pipeline, 100 MHz, build 1a2b3c4d)`.
 - **Servidor do GDB:** mostra a identificação quando o GDB conecta, e `monitor info` a repete.
 
 ```c

@@ -136,7 +136,7 @@ Um compilador que conhece o pipeline separa o *load* do uso sempre que pode. O G
 
 ### Hazards de controle
 
-O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução desvia o fluxo alguns estágios depois. Até lá, ele continua buscando em sequência: é a previsão estática **"não tomado"**. Se o desvio não é tomado, a previsão acertou e nada se perde. Se é tomado, as instruções buscadas no caminho errado são descartadas (*flush*): o `valid` delas vai a zero, e elas seguem pelo pipeline como bolhas, sem escrever nada.
+O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução desvia o fluxo alguns estágios depois. Até lá, ele continua buscando em sequência: é a previsão estática **"não tomado"**, que vale para os desvios para a frente (os para trás usam a [previsão BTFN](#hazards-de-controle), logo abaixo). Se o desvio não é tomado, a previsão acertou e nada se perde. Se é tomado, as instruções buscadas no caminho errado são descartadas (*flush*): o `valid` delas vai a zero, e elas seguem pelo pipeline como bolhas, sem escrever nada.
 
 <figure class="ax-figura" markdown>
   ![Desvios](../assets/figuras/pipe_desvios.svg){ width="100%" }
@@ -182,7 +182,7 @@ O pipeline só funciona se cada estágio terminar o seu trabalho em um ciclo. Qu
 
 **Memória de instruções.** No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o *edge guard* de `dual_port_ram.vhd`), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em *pipeline*, escolhido por um *generic*: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. O roteador também ganha o modo (`PIPE_IF`): como o endereço já é outro quando a resposta chega, ele registra de onde ela vem (ROM ou RAM) e o erro de uma busca fora de região executável, que agora também chega no ciclo seguinte. Com o ID parado, as respostas que já estavam a caminho vão para a fila da busca.
 
-**Memória de dados.** A interface `vld`/`rdy` atual já serve: MEM apresenta o pedido e espera o `rdy`. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Na primeira versão, portanto, todo *load* da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. A segunda fase elimina o ciclo extra dos *loads* da RAM com uma **leitura antecipada**: o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o *load* chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.
+**Memória de dados.** A interface `vld`/`rdy` atual já serve: MEM apresenta o pedido e espera o `rdy`. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Por isso, todo *load* da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. Uma **leitura antecipada** eliminaria o ciclo extra dos *loads* da RAM (ela foi implementada e medida, e ficou para depois da RAM em bancos; veja o [roteiro](#roteiro)): o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o *load* chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.
 
 **Unidade M.** É a mesma do multiciclo: `start` em EX, e EX parado até `done`. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no `result` de EX, ele é encaminhado como o de qualquer outra instrução.
 
@@ -269,7 +269,7 @@ $$
 \mathrm{CPI} = 1 + f_\mathrm{load\text{-}use} + f_\mathrm{jal} + 2\,(f_\mathrm{desvio\ tomado} + f_\mathrm{jalr}) + f_\mathrm{load} + 3\,f_\mathrm{mul} + 33\,f_\mathrm{div} + \textstyle\sum \text{esperas de memória}
 $$
 
-O termo $f_\mathrm{load}$ é o ciclo extra de cada *load* da RAM na primeira versão; ele some com a leitura antecipada. O `cpi_bench` mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o `ula` mostra o encaminhamento (o ideal é CPI 1,0), o `memoria`, o custo dos *loads*, o `desvios` e o `crc32`, a previsão "não tomado", e o `chamadas`, os saltos.
+O termo $f_\mathrm{load}$ é o ciclo extra de cada *load* da RAM; ele sumiria com a leitura antecipada, que ficou para depois da RAM em bancos (veja o [roteiro](#roteiro)). O `cpi_bench` mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o `ula` mostra o encaminhamento (o ideal é CPI 1,0), o `memoria`, o custo dos *loads*, o `desvios` e o `crc32`, a previsão "não tomado", e o `chamadas`, os saltos.
 
 ### Critérios de aceitação
 
@@ -324,18 +324,19 @@ Onde os ciclos vão, núcleo por núcleo:
 
 O ganho vem dos laços: o desvio que fecha cada volta passa a perder 1 ciclo, em vez de 2. O `chamadas` piora 3%, porque tem desvios para trás que quase nunca são tomados, e cada um deles agora erra a previsão. A temporização melhorou junto: WNS de +0,168 ns na Nexys A7. As saídas de conferência (`chk`) são as mesmas.
 
-**Recursos e frequência.** O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 *flip-flops*, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 *flip-flops*, cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo (veja [Resultados da síntese](../desenvolvimento/resultados-sintese.md)).
+**Recursos e frequência.** O SoC completo da v2.4.1, com o pipeline, usa 12.207 LUTs, 10.661 *flip-flops*, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.321 LUTs e 2.295 *flip-flops*, cerca de 650 LUTs e 400 *flip-flops* a mais que o multiciclo (veja [Resultados da síntese](../desenvolvimento/resultados-sintese.md)).
 
-A folga fica entre 0 e 40 ps, conforme a síntese. Na primeira versão do RTL ela era de −1,97 ns, e o diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é **roteamento**: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos *flip-flops* espalhados pelo chip. O que foi feito, sem custo de CPI:
+A folga fica entre 0 e 170 ps, conforme a síntese. O mesmo RTL da v2.4.1 deu +0,014 ns na síntese da *release* e +0,168 ns numa anterior, só pela variação do posicionamento. Na primeira versão do RTL ela era de −1,97 ns. O diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é **roteamento**: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos *flip-flops* espalhados pelo chip. O que foi feito, sem custo de CPI:
 
 - o pedido à memória de dados sai só de registradores: a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes, e a comparação dos *breakpoints* é feita com o PC da instrução em EX;
 - o `rdy` da memória não chega aos CSRs nem ao PC: CSRs, `mret`, `fence.i` e `ebreak` nunca acessam a memória e fazem o *commit* sem olhar o `rdy`; a falha de acesso e o `minstret` dos *loads* e *stores* ficam um ciclo depois;
+- o desvio de MEM (trap, `mret`, `fence.i` e parada) descarta o pipeline no mesmo ciclo, mas carrega o PC no ciclo seguinte, a partir de registradores, já que esses eventos são raros (v2.4.1);
 - os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de `r_exmem.result` serve só ao encaminhamento;
 - o alvo do `jalr` tem somador próprio, e o do `jal` e dos desvios sai direto dos bits da instrução, sem o `imm_gen`; o *load-use* é detectado pelo *opcode*;
 - o descarte da fila de busca zera só os bits `valid`, e não as ~130 entradas;
 - na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).
 
-O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o `jal` em ID e carrega o PC. Ganhar mais folga a partir daqui exige um registrador na saída da BRAM de instruções, o que custa um ciclo em cada desvio tomado.
+O que sobra são as decisões de desvio que carregam o PC no mesmo ciclo: a instrução que sai da BRAM e decide o `jal` ou o desvio para trás em ID, e o desvio decidido em EX. Atrasar essas decisões em um ciclo foi testado: o CPI subiu 10%, e a folga não melhorou, porque outros caminhos tomaram o lugar.
 
 **Critérios de aceitação.** Conformidade I, M e Zifencei, todos os E2E (incluindo o `test_hazards`), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (*breakpoints*, passo a passo, *watchpoints*) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.
 
@@ -347,5 +348,6 @@ O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o `
 | 1 | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I | feita |
 | 2 | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador | feita |
 | 3 | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página | feita (v2.4.0) |
-| 4 | Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID) e leitura antecipada da RAM (*loads* sem *stall*) | BTFN feita; leitura antecipada em andamento |
+| 4 | Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID) | feita (v2.4.1) |
+| 5 | Leitura antecipada da RAM (*loads* sem *stall*): implementada e medida (CPI 1,28), mas sem margem de temporização (WNS ~0 ns, porque o endereço vindo do núcleo tem de chegar às 64 BRAMs no mesmo ciclo); volta junto com a RAM em bancos, em que o caminho vai só a um banco | adiada |
 
