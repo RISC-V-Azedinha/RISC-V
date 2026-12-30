@@ -1216,6 +1216,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/hierarquia-memoria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto: hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2331,7 +2359,7 @@
 </tr>
 <tr>
 <td>Hazards de controle</td>
-<td>Previsão estática "não tomado"; <code>jal</code> resolvido em ID; desvios e <code>jalr</code> em EX</td>
+<td>Previsão estática BTFN: desvio para trás tomado, para a frente não; <code>jal</code> e desvios para trás redirecionados em ID; desvios e <code>jalr</code> decididos em EX</td>
 <td>Simples e sem caminho combinacional longo até o PC</td>
 </tr>
 <tr>
@@ -2508,7 +2536,7 @@
 <p>O mesmo mecanismo cobre a leitura de CSRs (<strong>CSR-use</strong>). O banco de CSRs fica em MEM, então o valor de um <code>csrr</code> também só existe no fim de MEM, como o de um <em>load</em>. Para a detecção, basta tratar as instruções Zicsr como <em>loads</em> (<code>idex.mem_read or idex.is_csr</code>).</p>
 <p>Um compilador que conhece o pipeline separa o <em>load</em> do uso sempre que pode. O GCC já faz isso com <code>-O2</code>, e o custo real costuma ficar abaixo de uma bolha para cada <em>load</em>.</p>
 <h3 id="hazards-de-controle">Hazards de controle<a class="headerlink" href="#hazards-de-controle" title="Permanent link">&para;</a></h3>
-<p>O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução desvia o fluxo alguns estágios depois. Até lá, ele continua buscando em sequência: é a previsão estática <strong>"não tomado"</strong>. Se o desvio não é tomado, a previsão acertou e nada se perde. Se é tomado, as instruções buscadas no caminho errado são descartadas (<em>flush</em>): o <code>valid</code> delas vai a zero, e elas seguem pelo pipeline como bolhas, sem escrever nada.</p>
+<p>O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução desvia o fluxo alguns estágios depois. Até lá, ele continua buscando em sequência: é a previsão estática <strong>"não tomado"</strong>, que vale para os desvios para a frente (os para trás usam a <a href="#hazards-de-controle">previsão BTFN</a>, logo abaixo). Se o desvio não é tomado, a previsão acertou e nada se perde. Se é tomado, as instruções buscadas no caminho errado são descartadas (<em>flush</em>): o <code>valid</code> delas vai a zero, e elas seguem pelo pipeline como bolhas, sem escrever nada.</p>
 <figure class="ax-figura">
 <p><img alt="Desvios" src="../../assets/figuras/pipe_desvios.svg" width="100%" />
   </p>
@@ -2519,6 +2547,8 @@
 <li><strong>Desvios condicionais</strong> comparam registradores, e os operandos podem vir do encaminhamento, que só existe em EX. O alvo já vem pronto de ID (o mesmo somador do <code>jal</code>); em EX, o comparador decide. Um desvio tomado descarta IF/ID e ID/EX.</li>
 <li><strong><code>jalr</code></strong> soma <code>rs1 + imm</code> na ULA, também em EX, e sempre redireciona.</li>
 </ul>
+<p><strong>Previsão BTFN</strong> (<em>backward taken, forward not taken</em>). Um desvio para trás (imediato negativo, o bit 31 da instrução) quase sempre fecha um laço e quase sempre é tomado. Por isso, ID o trata como o <code>jal</code>: redireciona a busca para o alvo, perdendo 1 ciclo em vez de 2. Desvios para a frente continuam previstos "não tomados".</p>
+<p>EX confirma a decisão com o comparador. Se a previsão errou, EX redireciona para o outro caminho: o alvo, quando o desvio era previsto não tomado, ou <code>PC + 4</code>, quando era previsto tomado e não foi (a saída do laço). Esse endereço já vem pronto de ID, no campo <code>target</code> de ID/EX. A previsão errada custa os mesmos 2 ciclos de antes.</p>
 <p>Resolver os desvios já em ID economizaria um ciclo por desvio tomado, mas exigiria encaminhar os resultados até ID e comparar ali. O caminho EX/MEM → comparador → próximo PC → endereço da BRAM ficaria no caminho crítico do núcleo. A decisão em EX mantém esse caminho curto. Com cerca de 15% de desvios e dois terços deles tomados, o custo esperado é de 0,2 ciclo por instrução.</p>
 <p>O controle do PC segue uma regra de prioridade: <strong>o estágio mais avançado vence</strong>. Num mesmo ciclo podem coexistir um trap em MEM, um desvio em EX e um <code>jal</code> em ID, e só o mais velho conta, porque os mais novos estão no caminho errado e serão descartados. A outra regra é que <strong>um estágio só redireciona o PC no ciclo em que avança</strong>: um desvio em EX, com MEM parado esperando a memória, espera junto, e só redireciona quando sai de EX.</p>
 <table>
@@ -2544,9 +2574,9 @@
 <td>IF/ID, ID/EX, EX/MEM</td>
 </tr>
 <tr>
-<td>Desvio tomado</td>
+<td>Desvio com previsão errada</td>
 <td>EX</td>
-<td><code>alvo</code> (de ID/EX)</td>
+<td><code>alvo</code> ou <code>PC + 4</code> (de ID/EX)</td>
 <td>IF/ID, ID/EX</td>
 </tr>
 <tr>
@@ -2556,7 +2586,7 @@
 <td>IF/ID, ID/EX</td>
 </tr>
 <tr>
-<td><code>jal</code></td>
+<td><code>jal</code> e desvio para trás (previsto tomado)</td>
 <td>ID</td>
 <td><code>PC + imm</code></td>
 <td>IF/ID</td>
@@ -2613,7 +2643,7 @@
 <figcaption>(a) Um <em>load</em> de um periférico no AXI4-Lite fica 3 ciclos em MEM; as instruções de trás esperam congeladas, e WB recebe bolhas. (b) A <code>mul</code> fica 4 ciclos em EX; MEM recebe bolhas, e o produto chega à <code>add</code> pelo encaminhamento EX/MEM → EX.</figcaption>
 </figure>
 <p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> de <code>dual_port_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. O roteador também ganha o modo (<code>PIPE_IF</code>): como o endereço já é outro quando a resposta chega, ele registra de onde ela vem (ROM ou RAM) e o erro de uma busca fora de região executável, que agora também chega no ciclo seguinte. Com o ID parado, as respostas que já estavam a caminho vão para a fila da busca.</p>
-<p><strong>Memória de dados.</strong> A interface <code>vld</code>/<code>rdy</code> atual já serve: MEM apresenta o pedido e espera o <code>rdy</code>. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Na primeira versão, portanto, todo <em>load</em> da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. A segunda fase elimina o ciclo extra dos <em>loads</em> da RAM com uma <strong>leitura antecipada</strong>: o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o <em>load</em> chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.</p>
+<p><strong>Memória de dados.</strong> A interface <code>vld</code>/<code>rdy</code> atual já serve: MEM apresenta o pedido e espera o <code>rdy</code>. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Por isso, todo <em>load</em> da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. Uma <strong>leitura antecipada</strong> eliminaria o ciclo extra dos <em>loads</em> da RAM (ela foi implementada e medida, e ficou para depois da RAM em bancos; veja o <a href="#roteiro">roteiro</a>): o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o <em>load</em> chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.</p>
 <p><strong>Unidade M.</strong> É a mesma do multiciclo: <code>start</code> em EX, e EX parado até <code>done</code>. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no <code>result</code> de EX, ele é encaminhado como o de qualquer outra instrução.</p>
 <p><strong>CSRs.</strong> O banco de CSRs é lido e escrito em MEM, no <em>commit</em>, e só por uma instrução de cada vez. Isso serializa o acesso sem nenhum mecanismo extra: quando um <code>csrw</code> escreve, todas as instruções mais velhas já passaram do <em>commit</em>. Uma escrita em <code>mtvec</code> vale para um <code>ecall</code> logo em seguida, e uma escrita em <code>mie</code> ou <code>mstatus</code> vale para a interrupção avaliada na instrução seguinte.</p>
 <h2 id="excecoes-precisas-interrupcoes-e-wfi">Exceções precisas, interrupções e WFI<a class="headerlink" href="#excecoes-precisas-interrupcoes-e-wfi" title="Permanent link">&para;</a></h2>
@@ -2700,7 +2730,7 @@
 <div class="arithmatex">\[
 \mathrm{CPI} = 1 + f_\mathrm{load\text{-}use} + f_\mathrm{jal} + 2\,(f_\mathrm{desvio\ tomado} + f_\mathrm{jalr}) + f_\mathrm{load} + 3\,f_\mathrm{mul} + 33\,f_\mathrm{div} + \textstyle\sum \text{esperas de memória}
 \]</div>
-<p>O termo <span class="arithmatex">\(f_\mathrm{load}\)</span> é o ciclo extra de cada <em>load</em> da RAM na primeira versão; ele some com a leitura antecipada. O <code>cpi_bench</code> mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o <code>ula</code> mostra o encaminhamento (o ideal é CPI 1,0), o <code>memoria</code>, o custo dos <em>loads</em>, o <code>desvios</code> e o <code>crc32</code>, a previsão "não tomado", e o <code>chamadas</code>, os saltos.</p>
+<p>O termo <span class="arithmatex">\(f_\mathrm{load}\)</span> é o ciclo extra de cada <em>load</em> da RAM; ele sumiria com a leitura antecipada, que ficou para depois da RAM em bancos (veja o <a href="#roteiro">roteiro</a>). O <code>cpi_bench</code> mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o <code>ula</code> mostra o encaminhamento (o ideal é CPI 1,0), o <code>memoria</code>, o custo dos <em>loads</em>, o <code>desvios</code> e o <code>crc32</code>, a previsão "não tomado", e o <code>chamadas</code>, os saltos.</p>
 <h3 id="criterios-de-aceitacao">Critérios de aceitação<a class="headerlink" href="#criterios-de-aceitacao" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Conformidade I e M, E2E, FreeRTOS na simulação e todos os testes de placa com <code>CORE_ARCH=pipeline</code>.</li>
@@ -2834,21 +2864,86 @@
 <ul>
 <li><code>ula</code> (1,25): o encaminhamento resolve toda a cadeia de dependências; o que sobra são os desvios do laço.</li>
 <li><code>memoria</code> (1,60): <em>loads</em> seguidos do uso do dado (<em>load-use</em>) e as esperas da porta de dados da RAM.</li>
-<li><code>desvios</code> (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (a previsão é "não tomado").</li>
+<li><code>desvios</code> (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (nesta medida, a previsão era "não tomado").</li>
 <li><code>chamadas</code> (1,45): <code>jal</code> (uma bolha) e <code>jalr</code> de retorno (duas bolhas) a cada chamada.</li>
 <li><code>mul</code> (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.</li>
 </ul>
-<p><strong>Recursos e frequência.</strong> O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 <em>flip-flops</em>, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 <em>flip-flops</em>, cerca de 700 LUTs e 400 <em>flip-flops</em> a mais que o multiciclo (veja <a href="../../desenvolvimento/resultados-sintese/">Resultados da síntese</a>).</p>
-<p>A folga fica entre 0 e 40 ps, conforme a síntese. Na primeira versão do RTL ela era de −1,97 ns, e o diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é <strong>roteamento</strong>: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos <em>flip-flops</em> espalhados pelo chip. O que foi feito, sem custo de CPI:</p>
+<p><strong>Previsão BTFN.</strong> Com os desvios para trás previstos tomados em ID, o CPI total caiu de 1,44 para <strong>1,36</strong> (rv32im, 5,7% menos ciclos), e sem a extensão M, de 1,40 para 1,31:</p>
+<table>
+<thead>
+<tr>
+<th>Núcleo de teste</th>
+<th style="text-align: right;">Ciclos sem BTFN</th>
+<th style="text-align: right;">Ciclos com BTFN</th>
+<th style="text-align: right;">CPI sem BTFN</th>
+<th style="text-align: right;">CPI com BTFN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ula</code></td>
+<td style="text-align: right;">20.012</td>
+<td style="text-align: right;">18.015</td>
+<td style="text-align: right;">1,25</td>
+<td style="text-align: right;"><strong>1,13</strong></td>
+</tr>
+<tr>
+<td><code>memoria</code></td>
+<td style="text-align: right;">16.414</td>
+<td style="text-align: right;">14.389</td>
+<td style="text-align: right;">1,60</td>
+<td style="text-align: right;"><strong>1,40</strong></td>
+</tr>
+<tr>
+<td><code>desvios</code></td>
+<td style="text-align: right;">7.498</td>
+<td style="text-align: right;">6.894</td>
+<td style="text-align: right;">1,65</td>
+<td style="text-align: right;"><strong>1,51</strong></td>
+</tr>
+<tr>
+<td><code>chamadas</code></td>
+<td style="text-align: right;">27.995</td>
+<td style="text-align: right;">28.839</td>
+<td style="text-align: right;">1,45</td>
+<td style="text-align: right;">1,50</td>
+</tr>
+<tr>
+<td><code>mul</code></td>
+<td style="text-align: right;">9.276</td>
+<td style="text-align: right;">8.866</td>
+<td style="text-align: right;">2,04</td>
+<td style="text-align: right;"><strong>1,95</strong></td>
+</tr>
+<tr>
+<td><code>crc32</code></td>
+<td style="text-align: right;">19.471</td>
+<td style="text-align: right;">17.938</td>
+<td style="text-align: right;">1,27</td>
+<td style="text-align: right;"><strong>1,17</strong></td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td style="text-align: right;"><strong>100.666</strong></td>
+<td style="text-align: right;"><strong>94.941</strong></td>
+<td style="text-align: right;"><strong>1,44</strong></td>
+<td style="text-align: right;"><strong>1,36</strong></td>
+</tr>
+</tbody>
+</table>
+<p>O ganho vem dos laços: o desvio que fecha cada volta passa a perder 1 ciclo, em vez de 2. O <code>chamadas</code> piora 3%, porque tem desvios para trás que quase nunca são tomados, e cada um deles agora erra a previsão. A temporização melhorou junto: WNS de +0,168 ns na Nexys A7. As saídas de conferência (<code>chk</code>) são as mesmas.</p>
+<p><strong>Recursos e frequência.</strong> O SoC completo da v2.4.1, com o pipeline, usa 12.207 LUTs, 10.661 <em>flip-flops</em>, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.321 LUTs e 2.295 <em>flip-flops</em>, cerca de 650 LUTs e 400 <em>flip-flops</em> a mais que o multiciclo (veja <a href="../../desenvolvimento/resultados-sintese/">Resultados da síntese</a>).</p>
+<p>A folga fica entre 0 e 170 ps, conforme a síntese. O mesmo RTL da v2.4.1 deu +0,014 ns na síntese da <em>release</em> e +0,168 ns numa anterior, só pela variação do posicionamento. Na primeira versão do RTL ela era de −1,97 ns. O diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é <strong>roteamento</strong>: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos <em>flip-flops</em> espalhados pelo chip. O que foi feito, sem custo de CPI:</p>
 <ul>
 <li>o pedido à memória de dados sai só de registradores: a parada do depurador, a interrupção e a intenção de acesso são decididas um ciclo antes, e a comparação dos <em>breakpoints</em> é feita com o PC da instrução em EX;</li>
 <li>o <code>rdy</code> da memória não chega aos CSRs nem ao PC: CSRs, <code>mret</code>, <code>fence.i</code> e <code>ebreak</code> nunca acessam a memória e fazem o <em>commit</em> sem olhar o <code>rdy</code>; a falha de acesso e o <code>minstret</code> dos <em>loads</em> e <em>stores</em> ficam um ciclo depois;</li>
+<li>o desvio de MEM (trap, <code>mret</code>, <code>fence.i</code> e parada) descarta o pipeline no mesmo ciclo, mas carrega o PC no ciclo seguinte, a partir de registradores, já que esses eventos são raros (v2.4.1);</li>
 <li>os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de <code>r_exmem.result</code> serve só ao encaminhamento;</li>
 <li>o alvo do <code>jalr</code> tem somador próprio, e o do <code>jal</code> e dos desvios sai direto dos bits da instrução, sem o <code>imm_gen</code>; o <em>load-use</em> é detectado pelo <em>opcode</em>;</li>
 <li>o descarte da fila de busca zera só os bits <code>valid</code>, e não as ~130 entradas;</li>
 <li>na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).</li>
 </ul>
-<p>O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o <code>jal</code> em ID e carrega o PC. Ganhar mais folga a partir daqui exige um registrador na saída da BRAM de instruções, o que custa um ciclo em cada desvio tomado.</p>
+<p>O que sobra são as decisões de desvio que carregam o PC no mesmo ciclo: a instrução que sai da BRAM e decide o <code>jal</code> ou o desvio para trás em ID, e o desvio decidido em EX. Atrasar essas decisões em um ciclo foi testado: o CPI subiu 10%, e a folga não melhorou, porque outros caminhos tomaram o lugar.</p>
 <p><strong>Critérios de aceitação.</strong> Conformidade I, M e Zifencei, todos os E2E (incluindo o <code>test_hazards</code>), FreeRTOS na simulação e na placa, depuração pelo GDB na placa (<em>breakpoints</em>, passo a passo, <em>watchpoints</em>) e CPI total de 1,44: cumpridos. A síntese do núcleo isolado a 125 MHz não foi medida.</p>
 <h2 id="roteiro">Roteiro<a class="headerlink" href="#roteiro" title="Permanent link">&para;</a></h2>
 <table>
@@ -2882,8 +2977,13 @@
 </tr>
 <tr>
 <td>4</td>
-<td>Otimizações: leitura antecipada da RAM (<em>loads</em> sem <em>stall</em>) e previsão estática BTFN (desvios para trás tomados, decididos em ID)</td>
-<td>futura</td>
+<td>Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID)</td>
+<td>feita (v2.4.1)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Leitura antecipada da RAM (<em>loads</em> sem <em>stall</em>): implementada e medida (CPI 1,28), mas sem margem de temporização (WNS ~0 ns, porque o endereço vindo do núcleo tem de chegar às 64 BRAMs no mesmo ciclo); volta junto com a RAM em bancos, em que o caminho vai só a um banco</td>
+<td>adiada</td>
 </tr>
 </tbody>
 </table>
@@ -2907,7 +3007,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 23:49:14 UTC">29 de dezembro de 2026 23:49:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
   </span>
 
     
