@@ -1970,11 +1970,11 @@
 <figure class="ax-figura">
 <p><img alt="Diagrama de blocos do SoC" src="assets/figuras/soc.svg" width="720" />
   </p>
-<figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): mestres (CPU e DMA) e escravos mapeados em memória, ligados por uma interconexão <em>crossbar</em>.</figcaption>
+<figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): gerenciadores (CPU e DMA) e subordinados mapeados em memória, ligados por uma interconexão <em>crossbar</em>.</figcaption>
 </figure>
 <h2 id="motivacao">Motivação<a class="headerlink" href="#motivacao" title="Permanent link">&para;</a></h2>
 <p>O ensino de Arquitetura de Computadores costuma se apoiar em processadores escalares clássicos, enquanto os sistemas atuais são heterogêneos e combinam núcleos de uso geral com aceleradores de domínio específico. Simuladores didáticos abstraem o hardware, e projetos sintetizáveis de código aberto raramente são pensados para o ensino; nenhum dos ecossistemas didáticos analisados explora a aceleração neural.</p>
-<p>Este projeto propõe uma plataforma que expõe, em hardware real, as decisões de projeto de um SoC completo: do caminho de dados do processador ao barramento, à hierarquia entre mestres e escravos, às interrupções e à integração de um acelerador. Todos os blocos são escritos para serem lidos e modificados, com testes automatizados e uma documentação que acompanha o código.</p>
+<p>Este projeto propõe uma plataforma que expõe, em hardware real, as decisões de projeto de um SoC completo: do caminho de dados do processador ao barramento, à hierarquia entre gerenciadores e subordinados, às interrupções e à integração de um acelerador. Todos os blocos são escritos para serem lidos e modificados, com testes automatizados e uma documentação que acompanha o código.</p>
 <h2 id="a-isa-risc-v">A ISA RISC-V<a class="headerlink" href="#a-isa-risc-v" title="Permanent link">&para;</a></h2>
 <p>A <strong>arquitetura do conjunto de instruções</strong> (ISA) define a interface entre o software e o hardware. O RISC-V é uma ISA aberta, livre de <em>royalties</em> e modular: um conjunto base obrigatório de instruções inteiras (como o RV32I) pode ser estendido por extensões padronizadas, como multiplicação (M) e ponto flutuante (F), ou por extensões próprias. Como toda arquitetura RISC, segue o modelo <strong><em>load/store</em></strong>: só as instruções de carga e armazenamento acessam a memória, e as operações lógicas e aritméticas ocorrem entre registradores.</p>
 <div class="admonition note">
@@ -2001,7 +2001,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 </tr>
 <tr>
 <td>Interconexão</td>
-<td><em>Crossbar</em> com arbitragem por escravo: mestres que acessam escravos diferentes são atendidos no mesmo ciclo</td>
+<td><em>Crossbar</em> com arbitragem por subordinado: gerenciadores que acessam subordinados diferentes são atendidos no mesmo ciclo</td>
 </tr>
 <tr>
 <td>Memórias</td>
@@ -2009,7 +2009,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 </tr>
 <tr>
 <td>DMA</td>
-<td>Controlador de acesso direto à memória, mestre do barramento ao lado da CPU</td>
+<td>Controlador de acesso direto à memória, gerenciador do barramento ao lado da CPU</td>
 </tr>
 <tr>
 <td>Periféricos</td>
@@ -2146,7 +2146,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

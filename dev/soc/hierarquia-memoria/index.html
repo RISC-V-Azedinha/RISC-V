@@ -1937,9 +1937,9 @@
 </ul>
 <h2 id="ram-em-bancos">RAM em bancos<a class="headerlink" href="#ram-em-bancos" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Divisão:</strong> os 256 KB em 4 bancos de 64 KB, entrelaçados por palavra (bits [3:2] do endereço). Assim, varreduras sequenciais da CPU, do DMA e da NPU se espalham pelos bancos, e dois mestres em bancos diferentes trabalham no mesmo ciclo.</li>
+<li><strong>Divisão:</strong> os 256 KB em 4 bancos de 64 KB, entrelaçados por palavra (bits [3:2] do endereço). Assim, varreduras sequenciais da CPU, do DMA e da NPU se espalham pelos bancos, e dois gerenciadores em bancos diferentes trabalham no mesmo ciclo.</li>
 <li><strong>Porta A:</strong> cada banco é um <code>dual_port_ram</code> próprio. A porta A continua só das instruções, com o banco escolhido pelo endereço da busca e a resposta registrada, como o roteador do núcleo já faz.</li>
-<li><strong>Porta B:</strong> cada banco ganha um árbitro de três mestres (CPU, adaptador AXI do DMA e NPU), com prioridade fixa e o mesmo <em>lock</em> do <code>bus_mux2</code> atual.</li>
+<li><strong>Porta B:</strong> cada banco ganha um árbitro de três gerenciadores (CPU, adaptador AXI do DMA e NPU), com prioridade fixa e o mesmo <em>lock</em> do <code>bus_mux2</code> atual.</li>
 <li><strong>Adaptador AXI:</strong> o <code>axil_to_bus</code> da RAM, no começo, continua um só e distribui os pedidos pelo endereço, para não mudar o <em>crossbar</em>. Um adaptador por banco fica para depois.</li>
 <li><strong>Pré-busca sequencial:</strong> com o entrelaçamento por palavra, a próxima palavra está no banco seguinte. A pré-busca vira "ler o banco seguinte em paralelo", o que dá até quatro palavras por ciclo ao DMA.</li>
 <li><strong>Leitura antecipada do pipeline:</strong> volta aqui, com a dica do endereço indo só ao banco certo, um caminho bem mais curto que o atual até as 64 BRAMs.</li>
@@ -1947,7 +1947,7 @@
 <li><strong>Alternativa,</strong> se a temporização não fechar: entrelaçar por bloco (bits altos do endereço). Os <em>buffers</em> da NPU e do DMA ficam num banco, e a pilha e os dados da CPU noutro, organizados pelo <code>link.ld</code>.</li>
 <li><strong>Critérios de aceitação:</strong><ul>
 <li>banda agregada CPU + DMA medida;</li>
-<li>CPI sem regressão com um mestre só;</li>
+<li>CPI sem regressão com um gerenciador só;</li>
 <li>WNS ≥ 0 a 100 MHz.</li>
 </ul>
 </li>
@@ -2002,7 +2002,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

@@ -2769,7 +2769,7 @@
 <div class="language-vhdl highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">s_rt_dmem_addr</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">s_dbg_mem_addr</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="n">s_dbg_mem_sel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sc">&#39;1&#39;</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="n">s_cpu_dmem_addr</span><span class="p">;</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="c1">-- ... o mesmo para o dado, a máscara de bytes e o vld</span>
 </span></code></pre></div>
-<p>O depurador vê, assim, <strong>o mesmo mapa de memória da CPU</strong>, com a mesma interface (pedido estável até <code>rdy</code>, erro junto com <code>rdy</code>): a RAM pela porta direta e os periféricos pelo <em>crossbar</em> AXI4-Lite, sem um quarto mestre no barramento. O custo é um multiplexador de 69 bits na entrada do roteador.</p>
+<p>O depurador vê, assim, <strong>o mesmo mapa de memória da CPU</strong>, com a mesma interface (pedido estável até <code>rdy</code>, erro junto com <code>rdy</code>): a RAM pela porta direta e os periféricos pelo <em>crossbar</em> AXI4-Lite, sem um quarto gerenciador no barramento. O custo é um multiplexador de 69 bits na entrada do roteador.</p>
 <p>A leitura de um periférico pelo depurador tem os mesmos efeitos da leitura pela CPU: ler o dado da UART, por exemplo, tira um byte da fila. Os periféricos que param junto com o núcleo (o <code>mtime</code> do CLINT, o DMA e o processador de comandos da NPU) continuam respondendo ao barramento.</p>
 <hr />
 <h2 id="diagrama-de-arquitetura">Diagrama de Arquitetura<a class="headerlink" href="#diagrama-de-arquitetura" title="Permanent link">&para;</a></h2>
@@ -2941,7 +2941,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:32:29 UTC">29 de dezembro de 2026 16:32:29</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

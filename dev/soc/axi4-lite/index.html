@@ -975,10 +975,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-crossbar-axi4-lite-com-arbitragem-por-escravo" class="md-nav__link">
+  <a href="#2-crossbar-axi4-lite-com-arbitragem-por-subordinado" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Crossbar AXI4-Lite com arbitragem por escravo
+        2. Crossbar AXI4-Lite com arbitragem por subordinado
       
     </span>
   </a>
@@ -986,10 +986,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-registradores-entre-mestre-e-escravo-register-slices" class="md-nav__link">
+  <a href="#3-registradores-entre-gerenciador-e-subordinado-register-slices" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Registradores entre mestre e escravo (register slices)
+        3. Registradores entre gerenciador e subordinado (register slices)
       
     </span>
   </a>
@@ -2092,10 +2092,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-crossbar-axi4-lite-com-arbitragem-por-escravo" class="md-nav__link">
+  <a href="#2-crossbar-axi4-lite-com-arbitragem-por-subordinado" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Crossbar AXI4-Lite com arbitragem por escravo
+        2. Crossbar AXI4-Lite com arbitragem por subordinado
       
     </span>
   </a>
@@ -2103,10 +2103,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-registradores-entre-mestre-e-escravo-register-slices" class="md-nav__link">
+  <a href="#3-registradores-entre-gerenciador-e-subordinado-register-slices" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Registradores entre mestre e escravo (register slices)
+        3. Registradores entre gerenciador e subordinado (register slices)
       
     </span>
   </a>
@@ -2273,10 +2273,10 @@
 <figure class="ax-figura">
 <p><img alt="Arquitetura do SoC na versão 2.4" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos mestres. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
+<figcaption>O SoC na versão 2.1. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos gerenciadores. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com <em>caches</em>, MMU e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 <h2 id="por-que-mudar">Por que mudar<a class="headerlink" href="#por-que-mudar" title="Permanent link">&para;</a></h2>
-<p>O barramento atual (<code>vld</code>/<code>rdy</code>, um pedido e uma resposta por escravo) é simples e rápido: uma leitura na RAM leva 2 ciclos, uma escrita leva 1. O custo é que <strong>tudo é combinacional entre o registrador de um mestre e o registrador de um escravo, e de volta</strong>: endereço do mestre → decodificação → arbitragem → escravo → seleção da resposta → mestre, num único ciclo. Esse é o caminho crítico do SoC desde a primeira síntese:</p>
+<p>O barramento atual (<code>vld</code>/<code>rdy</code>, um pedido e uma resposta por subordinado) é simples e rápido: uma leitura na RAM leva 2 ciclos, uma escrita leva 1. O custo é que <strong>tudo é combinacional entre o registrador de um gerenciador e o registrador de um subordinado, e de volta</strong>: endereço do gerenciador → decodificação → arbitragem → subordinado → seleção da resposta → gerenciador, num único ciclo. Esse é o caminho crítico do SoC desde a primeira síntese:</p>
 <table>
 <thead>
 <tr>
@@ -2318,7 +2318,7 @@
 <h2 id="requisitos">Requisitos<a class="headerlink" href="#requisitos" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Não perder desempenho onde ele importa:</strong> o CPI do núcleo (busca de instruções e <em>loads</em>/<em>stores</em> na RAM) e a vazão do DMA (hoje 0,916 palavra por ciclo da RAM para a NPU, medida na placa).</li>
-<li><strong>Preservar a concorrência:</strong> CPU e DMA acessando escravos diferentes no mesmo ciclo, como no <em>crossbar</em> atual.</li>
+<li><strong>Preservar a concorrência:</strong> CPU e DMA acessando subordinados diferentes no mesmo ciclo, como no <em>crossbar</em> atual.</li>
 <li><strong>Migrar aos poucos:</strong> cada PR deixa o SoC funcionando, com a E2E, a conformidade e os testes de placa passando.</li>
 <li><strong>Folga de <em>setup</em> maior</strong> que a de antes da migração (+0,006 ns) a 100 MHz, e um caminho para 125 MHz.</li>
 <li><strong>Não modificar o submódulo da NPU</strong> sem combinar com o repositório dela: a adaptação fica do lado do SoC.</li>
@@ -2342,10 +2342,10 @@
 <tbody>
 <tr>
 <td>Simples, como o <code>vld</code>/<code>rdy</code> de hoje</td>
-<td>O caminho de dados herda a lógica combinacional de todos os escravos: é o caminho crítico do SoC hoje</td>
+<td>O caminho de dados herda a lógica combinacional de todos os subordinados: é o caminho crítico do SoC hoje</td>
 </tr>
 <tr>
-<td>Completo (AXI) em todos os escravos</td>
+<td>Completo (AXI) em todos os subordinados</td>
 <td>Cada periférico de controle implementa cinco canais e <em>handshakes</em> independentes para receber meia dúzia de escritas</td>
 </tr>
 </tbody>
@@ -2353,14 +2353,14 @@
 <figure class="ax-figura">
 <p><img alt="Um barramento só contra a hierarquia AXI4-Lite e APB" src="../../assets/figuras/barramentos_divisao.svg" width="100%" />
   </p>
-<figcaption>(a) Com um barramento só, o <em>crossbar</em> tem uma chave para cada par mestre × escravo e um árbitro por escravo, e todos os escravos ficam no mesmo caminho combinacional. (b) Na hierarquia, só quem move dados fica no <em>crossbar</em>; os periféricos de controle ficam num barramento simples, atrás de uma ponte, que conta como um escravo só.</figcaption>
+<figcaption>(a) Com um barramento só, o <em>crossbar</em> tem uma chave para cada par gerenciador × subordinado e um árbitro por subordinado, e todos os subordinados ficam no mesmo caminho combinacional. (b) Na hierarquia, só quem move dados fica no <em>crossbar</em>; os periféricos de controle ficam num barramento simples, atrás de uma ponte, que conta como um subordinado só.</figcaption>
 </figure>
 <p>A divisão resolve os dois lados:</p>
 <ol>
-<li><strong>Temporização.</strong> O <em>crossbar</em> encolhe de 11 escravos para 5: cada mestre passa a ter um multiplexador de resposta de 5 entradas em vez de 11, e a decodificação tem 5 destinos. Além disso, os periféricos de controle ficam espalhados pela FPGA, perto dos pinos que usam (os Pmods, a UART, os LEDs), e os fios até eles são longos. Com a ponte, esses fios começam num registrador e não entram mais no caminho crítico. No relatório de síntese, 79% do atraso do pior caminho de hoje é roteamento.</li>
-<li><strong>Área.</strong> Um escravo APB tem uma máquina de duas fases e poucos sinais; um escravo AXI4-Lite tem cinco canais com <em>handshake</em> próprio. Multiplicado pelos 7 periféricos de controle de hoje e pelos 4 do roteiro (SPI, I²C, <em>timers</em>, ID do SoC), a diferença em LUTs e registradores é grande.</li>
+<li><strong>Temporização.</strong> O <em>crossbar</em> encolhe de 11 subordinados para 5: cada gerenciador passa a ter um multiplexador de resposta de 5 entradas em vez de 11, e a decodificação tem 5 destinos. Além disso, os periféricos de controle ficam espalhados pela FPGA, perto dos pinos que usam (os Pmods, a UART, os LEDs), e os fios até eles são longos. Com a ponte, esses fios começam num registrador e não entram mais no caminho crítico. No relatório de síntese, 79% do atraso do pior caminho de hoje é roteamento.</li>
+<li><strong>Área.</strong> Um subordinado APB tem uma máquina de duas fases e poucos sinais; um subordinado AXI4-Lite tem cinco canais com <em>handshake</em> próprio. Multiplicado pelos 7 periféricos de controle de hoje e pelos 4 do roteiro (SPI, I²C, <em>timers</em>, ID do SoC), a diferença em LUTs e registradores é grande.</li>
 <li><strong>Crescimento sem risco.</strong> Um periférico novo no APB não muda o <em>crossbar</em>, não acrescenta árbitro e não toca o caminho da CPU e do DMA. Hoje cada periférico novo é um destino a mais no caminho crítico.</li>
-<li><strong>Simplicidade.</strong> O escravo APB é quase o barramento atual (<code>PSEL</code>/<code>PENABLE</code> fazem o papel do <code>vld</code>, e <code>PREADY</code> o do <code>rdy</code>). Converter um periférico é uma mudança pequena, e o tutorial do guia "Como contribuir" continua acessível para quem está começando.</li>
+<li><strong>Simplicidade.</strong> O subordinado APB é quase o barramento atual (<code>PSEL</code>/<code>PENABLE</code> fazem o papel do <code>vld</code>, e <code>PREADY</code> o do <code>rdy</code>). Converter um periférico é uma mudança pequena, e o tutorial do guia "Como contribuir" continua acessível para quem está começando.</li>
 <li><strong>Isolamento.</strong> Um periférico lento segura o <code>PREADY</code> em 0 e ocupa só a ponte. O DMA continua movendo dados entre a RAM e a NPU, e a CPU continua acessando a RAM pelo caminho direto.</li>
 <li><strong>Espaço para depois.</strong> Com o APB isolado atrás da ponte, é possível rodá-lo num relógio menor, como os STM32 fazem com o APB1, ou desligar o relógio dos periféricos parados para economizar energia. A v2.0 não faz isso, mas a divisão permite.</li>
 </ol>
@@ -2376,7 +2376,7 @@
   </p>
 <figcaption>Os cinco canais do AXI4-Lite: três para a escrita (endereço, dado e resposta) e dois para a leitura (endereço e dado com resposta). A transferência acontece na borda do relógio em que <code>VALID</code> e <code>READY</code> valem 1.</figcaption>
 </figure>
-<p>O <strong>APB</strong> é um barramento de um acesso por vez, em duas fases: a de preparação, em que o mestre seleciona o periférico (<code>PSEL</code>) e apresenta o endereço, e a de acesso (<code>PENABLE</code>), que dura até o periférico responder <code>PREADY</code>.</p>
+<p>O <strong>APB</strong> é um barramento de um acesso por vez, em duas fases: a de preparação, em que o gerenciador seleciona o periférico (<code>PSEL</code>) e apresenta o endereço, e a de acesso (<code>PENABLE</code>), que dura até o periférico responder <code>PREADY</code>.</p>
 <figure class="ax-figura">
 <p><img alt="Leitura no AXI4-Lite e no APB" src="../../assets/figuras/axi_apb_tempo.svg" width="100%" />
   </p>
@@ -2389,7 +2389,7 @@
 <thead>
 <tr>
 <th>Barramento</th>
-<th>Escravos</th>
+<th>Subordinados</th>
 <th>Por quê</th>
 </tr>
 </thead>
@@ -2408,12 +2408,12 @@
 </table>
 <p>Os motivos estão em <a href="#por-que-dividir-os-barramentos">Por que dividir os barramentos</a>. As interrupções continuam por fios diretos, fora dos dois barramentos.</p>
 <p>O APB fica no mesmo relógio de 100 MHz. Pôr o APB num relógio menor, como nos STM32, exigiria cruzamento de domínio de relógio e fica fora do escopo.</p>
-<h3 id="2-crossbar-axi4-lite-com-arbitragem-por-escravo">2. <em>Crossbar</em> AXI4-Lite com arbitragem por escravo<a class="headerlink" href="#2-crossbar-axi4-lite-com-arbitragem-por-escravo" title="Permanent link">&para;</a></h3>
-<p>Cada escravo do AXI4-Lite tem o seu árbitro, e mestres que miram escravos diferentes andam em paralelo. No AXI4-Lite, leitura (canais AR e R) e escrita (AW, W e B) são independentes, então <strong>cada escravo tem um árbitro de leitura e um de escrita</strong>.</p>
+<h3 id="2-crossbar-axi4-lite-com-arbitragem-por-subordinado">2. <em>Crossbar</em> AXI4-Lite com arbitragem por subordinado<a class="headerlink" href="#2-crossbar-axi4-lite-com-arbitragem-por-subordinado" title="Permanent link">&para;</a></h3>
+<p>Cada subordinado do AXI4-Lite tem o seu árbitro, e gerenciadores que miram subordinados diferentes andam em paralelo. No AXI4-Lite, leitura (canais AR e R) e escrita (AW, W e B) são independentes, então <strong>cada subordinado tem um árbitro de leitura e um de escrita</strong>.</p>
 <table>
 <thead>
 <tr>
-<th>Mestre</th>
+<th>Gerenciador</th>
 <th>Canais</th>
 <th>Origem</th>
 </tr>
@@ -2436,23 +2436,23 @@
 </tr>
 </tbody>
 </table>
-<p>A <strong>prioridade continua fixa: DMA leitura &gt; DMA escrita &gt; CPU</strong>, com a posse travada até o fim da transação (o <em>sticky lock</em> de hoje vira "posse até o <em>handshake</em> de R ou de B"). É a política com que o <code>bench_v2</code> foi medido; trocá-la mudaria os números do TCC sem necessidade. A CPU raramente disputa um escravo com o DMA, e na RAM ela tem caminho próprio. Um <em>generic</em> <code>G_ROUND_ROBIN</code> fica previsto para o árbitro, desligado por padrão.</p>
-<p>Um escravo nativo atende leitura e escrita de mestres diferentes no mesmo ciclo. Atrás da ponte APB, onde só cabe um acesso por vez, a leitura vai primeiro.</p>
-<h3 id="3-registradores-entre-mestre-e-escravo-register-slices">3. Registradores entre mestre e escravo (<em>register slices</em>)<a class="headerlink" href="#3-registradores-entre-mestre-e-escravo-register-slices" title="Permanent link">&para;</a></h3>
+<p>A <strong>prioridade continua fixa: DMA leitura &gt; DMA escrita &gt; CPU</strong>, com a posse travada até o fim da transação (o <em>sticky lock</em> de hoje vira "posse até o <em>handshake</em> de R ou de B"). É a política com que o <code>bench_v2</code> foi medido; trocá-la mudaria os números do TCC sem necessidade. A CPU raramente disputa um subordinado com o DMA, e na RAM ela tem caminho próprio. Um <em>generic</em> <code>G_ROUND_ROBIN</code> fica previsto para o árbitro, desligado por padrão.</p>
+<p>Um subordinado nativo atende leitura e escrita de gerenciadores diferentes no mesmo ciclo. Atrás da ponte APB, onde só cabe um acesso por vez, a leitura vai primeiro.</p>
+<h3 id="3-registradores-entre-gerenciador-e-subordinado-register-slices">3. Registradores entre gerenciador e subordinado (<em>register slices</em>)<a class="headerlink" href="#3-registradores-entre-gerenciador-e-subordinado-register-slices" title="Permanent link">&para;</a></h3>
 <p>Um <em>register slice</em> é um registrador com <em>skid buffer</em> em um canal: corta o caminho combinacional e mantém a vazão de uma transferência por ciclo, ao custo de <strong>1 ciclo de latência</strong> por canal registrado.</p>
 <figure class="ax-figura">
 <p><img alt="Register slice com skid buffer" src="../../assets/figuras/register_slice.svg" width="680" />
   </p>
 <figcaption>Um <em>register slice</em>. O registro principal guarda o <code>VALID</code> e o dado; o <code>READY</code> de volta também é registrado. O registro de reserva (<em>skid</em>) guarda o dado que chega no ciclo em que o <code>READY</code> registrado ainda não caiu.</figcaption>
 </figure>
-<p><strong>Onde:</strong> na saída de cada mestre (pedidos: AR, AW, W) e na entrada de cada mestre (respostas: R, B). Com isso, o caminho de hoje se divide em três trechos, cada um começando num registrador:</p>
+<p><strong>Onde:</strong> na saída de cada gerenciador (pedidos: AR, AW, W) e na entrada de cada gerenciador (respostas: R, B). Com isso, o caminho de hoje se divide em três trechos, cada um começando num registrador:</p>
 <ol>
-<li>mestre → <em>slice</em> de pedido (curto);</li>
-<li><em>slice</em> de pedido → decodificação → arbitragem → escravo (que registra o pedido);</li>
-<li>saída registrada do escravo → seleção da resposta → <em>slice</em> de resposta.</li>
+<li>gerenciador → <em>slice</em> de pedido (curto);</li>
+<li><em>slice</em> de pedido → decodificação → arbitragem → subordinado (que registra o pedido);</li>
+<li>saída registrada do subordinado → seleção da resposta → <em>slice</em> de resposta.</li>
 </ol>
-<p><strong>Configurável:</strong> os <em>generics</em> <code>G_SLICE_REQ</code> e <code>G_SLICE_RSP</code> (por mestre) e <code>G_SLICE_SLV</code> (por escravo, desligado por padrão) permitem tirar ou acrescentar registros se a síntese pedir. A NPU, fisicamente grande, é candidata ao <code>G_SLICE_SLV</code>.</p>
-<p><strong>Custo estimado:</strong> cerca de 70 <em>flip-flops</em> por canal de 32 bits com <em>skid buffer</em>; perto de 600 FFs para os três mestres (hoje o SoC usa 7.984 de 126.800).</p>
+<p><strong>Configurável:</strong> os <em>generics</em> <code>G_SLICE_REQ</code> e <code>G_SLICE_RSP</code> (por gerenciador) e <code>G_SLICE_SUB</code> (por subordinado, desligado por padrão) permitem tirar ou acrescentar registros se a síntese pedir. A NPU, fisicamente grande, é candidata ao <code>G_SLICE_SUB</code>.</p>
+<p><strong>Custo estimado:</strong> cerca de 70 <em>flip-flops</em> por canal de 32 bits com <em>skid buffer</em>; perto de 600 FFs para os três gerenciadores (hoje o SoC usa 7.984 de 126.800).</p>
 <h3 id="4-interface-de-memoria-do-nucleo-e-caminhos-diretos">4. Interface de memória do núcleo e caminhos diretos<a class="headerlink" href="#4-interface-de-memoria-do-nucleo-e-caminhos-diretos" title="Permanent link">&para;</a></h3>
 <p>O núcleo deixa de falar com a interconexão. Ele expõe <strong>duas portas de memória independentes</strong>, uma de instruções e uma de dados, com uma interface própria e simples:</p>
 <ul>
@@ -2482,7 +2482,7 @@
 </tr>
 <tr>
 <td>Demais dados</td>
-<td>Mestre AXI4-Lite da CPU</td>
+<td>Gerenciador AXI4-Lite da CPU</td>
 <td>Variável: o núcleo espera o pronto</td>
 </tr>
 </tbody>
@@ -2500,7 +2500,7 @@
 <p><strong>Onde ficam:</strong> entre o núcleo e o roteador da decisão 4.
 - <strong>L1 I$ e I-TLB:</strong> na porta de instruções.
 - <strong>L1 D$ e D-TLB:</strong> na porta de dados.
-- <strong>Percorredor de tabelas (PTW, Sv32):</strong> um só, compartilhado. Quando uma TLB não tem a tradução, ele lê a tabela de páginas na memória pela D$ e preenche a TLB. É, na prática, mais um mestre de memória.
+- <strong>Percorredor de tabelas (PTW, Sv32):</strong> um só, compartilhado. Quando uma TLB não tem a tradução, ele lê a tabela de páginas na memória pela D$ e preenche a TLB. É, na prática, mais um gerenciador de memória.
 - <strong>Proteção (PMP) e atributos (PMA):</strong> conferidos depois da tradução, sobre o endereço físico.
 - <strong>RAM local:</strong> continua fora das <em>caches</em>, como TCM. Também é acessada pelo endereço físico, depois da TLB.</p>
 <p>A MMU não é um bloco antes das <em>caches</em>: a TLB é consultada <strong>em paralelo</strong> com a <em>cache</em>. Os 12 bits de baixo do endereço (o deslocamento dentro da página de 4 KB) não mudam com a tradução, então a <em>cache</em> começa a busca com eles enquanto a TLB traduz o resto. A comparação da <em>tag</em> usa o endereço físico (<em>virtually indexed, physically tagged</em>). Assim a tradução não acrescenta um ciclo a cada acesso. O preço é uma regra de tamanho: cada via da <em>cache</em> tem no máximo 4 KB (por exemplo, 8 KB com 2 vias ou 16 KB com 4 vias).</p>
@@ -2518,7 +2518,7 @@
 - <strong>Dados e DMA:</strong> o DMA não enxerga a D$. As funções de DMA da HAL ganham ganchos de manutenção de <em>cache</em> (<code>hal_cache_clean</code> e <code>hal_cache_invalidate</code>), vazios hoje. Com a D$, eles usam as instruções da extensão Zicbom (<code>cbo.clean</code>, <code>cbo.inval</code>, <code>cbo.flush</code>).</p>
 <p><strong>MMU:</strong> além da tradução, a MMU exige os modos supervisor e usuário, o CSR <code>satp</code>, a instrução <code>sfence.vma</code> e um percorredor de tabelas de página (<em>page table walker</em>) que lê a memória pela D$. São mudanças no núcleo, fora da v2.0; elas ficam registradas aqui para que a interface de memória da decisão 4 não precise mudar.</p>
 <h4 id="ddr2">DDR2<a class="headerlink" href="#ddr2" title="Permanent link">&para;</a></h4>
-<p><strong>O controlador.</strong> O Artix-7 não tem controlador de DDR pronto no silício. O IP MIG (<em>Memory Interface Generator</em>) da Xilinx gera o controlador e a interface física e oferece uma porta <strong>AXI4 escrava</strong>. Na configuração de referência da Digilent para a Nexys A7:
+<p><strong>O controlador.</strong> O Artix-7 não tem controlador de DDR pronto no silício. O IP MIG (<em>Memory Interface Generator</em>) da Xilinx gera o controlador e a interface física e oferece uma porta <strong>AXI4 subordinada</strong>. Na configuração de referência da Digilent para a Nexys A7:
 - a memória (um chip de 16 bits, 128 MB) roda a 325 MHz;
 - o lado do usuário roda a 81,25 MHz (razão 4:1), com 128 bits por ciclo;
 - o MIG pede um relógio de referência de 200 MHz, gerado pelo MMCM.</p>
@@ -2538,15 +2538,15 @@
 <p>O DMA continua <strong>AXI4-Lite</strong>, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (<strong>até 8 transações pendentes por motor</strong>; o projeto previa 4, mas a medida na placa mostrou que 8 são necessárias para cobrir a latência dos <em>slices</em>). Rajadas AXI4 ficam de fora nesta versão:</p>
 <ul>
 <li>A vazão que as rajadas trariam já existe: a pré-busca da porta B da RAM e a FIFO do DMA sustentam 0,916 palavra por ciclo hoje. Com transações pendentes suficientes para cobrir a latência dos <em>slices</em>, o AXI4-Lite também chega perto de 1 palavra por ciclo.</li>
-<li>Rajadas exigiriam AXI4 completo em todo escravo que o DMA alcança, ou conversores na frente deles. Elas entram junto com a DDR2 (decisão 5), onde fazem diferença.</li>
+<li>Rajadas exigiriam AXI4 completo em todo subordinado que o DMA alcança, ou conversores na frente deles. Elas entram junto com a DDR2 (decisão 5), onde fazem diferença.</li>
 </ul>
-<p>Como o AXI4-Lite não tem IDs, as respostas de um mestre precisam voltar <strong>em ordem</strong>. A interconexão garante isso com a regra de um destino por vez: cada mestre tem um contador de transações pendentes e o escravo atual, e só troca de escravo quando o contador chega a zero. O DMA nunca troca de escravo no meio de uma transferência, então a regra não custa nada a ele.</p>
+<p>Como o AXI4-Lite não tem IDs, as respostas de um gerenciador precisam voltar <strong>em ordem</strong>. A interconexão garante isso com a regra de um destino por vez: cada gerenciador tem um contador de transações pendentes e o subordinado atual, e só troca de subordinado quando o contador chega a zero. O DMA nunca troca de subordinado no meio de uma transferência, então a regra não custa nada a ele.</p>
 <div class="admonition note">
-<p class="admonition-title">A NPU é escravo</p>
-<p>A NPU não acessa a memória sozinha: o DMA a alimenta e lê os resultados pelas portas de FIFO dela. Ela continua escravo, e o "caminho da NPU" do roteiro é o do DMA até ela.</p>
+<p class="admonition-title">A NPU é subordinado</p>
+<p>A NPU não acessa a memória sozinha: o DMA a alimenta e lê os resultados pelas portas de FIFO dela. Ela continua subordinado, e o "caminho da NPU" do roteiro é o do DMA até ela.</p>
 </div>
 <h3 id="7-erros-decerr-pslverr-e-excecoes-de-acesso">7. Erros: <code>DECERR</code>, <code>PSLVERR</code> e exceções de acesso<a class="headerlink" href="#7-erros-decerr-pslverr-e-excecoes-de-acesso" title="Permanent link">&para;</a></h3>
-<p>Hoje um acesso a endereço sem escravo, ou a um periférico desabilitado no <code>soc_config.yml</code>, é respondido com <code>rdy = '1'</code> e dado zero (<code>C_BUS_RSP_NONE</code>). O erro passa despercebido.</p>
+<p>Hoje um acesso a endereço sem subordinado, ou a um periférico desabilitado no <code>soc_config.yml</code>, é respondido com <code>rdy = '1'</code> e dado zero (<code>C_BUS_RSP_NONE</code>). O erro passa despercebido.</p>
 <table>
 <thead>
 <tr>
@@ -2558,7 +2558,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Endereço sem escravo</td>
+<td>Endereço sem subordinado</td>
 <td><code>DECERR</code> (<em>crossbar</em>)</td>
 <td>Exceção de acesso</td>
 <td>Para e sinaliza erro</td>
@@ -2590,7 +2590,7 @@
 <p>O núcleo já tem <code>mtval</code>; falta só a origem desse valor, já disponível no registrador da ULA no estágio MEM. Leituras com erro devolvem zero, e escritas com erro não têm efeito.</p>
 <p>No DMA, um erro para a transferência e acende um bit novo de erro no registrador de estado, com a interrupção de fim de transferência. Na HAL, <code>hal_dma_memcpy</code> e <code>hal_dma_drain</code> passam a devolver um código de erro (hoje são <code>void</code>).</p>
 <h3 id="8-ponte-axi4-lite-apb-e-migracao">8. Ponte AXI4-Lite → APB e migração<a class="headerlink" href="#8-ponte-axi4-lite-apb-e-migracao" title="Permanent link">&para;</a></h3>
-<p><code>axil_to_apb_bridge.vhd</code> é um escravo do <em>crossbar</em> e o único mestre do APB. Ela decodifica as regiões dos periféricos e conduz as duas fases do APB:
+<p><code>axil_to_apb_bridge.vhd</code> é um subordinado do <em>crossbar</em> e o único gerenciador do APB. Ela decodifica as regiões dos periféricos e conduz as duas fases do APB:
 - <strong>Preparação:</strong> <code>PSEL</code>.
 - <strong>Acesso:</strong> <code>PENABLE</code>, até o <code>PREADY</code> do periférico.</p>
 <p>Uma transação por vez: as leituras vêm de AR e voltam em R; as escritas esperam AW e W, em qualquer ordem, e respondem em B, com <code>PSTRB</code> = <code>WSTRB</code>.</p>
@@ -2598,15 +2598,15 @@
 - <code>vld</code> = <code>PSEL and PENABLE</code>;
 - <code>PREADY</code> = <code>rdy</code>;
 - <code>PSLVERR</code> = '0'.</p>
-<p>A <strong>primeira etapa</strong> troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A <strong>etapa dos periféricos</strong> converte cada um para APB nativo e remove o adaptador dele. Os escravos do AXI4-Lite seguem um caminho próprio:</p>
+<p>A <strong>primeira etapa</strong> troca a interconexão e liga todos os periféricos assim, sem alterar nenhum. A <strong>etapa dos periféricos</strong> converte cada um para APB nativo e remove o adaptador dele. Os subordinados do AXI4-Lite seguem um caminho próprio:</p>
 <ul>
 <li><strong>NPU:</strong> um <em>wrapper</em> AXI4-Lite do lado do SoC, sem alterar o submódulo. Sustenta uma palavra por ciclo nas portas de FIFO. É a primeira da fila, porque a vazão do DMA até ela é a que o <code>bench_v2</code> mede. <em>Feito de outro jeito:</em> o topo AXI4-Lite (<code>npu_axil</code>) entrou no próprio submódulo, com o banco de registradores dividido em canais de leitura e de escrita, para que a NPU seja reutilizável fora deste SoC e atenda leitura e escrita no mesmo ciclo.</li>
 <li><strong>VGA:</strong> um <em>wrapper</em> AXI4-Lite com escrita a uma palavra por ciclo. <em>Feito de outro jeito:</em> a interface AXI4-Lite entrou no próprio <code>vga_peripheral</code>, sem <em>wrapper</em>.</li>
 <li><strong>Boot ROM e RAM:</strong> adaptadores AXI4-Lite das portas B, com a pré-busca de hoje.</li>
 </ul>
-<p><strong>Ordem da conversão dos periféricos:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o escravo APB. <em>Feito:</em> os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o <code>apb_to_bus</code> saiu do projeto.</p>
+<p><strong>Ordem da conversão dos periféricos:</strong> NPU, VGA, UART e UART2, GPIO, cartão SD, CLINT, PLIC e a configuração do DMA. No fim, o tutorial do guia "Como contribuir" passa a ensinar o subordinado APB. <em>Feito:</em> os periféricos de controle respondem sem estados de espera, com a leitura registrada na fase SETUP, e o <code>apb_to_bus</code> saiu do projeto.</p>
 <h3 id="9-verificacao-cocotbext-axi">9. Verificação: <code>cocotbext-axi</code><a class="headerlink" href="#9-verificacao-cocotbext-axi" title="Permanent link">&para;</a></h3>
-<p>Os testes usam a biblioteca <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a>: <code>AxiLiteMaster</code>, <code>AxiLiteRam</code> e, para o APB, um modelo de mestre escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da interconexão é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes da biblioteca (<code>s_axil_awaddr</code>, <code>s_axil_awvalid</code>, …), em <code>sim/soc/wrappers/</code>.</p>
+<p>Os testes usam a biblioteca <a href="https://github.com/alexforencich/cocotbext-axi"><code>cocotbext-axi</code></a>: <code>AxiLiteMaster</code>, <code>AxiLiteRam</code> e, para o APB, um modelo de gerenciador escrito no próprio teste (o protocolo tem duas fases e cabe em poucas linhas). A versão 0.1.28 funciona com o Cocotb 2.0 e 2.1 (conferido); o primeiro passo da interconexão é confirmar o comportamento num teste simples antes de escrever os demais. Como o Cocotb não acessa <em>records</em> pela VPI do GHDL, cada bloco tem um <em>wrapper</em> de simulação com portas planas no padrão de nomes da biblioteca (<code>s_axil_awaddr</code>, <code>s_axil_awvalid</code>, …), em <code>sim/soc/wrappers/</code>.</p>
 <table>
 <thead>
 <tr>
@@ -2625,7 +2625,7 @@
 </tr>
 <tr>
 <td><em>Crossbar</em></td>
-<td>Decodificação, <code>DECERR</code>, concorrência em escravos diferentes no mesmo ciclo, disputa pelo mesmo escravo (prioridade e posse), ordem das respostas com transações pendentes, tráfego aleatório dos três mestres contra um modelo de referência</td>
+<td>Decodificação, <code>DECERR</code>, concorrência em subordinados diferentes no mesmo ciclo, disputa pelo mesmo subordinado (prioridade e posse), ordem das respostas com transações pendentes, tráfego aleatório dos três gerenciadores contra um modelo de referência</td>
 </tr>
 <tr>
 <td>Roteador e RAM local</td>
@@ -2691,7 +2691,7 @@
 <td>DMA, primeira palavra</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">+2 ciclos</td>
-<td><em>Slices</em> do mestre</td>
+<td><em>Slices</em> do gerenciador</td>
 </tr>
 <tr>
 <td>DMA, vazão RAM → NPU</td>
@@ -2717,13 +2717,13 @@
 <li>O E5 usa descritores (<code>F_DESC</code>), que reduzem essas escritas.</li>
 <li>O DMA domina o resto e não passa pelo APB.</li>
 <li>Os números reais saem na etapa de medição.</li>
-<li><strong>Área:</strong> +~600 FFs dos <em>slices</em>. O <em>crossbar</em> fica menor que o de hoje (5 escravos em vez de 11); a ponte e o barramento APB são pequenos.</li>
-<li><strong>Temporização:</strong> nenhum caminho combinacional atravessa a interconexão de mestre a mestre. A meta da interconexão é WNS &gt; +0,006 ns a 100 MHz; a da etapa de medição, medir a 125 MHz.</li>
+<li><strong>Área:</strong> +~600 FFs dos <em>slices</em>. O <em>crossbar</em> fica menor que o de hoje (5 subordinados em vez de 11); a ponte e o barramento APB são pequenos.</li>
+<li><strong>Temporização:</strong> nenhum caminho combinacional atravessa a interconexão de gerenciador a gerenciador. A meta da interconexão é WNS &gt; +0,006 ns a 100 MHz; a da etapa de medição, medir a 125 MHz.</li>
 </ul>
 <h2 id="fora-do-escopo-da-v20">Fora do escopo da v2.0<a class="headerlink" href="#fora-do-escopo-da-v20" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Caches, MMU, modos supervisor e usuário, DDR2 e rajadas AXI4:</strong> a decisão 5 deixa o lugar pronto; a implementação fica para depois do núcleo com <em>pipeline</em>.</li>
-<li><strong>Núcleo como mestre AXI na busca de instruções:</strong> a busca continua direta na porta A. Com a I$, ela passa a reabastecer linhas pela DDR2.</li>
+<li><strong>Núcleo como gerenciador AXI na busca de instruções:</strong> a busca continua direta na porta A. Com a I$, ela passa a reabastecer linhas pela DDR2.</li>
 <li><strong>Domínios de relógio:</strong> tudo continua no relógio único de 100 MHz, inclusive o APB.</li>
 </ul>
 <h2 id="medicoes-de-referencia-antes-da-migracao">Medições de referência (antes da migração)<a class="headerlink" href="#medicoes-de-referencia-antes-da-migracao" title="Permanent link">&para;</a></h2>
@@ -2772,7 +2772,7 @@
 - <a href="https://github.com/pulp-platform">PULP Platform</a>: o repositório <code>axi</code> (interconexão, <em>register slices</em>, conversores) e o PULPino, um SoC RISC-V com AXI e APB.
 - <a href="https://opentitan.org/">OpenTitan</a>: um SoC RISC-V aberto com <em>crossbars</em> hierárquicos (TileLink UL) e documentação de projeto detalhada.
 - <a href="https://github.com/alexforencich/verilog-axi">verilog-axi</a>: <em>crossbar</em>, <em>register slices</em> e conversores AXI4-Lite em Verilog legível, do mesmo autor do <code>cocotbext-axi</code>.
-- <a href="https://zipcpu.com/">ZipCPU</a>: artigos práticos sobre escravos AXI4-Lite, <em>skid buffers</em> e verificação formal de barramentos.</p>
+- <a href="https://zipcpu.com/">ZipCPU</a>: artigos práticos sobre subordinados AXI4-Lite, <em>skid buffers</em> e verificação formal de barramentos.</p>
 
 
 
@@ -2793,7 +2793,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

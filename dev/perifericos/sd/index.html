@@ -1235,15 +1235,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-mestre-spi" class="md-nav__link">
+  <a href="#o-controlador-spi" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O Mestre SPI
+        O controlador SPI
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="O Mestre SPI">
+    <nav class="md-nav" aria-label="O controlador SPI">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1953,15 +1953,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#o-mestre-spi" class="md-nav__link">
+  <a href="#o-controlador-spi" class="md-nav__link">
     <span class="md-ellipsis">
       
-        O Mestre SPI
+        O controlador SPI
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="O Mestre SPI">
+    <nav class="md-nav" aria-label="O controlador SPI">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2046,7 +2046,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Mestre SPI</td>
+<td>Controlador SPI</td>
 <td><code>rtl/perips/sd/sd_spi.vhd</code></td>
 <td>Transfere bytes com o cartão (modo SPI do cartão, SPI modo 0)</td>
 </tr>
@@ -2150,7 +2150,7 @@
 <p>O checksum é uma soma com rotação, palavra a palavra: <code>sum = rotl(sum, 1) + palavra</code>.</p>
 <p>Cartões formatados pelo padrão da SD Association deixam livre o começo do cartão: a primeira partição começa no bloco 8192 (4 MB). Por isso o cartão continua funcionando normalmente no computador. Há cartões que vêm com a partição no bloco 32 (o cartão dos testes, por exemplo): sobram só 31 blocos, programas de até ~15 KB. Nesse caso, ou o cartão é reparticionado com a partição em 4 MB, ou vira um cartão dedicado ao SoC, apagando a tabela de partições (zerar o bloco 0: <code>sudo dd if=/dev/zero of=/dev/sdX bs=512 count=1 conv=fsync</code>). Antes de gravar, o bootloader (e o <code>sd_image.py</code>) lê a tabela de partições e <strong>recusa</strong> se o programa invadir a primeira partição, ou se o cartão tiver um FAT direto no bloco 0, sem tabela de partições.</p>
 <p>A gravação primeiro apaga o cabeçalho, depois grava o programa e só no fim grava o cabeçalho novo: se a energia cair no meio, o cartão fica sem programa, nunca com um programa pela metade.</p>
-<h2 id="o-mestre-spi">O Mestre SPI<a class="headerlink" href="#o-mestre-spi" title="Permanent link">&para;</a></h2>
+<h2 id="o-controlador-spi">O controlador SPI<a class="headerlink" href="#o-controlador-spi" title="Permanent link">&para;</a></h2>
 <h3 id="pinos">Pinos<a class="headerlink" href="#pinos" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2289,7 +2289,7 @@
 <p><strong>CRC.</strong> Pela especificação, no modo SPI o cartão só confere o CRC do <code>CMD0</code> e do <code>CMD8</code>. Na prática há cartões que conferem tudo: o SanDisk Ultra microSDHC de 32 GB usado nos testes recusa o <code>ACMD41</code> sem CRC (R1 <code>0x08</code>) e os blocos gravados sem CRC (resposta <code>0x0B</code>). Por isso o bootloader manda o CRC7 certo em todos os comandos e o CRC16-CCITT em todos os blocos gravados (o CRC dos blocos lidos não é conferido). O mesmo cartão também responde <code>0x00</code> ao <code>CMD8</code>, em vez de <code>0x01</code>: o bootloader considera SD v2 qualquer resposta sem o bit de "comando ilegal".</p>
 <p>Medido na Nexys A7 com esse cartão: inicialização + gravação de 5 KB em 65 ms; inicialização + leitura em 51 ms (a inicialização inclui 40 ms de espera da alimentação).</p>
 <h2 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h2>
-<p><code>make test-unit-sd_spi</code> usa um modelo de cartão (escravo SPI modo 0) no testbench:</p>
+<p><code>make test-unit-sd_spi</code> usa um modelo de cartão (subordinado SPI modo 0) no testbench:</p>
 <table>
 <thead>
 <tr>
@@ -2340,7 +2340,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 04:38:04 UTC">29 de dezembro de 2026 04:38:04</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

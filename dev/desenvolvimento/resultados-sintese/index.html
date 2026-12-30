@@ -2245,7 +2245,7 @@
 <ul>
 <li><strong>A NPU continua o maior bloco,</strong> com 38% das LUTs e 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para cerca de 4.640 LUTs e saiu da lista de caminhos críticos.</li>
 <li><strong>O núcleo pipeline custa cerca de 700 LUTs e 400 <em>flip-flops</em> a mais que o multiciclo</strong> (3.321 contra 2.679 LUTs): os registradores de pipeline, a fila de busca, o encaminhamento e a detecção de <em>hazards</em>. Com a economia na NPU, o SoC da v2.4 ficou menor que o da v2.3.</li>
-<li><strong>A interconexão nova custa cerca de 2.100 LUTs e 1.500 <em>flip-flops</em></strong> (<em>crossbar</em>, <em>slices</em> e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos mestres AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.</li>
+<li><strong>A interconexão nova custa cerca de 2.100 LUTs e 1.500 <em>flip-flops</em></strong> (<em>crossbar</em>, <em>slices</em> e ponte), compensados pelo DMA, que caiu de 1.622 para 235 LUTs ao trocar o acesso combinacional ao barramento antigo pelos gerenciadores AXI4-Lite, e pela NPU, de 7.182 para 6.376. O total de LUTs subiu só 4,5% desde a v1.5 (12.034), com a extensão M incluída.</li>
 <li><strong>A ponte APB não é tão grande quanto parece.</strong> Das 806 LUTs da linha, só umas 130 são da ponte: FSM, endereço, dado de leitura e escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (<code>-flatten_hierarchy rebuilt</code>): os multiplexadores de leitura (338 LUTs), as prioridades da PLIC (142), a escrita no <code>mtime</code> do CLINT (69) e as decodificações de escrita. Os periféricos de controle custam, então, mais do que as suas linhas mostram, e a ponte, bem menos. A origem de cada LUT sai do nome da célula no <em>checkpoint</em>.</li>
 <li><strong>Os periféricos de controle são baratos:</strong> mesmo somando a parte deles que aparece na ponte, UART, SD e CLINT ficam perto de 100 LUTs cada e a PLIC, de 250; um SPI ou um I²C novo deve custar o mesmo que a UART.</li>
 <li><strong>O depurador para o GDB custou cerca de 440 LUTs e 410 <em>flip-flops</em></strong> na v2.1 (de 167 para 608 LUTs): leitura e escrita da memória, escrita de registradores, leitura de CSRs, quatro <em>breakpoints</em> e dois <em>watchpoints</em> de 32 bits cada. O SoC inteiro cresceu 3,3% (de 12.577 para 12.991 LUTs); o núcleo encolheu um pouco, pela variação normal da otimização entre sínteses.</li>
@@ -2354,7 +2354,7 @@
 </tr>
 </tbody>
 </table>
-<p>Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do mestre da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o <a href="../../processador/pipeline/">núcleo <em>pipeline</em></a>) e pré-calcular a aceitação do <em>crossbar</em>. Além disso, um MMCM para gerar o relógio, com <code>clock_hz</code> atualizado no <code>soc_config.yml</code>.</p>
+<p>Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do gerenciador da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o <a href="../../processador/pipeline/">núcleo <em>pipeline</em></a>) e pré-calcular a aceitação do <em>crossbar</em>. Além disso, um MMCM para gerar o relógio, com <code>clock_hz</code> atualizado no <code>soc_config.yml</code>.</p>
 <h2 id="extensao-m">Extensão M<a class="headerlink" href="#extensao-m" title="Permanent link">&para;</a></h2>
 <p>Comparação feita na v1.5, antes da interconexão nova: síntese de 01/12/2026 com o núcleo RV32I (12.034 LUTs, 7.537 <em>flip-flops</em>). A <a href="../../processador/extensao-m/">extensão M</a> foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:</p>
 <table>
@@ -2455,7 +2455,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
   </span>
 
     

@@ -1,4 +1,4 @@
-% Os cinco canais do AXI4-Lite entre um mestre e um escravo, e a regra do handshake VALID/READY.
+% Os cinco canais do AXI4-Lite entre um gerenciador e um subordinado, e a regra do handshake VALID/READY.
 % Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
@@ -13,9 +13,9 @@
 ]
 
 \node[blk,minimum width=2.40cm,minimum height=6.20cm] (m) at (0.00,-3.10) {};
-\node[align=center] at (0.00,-3.10) {\textbf{Mestre}\\ \footnotesize (CPU, DMA)};
+\node[align=center] at (0.00,-3.10) {\textbf{Gerenciador}\\ \footnotesize (CPU, DMA)};
 \node[ppu,minimum width=2.40cm,minimum height=6.20cm] (s) at (10.00,-3.10) {};
-\node[align=center] at (10.00,-3.10) {\textbf{Escravo}\\ \footnotesize (memória,\\ \footnotesize periférico)};
+\node[align=center] at (10.00,-3.10) {\textbf{Subordinado}\\ \footnotesize (memória,\\ \footnotesize periférico)};
 
 % canais de escrita
 \node[font=\footnotesize\bfseries,anchor=west,text=gray!50!black] at (1.40,0.30) {Escrita};
