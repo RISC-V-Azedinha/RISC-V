@@ -195,6 +195,10 @@ architecture rtl of processor_top is
     signal s_stall_d  : std_logic;
     signal s_m_redir  : std_logic;                                          -- Trap, MRET, FENCE.I ou parada
     signal s_m_target : std_logic_vector(31 downto 0);
+    -- O desvio de MEM carrega o PC um ciclo depois (o descarte é no mesmo ciclo): trap, MRET, FENCE.I e parada
+    -- são raros, e a decisão deles não chega mais ao PC no mesmo ciclo
+    signal r_m_redir  : std_logic := '0';
+    signal r_m_target : std_logic_vector(31 downto 0) := (others => '0');
     signal s_e_redir  : std_logic;
     signal s_d_redir  : std_logic;
     signal s_kill_f   : std_logic;                                          -- Descarta a fila e o pedido em voo
@@ -228,14 +232,14 @@ begin
     s_resp.fault <= IMem_err_i;
 
     -- Um pedido novo só se a fila tiver lugar para ele e para o que já está em voo (só registradores no caminho)
-    process(s_run, r_halted, r_q0, r_q1, r_pend)
+    process(s_run, r_halted, r_m_redir, r_q0, r_q1, r_pend)
         variable v_n : integer range 0 to 3;
     begin
         v_n := 0;
         if r_q0.valid = '1' then v_n := v_n + 1; end if;
         if r_q1.valid = '1' then v_n := v_n + 1; end if;
         if r_pend = '1'     then v_n := v_n + 1; end if;
-        if s_run = '1' and r_halted = '0' and v_n < 2 then
+        if s_run = '1' and r_halted = '0' and r_m_redir = '0' and v_n < 2 then
             s_issue <= '1';
         else
             s_issue <= '0';
@@ -261,15 +265,21 @@ begin
             if Reset_i = '1' then
                 r_pc      <= dbg_boot_addr_i;
                 r_pend    <= '0';
+                r_m_redir <= '0';
                 r_q0      <= C_FQ_EMPTY;
                 r_q1      <= C_FQ_EMPTY;
             else
+                r_m_redir  <= s_run and s_m_redir;
+                r_m_target <= s_m_target;
+
                 if debug_pc_we_i = '1' then
                     r_pc <= debug_wdata_i;                          -- Depurador, com o núcleo parado
+                elsif r_m_redir = '1' then
+                    r_pc <= r_m_target;                             -- Desvio de MEM do ciclo anterior
                 elsif s_run = '1' then
-                    if s_m_redir = '1' then
-                        r_pc <= s_m_target;
-                    elsif s_e_redir = '1' then
+                    -- No ciclo do desvio de MEM o PC fica com qualquer valor: a busca é descartada e ele é
+                    -- trocado no ciclo seguinte
+                    if s_e_redir = '1' then
                         r_pc <= s_e_target;
                     elsif s_d_redir = '1' then
                         r_pc <= s_d_target;
@@ -436,7 +446,7 @@ begin
                   else '0';
 
     -- JAL: o alvo não depende de registradores e é conhecido aqui
-    s_d_redir <= s_d.valid and s_d_ctrl.jal and not s_stall_d and not s_e_redir and not s_m_redir;
+    s_d_redir <= s_d.valid and s_d_ctrl.jal and not s_stall_d and not s_e_redir;   -- (o desvio de MEM tem prioridade onde importa)
 
     -- ============================================================================================================
     -- EX: encaminhamento, ULA, desvios e unidade M
@@ -561,7 +571,7 @@ begin
 
     -- Um desvio tomado redireciona a busca mesmo com EX parado (o que ele descarta é o caminho errado de
     -- qualquer jeito): assim o rdy da memória de dados não entra no caminho até o PC
-    s_e_redir <= s_e_taken and not s_m_redir;
+    s_e_redir <= s_e_taken;                  -- O desvio de MEM tem prioridade nos registradores
 
     -- ============================================================================================================
     -- MEM: memória de dados, CSRs e commit
