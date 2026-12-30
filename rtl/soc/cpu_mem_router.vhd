@@ -48,6 +48,10 @@ entity cpu_mem_router is
         dmem_data_o  : out std_logic_vector(31 downto 0);
         dmem_rdy_o   : out std_logic;
         dmem_err_o   : out std_logic;
+        -- Leitura antecipada (pipeline): vai só à porta B da RAM, quando o pedido normal não a usa
+        dmem_pre_addr_i : in  std_logic_vector(31 downto 0) := (others => '0');
+        dmem_pre_vld_i  : in  std_logic := '0';
+        ram_b_spec_o    : out std_logic;       -- O pedido da porta B neste ciclo é a leitura antecipada
 
         -- Portas A (instruções) da Boot ROM e da RAM
         rom_a_req_o  : out bus_req_t;
@@ -147,10 +151,13 @@ begin
 
     s_d_ram <= '1' when decodifica(dmem_addr_i) = SLV_RAM else '0';
 
-    ram_b_req_o.addr <= dmem_addr_i;
+    -- Sem pedido normal, a porta B recebe a leitura antecipada do núcleo, mesmo que o endereço não seja da RAM
+    -- (ler a RAM não tem efeito colateral). Só registradores escolhem; o endereço antecipado chega tarde.
+    ram_b_req_o.addr <= dmem_addr_i when dmem_vld_i = '1' else dmem_pre_addr_i;
     ram_b_req_o.data <= dmem_data_i;
-    ram_b_req_o.we   <= dmem_we_i;
-    ram_b_req_o.vld  <= dmem_vld_i and s_d_ram;
+    ram_b_req_o.we   <= dmem_we_i   when dmem_vld_i = '1' else "0000";
+    ram_b_req_o.vld  <= (dmem_vld_i and s_d_ram) or (dmem_pre_vld_i and not dmem_vld_i);
+    ram_b_spec_o     <= dmem_pre_vld_i and not dmem_vld_i;
 
     s_axi_rd <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and dmem_we_i = "0000" else '0';
     s_axi_wr <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and dmem_we_i /= "0000" else '0';

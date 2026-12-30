@@ -59,6 +59,10 @@ entity processor_top is
     DMem_rdy_i          : in  std_logic;
     DMem_err_i          : in  std_logic := '0';
     DMem_vld_o          : out std_logic;
+    -- Leitura antecipada: o endereço do load em EX, para a RAM ler no fim de EX e responder no primeiro ciclo
+    -- dele em MEM. Só uma dica: ler a RAM não tem efeito colateral, e o pedido de verdade continua em MEM.
+    DMem_pre_addr_o     : out std_logic_vector(31 downto 0);
+    DMem_pre_vld_o      : out std_logic;
     -- Interrupções
     Irq_External_i      : in  std_logic;
     Irq_Timer_i         : in  std_logic;
@@ -691,6 +695,12 @@ begin
         );
 
     DMem_vld_o <= s_access;
+
+    -- Load em EX e MEM sem acesso à memória (a porta fica livre): a RAM lê rs1 + imm (o somador do JALR) no
+    -- fim de EX. Só registradores decidem o pedido; o endereço chega tarde, mas vai só ao endereço da BRAM.
+    DMem_pre_addr_o <= s_jalr_sum;
+    DMem_pre_vld_o  <= r_idex.valid and r_idex.ctrl.mem_read and not r_idex.exc and
+                       not (r_exmem.valid and r_exmem.acc);
 
     -- Com o núcleo parado, o depurador lê os CSRs pela mesma porta
     s_csr_addr       <= debug_csr_addr_i when debug_csr_sel_i = '1' else r_exmem.instr(31 downto 20);
