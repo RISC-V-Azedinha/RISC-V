@@ -31,7 +31,7 @@ A meta é um **CPI de no máximo 1,5** no total do `cpi_bench`, ou seja, cerca d
 | Código | Cópia independente em `rtl/core/pipeline/` | [Política de núcleos](../desenvolvimento/contribuindo.md): monociclo e multiciclo continuam intactos |
 | Interface | A do `processor_top` do multiciclo, com duas extensões: a busca em *pipeline* e o par de parada do depurador | O SoC troca de núcleo pelo `CORE_ARCH`, sem outras mudanças |
 | Hazards de dados | Encaminhamento EX/MEM → EX e MEM/WB → EX; o banco escreve antes de ler; uma bolha no *load-use* | Resolve quase todas as dependências sem perder ciclos |
-| Hazards de controle | Previsão estática "não tomado"; `jal` resolvido em ID; desvios e `jalr` em EX | Simples e sem caminho combinacional longo até o PC |
+| Hazards de controle | Previsão estática BTFN: desvio para trás tomado, para a frente não; `jal` e desvios para trás redirecionados em ID; desvios e `jalr` decididos em EX | Simples e sem caminho combinacional longo até o PC |
 | Ponto de *commit* | O estágio MEM | É o último em que uma instrução pode falhar; dele em diante, nada mais é desfeito |
 | Exceções, interrupções, CSRs, `mret`, `wfi` | Tratados no *commit*, em ordem | Exceções precisas por construção |
 | Extensão M | A mesma `muldiv_unit` do multiciclo, com *stall* em EX | A unidade já tem o *handshake* `start`/`done` |
@@ -147,6 +147,10 @@ O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução
 - **Desvios condicionais** comparam registradores, e os operandos podem vir do encaminhamento, que só existe em EX. O alvo já vem pronto de ID (o mesmo somador do `jal`); em EX, o comparador decide. Um desvio tomado descarta IF/ID e ID/EX.
 - **`jalr`** soma `rs1 + imm` na ULA, também em EX, e sempre redireciona.
 
+**Previsão BTFN** (*backward taken, forward not taken*). Um desvio para trás (imediato negativo, o bit 31 da instrução) quase sempre fecha um laço e quase sempre é tomado. Por isso, ID o trata como o `jal`: redireciona a busca para o alvo, perdendo 1 ciclo em vez de 2. Desvios para a frente continuam previstos "não tomados".
+
+EX confirma a decisão com o comparador. Se a previsão errou, EX redireciona para o outro caminho: o alvo, quando o desvio era previsto não tomado, ou `PC + 4`, quando era previsto tomado e não foi (a saída do laço). Esse endereço já vem pronto de ID, no campo `target` de ID/EX. A previsão errada custa os mesmos 2 ciclos de antes.
+
 Resolver os desvios já em ID economizaria um ciclo por desvio tomado, mas exigiria encaminhar os resultados até ID e comparar ali. O caminho EX/MEM → comparador → próximo PC → endereço da BRAM ficaria no caminho crítico do núcleo. A decisão em EX mantém esse caminho curto. Com cerca de 15% de desvios e dois terços deles tomados, o custo esperado é de 0,2 ciclo por instrução.
 
 O controle do PC segue uma regra de prioridade: **o estágio mais avançado vence**. Num mesmo ciclo podem coexistir um trap em MEM, um desvio em EX e um `jal` em ID, e só o mais velho conta, porque os mais novos estão no caminho errado e serão descartados. A outra regra é que **um estágio só redireciona o PC no ciclo em que avança**: um desvio em EX, com MEM parado esperando a memória, espera junto, e só redireciona quando sai de EX.
@@ -155,9 +159,9 @@ O controle do PC segue uma regra de prioridade: **o estágio mais avançado venc
 |---|---|---|---|
 | Trap (exceção ou interrupção) | MEM | `mtvec` | IF/ID, ID/EX, EX/MEM |
 | `mret` | MEM | `mepc` | IF/ID, ID/EX, EX/MEM |
-| Desvio tomado | EX | `alvo` (de ID/EX) | IF/ID, ID/EX |
+| Desvio com previsão errada | EX | `alvo` ou `PC + 4` (de ID/EX) | IF/ID, ID/EX |
 | `jalr` | EX | `(rs1 + imm) & ~1` | IF/ID, ID/EX |
-| `jal` | ID | `PC + imm` | IF/ID |
+| `jal` e desvio para trás (previsto tomado) | ID | `PC + imm` | IF/ID |
 | nenhum | — | PC + 4 | — |
 
 ### Hazards estruturais e de memória
@@ -302,9 +306,23 @@ Onde os ciclos vão, núcleo por núcleo:
 
 - `ula` (1,25): o encaminhamento resolve toda a cadeia de dependências; o que sobra são os desvios do laço.
 - `memoria` (1,60): *loads* seguidos do uso do dado (*load-use*) e as esperas da porta de dados da RAM.
-- `desvios` (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (a previsão é "não tomado").
+- `desvios` (1,65): desvios dependentes de dados; cada desvio tomado custa duas bolhas (nesta medida, a previsão era "não tomado").
 - `chamadas` (1,45): `jal` (uma bolha) e `jalr` de retorno (duas bolhas) a cada chamada.
 - `mul` (2,04): a unidade M leva alguns ciclos por multiplicação, com EX parado.
+
+**Previsão BTFN.** Com os desvios para trás previstos tomados em ID, o CPI total caiu de 1,44 para **1,36** (rv32im, 5,7% menos ciclos), e sem a extensão M, de 1,40 para 1,31:
+
+| Núcleo de teste | Ciclos sem BTFN | Ciclos com BTFN | CPI sem BTFN | CPI com BTFN |
+|---|---:|---:|---:|---:|
+| `ula` | 20.012 | 18.015 | 1,25 | **1,13** |
+| `memoria` | 16.414 | 14.389 | 1,60 | **1,40** |
+| `desvios` | 7.498 | 6.894 | 1,65 | **1,51** |
+| `chamadas` | 27.995 | 28.839 | 1,45 | 1,50 |
+| `mul` | 9.276 | 8.866 | 2,04 | **1,95** |
+| `crc32` | 19.471 | 17.938 | 1,27 | **1,17** |
+| **total** | **100.666** | **94.941** | **1,44** | **1,36** |
+
+O ganho vem dos laços: o desvio que fecha cada volta passa a perder 1 ciclo, em vez de 2. O `chamadas` piora 3%, porque tem desvios para trás que quase nunca são tomados, e cada um deles agora erra a previsão. A temporização melhorou junto: WNS de +0,168 ns na Nexys A7. As saídas de conferência (`chk`) são as mesmas.
 
 **Recursos e frequência.** O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 *flip-flops*, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 *flip-flops*, cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo (veja [Resultados da síntese](../desenvolvimento/resultados-sintese.md)).
 
@@ -329,5 +347,5 @@ O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o `
 | 1 | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I | feita |
 | 2 | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador | feita |
 | 3 | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página | feita (v2.4.0) |
-| 4 | Otimizações: leitura antecipada da RAM (*loads* sem *stall*) e previsão estática BTFN (desvios para trás tomados, decididos em ID) | futura |
+| 4 | Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID) e leitura antecipada da RAM (*loads* sem *stall*) | BTFN feita; leitura antecipada em andamento |
 
