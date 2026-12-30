@@ -1070,6 +1070,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="soc/hierarquia-memoria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto: hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1957,7 +1985,7 @@
 <div class="arithmatex">\[
 T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{ciclo}},
 \]</div>
-<p>em que <span class="arithmatex">\(N_{\text{instruções}}\)</span> depende do programa e da ISA, o CPI (ciclos por instrução) da microarquitetura e <span class="arithmatex">\(T_{\text{ciclo}}\)</span> do caminho crítico. Uma organização <a href="processador/monociclo/">monociclo</a> tem CPI igual a 1, mas o período do relógio precisa acomodar a instrução mais lenta; a organização <a href="processador/multiciclo/">multiciclo</a>, usada no SoC, divide cada instrução em estágios, reaproveita as unidades funcionais e permite um relógio mais rápido.</p>
+<p>em que <span class="arithmatex">\(N_{\text{instruções}}\)</span> depende do programa e da ISA, o CPI (ciclos por instrução) da microarquitetura e <span class="arithmatex">\(T_{\text{ciclo}}\)</span> do caminho crítico. Uma organização <a href="processador/monociclo/">monociclo</a> tem CPI igual a 1, mas o período do relógio precisa acomodar a instrução mais lenta; a organização <a href="processador/multiciclo/">multiciclo</a> divide cada instrução em estágios, reaproveita as unidades funcionais e permite um relógio mais rápido; e a <a href="processador/pipeline/">pipeline</a>, usada no SoC, sobrepõe os estágios de instruções seguidas e chega perto de uma instrução por ciclo, com o relógio do multiciclo.</p>
 <h2 id="recursos">Recursos<a class="headerlink" href="#recursos" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1969,7 +1997,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <tbody>
 <tr>
 <td>Núcleo</td>
-<td>RV32IM_Zicsr multiciclo, modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC)</td>
+<td>RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,36 medido na placa), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível</td>
 </tr>
 <tr>
 <td>Interconexão</td>
@@ -2118,7 +2146,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:00:45 UTC">29 de dezembro de 2026 16:00:45</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
   </span>
 
     
