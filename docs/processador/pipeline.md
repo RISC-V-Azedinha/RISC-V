@@ -184,6 +184,13 @@ O pipeline só funciona se cada estágio terminar o seu trabalho em um ciclo. Qu
 
 **Memória de dados.** A interface `vld`/`rdy` atual já serve: MEM apresenta o pedido e espera o `rdy`. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Na primeira versão, portanto, todo *load* da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. A segunda fase elimina o ciclo extra dos *loads* da RAM com uma **leitura antecipada**: o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o *load* chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.
 
+Como a leitura antecipada funciona (desde a etapa 4):
+
+- **Quando:** com um *load* em EX e MEM sem acesso à memória, o núcleo manda à porta B da RAM o endereço `rs1 + imm`. Ele sai do somador do `jalr` e vai como uma dica (`DMem_pre_addr_o`/`DMem_pre_vld_o`). A decisão de mandar sai só de registradores, e só o endereço chega tarde.
+- **Roteamento:** o roteador do núcleo põe a dica na porta B quando não há pedido normal. O `soc_top` só a marca como leitura antecipada (`spec_b_i`) quando o DMA não está pedindo a porta.
+- **Na RAM:** a leitura antecipada é sempre uma leitura nova, mesmo com a pré-busca sequencial ativa. A RAM responde no ciclo seguinte, exatamente quando o *load* chega a MEM e faz o pedido de verdade, que recebe o `rdy` na hora.
+- **Leituras inúteis:** se o *load* for descartado, ou se o endereço for de um periférico, a leitura não serve para nada e não tem efeito. O *load* ao AXI segue pelo caminho normal.
+
 **Unidade M.** É a mesma do multiciclo: `start` em EX, e EX parado até `done`. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no `result` de EX, ele é encaminhado como o de qualquer outra instrução.
 
 **CSRs.** O banco de CSRs é lido e escrito em MEM, no *commit*, e só por uma instrução de cada vez. Isso serializa o acesso sem nenhum mecanismo extra: quando um `csrw` escreve, todas as instruções mais velhas já passaram do *commit*. Uma escrita em `mtvec` vale para um `ecall` logo em seguida, e uma escrita em `mie` ou `mstatus` vale para a interrupção avaliada na instrução seguinte.
@@ -269,7 +276,7 @@ $$
 \mathrm{CPI} = 1 + f_\mathrm{load\text{-}use} + f_\mathrm{jal} + 2\,(f_\mathrm{desvio\ tomado} + f_\mathrm{jalr}) + f_\mathrm{load} + 3\,f_\mathrm{mul} + 33\,f_\mathrm{div} + \textstyle\sum \text{esperas de memória}
 $$
 
-O termo $f_\mathrm{load}$ é o ciclo extra de cada *load* da RAM na primeira versão; ele some com a leitura antecipada. O `cpi_bench` mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o `ula` mostra o encaminhamento (o ideal é CPI 1,0), o `memoria`, o custo dos *loads*, o `desvios` e o `crc32`, a previsão "não tomado", e o `chamadas`, os saltos.
+O termo $f_\mathrm{load}$ é o ciclo extra de cada *load* da RAM na primeira versão. A leitura antecipada o elimina na maioria dos casos; ele continua quando a porta está ocupada (um *load* ou *store* logo antes, ou o DMA). O `cpi_bench` mede o CPI na placa, núcleo por núcleo, e cada termo pode ser conferido separadamente: o `ula` mostra o encaminhamento (o ideal é CPI 1,0), o `memoria`, o custo dos *loads*, o `desvios` e o `crc32`, a previsão "não tomado", e o `chamadas`, os saltos.
 
 ### Critérios de aceitação
 
@@ -324,6 +331,22 @@ Onde os ciclos vão, núcleo por núcleo:
 
 O ganho vem dos laços: o desvio que fecha cada volta passa a perder 1 ciclo, em vez de 2. O `chamadas` piora 3%, porque tem desvios para trás que quase nunca são tomados, e cada um deles agora erra a previsão. A temporização melhorou junto: WNS de +0,168 ns na Nexys A7. As saídas de conferência (`chk`) são as mesmas.
 
+**Leitura antecipada da RAM.** Com a previsão BTFN e a leitura antecipada juntas, o CPI total chega a **1,28** (rv32im, 10,7% menos ciclos que a v2.4) e a 1,26 sem a extensão M:
+
+| Núcleo de teste | v2.4 | BTFN | BTFN e leitura antecipada |
+|---|---:|---:|---:|
+| `ula` | 1,25 | 1,13 | **1,13** |
+| `memoria` | 1,60 | 1,40 | **1,20** |
+| `desvios` | 1,65 | 1,51 | **1,36** |
+| `chamadas` | 1,45 | 1,50 | **1,40** |
+| `mul` | 2,04 | 1,95 | **1,84** |
+| `crc32` | 1,27 | 1,17 | **1,17** |
+| **total** | **1,44** | **1,36** | **1,28** |
+
+O `memoria` é o que mais ganha, porque cada *load* da RAM deixa de esperar um ciclo em MEM. O `chamadas` recupera o que tinha perdido com o BTFN, porque restaura registradores da pilha. O caminho novo, do encaminhamento ao endereço da RAM, tem 0,29 ns de folga.
+
+O WNS do SoC caiu para +0,002 ns na Nexys A7, mas o pior caminho continua sendo o da busca até o PC: a RAM ganhou uma ligação nova com o núcleo, e o posicionamento de tudo em volta mudou.
+
 **Recursos e frequência.** O SoC completo da v2.4, com o pipeline, usa 12.113 LUTs, 10.805 *flip-flops*, as mesmas BRAMs e 36 DSPs, e fecha a 100 MHz. O núcleo sozinho tem 3.391 LUTs e 2.259 *flip-flops*, cerca de 700 LUTs e 400 *flip-flops* a mais que o multiciclo (veja [Resultados da síntese](../desenvolvimento/resultados-sintese.md)).
 
 A folga fica entre 0 e 40 ps, conforme a síntese. Na primeira versão do RTL ela era de −1,97 ns, e o diagnóstico mostrou que, em quase todos os caminhos longos, 70 a 80% do atraso é **roteamento**: uma decisão tomada no fim do ciclo vai, no mesmo ciclo, a muitos *flip-flops* espalhados pelo chip. O que foi feito, sem custo de CPI:
@@ -347,5 +370,5 @@ O que sobra é um só tipo de caminho: a instrução que sai da BRAM, decide o `
 | 1 | RV32I em 5 estágios: encaminhamento, *load-use*, desvios, busca em *pipeline*; conformidade I | feita |
 | 2 | Exceções precisas, interrupções, CSRs, `wfi`, extensão M e depurador | feita |
 | 3 | Medição (CPI, recursos e frequência), núcleo padrão do SoC e resultados nesta página | feita (v2.4.0) |
-| 4 | Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID) e leitura antecipada da RAM (*loads* sem *stall*) | BTFN feita; leitura antecipada em andamento |
+| 4 | Otimizações: previsão estática BTFN (desvios para trás tomados, decididos em ID) e leitura antecipada da RAM (*loads* sem *stall*) | feita |
 
