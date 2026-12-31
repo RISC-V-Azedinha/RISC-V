@@ -59,7 +59,7 @@ O `makefile` é um único arquivo na raiz do repositório, com quatro grupos de 
 | Alvo | O que faz |
 |---|---|
 | `make boot-fpga` | Compila o bootloader (`sw/platform/bootloader/boot.c`) com `boot.ld` e gera `build/fpga/boot/bootloader.hex`, embutido na Boot ROM durante a síntese |
-| `make sw-fpga SW=<programa>` | Compila um programa de `sw/apps/`, `tests/`, `server/` ou `rtos/` com `link.ld` (ou `link_ddr2.ld`, com `MEM=ddr2`) e gera `build/fpga/bin/<programa>.{elf,bin,hex}`; os de `rtos/` são ligados ao [FreeRTOS](freertos.md). O `.bin` sai do `tools/mkimage.py`: o binário de sempre ou, com segmentos na DDR2, a [imagem segmentada](boot.md#imagem-segmentada-programas-com-partes-na-ddr2). O `.img` é sempre a imagem segmentada, para o `/boot/app.img` do cartão |
+| `make sw-fpga SW=<programa>` | Compila um programa de `sw/apps/`, `tests/`, `server/` ou `rtos/` com `link.ld` (ou, se o programa não couber na RAM, com o `link_ddr2.ld`, que o divide com a DDR2; `MEM=ram` e `MEM=ddr2` forçam um dos dois) e gera `build/fpga/bin/<programa>.{elf,bin,hex}`; os de `rtos/` são ligados ao [FreeRTOS](freertos.md). O `.bin` sai do `tools/mkimage.py`: o binário de sempre ou, com segmentos na DDR2, a [imagem segmentada](boot.md#imagem-segmentada-programas-com-partes-na-ddr2). O `.img` é sempre a imagem segmentada, para o `/boot/app.img` do cartão |
 | `make upload SW=<programa>` | Compila e envia o programa pela UART com o `tools/upload.py`; `SAVE=1` também o grava no cartão microSD |
 | `make sd-erase` | Apaga o programa gravado no cartão |
 | `make upload SW=sd_formatar` | Prepara o cartão para o [armazenamento](armazenamento.md) (FAT e LittleFS) |

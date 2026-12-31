@@ -16,11 +16,24 @@
 #include "hal/hal_dma.h"
 #include "hal/hal_npu.h"
 #include "hal/hal_irq.h"
+#include "mem_attrs.h"
+
+// Onde ficam os buffers, num programa dividido entre a RAM e a DDR2 (MEM=ddr2): os que o DMA e a NPU leem ou
+// escrevem vão para a RAM (DMA_BUFFER), e os da referência na CPU também (FAST_DATA). Com -DBENCH_SEM_FAST, o
+// linker decide sozinho, e os buffers grandes vão para a DDR2: é a comparação do benchmark da CNN em
+// docs/soc/hierarquia-memoria.md. Com o programa inteiro na RAM, as macros não mudam nada.
+#ifdef BENCH_SEM_FAST
+#define BUF_NPU __attribute__((aligned(16)))
+#define BUF_CPU
+#else
+#define BUF_NPU DMA_BUFFER
+#define BUF_CPU FAST_DATA
+#endif
 
 #define MAX_K_DIM 8192
 
-static uint32_t buffer_weights[MAX_K_DIM];
-static uint32_t buffer_inputs[MAX_K_DIM];
+BUF_NPU static uint32_t buffer_weights[MAX_K_DIM];
+BUF_NPU static uint32_t buffer_inputs[MAX_K_DIM];
 
 // Destino dos acumuladores do laço de referência da CPU: sem consumir o resultado, o
 // compilador (-O2) elimina o laço inteiro e a medição da CPU vira só o custo do timer
@@ -117,7 +130,7 @@ static void v2_irq_mode(int on) {
 #define V2_WAIT_DONE()  do { if (v2_irq) hal_npu_wait_done(); \
                              else while (!(MMIO32(NPU_BASE_ADDR) & NPU_STATUS_DONE)); } while (0)
 
-static uint32_t v2_prog[256];                                    // Programa de descritores (CNN)
+BUF_NPU static uint32_t v2_prog[256];                            // Programa de descritores (CNN)
 static uint32_t v2_prog_len;
 static int      v2_desc;                                         // 1 = v2_cfg grava no programa
 
@@ -137,11 +150,11 @@ static void v2_cfg(uint32_t reg, uint32_t val) {
 #define NPU(off)        MMIO32(NPU_BASE_ADDR + (off))
 #define V2_NOW()        (CLINT_MTIME_LO)
 
-__attribute__((aligned(4))) static int8_t   v2_raw_in[4 * V2_MAX_WORDS];  // entradas cruas: A[m][k] ou imagem
-__attribute__((aligned(4))) static uint32_t v2_in_words[V2_MAX_WORDS];    // entradas no formato da NPU
-static int32_t  v2_bias[32];
-__attribute__((aligned(4))) static uint32_t v2_out_words[V2_MAX_OUT];    // saída da NPU (palavras da FIFO)
-static int8_t   v2_ref[V2_MAX_OUT];                              // saída da referência na CPU
+BUF_NPU static int8_t   v2_raw_in[4 * V2_MAX_WORDS];             // entradas cruas: A[m][k] ou imagem (o DMA as lê)
+BUF_NPU static uint32_t v2_in_words[V2_MAX_WORDS];               // entradas no formato da NPU
+BUF_CPU static int32_t  v2_bias[32];
+BUF_NPU static uint32_t v2_out_words[V2_MAX_OUT];                // saída da NPU (palavras da FIFO)
+BUF_CPU static int8_t   v2_ref[V2_MAX_OUT];                      // saída da referência na CPU
 
 // MAC da referência na CPU. Sem a extensão M, a multiplicação é a __mulsi3 do BSP, que soma e desloca
 // percorrendo os bits do SEGUNDO fator e para quando ele zera: o tempo depende dos dados (um fator
@@ -219,7 +232,7 @@ static uint32_t v2_load_inputs(const v2_req_t* q, int dense, int hwi2c, uint32_t
         return in_words;
     }
     // Palavra (g, tap) com o pixel do tap nas janelas 4g..4g+3; janelas além da última leem zero
-    static const int8_t v2_zeros[V2_MAX_IMG] = {0};               // cobre qualquer deslocamento de tap
+    BUF_CPU static int8_t v2_zeros[V2_MAX_IMG];                    // cobre qualquer deslocamento de tap (só zeros)
     uint32_t v = 0, row_base = 0, idx = 0, wins = 0;
     const uint32_t col_step = q->stride, row_step = (uint32_t)q->stride * q->in_w;
     const uint32_t tap_row_jump = q->in_w - q->ksz;

@@ -4,7 +4,7 @@
 
 A arquitetura RV32I define um espaço de endereçamento linear de **32 bits**, resultando em **4 GB (2³² bytes)** de memória virtualmente endereçável. Este espaço é dividido em regiões distintas para memórias e periféricos, seguindo o modelo de **Memory-Mapped I/O (MMIO)** onde cada dispositivo é acessado através de endereços de memória específicos.
 
-A organização deste espaço segue as convenções da especificação RISC-V, onde as regiões de memória principal (ROM e RAM) ocupam os extremos inferiores e superiores do mapa, enquanto os periféricos de I/O são mapeados em uma região intermediária.
+A Boot ROM fica no começo do mapa (`0x0`), onde o núcleo começa a executar, a RAM em `0x8000_0000`, como nos outros SoCs RISC-V, e a DDR2 em `0xC000_0000`. Os periféricos ocupam as regiões entre elas. Como as três memórias funcionam juntas está em [Hierarquia de memória](hierarquia.md).
 
 ### Mapa de Endereços do SoC
 
@@ -32,9 +32,9 @@ Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do 
 
 A decodificação de endereços é feita pelas funções de `rtl/soc/soc_map_pkg.vhd` (`decodifica_axi` no *crossbar*, `decodifica_apb` na ponte e `decodifica` no roteador do núcleo), que utilizam os **bits mais significativos (31-28)** do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.
 
-Cada valor dos 4 bits mais altos escolhe um subordinado: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU e `0xA` a UART2. Um acesso a uma região sem subordinado é respondido na hora, para que o gerenciador não fique esperando para sempre.
+Cada valor dos 4 bits mais altos escolhe um subordinado: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU, `0xA` a UART2, `0xB` o `sysid` e `0xC` a DDR2. Um acesso a uma região sem subordinado é respondido na hora com erro (`DECERR`), para que o gerenciador não fique esperando para sempre; a CPU recebe um *access fault*.
 
-É importante observar que as regiões `0xB` até `0xF` não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.
+As regiões `0xD` a `0xF` estão livres. Os 128 MB de cima da região `0xC` (`0xC800_0000` em diante) também respondem com erro, porque a DDR2 tem 128 MB.
 
 ### Configuração do SoC
 
@@ -57,7 +57,7 @@ A ROM, a RAM, a UART do console e o CLINT são obrigatórios (`required: true`):
 
 ## Memórias
 
-O SoC dispõe de duas memórias principais: a **Boot ROM**, que armazena o código de inicialização, e a **RAM principal**, utilizada para execução de programas e armazenamento de dados.
+O SoC tem três memórias: a **Boot ROM**, com o código de inicialização, a **RAM principal**, de latência fixa, e, na Nexys A7, a **DDR2** de 128 MB, com uma *cache* de 8 KB no controlador. Esta seção descreve as portas e os sinais da ROM e da RAM. A DDR2, a *cache* e a divisão dos programas entre as memórias estão em [Hierarquia de memória](hierarquia.md).
 
 ### Boot ROM 
 
@@ -67,7 +67,7 @@ A Boot ROM é uma memória apenas de leitura que armazena o bootloader do sistem
 
 | Parâmetro | Valor |
 |-----------|-------|
-| **Tamanho** | 4 KB (2¹⁰ palavras de 32 bits) |
+| **Tamanho** | 8 KB (2¹¹ palavras de 32 bits) |
 | **Tipo** | Dual-port sincronizada |
 | **Porta A** | Fetch de instruções (IMem) |
 | **Porta B** | Leituras de dados (DMem) |
@@ -92,7 +92,7 @@ A RAM principal é uma memória de leitura e escrita utilizada para armazenament
 | Parâmetro | Valor |
 |-----------|-------|
 | **Tamanho** | 256 KB (2¹⁶ palavras de 32 bits) |
-| **Tipo** | Dual-port com BRAM inferida |
+| **Tipo** | 4 bancos entrelaçados por palavra, cada um uma BRAM de duas portas |
 | **Largura de dados** | 32 bits |
 | **Escrita** | Byte-a-byte (WE de 4 bits) |
 | **Índices de acesso** | `addr(17 downto 2)` (palavras) |
@@ -470,9 +470,10 @@ NPU_CMD = NPU_CMD_START;
 O DMA disputa os subordinados com a CPU no [*crossbar*](interconexao.md), que arbitra cada subordinado separadamente:
 
 1. **Subordinados diferentes:** CPU e DMA são atendidos no mesmo ciclo, sem espera.
-2. **Mesmo subordinado:** o DMA tem prioridade, porque as suas transferências são longas e sequenciais; a CPU espera.
+2. **Mesmo subordinado:** o árbitro do subordinado faz rodízio entre os dois, e nenhum tem prioridade fixa.
 3. **Posse:** um gerenciador com transações pendentes num subordinado fica com ele até a última resposta, para que as respostas voltem em ordem.
-4. **RAM:** a CPU acessa a RAM por um caminho próprio, direto à porta B; o DMA chega à mesma porta pelo *crossbar*, e um multiplexador dá prioridade a ele, com posse travada até o fim do acesso.
+4. **RAM:** a CPU acessa a RAM por um caminho próprio; o DMA chega pelo *crossbar*. Os dois se encontram nos árbitros dos bancos, que fazem rodízio e só os fazem esperar quando pedem o mesmo banco ([RAM em bancos](hierarquia.md#ram-em-bancos)).
+5. **DDR2:** a CPU usa a porta dela na *cache*, direto do roteador; o DMA, a porta dele, pelo *crossbar*. As duas portas têm máquinas de falta separadas ([DDR2 e a cache do controlador](hierarquia.md#ddr2-e-a-cache-do-controlador)).
 
 ### Eficiência do Sistema: Liberação do Núcleo RISC-V
 
@@ -551,4 +552,4 @@ Com o DMA em operação, a CPU pode executar **concorrentemente**:
 
 ## Acesso ao barramento
 
-O DMA é o segundo gerenciador do SoC, ao lado da CPU. Os dois se ligam aos subordinados pelo [*crossbar* AXI4-Lite](interconexao.md), com arbitragem por subordinado: quando CPU e DMA acessam subordinados diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo subordinado um deles espera. A busca de instruções e os acessos da CPU à RAM seguem por caminhos próprios, fora do *crossbar*.
+O DMA é o segundo gerenciador do SoC, ao lado da CPU. Os dois se ligam aos subordinados pelo [*crossbar* AXI4-Lite](interconexao.md), com arbitragem por subordinado: quando CPU e DMA acessam subordinados diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo subordinado um deles espera. A busca de instruções e os acessos da CPU à ROM, à RAM e à DDR2 seguem por caminhos próprios, fora do *crossbar*.

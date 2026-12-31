@@ -79,8 +79,9 @@ Os exemplos da plataforma são os programas deste repositório: `blink` (sem RTO
 | Opção no `platformio.ini` | Efeito |
 |---|---|
 | `board_build.march = rv32i_zicsr` | Gera código sem a extensão M, para o *bitstream* da v1.5 |
+| `board_build.mem = auto \| ram \| ddr2` | Onde fica o programa, como o `MEM=` do `make sw-fpga`: `auto` (padrão na Nexys A7) liga na RAM e, se não couber, divide com a DDR2 pelo `link_ddr2.ld`; `ram` (padrão na Nexys 4) só na RAM ([Hierarquia de memória](../soc/hierarquia.md#como-um-programa-e-distribuido-entre-as-memorias)) |
 | `board_build.ldscript = <arquivo>` | Outro *linker script* (o padrão carrega o programa em `0x80000800`) |
-| `board_upload.save_sd = yes` | Também grava o programa no cartão microSD: a placa passa a iniciar com ele |
+| `board_upload.save_sd = yes` | Também grava o programa no cartão microSD: a placa passa a iniciar com ele. Com o estágio 2 do boot no cartão, vai para `/boot/app.img` |
 | `build_flags`, `build_unflags` | Flags de compilação; o padrão é `-O2 -g` |
 
 Arquivos em `include/` do projeto substituem os do pacote:
@@ -90,12 +91,16 @@ Arquivos em `include/` do projeto substituem os do pacote:
 
 A ligação usa `-nostdlib` com a newlib-nano e a libgcc: funções de `string.h` e a aritmética de 64 bits funcionam; `printf` e `malloc` da libc não, porque o SoC não tem as chamadas de sistema que elas pedem. Use `hal_uart_puts` e, com o FreeRTOS, `pvPortMalloc`.
 
+O [armazenamento no cartão](armazenamento.md) (`fs.h`, `ff.h`, `lfs.h`, `kv.h`, `relogio.h`) vem nos dois *frameworks*, compilado como biblioteca: só entra no programa o que ele usa.
+
+O *build* gera o `program.bin`, para o envio pela UART, e o `program.img`, sempre a imagem segmentada, para copiar como `/boot/app.img` no cartão. Os dois saem do `mkimage.py` do pacote.
+
 ## Como a plataforma é montada
 
 ```mermaid
 flowchart LR
     subgraph RISC-V["Repositório RISC-V (release)"]
-        SW["sw/: HAL, startup, linker,<br/>FreeRTOS e upload.py"] -->|scripts/empacota_pio.py| TGZ["framework-azedinha-X.Y.Z.tar.gz<br/>(anexo da release)"]
+        SW["sw/: HAL, startup, linker scripts,<br/>FreeRTOS, armazenamento,<br/>upload.py e mkimage.py"] -->|scripts/empacota_pio.py| TGZ["framework-azedinha-X.Y.Z.tar.gz<br/>(anexo da release)"]
     end
     subgraph PLAT["PlatformIO-Azedinha"]
         PJ["platform.json<br/>boards/ e builder/"]
@@ -106,7 +111,7 @@ flowchart LR
 ```
 
 - **Pacote `framework-azedinha`:** gerado de `sw/` por `make pio-pacote` (ou `python3 scripts/empacota_pio.py`) e anexado a cada release. A HAL do PlatformIO é, então, exatamente a do *bitstream* daquela release.
-- **Plataforma:** `platform.json` (pacotes e *frameworks*), `boards/*.json` (relógio, ISA, RAM e envio), `builder/main.py` (compilação, `.bin` e envio) e `builder/frameworks/azedinha.py` (o que cada *framework* compila).
+- **Plataforma:** `platform.json` (pacotes e *frameworks*), `boards/*.json` (relógio, ISA, RAM e envio), `builder/main.py` (compilação, `.bin`, `.img` e envio), `builder/liga.py` (a escolha entre o `link.ld` e o `link_ddr2.ld`) e `builder/frameworks/azedinha.py` (o que cada *framework* compila).
 
 Para testar uma mudança na HAL antes da release, gere o pacote e aponte o projeto para ele:
 

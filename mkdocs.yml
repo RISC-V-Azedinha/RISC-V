@@ -117,6 +117,7 @@ nav:
   - SoC:
       - Interconexão: soc/interconexao.md
       - "Projeto: AXI4-Lite e APB": soc/axi4-lite.md
+      - Hierarquia de memória: soc/hierarquia.md
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
       - Identificação do SoC: soc/identificacao.md

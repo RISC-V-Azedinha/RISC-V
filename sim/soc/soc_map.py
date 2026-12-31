@@ -8,8 +8,8 @@ Mapa de memória e interrupções do SoC para os testes Cocotb.
 """
 
 CLK_HZ = 100000000
-VERSION = (2, 4, 1)
-VERSION_WORD = 0x020401
+VERSION = (2, 5, 0)
+VERSION_WORD = 0x020500
 FEATURES = 0x00001FFF
 FEATURES_BOARD = 0x00001000
 

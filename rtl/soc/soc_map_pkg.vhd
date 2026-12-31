@@ -20,7 +20,7 @@ package soc_map_pkg is
     constant C_CLK_FREQ : integer := 100000000;
 
     -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)
-    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00020401";
+    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00020500";
     constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"00001FFF";
     -- Bits de FEATURES que dependem da placa ("board: true"): o soc_top os zera se a placa não tiver o bloco
     constant C_SOC_FEATURES_BOARD : std_logic_vector(31 downto 0) := x"00001000";

@@ -33,7 +33,7 @@
 #   - "version" é a versão do SoC (maior.menor.correção), lida pelo software no registrador VERSION do sysid.
 # ==================================================================================================
 
-version: 2.4.1
+version: 2.5.0
 clock_hz: 100000000
 
 subordinates:

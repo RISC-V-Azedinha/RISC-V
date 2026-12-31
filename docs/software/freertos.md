@@ -159,7 +159,7 @@ O *kernel* básico ocupa cerca de **32 KB de código**. Os grupos de eventos e o
 
 Cada tarefa consome do *heap* a pilha pedida em `xTaskCreate` (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O `rtos_demo` (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de `.bss`, de 254 KB de RAM do programa, e deixa 89 KB do *heap* livres (90.816 bytes, medidos na placa). O `xPortGetFreeHeapSize()` e o `uxTaskGetStackHighWaterMark()` mostram as folgas em tempo de execução, como faz o relatório do `rtos_demo`.
 
-O programa e os dados ocupam a RAM a partir de `0x80000800`; o *heap* é um vetor na `.bss`.
+O programa e os dados ocupam a RAM a partir de `0x80000800`; o *heap* é um vetor na `.bss` (`ucHeap`). Um programa com o FreeRTOS que não cabe na RAM é dividido com a DDR2 pelo `link_ddr2.ld`, que mantém na RAM o núcleo do *kernel*, o *heap* (e com ele as pilhas e os objetos das tarefas), a pilha das interrupções e o tratador de *trap*, reconhecidos pelos nomes ([Hierarquia de memória](../soc/hierarquia.md#como-um-programa-e-distribuido-entre-as-memorias)). As tarefas não precisam saber disso: o `rtos_teste` e o `rtos_hal` rodam iguais nos dois jeitos.
 
 ## Programas
 

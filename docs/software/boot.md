@@ -244,7 +244,7 @@ A pilha do bootloader fica nos 2 KB abaixo do app (`_stack_start = 0x80000800` e
 
 ### Imagem segmentada (programas com partes na DDR2)
 
-Um programa ligado com `MEM=ddr2` tem segmentos na RAM (`0x8000_0800`) e na DDR2 (`0xC000_0000`). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o `make sw-fpga` gera o `.bin` com o `tools/mkimage.py`, que lê os segmentos do ELF (`PT_LOAD`):
+Um programa dividido entre a RAM e a DDR2 (`link_ddr2.ld`, escolhido pelo `make sw-fpga` quando o programa não cabe na RAM) tem segmentos na RAM (`0x8000_0800`) e na DDR2 (`0xC000_0000`). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o `make sw-fpga` gera o `.bin` com o `tools/mkimage.py`, que lê os segmentos do ELF (`PT_LOAD`):
 
 - **Programa só na RAM:** o binário de sempre, igual ao do `objcopy -O binary`.
 - **Programa com segmentos fora da RAM:** a imagem segmentada, com palavras de 32 bits em *little endian*:
@@ -288,6 +288,8 @@ O estágio 2 grava `/boot/app.new` e o renomeia por cima de `app.img`: um corte 
 **Verificação.** Com o estágio 2 compilado para o disco na DDR2 (`make boot2 APP_DEFS=-DDISCO_RAM`) e enviado pela UART, os dois caminhos funcionaram na placa: um programa enviado com `--save` foi gravado como `/boot/app.img` e executado, e, no reset seguinte, o estágio 2 o carregou da FAT. Foram testados o `sysid_test`, só na RAM, e o `rtos_hal` com `MEM=ddr2`, dividido entre a RAM e a DDR2.
 
 Depois, no cartão formatado pelo `sd_formatar`, a volta inteira também funcionou: `make boot2-sd`, depois `upload.py --save` (o programa foi para `/boot/app.img`) e um reset sem nada pela UART. A placa passou pela Boot ROM e pelo estágio 2 e executou o programa, com os mesmos dois programas. Do reset ao programa, foram 2,2 s, quase todos nas duas esperas de ~1 s pela UART. O `make sd-erase` apagou `/boot/app.img`, e o estágio 2 passou a esperar pela UART.
+
+A cópia pelo computador também foi conferida. Como a máquina de teste não tem leitor de cartão, um programa na placa expôs os blocos do cartão pela UART. No computador, o pyfatfs, uma implementação de FAT independente do FatFs, copiou o `rtos_teste.img` (ligado com `MEM=ddr2`) como `/boot/app.img`, gravando só os 50 blocos que mudaram. No reset seguinte, o estágio 2 carregou o arquivo, o `rtos_teste` passou, e o FatFs da placa continuou lendo e escrevendo na FAT.
 
 ---
 

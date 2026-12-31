@@ -4,8 +4,8 @@
     Documento de projeto da versão 2.0, escrito **antes** do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja [Interconexão](interconexao.md).
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.4](../assets/figuras/soc_v2.svg){ width="100%" }
-  <figcaption>O SoC na versão 2.4. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos gerenciadores. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com a RAM em bancos, <em>caches</em> e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
+  ![Arquitetura do SoC na versão 2.5](../assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>O SoC na versão 2.5, que mantém a divisão decidida aqui. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos gerenciadores. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A RAM em bancos e a DDR2 com <em>cache</em>, que vieram depois, seguem a <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 
 ## Por que mudar
@@ -159,12 +159,7 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 ### 5. Preparação para a hierarquia de memória
 
-*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com uma *cache* no controlador e o cartão SD como armazenamento, está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md). A figura mostra o SoC planejado, com o que ainda não existe tracejado.
-
-<figure class="ax-figura" markdown>
-  ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI, a porta B da Boot ROM no roteador e o controlador DDR2, com a <em>cache</em> dentro e portas para a CPU e para o DMA.</figcaption>
-</figure>
+*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma *cache* dentro do controlador, como a figura do começo da página mostra. O funcionamento está em [Hierarquia de memória](hierarquia.md), e as decisões, em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 O que precisa estar certo desde já:
 
