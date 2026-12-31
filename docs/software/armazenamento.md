@@ -4,7 +4,7 @@ O cartão microSD faz o papel da *flash* de um microcontrolador: guarda arquivos
 
 | Partição | Sistema de arquivos | Para quê |
 |---|---|---|
-| 1 | **FAT** ([FatFs](https://elm-chan.org/fsw/ff/) R0.16) | Arquivos trocados com o computador: dados, *logs* em CSV, o programa do boot (etapa 3b) |
+| 1 | **FAT** ([FatFs](https://elm-chan.org/fsw/ff/) R0.16) | Arquivos trocados com o computador: dados, *logs* em CSV, o programa do boot (`/boot/app.img`, carregado pelo [estágio 2](boot.md#boot-em-dois-estagios-programa-na-fat-do-cartao)) |
 | 2 | **LittleFS** ([littlefs](https://github.com/littlefs-project/littlefs) v2.11.3) | Configurações e dados que não podem se corromper numa queda de energia |
 
 **Por que dois:** o computador só lê a FAT, mas uma escrita interrompida pode corromper a FAT. O LittleFS copia os metadados antes de alterá-los (*copy-on-write*), e uma escrita interrompida deixa o arquivo como estava ou como ficaria, nunca pela metade. Os dados que precisam sobreviver ficam nele.
@@ -14,7 +14,7 @@ O cartão microSD faz o papel da *flash* de um microcontrolador: guarda arquivos
 | Faixa | Conteúdo | Visível no computador |
 |---|---|---|
 | bloco 0 | MBR (tabela de partições) | — |
-| blocos 1 a 8191 (4 MB) | área do boot: o programa gravado pelo *bootloader* ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)), em blocos fixos | não |
+| blocos 1 a 8191 (4 MB) | área do boot, em blocos fixos: o programa ou o estágio 2 do boot, gravados pelo *bootloader* ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)) | não |
 | partição 1, a partir de 4 MB | FAT32 (FAT16 ou FAT12 em cartões pequenos) | sim |
 | partição 2, no fim (16 MB) | LittleFS, tipo `0xDA` no MBR, blocos lógicos de 4 KB | não |
 

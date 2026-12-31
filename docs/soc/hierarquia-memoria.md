@@ -539,7 +539,7 @@ O que ficou diferente do desenho:
 
 Conferido na placa, primeiro com a FAT no disco da DDR2 e depois no cartão: a volta completa (Boot ROM → estágio 2 dos blocos fixos → `/boot/app.img`) funciona com um programa só na RAM e com um dividido entre a RAM e a DDR2, em 2,2 s do reset ao programa.
 
-O PlatformIO (repositório `PlatformIO-Azedinha`) ainda não gera o `.img`. O pacote já leva o `mkimage.py` com a opção `--segmentada`.
+O PlatformIO (repositório `PlatformIO-Azedinha`, plataforma 0.5.0) gera o `.bin` e o `.img` pelo `mkimage.py` do pacote, divide entre a RAM e a DDR2 um programa que não cabe na RAM (`board_build.mem`) e compila o armazenamento como biblioteca.
 
 ### Relógio
 
