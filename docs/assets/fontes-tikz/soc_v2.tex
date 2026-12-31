@@ -32,10 +32,8 @@
 % ------------------------ Controlador de depuração ------------------ %
 \node[cmd,minimum width=9.20cm,minimum height=2.10cm] (dbg) at (4.60,-1.35) {};
 \node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
-\node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.15)
-      {comandos pela UART (RTS), usados pelo servidor do GDB: pausa, passo,\\
-       4 \emph{breakpoints} e 2 \emph{watchpoints}, registradores, CSRs, memória,\\
-       \texttt{ebreak}, reset, endereço de boot e despertar do WFI};
+\node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.45)
+      {comandos pela UART (RTS), usados pelo servidor do GDB};
 \draw[sig] (4.60,0.95) -- (4.60,-0.40);
 \node[anchor=west,font=\footnotesize] at (4.75,0.70) {UART (USB)};
 
