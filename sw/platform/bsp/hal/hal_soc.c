@@ -117,7 +117,8 @@ soc_check_t hal_soc_check(bool verbose) {
         }
     }
 
-    uint32_t faltam = SOC_FEATURES & ~s.features;
+    // Os blocos que dependem da placa (SOC_FEATURES_BOARD) podem faltar: o software confere com hal_soc_has()
+    uint32_t faltam = (SOC_FEATURES & ~SOC_FEATURES_BOARD) & ~s.features;
     if (faltam) {
         if (r == SOC_CHECK_OK) r = SOC_CHECK_FALTA_PERIFERICO;
         if (verbose) {
@@ -129,4 +130,23 @@ soc_check_t hal_soc_check(bool verbose) {
         }
     }
     return r;
+}
+
+bool hal_soc_has(uint32_t feature) {
+    soc_info_t s;
+    if (!hal_soc_info(&s)) return (SOC_FEATURES & ~SOC_FEATURES_BOARD & feature) != 0;
+    return (s.features & feature) != 0;
+}
+
+bool hal_soc_ddr2_ready(uint32_t timeout_ms) {
+    if (!hal_soc_has(SOC_FEATURE_DDR2)) return false;
+    uint32_t inicio;
+    asm volatile ("csrr %0, mcycle" : "=r"(inicio));
+    const uint32_t limite = timeout_ms * (SOC_CLK_HZ / 1000u);
+    for (;;) {
+        if (SYSID_REG_STATUS & SYSID_STATUS_DDR2_OK) return true;
+        uint32_t agora;
+        asm volatile ("csrr %0, mcycle" : "=r"(agora));
+        if (agora - inicio > limite) return false;
+    }
 }

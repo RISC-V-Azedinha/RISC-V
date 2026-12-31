@@ -10,7 +10,8 @@ Mapa de memória e interrupções do SoC para os testes Cocotb.
 CLK_HZ = 100000000
 VERSION = (2, 4, 1)
 VERSION_WORD = 0x020401
-FEATURES = 0x00000FFF
+FEATURES = 0x00001FFF
+FEATURES_BOARD = 0x00001000
 
 ROM_BASE   = 0x00000000
 RAM_BASE   = 0x80000000
@@ -24,6 +25,7 @@ PLIC_BASE  = 0x60000000
 SD_BASE    = 0x70000000
 UART2_BASE = 0xA0000000
 SYSID_BASE = 0xB0000000
+DDR2_BASE  = 0xC0000000
 
 UART_IRQ   = 1
 GPIO_IRQ   = 4
@@ -44,6 +46,7 @@ ENABLED = {
     'sd': True,
     'uart2': True,
     'sysid': True,
+    'ddr2': True,
 }
 
 BUS = {
@@ -59,6 +62,7 @@ BUS = {
     'sd': 'apb',
     'uart2': 'apb',
     'sysid': 'apb',
+    'ddr2': 'axi',
 }
 
 PMA = {
@@ -74,4 +78,5 @@ PMA = {
     'sd': (),
     'uart2': (),
     'sysid': (),
+    'ddr2': ('cacheable', 'idempotent'),
 }

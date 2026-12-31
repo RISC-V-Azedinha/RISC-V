@@ -50,4 +50,17 @@ const char *hal_soc_core_name(uint32_t core);
  */
 soc_check_t hal_soc_check(bool verbose);
 
+/*
+ * O bitstream tem o bloco? `feature` é um SOC_FEATURE_* (soc_config.h). Para os blocos que dependem da placa
+ * (SOC_FEATURES_BOARD, como a DDR2, que só a Nexys A7 tem), é o jeito de saber em tempo de execução. Sem o sysid,
+ * responde pelo SOC_FEATURES da compilação.
+ */
+bool hal_soc_has(uint32_t feature);
+
+/*
+ * Espera a DDR2 ficar pronta (calibração do controlador, uns 100 µs depois de ligar), por até `timeout_ms`.
+ * Retorna false se a placa não tem DDR2 ou se a calibração não terminou a tempo.
+ */
+bool hal_soc_ddr2_ready(uint32_t timeout_ms);
+
 #endif /* HAL_SOC_H */

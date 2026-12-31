@@ -2,11 +2,10 @@
 #                             CONFIGURACOES DO PROJETO
 # ==========================================================================================
 
-# Nome do Top Level
-set topEntity "soc_top"
-
-# Placa alvo (define targetPart, xdcFiles e outputDir)
+# Placa alvo (define targetPart, xdcFiles, hasDdr2, topEntity e outputDir). O topo é o da placa
+# (rtl/fpga/<placa>_top.vhd), em volta do soc_top; o bitstream continua soc_top.bit (program.tcl, flash.tcl).
 source [file join [file dirname [info script]] board.tcl]
+set bitName "soc_top"
 
 # Arquitetura do Core: pipeline (padrão) ou multi_cycle, pela variável SOC_CORE (make fpga-build CORE_ARCH=multi_cycle)
 set coreArch [expr {[info exists ::env(SOC_CORE)] && $::env(SOC_CORE) ne "" ? $::env(SOC_CORE) : "pipeline"}]
@@ -87,6 +86,15 @@ read_dir "./rtl/perips" "*.vhd"
 
 # SoC Top Level
 read_dir "./rtl/soc" "*.vhd"
+
+# Topo da placa (só o dela: o da Nexys A7 usa os IPs da DDR2)
+read_vhdl -vhdl2008 "./rtl/fpga/${topEntity}.vhd"
+
+# IPs da DDR2 (MIG e conversor de relógio), só nas placas que a têm
+if {$hasDdr2} {
+    set_part $targetPart
+    source [file join [file dirname [info script]] ip_ddr2.tcl]
+}
 
 # Constraints (comuns + pinagem da placa)
 foreach xdc_file $xdcFiles {
@@ -178,16 +186,16 @@ set_property CONFIG_MODE SPIx4 [current_design]
 set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
 
 # Gera o bitstream tradicional (volátil)
-write_bitstream -force $bitDir/${topEntity}.bit -quiet
+write_bitstream -force $bitDir/${bitName}.bit -quiet
 
 # Gera o arquivo MCS para a memória Flash (não volátil)
-write_cfgmem -force -format mcs -size 16 -interface SPIx4 -loadbit "up 0x0 $bitDir/${topEntity}.bit" -quiet $bitDir/${topEntity}.mcs
+write_cfgmem -force -format mcs -size 16 -interface SPIx4 -loadbit "up 0x0 $bitDir/${bitName}.bit" -quiet $bitDir/${bitName}.mcs
 
 puts " "
 puts "================================================================"
 puts "   SUCESSO! Arquivos gerados:"
-puts "   Bitstream: $bitDir/${topEntity}.bit"
-puts "   Flash MCS: $bitDir/${topEntity}.mcs"
+puts "   Bitstream: $bitDir/${bitName}.bit"
+puts "   Flash MCS: $bitDir/${bitName}.mcs"
 puts "================================================================"
 
 if {[file exists "clockInfo.txt"]} {

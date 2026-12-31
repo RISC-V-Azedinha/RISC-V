@@ -39,7 +39,10 @@ entity soc_top is
         CLK_FREQ  : integer := C_CLK_FREQ;
         BAUD_RATE : integer := C_UART_BAUD;
         BAUD_RATE_UART2 : integer := C_UART2_BAUD;  -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
-        BUILD_ID  : std_logic_vector(31 downto 0) := x"00000000"   -- Commit do bitstream (build.tcl), lido no sysid
+        BUILD_ID  : std_logic_vector(31 downto 0) := x"00000000";  -- Commit do bitstream (build.tcl), lido no sysid
+        -- A placa tem DDR2 (definido pelo board.tcl, pelo topo da placa). Sem ela, a região 0xC responde DECERR e
+        -- o bit da DDR2 no FEATURES do sysid fica em 0.
+        G_DDR2    : boolean := false
     );
     port (
         CLK_i       : in  std_logic;         
@@ -80,7 +83,44 @@ entity soc_top is
         SD_DAT0_i   : in  std_logic := '1';                                   -- MISO
         SD_DAT_o    : out std_logic_vector(3 downto 1);                       -- DAT3 = CS; DAT1 e DAT2 em 1
         SD_RESET_o  : out std_logic;                                          -- 1 = cartão sem alimentação
-        SD_CD_i     : in  std_logic := '1'                                    -- 0 = cartão no slot
+        SD_CD_i     : in  std_logic := '1';                                   -- 0 = cartão no slot
+
+        -- DDR2: porta AXI4 de 128 bits para o MIG, que fica no topo da placa (nexys_a7_top), e o fim da
+        -- calibração dele, já no relógio do SoC. Sem DDR2 (G_DDR2 = false), as saídas ficam em repouso.
+        ddr_awid      : out std_logic_vector(3 downto 0);
+        ddr_awaddr    : out std_logic_vector(26 downto 0);
+        ddr_awlen     : out std_logic_vector(7 downto 0);
+        ddr_awsize    : out std_logic_vector(2 downto 0);
+        ddr_awburst   : out std_logic_vector(1 downto 0);
+        ddr_awcache   : out std_logic_vector(3 downto 0);
+        ddr_awprot    : out std_logic_vector(2 downto 0);
+        ddr_awvalid   : out std_logic;
+        ddr_awready   : in  std_logic := '0';
+        ddr_wdata     : out std_logic_vector(127 downto 0);
+        ddr_wstrb     : out std_logic_vector(15 downto 0);
+        ddr_wlast     : out std_logic;
+        ddr_wvalid    : out std_logic;
+        ddr_wready    : in  std_logic := '0';
+        ddr_bid       : in  std_logic_vector(3 downto 0) := (others => '0');
+        ddr_bresp     : in  std_logic_vector(1 downto 0) := (others => '0');
+        ddr_bvalid    : in  std_logic := '0';
+        ddr_bready    : out std_logic;
+        ddr_arid      : out std_logic_vector(3 downto 0);
+        ddr_araddr    : out std_logic_vector(26 downto 0);
+        ddr_arlen     : out std_logic_vector(7 downto 0);
+        ddr_arsize    : out std_logic_vector(2 downto 0);
+        ddr_arburst   : out std_logic_vector(1 downto 0);
+        ddr_arcache   : out std_logic_vector(3 downto 0);
+        ddr_arprot    : out std_logic_vector(2 downto 0);
+        ddr_arvalid   : out std_logic;
+        ddr_arready   : in  std_logic := '0';
+        ddr_rid       : in  std_logic_vector(3 downto 0) := (others => '0');
+        ddr_rdata     : in  std_logic_vector(127 downto 0) := (others => '0');
+        ddr_rresp     : in  std_logic_vector(1 downto 0) := (others => '0');
+        ddr_rlast     : in  std_logic := '0';
+        ddr_rvalid    : in  std_logic := '0';
+        ddr_rready    : out std_logic;
+        ddr_calib_i   : in  std_logic := '0'
     );
 end entity;
 
@@ -157,6 +197,20 @@ architecture rtl of soc_top is
     signal s_dbg_wake                 : std_logic;
     signal s_debug_rst                : std_logic;
     signal s_sys_rst                  : std_logic;
+
+    -- === DDR2 ===================================================================================================
+    constant C_HAS_DDR2 : boolean := C_EN_DDR2 and G_DDR2;
+    -- Blocos que dependem da placa ("board: true") e que ela não tem saem do FEATURES
+    function features_da_placa return std_logic_vector is
+    begin
+        if C_HAS_DDR2 then
+            return C_SOC_FEATURES;
+        end if;
+        return C_SOC_FEATURES and not C_SOC_FEATURES_BOARD;
+    end function;
+    signal s_ddr_req                  : axi4_req_t;
+    signal s_ddr_rsp                  : axi4_rsp_t;
+    signal s_sysid_status             : std_logic_vector(31 downto 0);
 
     signal s_uart_rx_soc              : std_logic;
     signal s_uart_rx_debug            : std_logic;
@@ -607,8 +661,9 @@ begin
 
     -- Identificação do SoC (versão, relógio, periféricos, núcleo e commit), somente leitura
     U_SYSID: entity work.sysid
-        generic map (CLK_FREQ => CLK_FREQ, BUILD_ID => BUILD_ID)
+        generic map (CLK_FREQ => CLK_FREQ, BUILD_ID => BUILD_ID, FEATURES => features_da_placa)
         port map (
+            status_i => s_sysid_status,
             psel_i => s_apb_req(APS_SYSID).psel, penable_i => s_apb_req(APS_SYSID).penable, pwrite_i => s_apb_req(APS_SYSID).pwrite, paddr_i => s_apb_req(APS_SYSID).paddr(4 downto 0), pwdata_i => s_apb_req(APS_SYSID).pwdata, prdata_o => s_apb_rsp(APS_SYSID).prdata, pready_o => s_apb_rsp(APS_SYSID).pready, pslverr_o => s_apb_rsp(APS_SYSID).pslverr
         );
 
@@ -652,5 +707,73 @@ begin
         s_axs_rsp(AXS_NPU) <= C_AXIL_RSP_IDLE;          -- O decodificador já responde DECERR
         s_npu_irq <= '0';
     end generate;
+
+    -- ============================================================================================================
+    -- DDR2 (etapa 2a: cada acesso vira uma transação AXI4 de uma batida; a cache vem na etapa 2b)
+    -- ============================================================================================================
+    GEN_DDR2: if C_HAS_DDR2 generate
+        U_DDR2: entity work.ddr2_ctrl
+            port map (
+                clk_i    => CLK_i,
+                rst_i    => s_sys_rst,
+                s_axil_i => s_axs_req(AXS_DDR2),
+                s_axil_o => s_axs_rsp(AXS_DDR2),
+                m_axi_o  => s_ddr_req,
+                m_axi_i  => s_ddr_rsp
+            );
+        s_sysid_status <= (0 => ddr_calib_i, others => '0');
+    end generate;
+    GEN_DDR2_OFF: if not C_HAS_DDR2 generate
+        -- A placa não tem DDR2: a região 0xC continua indo a esta porta do crossbar, que responde DECERR
+        GEN_DECERR: if C_EN_DDR2 generate
+            U_DDR2_DECERR: entity work.axil_decerr
+                port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_DDR2), s_axil_o => s_axs_rsp(AXS_DDR2));
+        end generate;
+        GEN_OFF: if not C_EN_DDR2 generate
+            s_axs_rsp(AXS_DDR2) <= C_AXIL_RSP_IDLE;     -- O decodificador já responde DECERR
+        end generate;
+        s_ddr_req <= (awid => (others => '0'), awaddr => (others => '0'), awlen => (others => '0'),
+                      awsize => (others => '0'), awburst => (others => '0'), awcache => (others => '0'),
+                      awprot => (others => '0'), awvalid => '0', wdata => (others => '0'), wstrb => (others => '0'),
+                      wlast => '0', wvalid => '0', bready => '0', arid => (others => '0'), araddr => (others => '0'),
+                      arlen => (others => '0'), arsize => (others => '0'), arburst => (others => '0'),
+                      arcache => (others => '0'), arprot => (others => '0'), arvalid => '0', rready => '0');
+        s_sysid_status <= (others => '0');
+    end generate;
+
+    -- Porta AXI4 da DDR2 (sinais soltos: o simulador e o topo da placa não enxergam records)
+    ddr_awid     <= s_ddr_req.awid;
+    ddr_awaddr   <= s_ddr_req.awaddr;
+    ddr_awlen    <= s_ddr_req.awlen;
+    ddr_awsize   <= s_ddr_req.awsize;
+    ddr_awburst  <= s_ddr_req.awburst;
+    ddr_awcache  <= s_ddr_req.awcache;
+    ddr_awprot   <= s_ddr_req.awprot;
+    ddr_awvalid  <= s_ddr_req.awvalid;
+    ddr_wdata    <= s_ddr_req.wdata;
+    ddr_wstrb    <= s_ddr_req.wstrb;
+    ddr_wlast    <= s_ddr_req.wlast;
+    ddr_wvalid   <= s_ddr_req.wvalid;
+    ddr_bready   <= s_ddr_req.bready;
+    ddr_arid     <= s_ddr_req.arid;
+    ddr_araddr   <= s_ddr_req.araddr;
+    ddr_arlen    <= s_ddr_req.arlen;
+    ddr_arsize   <= s_ddr_req.arsize;
+    ddr_arburst  <= s_ddr_req.arburst;
+    ddr_arcache  <= s_ddr_req.arcache;
+    ddr_arprot   <= s_ddr_req.arprot;
+    ddr_arvalid  <= s_ddr_req.arvalid;
+    ddr_rready   <= s_ddr_req.rready;
+    s_ddr_rsp.awready  <= ddr_awready;
+    s_ddr_rsp.wready   <= ddr_wready;
+    s_ddr_rsp.bid      <= ddr_bid;
+    s_ddr_rsp.bresp    <= ddr_bresp;
+    s_ddr_rsp.bvalid   <= ddr_bvalid;
+    s_ddr_rsp.arready  <= ddr_arready;
+    s_ddr_rsp.rid      <= ddr_rid;
+    s_ddr_rsp.rdata    <= ddr_rdata;
+    s_ddr_rsp.rresp    <= ddr_rresp;
+    s_ddr_rsp.rlast    <= ddr_rlast;
+    s_ddr_rsp.rvalid   <= ddr_rvalid;
 
 end architecture;

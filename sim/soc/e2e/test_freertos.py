@@ -18,6 +18,9 @@
 #
 #     A UART roda acelerada (generic BAUD_RATE do soc_top), com 16 ciclos por bit.
 #
+#     Com DDR2_AXIRAM=1 (make test-sw-soc DDR2=1, que também passa -gG_DDR2=true), o modelo AxiRam do cocotbext-axi
+#     atende a porta AXI4 da DDR2 (ddr_*) no lugar do MIG, e a calibração termina 2 µs depois do reset.
+#
 # ============================================================================================================
 
 import os
@@ -34,6 +37,7 @@ BIT_NS       = int(os.environ.get("UART_BIT_NS", "160"))  # 16 ciclos por bit (B
 PROGRAMA     = os.environ["RTOS_BIN"]
 TEMPO_MAX_MS = int(os.environ.get("RTOS_TIMEOUT_MS", "200"))
 MARCA        = os.environ.get("MARCA", "RTOS")               # "<MARCA> PASS" / "<MARCA> FAIL" (make test-sw-soc: TESTE)
+DDR2_AXIRAM  = os.environ.get("DDR2_AXIRAM", "0") == "1"     # DDR2 simulada pelo AxiRam (128 MB)
 
 # Formatos de linha aceitos por programa (depois do cabeçalho "<programa>: FreeRTOS ...")
 FORMATOS = {
@@ -110,10 +114,21 @@ async def test_freertos(dut):
     dut.UART_RTS_i.value = 0                                 # UART ligada ao SoC (não ao depurador)
     dut.GPIO_SW_i.value = 0
     dut.Reset_i.value = 1
-    for _ in range(10):
+    if DDR2_AXIRAM:
+        dut.ddr_calib_i.value = 0
+    for i in range(10):
         await RisingEdge(dut.CLK_i)
+        if DDR2_AXIRAM and i == 2:
+            # Depois das primeiras bordas: no instante 0 as saídas do SoC ainda valem U
+            from cocotbext.axi import AxiBus, AxiRam
+            AxiRam(AxiBus.from_prefix(dut, "ddr"), dut.CLK_i, dut.Reset_i, size=1 << 27)
     dut.Reset_i.value = 0
     cocotb.start_soon(uart.monitor())
+    if DDR2_AXIRAM:
+        async def calibra():
+            await Timer(2, unit="us")
+            dut.ddr_calib_i.value = 1
+        cocotb.start_soon(calibra())
 
     async def fluxo():
         _, fim = await uart.espera("BOOT")

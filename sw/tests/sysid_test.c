@@ -50,7 +50,10 @@ int main(void) {
     if (SYSID_REG_ID != SYSID_MAGIC) falha("ID");
     if (s.version != SOC_VERSION) falha("VERSION");
     if (s.clk_hz != SOC_CLK_HZ) falha("CLK_HZ");
-    if (s.features != SOC_FEATURES) falha("FEATURES");
+    // Os blocos que dependem da placa (DDR2) só existem em algumas; os outros têm de bater exatamente
+    if ((s.features & ~SOC_FEATURES_BOARD) != (SOC_FEATURES & ~SOC_FEATURES_BOARD)) falha("FEATURES");
+    if (s.features & ~SOC_FEATURES) falha("FEATURES a mais");
+    hal_uart_puts(hal_soc_has(SOC_FEATURE_DDR2) ? "DDR2: presente\r\n" : "DDR2: placa sem DDR2\r\n");
     if (s.core != SOC_CORE_MULTICICLO && s.core != SOC_CORE_PIPELINE) falha("CORE");   // Núcleos do SoC
     if (r != SOC_CHECK_OK) falha("hal_soc_check");
 

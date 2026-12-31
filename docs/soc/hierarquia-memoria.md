@@ -168,7 +168,7 @@ A porta própria da CPU é o que permite que um não espere o outro. Numa porta 
 Por dentro, o controlador tem duas partes:
 
 1. **A *cache*** (`ddr2_cache.vhd`, em VHDL e simulável). Atende os acessos de 32 bits das duas portas. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.
-2. **O subsistema da DDR2** (`ddr2_top.vhd`, só na placa). Tem os conversores de relógio e de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
+2. **O subsistema da DDR2** (no topo da placa, `rtl/fpga/nexys_a7_top.vhd`). Tem o conversor de relógio AXI4 da Xilinx (100 → 81,25 MHz) e o MIG; a largura de 128 bits já sai do controlador do lado do SoC. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
     - o chip de 16 bits roda a 325 MHz;
     - o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
     - o relógio de referência de 200 MHz vem do MMCM.
@@ -176,6 +176,18 @@ Por dentro, o controlador tem duas partes:
 **Na simulação,** o GHDL não simula o MIG, que é gerado em Verilog. O subsistema vira o modelo `AxiRam` do `cocotbext-axi`, com latência configurável (25 ciclos, por exemplo). A *cache* é simulada de verdade.
 
 **Calibração:** na energização, o MIG calibra a interface. Até terminar, o controlador segura os pedidos. Um bit de *status* (calibração concluída) vai para o `sysid`, e o boot espera esse bit antes de usar a DDR2.
+
+### Estado da etapa 2a
+
+Feita: o controlador sem *cache* (`ddr2_ctrl`), os topos das placas, o MIG e o conversor de relógio, o `STATUS` no `sysid` e o `ddr2_test`. Na Nexys A7, a calibração termina em 229 µs, e os 128 MB passam no teste: linhas de endereço, bytes e meias palavras e a varredura inteira. Sem *cache*, cada acesso é uma transação AXI4 de uma batida e atravessa o conversor de relógio duas vezes:
+
+| Medida (Nexys A7, CPU *pipeline*) | Sem *cache* (2a) |
+|---|---|
+| Escrita da CPU, por palavra (com o laço) | 40,6 ciclos |
+| Leitura da CPU, por palavra (com o laço) | 69,0 ciclos |
+| DMA DDR2 → RAM, 4.096 palavras | 203.580 ciclos (49,7 por palavra) |
+
+O DMA não ganha com as transações pendentes, porque o controlador atende uma leitura por vez. A *cache* da 2b, com linhas inteiras por rajada e o *buffer* de linha do DMA, é o que deve aproximar a banda da DDR2 da banda da BRAM.
 
 ### A cache
 
@@ -248,12 +260,13 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 
 | Arquivo | Mudança |
 |---|---|
-| `rtl/soc/ddr2_cache.vhd` | novo: a *cache*, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas |
-| `rtl/fpga/ddr2_top.vhd` | novo, só na placa: o MIG e os conversores, com os pinos da DDR2 no XDC |
+| `rtl/soc/ddr2_ctrl.vhd` | 2a: o subordinado AXI4-Lite traduzido para AXI4 de 128 bits, uma batida por acesso; na 2b, a *cache*, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas |
+| `rtl/fpga/nexys_a7_top.vhd`, `nexys4_top.vhd` | novos, só na síntese: o topo de cada placa; o da Nexys A7 tem o MMCM de 200 MHz, o MIG e o conversor de relógio (os pinos da DDR2 vêm do MIG) |
+| `fpga/ip/ddr2_mig.prj`, `fpga/scripts/ip_ddr2.tcl` | novos: a configuração do MIG (adaptada da Digilent) e a geração dos IPs |
 | `rtl/soc/cpu_mem_router.vhd` | a busca e os dados da região `0xC` vão à porta da CPU no controlador |
 | `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), marcado como dependente da placa |
 | `fpga/scripts/board.tcl` | `hasDdr2` por placa (1 na Nexys A7, 0 na Nexys 4), passado à síntese como o *generic* `G_DDR2` |
-| `sysid` | o bit de calibração da DDR2 |
+| `sysid` | o registrador `STATUS` (bit 0: DDR2 calibrada) e o `FEATURES` sem a DDR2 nas placas que não a têm |
 | `sim/soc/` | o modelo `AxiRam` atrás da *cache* |
 
 **Verificação:**

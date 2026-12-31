@@ -28,6 +28,17 @@ O que liga o núcleo às memórias e aos periféricos.
 | `dma_controller.vhd` | DMA: dois gerenciadores AXI4-Lite e configuração pelo APB |
 | `clint.vhd`, `plic.vhd` | Controladores de interrupção |
 | `debug_controller.vhd` | Depurador pela UART |
+| `ddr2_ctrl.vhd` | Controlador da DDR2, lado do SoC: o subordinado AXI4-Lite da região `0xC` traduzido para a porta AXI4 de 128 bits do MIG |
+| `axil_decerr.vhd` | Subordinado que responde DECERR a tudo: ocupa a porta de um bloco que a placa não tem (a DDR2 na Nexys 4) |
+
+## Topos das placas (`rtl/fpga/`)
+
+Só na síntese: o `build.tcl` escolhe o topo pela placa, em volta do `soc_top`.
+
+| Arquivo | Função |
+|---|---|
+| `nexys4_top.vhd` | Nexys 4: só o SoC, sem DDR2 |
+| `nexys_a7_top.vhd` | Nexys A7: o SoC, o MMCM de 200 MHz, o MIG (DDR2 de 128 MB) e o conversor de relógio AXI4 |
 
 ## Periféricos (`rtl/perips/`)
 

@@ -83,6 +83,7 @@ O `axil_crossbar.vhd` liga três gerenciadores aos quatro subordinados do AXI4-L
 | RAM (porta AXI, para o DMA) | `0x8` | AXI4-Lite nativa (`banked_ram`) |
 | VGA | `0x3` | AXI4-Lite nativa (`vga_peripheral`) |
 | NPU | `0x9` | AXI4-Lite nativa (`npu_axil`, no submódulo) |
+| DDR2 | `0xC` | `ddr2_ctrl`, que traduz para AXI4 de 128 bits até o MIG; numa placa sem DDR2, `axil_decerr` |
 | Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
 
 **Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o subordinado pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem subordinado, ou de um subordinado AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito. A região da ROM (`0x0`) também: o DMA não a alcança.
@@ -161,6 +162,8 @@ Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper
 |---|---|
 | `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR` (inclusive na região da ROM), transações pendentes em ordem (inclusive trocando de subordinado), concorrência dos três gerenciadores, tráfego aleatório com máscara de bytes contra um modelo e a troca de dono: um gerenciador lendo sem parar não prende a RAM |
 | `test_banked_ram.py` | A porta AXI, a porta D (latências e pré-busca), a busca em *pipeline*, D e AXI em bancos diferentes no mesmo ciclo, o rodízio no mesmo banco e tráfego aleatório nas três portas contra um modelo, com a espera máxima da porta D |
+| `test_ddr2_ctrl.py` | O controlador da DDR2 com o `AxiRam` no lugar do MIG: as quatro faixas dos 128 bits e a máscara de bytes, uma batida AXI4 alinhada por acesso, `DECERR` além do tamanho sem ir ao MIG e tráfego aleatório com pausas nos dois lados contra um modelo |
+| `ddr2_test.c` (SoC simulado) | `make test-sw-soc SW=ddr2_test DDR2=1 APP_DEFS=-DDDR2_SIM`: o SoC com `G_DDR2 = true` e o `AxiRam` na porta da DDR2 (linhas de endereço, bytes, varredura e DMA); sem `DDR2=1`, a exceção de acesso na região `0xC` |
 | `test_axil_to_apb_bridge.py` | Leitura e escrita em cada periférico, fases do APB, `PSTRB` byte a byte, estados de espera, `PSLVERR` → `SLVERR`, `DECERR` sem acesso ao APB e pedidos concorrentes |
 | Testes dos periféricos APB (`test_uart_controller.py`, `test_gpio_controller.py`, `test_sd_spi.py`, `test_clint.py`, `test_plic.py`) | Cada periférico pelo gerenciador APB de `sim/soc/apb.py` (`ApbManager`), que conduz as fases SETUP e ACCESS como a ponte; a UART confere as transações de 2 ciclos e uma transmissão por escrita |
 | `test_vga_peripheral.py` | A VGA pelo AXI4-Lite: VSYNC, pixel na saída e uma escrita por ciclo, com e sem contrapressão no B |

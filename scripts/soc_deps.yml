@@ -270,16 +270,27 @@ targets:
       - sim/soc/unit/test_banked_ram.py
       wrapper_top: banked_ram_wrapper
       wrapper_src: sim/soc/wrappers/banked_ram_wrapper.vhd
+    ddr2_ctrl:
+      deps:
+      - rtl/soc/soc_map_pkg.vhd
+      - rtl/soc/bus_pkg.vhd
+      - rtl/soc/ddr2_ctrl.vhd
+      - sim/soc/wrappers/ddr2_ctrl_wrapper.vhd
+      - sim/soc/unit/test_ddr2_ctrl.py
+      wrapper_top: ddr2_ctrl_wrapper
+      wrapper_src: sim/soc/wrappers/ddr2_ctrl_wrapper.vhd
     soc_top:
     - rtl/soc/axil_slice.vhd
     - rtl/soc/soc_map_pkg.vhd
     - rtl/soc/bus_pkg.vhd
     - rtl/soc/axil_crossbar.vhd
     - rtl/soc/axil_to_apb_bridge.vhd
+    - rtl/soc/axil_decerr.vhd
     - rtl/soc/banked_ram.vhd
     - rtl/soc/boot_rom.vhd
     - rtl/soc/clint.vhd
     - rtl/soc/cpu_mem_router.vhd
+    - rtl/soc/ddr2_ctrl.vhd
     - rtl/soc/debug_controller.vhd
     - rtl/soc/dma_controller.vhd
     - rtl/soc/plic.vhd

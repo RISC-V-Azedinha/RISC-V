@@ -23,7 +23,10 @@
 #     "apb" (atrás da ponte: registradores de controle) ou "cpu" (só a ROM: ligada direto ao roteador da CPU,
 #     fora do crossbar; o DMA recebe DECERR na região dela). O padrão é "apb".
 #   - "pma" lista os atributos da região: "exec" (aceita busca de instruções), "cacheable" (pode ficar
-#     em cache) e "idempotent" (leitura sem efeito colateral). Só a ROM e a RAM têm atributos.
+#     em cache) e "idempotent" (leitura sem efeito colateral).
+#   - "board: true" (só AXI) diz que o bloco depende da placa: o soc_top o gera só se a placa o tiver (generic,
+#     definido pelo board.tcl), e o bit dele no FEATURES do sysid fica em 0 nas outras. Hoje só a DDR2, que a Nexys 4
+#     não tem.
 #   - "required: true" marca os blocos sem os quais o SoC não inicializa; não podem ser desabilitados.
 #   - A ordem da lista é a ordem do tipo subordinate_t no VHDL e a dos bits de FEATURES no sysid (bit i = i-ésimo
 #     subordinado). Acrescente subordinados novos no fim, para os bits dos antigos não mudarem.
@@ -118,3 +121,12 @@ subordinates:
     base: 0xB0000000
     bus: apb
     required: true
+
+  - name: ddr2
+    description: DDR2 externa (só nas placas que têm; na Nexys 4, DECERR)
+    base: 0xC0000000
+    bus: axi
+    pma: [cacheable, idempotent]
+    size: 134217728
+    enabled: true
+    board: true
