@@ -85,9 +85,11 @@ O relógio do sistema é o oscilador de 100 MHz da placa (`sys_clk_pin`, períod
 
 | Verificação | Nexys A7 | Caminhos | Nexys 4 |
 |---|---:|---:|---:|
-| *Setup* (WNS) | +0,205 ns | 57.028 | +0,491 ns |
-| *Hold* (WHS) | +0,052 ns | 57.026 | |
-| Largura de pulso (WPWS) | +0,206 ns | 19.727 | |
+| *Setup* (WNS) | +0,208 ns | 57.003 | +0,214 ns |
+| *Hold* (WHS) | +0,030 ns | 57.001 | |
+| Largura de pulso (WPWS) | +0,206 ns | 19.738 | |
+
+Os números são os dos *bitstreams* da release v2.5.0. A Nexys A7 fechou na tentativa 3 do `build.tcl`, e a Nexys 4, na tentativa 2.
 
 O projeto mantém uma folga de *setup* de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. Ela absorve a variação entre sínteses: o posicionamento muda com qualquer detalhe, e o mesmo RTL da v2.4.1 já deu +0,014 ns e +0,168 ns em duas sínteses. Para chegar lá com a DDR2, o `build.tcl` tenta até seis estratégias de implementação e fica com a primeira que passa da folga pedida ([Síntese em FPGA](sintese.md)). O RTL também ajudou:
 - a comparação de *tag* do DMA na *cache* passou a ser registrada;

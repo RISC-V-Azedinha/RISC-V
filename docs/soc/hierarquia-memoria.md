@@ -296,7 +296,7 @@ Medidas na Nexys A7 (CPU *pipeline*), com o mesmo programa ligado dos dois jeito
 
 O código que roda da DDR2 não perde nada quando acerta na *cache*. O que custa é dado na DDR2: no `cpi_bench`, os vetores do teste foram para lá; na CNN, as entradas e os pesos que o DMA leva à NPU saem da DDR2 pelo *buffer* de linha, a uma rajada a cada 8 palavras. É o caso para o qual existe o `DMA_BUFFER`: com os *buffers* que a NPU lê na RAM, o programa dividido fica a 4 ciclos (0,3%) do programa inteiro na RAM ([medidas completas](hierarquia.md#desempenho-medido)).
 
-**Temporização:** a Nexys A7 fechou com WNS de +0,205 ns (tentativa 3 do `build.tcl`, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,491 ns. Para chegar lá, além do que está na lista acima:
+**Temporização:** a Nexys A7 fechou com WNS de +0,208 ns no *bitstream* da release v2.5.0 (tentativa 3 do `build.tcl`, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,214 ns (tentativa 2). Para chegar lá, além do que está na lista acima:
 
 - o DMA também compara a *tag* num ciclo e usa o resultado no seguinte (estados `D_RD2` e `D_WR2`). Custa 1 ciclo por palavra que o DMA lê da DDR2: a cópia de 4.096 palavras passou de 38.292 para 42.432 ciclos, ainda 4,8 vezes mais rápida que a da etapa 2a;
 - os multiplexadores do roteador que devolvem o dado ao núcleo viraram AND-OR com seleção registrada ou exclusiva, sem cadeia de prioridade.
