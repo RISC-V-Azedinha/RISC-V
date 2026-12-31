@@ -2494,10 +2494,10 @@
 <figure class="ax-figura">
 <p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado: a RAM em 4 bancos, com portas próprias para a CPU e o DMA, o roteador do DMA, as <em>caches</em> L1 na frente da DDR2 e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
+<figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI; as <em>caches</em> L1 dentro do roteador da CPU, só para a DDR2; e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
 </figure>
 <p>O que precisa estar certo desde já:</p>
-<p><strong>Onde ficam as <em>caches</em>:</strong> depois do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.</p>
+<p><strong>Onde ficam as <em>caches</em>:</strong> dentro do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.</p>
 <p>O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das <em>caches</em>.</p>
 <p>A interface de memória do núcleo já leva os atributos que a proteção de memória precisa: busca ou dado, leitura ou escrita e privilégio.</p>
 <p><strong>Atributos das regiões (PMA):</strong> o <code>soc_config.yml</code> passa a declarar, para cada região, se ela é:
@@ -2786,7 +2786,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:35:13 UTC">31 de dezembro de 2026 03:35:13</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:52:58 UTC">31 de dezembro de 2026 03:52:58</span>
   </span>
 
     

@@ -2443,11 +2443,11 @@
 <p>O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; sobram os disparos do DMA, o <em>claim</em> e o <em>complete</em> da PLIC e a UART. A vazão do DMA oscila na terceira casa entre medições (1.028 a 1.031 ciclos para 1024 palavras), sem relação com os periféricos de controle.</p>
 <p>Os <em>flip-flops</em> a mais são os <em>register slices</em> e os contadores de transações pendentes; em troca, a folga de <em>setup</em> aumentou.</p>
 <h2 id="evolucao-planejada">Evolução planejada<a class="headerlink" href="#evolucao-planejada" title="Permanent link">&para;</a></h2>
-<p>O próximo passo da interconexão é tirar a RAM do <em>crossbar</em>. Ela passa a ter 4 bancos, com portas próprias para a CPU e para o DMA, e o DMA ganha um roteador como o da CPU. A DDR2 entra na região <code>0xC</code>: a CPU a acessa por <em>caches</em> L1, e o DMA por uma porta nova do <em>crossbar</em>. O plano completo está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
+<p>O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo <em>crossbar</em>. O <code>bus_mux2</code> sai: um árbitro em cada banco atende os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A DDR2 entra na região <code>0xC</code>: a CPU a acessa por <em>caches</em> L1 dentro do roteador dela, e o DMA por uma porta nova do <em>crossbar</em>. O plano completo está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
 <figure class="ax-figura">
 <p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, o roteador do DMA, as <em>caches</em> L1, o árbitro AXI4, o controlador DDR2 e a DDR2. O cartão microSD passa a guardar o boot e os sistemas de arquivos.</figcaption>
+<figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, as <em>caches</em> L1 dentro do roteador da CPU, a porta da DDR2 no <em>crossbar</em>, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
 </figure>
 
 
@@ -2469,7 +2469,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:35:13 UTC">31 de dezembro de 2026 03:35:13</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:52:58 UTC">31 de dezembro de 2026 03:52:58</span>
   </span>
 
     

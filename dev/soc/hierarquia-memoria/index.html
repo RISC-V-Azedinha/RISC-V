@@ -1115,17 +1115,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#o-roteador-do-dma" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        O roteador do DMA
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#o-que-muda" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1232,6 +1221,28 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#como-os-dados-chegam-a-ram-e-a-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como os dados chegam à RAM e à DDR2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-que-e-automatico-e-o-que-e-explicito" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que é automático e o que é explícito
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2242,17 +2253,6 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#o-roteador-do-dma" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        O roteador do DMA
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#o-que-muda" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2359,6 +2359,28 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#como-os-dados-chegam-a-ram-e-a-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como os dados chegam à RAM e à DDR2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#o-que-e-automatico-e-o-que-e-explicito" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que é automático e o que é explícito
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2525,14 +2547,13 @@
 <figure class="ax-figura">
 <p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado. O que ainda não existe está tracejado: o roteador do DMA, os bancos da RAM, a porta da DDR2 no <em>crossbar</em>, as <em>caches</em> L1 da CPU, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
+<figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, as <em>caches</em> L1 dentro do roteador da CPU, a porta da DDR2 no <em>crossbar</em>, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
 </figure>
 <p>O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:</p>
 <ul>
-<li><strong>RAM em BRAM, em 4 bancos.</strong> A busca da CPU continua com uma porta só dela. Os dados da CPU e os dois canais do DMA são arbitrados banco a banco, e só se esperam quando pedem o mesmo banco no mesmo ciclo.</li>
-<li><strong>Roteador do DMA.</strong> O DMA passa a acessar a RAM direto, sem passar pelo <em>crossbar</em>, como a CPU já faz. O resto do mapa continua pelo <em>crossbar</em>.</li>
+<li><strong>RAM em BRAM, em 4 bancos.</strong> As ligações continuam as de hoje: a busca da CPU pela porta A, os dados da CPU direto pelo roteador, e o DMA pelo <em>crossbar</em> AXI4-Lite. A diferença está na porta B: os dados da CPU e os canais de leitura e de escrita do AXI deixam de passar por um multiplexador único. Um árbitro em cada banco atende os três, e eles só se esperam quando pedem o mesmo banco no mesmo ciclo.</li>
 <li><strong>DDR2 como segunda região do mapa</strong>, em <code>0xC000_0000</code>:<ul>
-<li>a CPU a acessa por <em>caches</em> L1, uma de instruções e uma de dados;</li>
+<li>a CPU a acessa por <em>caches</em> L1, uma de instruções e uma de dados, dentro do roteador dela;</li>
 <li>o DMA a acessa por uma porta nova do <em>crossbar</em>;</li>
 <li>um árbitro AXI4 junta as três origens na frente do controlador.</li>
 </ul>
@@ -2600,13 +2621,13 @@
 </tr>
 <tr>
 <td>DMA</td>
-<td>portas DMA-L e DMA-E da RAM</td>
+<td><em>crossbar</em> → porta AXI da RAM</td>
 <td><em>crossbar</em> → porta da DDR2</td>
 <td><em>crossbar</em> AXI4-Lite</td>
 </tr>
 </tbody>
 </table>
-<p>O <em>crossbar</em> AXI4-Lite continua com as regras de hoje: ele não tem rajadas, então as <em>caches</em> não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.</p>
+<p>O <em>crossbar</em> AXI4-Lite continua com as regras de hoje e ganha só um subordinado, a porta da DDR2. Ele não tem rajadas, então as <em>caches</em> não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.</p>
 <h2 id="etapa-1-ram-em-bancos">Etapa 1: RAM em bancos<a class="headerlink" href="#etapa-1-ram-em-bancos" title="Permanent link">&para;</a></h2>
 <p>Não depende da DDR2 e não muda o firmware: o mesmo endereço, o mesmo tamanho (256 KB nesta etapa) e o mesmo <code>link.ld</code>.</p>
 <h3 id="organizacao">Organização<a class="headerlink" href="#organizacao" title="Permanent link">&para;</a></h3>
@@ -2614,13 +2635,14 @@
 <li><strong>4 bancos entrelaçados por palavra.</strong> O banco é <code>addr[3:2]</code>, e a linha dentro do banco é <code>addr[17:4]</code>. Palavras seguidas ficam em bancos seguidos, então uma varredura sequencial do DMA passa pelos quatro bancos, e a chance de cruzar com a CPU no mesmo banco é de 1 em 4.</li>
 <li><strong>Cada banco é uma BRAM de duas portas</strong>, como o <code>dual_port_ram</code> de hoje:<ul>
 <li><strong>porta A:</strong> só a busca de instruções da CPU, como hoje. A busca nunca espera os outros.</li>
-<li><strong>porta B:</strong> um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (D), a leitura do DMA (DMA-L) e a escrita do DMA (DMA-E).</li>
+<li><strong>porta B:</strong> um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (D), que chegam pelo roteador dela, e a leitura (AXI-L) e a escrita (AXI-E) que chegam pelo <em>crossbar</em>.</li>
 </ul>
 </li>
+<li><strong>A interface AXI da RAM separa a leitura da escrita.</strong> Hoje o <code>axil_to_bus</code> junta as duas num pedido só, e uma cópia RAM → RAM alterna entre ler e escrever. Com os canais separados, a leitura e a escrita do DMA vão a bancos diferentes no mesmo ciclo.</li>
 <li><strong>Nenhum nível lógico a mais na leitura.</strong> Uma RAM de 256 KB já é um multiplexador entre várias colunas de BRAM. O entrelaçamento muda só quais bits do endereço escolhem a coluna.</li>
 </ul>
 <h3 id="a-entidade-banked_ram">A entidade <code>banked_ram</code><a class="headerlink" href="#a-entidade-banked_ram" title="Permanent link">&para;</a></h3>
-<p>A RAM continua uma entidade só, que substitui o <code>dual_port_ram</code> no <code>soc_top</code>. Por fora, ela tem uma porta por fluxo, todas com o protocolo <code>vld</code>/<code>rdy</code> do <code>bus_pkg.vhd</code>:</p>
+<p>A RAM continua uma entidade só, que substitui o <code>dual_port_ram</code>, o <code>bus_mux2</code> e o <code>axil_to_bus</code> da RAM no <code>soc_top</code>. Por fora, ela tem as mesmas duas ligações de hoje: o roteador da CPU (portas I e D, com o protocolo <code>vld</code>/<code>rdy</code> do <code>bus_pkg.vhd</code>) e uma porta subordinada AXI4-Lite no <em>crossbar</em>, com a leitura e a escrita separadas.</p>
 <table>
 <thead>
 <tr>
@@ -2644,16 +2666,16 @@
 <td>como hoje: leitura no ciclo seguinte, escrita no mesmo ciclo</td>
 </tr>
 <tr>
-<td>DMA-L</td>
-<td>canal de leitura do DMA</td>
+<td>AXI-L</td>
+<td>leitura pelo <em>crossbar</em> (AR, R)</td>
 <td>leitura</td>
-<td>dado no ciclo seguinte, uma por ciclo</td>
+<td>uma por ciclo, com a latência dos <em>register slices</em></td>
 </tr>
 <tr>
-<td>DMA-E</td>
-<td>canal de escrita do DMA</td>
+<td>AXI-E</td>
+<td>escrita pelo <em>crossbar</em> (AW, W, B)</td>
 <td>escrita, com máscara de bytes</td>
-<td>no mesmo ciclo</td>
+<td>uma por ciclo</td>
 </tr>
 </tbody>
 </table>
@@ -2663,39 +2685,29 @@
 - <code>G_INTERLEAVE</code>: <code>WORD</code> (padrão) ou <code>BLOCK</code>, a saída se a temporização não fechar (veja abaixo);
 - o arquivo de inicialização, como hoje.</p>
 <h3 id="arbitragem-na-porta-b-de-cada-banco">Arbitragem na porta B de cada banco<a class="headerlink" href="#arbitragem-na-porta-b-de-cada-banco" title="Permanent link">&para;</a></h3>
-<p>O algoritmo é <strong>prioridade fixa com envelhecimento</strong>. A CPU vem primeiro, porque cada ciclo de espera dela para o <em>pipeline</em> inteiro. O DMA tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.</p>
+<p>O algoritmo é <strong>prioridade fixa com envelhecimento</strong>. A CPU vem primeiro, porque cada ciclo de espera dela para o <em>pipeline</em> inteiro. O DMA, que é quem usa a porta AXI, tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>a cada ciclo, em cada banco b:
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  pedidos = portas com vld = 1 e banco(endereço) = b      (D, DMA-L, DMA-E)
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  se o contador de espera de algum canal do DMA chegou a N:
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  pedidos = portas com vld = 1 e banco(endereço) = b      (D, AXI-L, AXI-E)
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  se o contador de espera de algum canal AXI chegou a N:
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      vence esse canal                                     (envelhecimento)
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  senão, se D está nos pedidos:
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      vence D                                              (CPU primeiro)
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  senão:
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>      vence DMA-L ou DMA-E, alternando entre os dois       (rodízio)
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  para cada canal do DMA que pediu e perdeu: contador += 1
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>      vence AXI-L ou AXI-E, alternando entre os dois       (rodízio)
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  para cada canal AXI que pediu e perdeu: contador += 1
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  para o canal que venceu: contador = 0
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  rdy = 1 só para quem venceu
 </span></code></pre></div>
 <ul>
 <li><strong>Tempo máximo de espera:</strong><ul>
 <li>a CPU espera no máximo 1 ciclo por acesso, quando um canal envelhecido do DMA vence;</li>
-<li>um canal do DMA espera no máximo N + 1 ciclos;</li>
+<li>um canal AXI espera no máximo N + 1 ciclos;</li>
 <li>a proposta é N = 4, a ajustar pela medida.</li>
 </ul>
 </li>
 <li><strong>Sem disputa, nada muda:</strong> com um gerenciador só, cada acesso é atendido no ciclo em que chega. É o critério de "CPI sem regressão".</li>
 <li><strong>Colisão de endereço:</strong> a CPU buscando uma instrução (porta A) no mesmo endereço que o DMA escreve (porta B), no mesmo ciclo, é código sendo modificado durante a execução. Já acontece hoje e fica como está: quem carrega código executa <code>fence.i</code> antes de saltar para ele.</li>
 </ul>
-<h3 id="o-roteador-do-dma">O roteador do DMA<a class="headerlink" href="#o-roteador-do-dma" title="Permanent link">&para;</a></h3>
-<p>Os dois canais do DMA saem em AXI4-Lite. O roteador decide, por <code>addr[31:28]</code>, entre as portas da RAM (<code>0x8</code>) e o <em>crossbar</em> (demais regiões). A pré-busca da porta B sai, porque com a porta direta e leituras encadeadas o DMA já lê uma palavra por ciclo.</p>
-<p>O AXI exige respostas na ordem dos pedidos, e a RAM responde mais rápido que o <em>crossbar</em>. Por isso:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>para cada canal (leitura e escrita), com pendentes e destino_atual:
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  novo pedido com destino D:
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    se pendentes = 0 ou D = destino_atual: envia, destino_atual = D, pendentes += 1
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    senão: segura o pedido (arready/awready = 0) até pendentes = 0
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  a cada resposta devolvida: pendentes -= 1
-</span></code></pre></div>
-<p>Trocar de destino só custa ciclos na fronteira entre uma faixa de endereços e outra, como numa cópia da RAM para a NPU, em que cada canal fica sempre no mesmo destino.</p>
 <h3 id="o-que-muda">O que muda<a class="headerlink" href="#o-que-muda" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2707,23 +2719,15 @@
 <tbody>
 <tr>
 <td><code>rtl/soc/banked_ram.vhd</code></td>
-<td>novo: bancos, árbitros e as quatro portas</td>
-</tr>
-<tr>
-<td><code>rtl/soc/dma_router.vhd</code></td>
-<td>novo: decodificação e a regra de ordem das respostas</td>
+<td>novo: bancos, árbitros, as portas I e D e a porta AXI4-Lite com leitura e escrita separadas</td>
 </tr>
 <tr>
 <td><code>rtl/soc/soc_top.vhd</code></td>
-<td>sai o <code>bus_mux2</code> e o <code>axil_to_bus</code> da RAM, entram o <code>banked_ram</code> e o roteador do DMA</td>
-</tr>
-<tr>
-<td><code>soc_config.yml</code> e gerador</td>
-<td>a RAM sai do <em>crossbar</em>, com um tipo de barramento novo, <code>local</code></td>
+<td>saem o <code>dual_port_ram</code>, o <code>bus_mux2</code> e o <code>axil_to_bus</code> da RAM; entra o <code>banked_ram</code>, nas mesmas ligações</td>
 </tr>
 <tr>
 <td><code>sim/soc/</code></td>
-<td>testes novos (abaixo); os do DMA passam a usar o roteador</td>
+<td>testes novos do <code>banked_ram</code> (abaixo)</td>
 </tr>
 </tbody>
 </table>
@@ -2733,7 +2737,6 @@
     - disputa no mesmo banco, com a espera máxima de cada porta conferida;
     - máscara de bytes;
     - teste aleatório contra um modelo de referência em Python.
-- <strong>Roteador do DMA:</strong> a ordem das respostas na troca de destino.
 - <strong>SoC:</strong> o <code>npu_desc_test</code> e os testes do DMA.</p>
 <p><strong>Critérios de aceitação:</strong>
 - o <code>cpi_bench</code> igual ao de hoje (1,36 no rv32im) sem DMA;
@@ -2741,7 +2744,7 @@
 - a banda do DMA com a CPU rodando;
 - WNS ≥ 0 a 100 MHz.</p>
 <p><strong>Risco:</strong> o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Se esse caminho não fechar, há duas saídas:
-- registrar a decisão do árbitro, ao custo de um ciclo só para o DMA;
+- registrar a decisão do árbitro, ao custo de um ciclo só para a porta AXI;
 - entrelaçar por bloco (<code>G_INTERLEAVE = BLOCK</code>, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o <code>link.ld</code> põe cada coisa.</p>
 <h2 id="etapa-2-ddr2-e-caches-l1">Etapa 2: DDR2 e caches L1<a class="headerlink" href="#etapa-2-ddr2-e-caches-l1" title="Permanent link">&para;</a></h2>
 <h3 id="reducao-da-bram">Redução da BRAM<a class="headerlink" href="#reducao-da-bram" title="Permanent link">&para;</a></h3>
@@ -3012,6 +3015,61 @@
 - a banda de cópia, pela CPU e pelo DMA;
 - o tempo da CNN com os pesos na DDR2.</p>
 <p><strong>Nexys 4:</strong> a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (<code>ddr2</code> desligado no <code>soc_config.yml</code>), com tudo na BRAM.</p>
+<h2 id="como-os-dados-chegam-a-ram-e-a-ddr2">Como os dados chegam à RAM e à DDR2<a class="headerlink" href="#como-os-dados-chegam-a-ram-e-a-ddr2" title="Permanent link">&para;</a></h2>
+<p>A RAM em BRAM <strong>não é uma cópia</strong> da DDR2. São duas memórias com endereços diferentes, e cada variável mora numa delas:</p>
+<ol>
+<li><strong>No boot:</strong> o programa é uma imagem com segmentos (veja <a href="#o-cartao-microsd-como-armazenamento">O cartão microSD como armazenamento</a>). O carregador grava os segmentos da BRAM na BRAM e os da DDR2 na DDR2. Ninguém copia nada depois.</li>
+<li><strong>Durante a execução, pela CPU:</strong> um acesso à região <code>0xC</code> passa pela L1. Se a linha não está lá, a L1 a busca na DDR2 sozinha, numa rajada, e o programa só percebe uns ciclos a mais. A L1 é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.</li>
+<li><strong>Quando o programa quer dados da DDR2 na BRAM</strong> (os pesos de uma camada, por exemplo, para a NPU ler com latência fixa): ele pede ao DMA. O DMA lê da DDR2 pela porta dela e escreve na RAM pela porta AXI, as duas pelo <em>crossbar</em>. A HAL ganha uma função para isso, como o <code>memcpy</code>, só que pelo DMA.</li>
+</ol>
+<h2 id="o-que-e-automatico-e-o-que-e-explicito">O que é automático e o que é explícito<a class="headerlink" href="#o-que-e-automatico-e-o-que-e-explicito" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>O quê</th>
+<th>Quem decide</th>
+<th>Como</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Onde ficam o código, as constantes e as variáveis globais</td>
+<td>o <code>link.ld</code> da plataforma</td>
+<td>automático (veja a tabela abaixo)</td>
+</tr>
+<tr>
+<td>Onde ficam as pilhas das tarefas e os objetos do FreeRTOS (filas, semáforos)</td>
+<td>o FreeRTOS, pelo <code>pvPortMalloc</code></td>
+<td>automático: o <em>heap</em> dele fica na BRAM</td>
+</tr>
+<tr>
+<td>Onde fica um <code>malloc</code> do programa</td>
+<td>a <code>newlib</code></td>
+<td>automático: o <em>heap</em> dela fica na DDR2</td>
+</tr>
+<tr>
+<td>Os <em>buffers</em> de DMA</td>
+<td>quem programa</td>
+<td>explícito, com a macro <code>DMA_BUFFER</code> (fica na BRAM)</td>
+</tr>
+<tr>
+<td>Mudar a escolha do <em>linker</em></td>
+<td>quem programa</td>
+<td>explícito e opcional, com <code>FAST_CODE</code>, <code>FAST_DATA</code> ou <code>BIG_DATA</code></td>
+</tr>
+<tr>
+<td>Copiar dados da DDR2 para a BRAM</td>
+<td>quem programa</td>
+<td>explícito, pela função de cópia por DMA da HAL</td>
+</tr>
+<tr>
+<td>Manter a L1-D coerente com o DMA</td>
+<td>a HAL</td>
+<td>automático, dentro das funções de DMA</td>
+</tr>
+</tbody>
+</table>
+<p>O FreeRTOS não sabe que existem duas memórias: ele só pede memória ao <code>pvPortMalloc</code>, e o <em>heap</em> dele está na BRAM. Por isso tudo que o FreeRTOS cria (as pilhas e os objetos do <em>kernel</em>) fica com latência fixa, sem que quem programa precise fazer nada. Um programa comum, sem as macros, roda certo: o que é crítico para o sistema já está na BRAM, e o resto vai para a DDR2.</p>
 <h2 id="divisao-automatica-no-linkld">Divisão automática no <code>link.ld</code><a class="headerlink" href="#divisao-automatica-no-linkld" title="Permanent link">&para;</a></h2>
 <p>Quem escreve o programa não escolhe onde as coisas ficam: o <code>link.ld</code> da plataforma decide. As macros só servem para quem quiser mudar a escolha.</p>
 <table>
@@ -3053,30 +3111,30 @@
 - <strong>Por seção:</strong> as rotinas de interrupção da HAL e as macros usam seções próprias.
 - <strong>Por tamanho:</strong> o GCC já põe em <code>.sdata</code>/<code>.sbss</code> os objetos até <code>-msmall-data-limit</code> bytes (8 por padrão). A plataforma sobe para 64, e as variáveis pequenas vão para a BRAM sozinhas.</p>
 <p>Um esboço:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>MEMORY
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>{
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  ram (rwx) : ORIGIN = 0x80000800, LENGTH = 128K - 2K
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  ddr (rwx) : ORIGIN = 0xC0000000, LENGTH = 127M     /* o último 1 MB é do estágio 2 do boot */
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>}
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>REGION_ALIAS(&quot;FAST&quot;, ram);
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>REGION_ALIAS(&quot;BIG&quot;,  ddr);      /* sem DDR2 (Nexys 4): REGION_ALIAS(&quot;BIG&quot;, ram) */
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>SECTIONS
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>{
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>  .fast_text : {
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    KEEP(*(.text.start))
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    *(.text.trap*) *(.text.isr*) *(.fast.text*)
-</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    *tasks.o(.text*) *queue.o(.text*) *list.o(.text*) *timers.o(.text*) *port*.o(.text*)
-</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>  } &gt; FAST
-</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>  .fast_data : { *(.sdata*) *(.fast.data*) } &gt; FAST
-</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>  .fast_bss (NOLOAD) : { *(.sbss*) *(.fast.bss*) *(.dma*) } &gt; FAST
-</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>  .text   : { *(.text*) }   &gt; BIG
-</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>  .rodata : { *(.rodata*) } &gt; BIG
-</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>  .data   : { *(.data*) }   &gt; BIG
-</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>  .bss (NOLOAD) : { *(.bss*) *(COMMON) } &gt; BIG
-</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>  __heap_start = ALIGN(16);                /* malloc da newlib: do fim do .bss ao fim da DDR2 */
-</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>  __heap_end   = ORIGIN(BIG) + LENGTH(BIG);
-</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>}
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>MEMORY
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>{
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>  ram (rwx) : ORIGIN = 0x80000800, LENGTH = 128K - 2K
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>  ddr (rwx) : ORIGIN = 0xC0000000, LENGTH = 127M     /* o último 1 MB é do estágio 2 do boot */
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>}
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>REGION_ALIAS(&quot;FAST&quot;, ram);
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>REGION_ALIAS(&quot;BIG&quot;,  ddr);      /* sem DDR2 (Nexys 4): REGION_ALIAS(&quot;BIG&quot;, ram) */
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>SECTIONS
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>{
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>  .fast_text : {
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    KEEP(*(.text.start))
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    *(.text.trap*) *(.text.isr*) *(.fast.text*)
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>    *tasks.o(.text*) *queue.o(.text*) *list.o(.text*) *timers.o(.text*) *port*.o(.text*)
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>  } &gt; FAST
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>  .fast_data : { *(.sdata*) *(.fast.data*) } &gt; FAST
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>  .fast_bss (NOLOAD) : { *(.sbss*) *(.fast.bss*) *(.dma*) } &gt; FAST
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>  .text   : { *(.text*) }   &gt; BIG
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>  .rodata : { *(.rodata*) } &gt; BIG
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>  .data   : { *(.data*) }   &gt; BIG
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>  .bss (NOLOAD) : { *(.bss*) *(COMMON) } &gt; BIG
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>  __heap_start = ALIGN(16);                /* malloc da newlib: do fim do .bss ao fim da DDR2 */
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>  __heap_end   = ORIGIN(BIG) + LENGTH(BIG);
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>}
 </span></code></pre></div>
 <p><strong>Detalhes:</strong>
 - <strong>Endereço de carga igual ao de execução:</strong> o boot grava cada segmento direto no endereço final, então o <code>start.s</code> não copia nada (veja a imagem segmentada, abaixo). Ele continua só zerando os <code>.bss</code>.
@@ -3287,7 +3345,7 @@
 <tbody>
 <tr>
 <td>1</td>
-<td>RAM em bancos e roteador do DMA (#107)</td>
+<td>RAM em bancos, com árbitro por banco (#107)</td>
 <td>—</td>
 <td>CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0</td>
 </tr>
@@ -3360,7 +3418,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:35:13 UTC">31 de dezembro de 2026 03:35:13</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:52:58 UTC">31 de dezembro de 2026 03:52:58</span>
   </span>
 
     
