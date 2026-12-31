@@ -990,10 +990,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#evolucao-planejada" class="md-nav__link">
+  <a href="#a-hierarquia-de-memoria" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Evolução planejada
+        A hierarquia de memória
       
     </span>
   </a>
@@ -1024,6 +1024,34 @@
     
   
     Projeto: AXI4-Lite e APB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
   
 
     
@@ -2063,10 +2091,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#evolucao-planejada" class="md-nav__link">
+  <a href="#a-hierarquia-de-memoria" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Evolução planejada
+        A hierarquia de memória
       
     </span>
   </a>
@@ -2096,8 +2124,8 @@
 <h1 id="interconexao">Interconexão<a class="headerlink" href="#interconexao" title="Permanent link">&para;</a></h1>
 <p>A interconexão liga os gerenciadores (a CPU e o DMA) aos subordinados (as memórias e os periféricos). A partir da versão 2.0, ela tem três partes:</p>
 <ul>
-<li><strong>Caminhos diretos da CPU:</strong> as buscas de instrução e os acessos de dados à ROM e à RAM não passam por barramento compartilhado.</li>
-<li><strong>Crossbar AXI4-Lite:</strong> quem move dados em volume (o DMA e a CPU fora da memória local) e os subordinados que recebem esses dados (a porta AXI da RAM, a NPU e a VGA).</li>
+<li><strong>Caminhos diretos da CPU:</strong> as buscas de instrução e os acessos de dados à ROM, à RAM e à DDR2 não passam por barramento compartilhado.</li>
+<li><strong>Crossbar AXI4-Lite:</strong> quem move dados em volume (o DMA e a CPU fora da memória local) e os subordinados que recebem esses dados (a porta AXI da RAM, a porta do DMA na DDR2, a NPU e a VGA).</li>
 <li><strong>Barramento APB:</strong> os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a <a href="../identificacao/">identificação do SoC</a>), atrás de uma ponte.</li>
 </ul>
 <div class="admonition note">
@@ -2106,9 +2134,9 @@
 </div>
 <p>Os motivos da divisão e as decisões de projeto estão em <a href="../axi4-lite/">Projeto: AXI4-Lite e APB</a>; esta página descreve o que foi implementado.</p>
 <figure class="ax-figura">
-<p><img alt="Arquitetura do SoC na versão 2.4" src="../../assets/figuras/soc_v2.svg" width="100%" />
+<p><img alt="Arquitetura do SoC na versão 2.5" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>O SoC na versão 2.4 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
+<figcaption>O SoC na versão 2.5 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da ROM, da RAM e da DDR2 por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte. O DMA chega à RAM e à DDR2 pelo <em>crossbar</em>.</figcaption>
 </figure>
 <h2 id="o-caminho-de-cada-acesso">O caminho de cada acesso<a class="headerlink" href="#o-caminho-de-cada-acesso" title="Permanent link">&para;</a></h2>
 <table>
@@ -2139,6 +2167,16 @@
 <td><em>Load</em> na ROM (dados, ex.: constantes do <em>bootloader</em>)</td>
 <td>Roteador → porta B da ROM, direto</td>
 <td style="text-align: center;">2</td>
+</tr>
+<tr>
+<td>Busca, <em>load</em> ou <em>store</em> na DDR2, acerto na <em>cache</em></td>
+<td>Roteador → porta da CPU (ou de busca) na <em>cache</em>, direto</td>
+<td style="text-align: center;">como na RAM</td>
+</tr>
+<tr>
+<td>Busca, <em>load</em> ou <em>store</em> na DDR2, falta na <em>cache</em></td>
+<td>idem, mais a rajada entre a <em>cache</em> e o MIG</td>
+<td style="text-align: center;">~40</td>
 </tr>
 <tr>
 <td><em>Store</em> num periférico APB (ex.: UART)</td>
@@ -2555,13 +2593,8 @@
 </table>
 <p>O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; sobram os disparos do DMA, o <em>claim</em> e o <em>complete</em> da PLIC e a UART. A vazão do DMA oscila na terceira casa entre medições (1.028 a 1.031 ciclos para 1024 palavras), sem relação com os periféricos de controle.</p>
 <p>Os <em>flip-flops</em> a mais são os <em>register slices</em> e os contadores de transações pendentes; em troca, a folga de <em>setup</em> aumentou.</p>
-<h2 id="evolucao-planejada">Evolução planejada<a class="headerlink" href="#evolucao-planejada" title="Permanent link">&para;</a></h2>
-<p>O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo <em>crossbar</em>. O <code>bus_mux2</code> sai: um árbitro em cada banco atende, em rodízio, os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A porta B da Boot ROM sai do <em>crossbar</em> e vai direto ao roteador, e o <em>crossbar</em> passa a fazer rodízio entre os gerenciadores. A DDR2 entra na região <code>0xC</code>, com a <em>cache</em> dentro do controlador e duas portas: uma para a CPU, direto do roteador, e uma para o DMA, no <em>crossbar</em>. O plano completo está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
-<figure class="ax-figura">
-<p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
-  </p>
-<figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, a porta B da Boot ROM no roteador e o controlador DDR2, com a <em>cache</em> dentro e portas para a CPU e para o DMA.</figcaption>
-</figure>
+<h2 id="a-hierarquia-de-memoria">A hierarquia de memória<a class="headerlink" href="#a-hierarquia-de-memoria" title="Permanent link">&para;</a></h2>
+<p>Na v2.5, a RAM foi dividida em 4 bancos, com um árbitro por banco no lugar do antigo multiplexador da porta B; a porta B da Boot ROM saiu do <em>crossbar</em> e foi direto ao roteador; o <em>crossbar</em> passou a fazer rodízio entre os gerenciadores; e a DDR2 entrou na região <code>0xC</code>, com a <em>cache</em> dentro do controlador, uma porta para a CPU (direto do roteador) e outra para o DMA (no <em>crossbar</em>). Como essas peças funcionam juntas, e como os programas são divididos entre a RAM e a DDR2, está em <a href="../hierarquia/">Hierarquia de memória</a>. As decisões e as medidas de cada etapa estão em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
 
 
 
@@ -2582,7 +2615,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     

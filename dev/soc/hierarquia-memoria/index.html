@@ -874,6 +874,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../memoria-dma/" class="md-nav__link">
         
   
@@ -2693,8 +2721,8 @@
 
 <h1 id="projeto-hierarquia-de-memoria-e-armazenamento">Projeto: hierarquia de memória e armazenamento<a class="headerlink" href="#projeto-hierarquia-de-memoria-e-armazenamento" title="Permanent link">&para;</a></h1>
 <div class="admonition info">
-<p class="admonition-title">Planejamento</p>
-<p>Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/107">#107</a>), a DDR2 com <em>cache</em> (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/106">#106</a>), o cartão como armazenamento (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/118">#118</a>) e o boot pelo cartão (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/119">#119</a>). Os pontos ainda em aberto estão no fim da página.</p>
+<p class="admonition-title">Documento de projeto, implementado na v2.5</p>
+<p>Esta página é o plano da memória do SoC, escrito <strong>antes</strong> do RTL, com o estado de cada etapa registrado ao fim dela. Todas as etapas foram feitas, menos a 2d (L1-I), que as medidas mostraram desnecessária: a RAM em bancos (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/107">#107</a>), a DDR2 com <em>cache</em> (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/106">#106</a>), o cartão como armazenamento (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/118">#118</a>) e o boot pelo cartão (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/119">#119</a>). <strong>O funcionamento atual está em <a href="../hierarquia/">Hierarquia de memória</a></strong>, e o armazenamento, em <a href="../../software/armazenamento/">Armazenamento no cartão</a>. Onde a implementação ficou diferente do plano, a seção "Estado" da etapa explica o porquê.</p>
 </div>
 <h2 id="objetivos">Objetivos<a class="headerlink" href="#objetivos" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2705,9 +2733,9 @@
 <p>Fica fora do escopo rodar o Linux. Por isso não há MMU, modos supervisor e usuário nem tabelas de página. O núcleo continua só no modo de máquina, como hoje.</p>
 <h2 id="arquitetura-planejada">Arquitetura planejada<a class="headerlink" href="#arquitetura-planejada" title="Permanent link">&para;</a></h2>
 <figure class="ax-figura">
-<p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
+<p><img alt="Arquitetura do SoC na versão 2.5" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, e o controlador DDR2, com a <em>cache</em> dentro, uma porta para a CPU e outra para o DMA. A porta B da Boot ROM passa a ir direto ao roteador.</figcaption>
+<figcaption>O SoC como ficou na v2.5, igual ao planejado: os bancos da RAM, com os árbitros na porta B, a porta B da Boot ROM direto no roteador e o controlador DDR2, com a <em>cache</em> dentro, uma porta para a CPU e outra para o DMA.</figcaption>
 </figure>
 <p>O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:</p>
 <ul>
@@ -3086,7 +3114,7 @@
 </ul>
 </li>
 <li><strong>A imagem segmentada e o carregador</strong> seguem o formato da seção <a href="#a-imagem-segmentada">A imagem segmentada</a>, com uma soma por segmento acumulada enquanto os dados chegam (reler a memória depois deixava o FIFO de 64 <em>bytes</em> da UART transbordar). O <em>bootloader</em> foi para 4,6 KB, e a Boot ROM, para 8 KB.</li>
-<li><strong>O <code>link.ld</code> dividido é opcional, por <em>build</em>:</strong> <code>make sw-fpga SW=&lt;programa&gt; MEM=ddr2</code> liga com o <code>link_ddr2.ld</code> (<a href="../../software/linker/#programa-dividido-entre-a-ram-e-a-ddr2">Linker scripts</a>). O padrão continua o programa inteiro na RAM, que roda nas duas placas. O <em>heap</em> da <code>newlib</code> do desenho não se aplica: os programas são ligados sem a libc e não usam <code>malloc</code>. O que sobra da DDR2 fica marcado pelos símbolos <code>__ddr_livre_inicio</code> e <code>__ddr_livre_fim</code>.</li>
+<li><strong>O <code>link.ld</code> dividido é escolhido pelo tamanho:</strong> o <code>make sw-fpga</code> liga o programa inteiro na RAM, que roda nas duas placas, e só passa para o <code>link_ddr2.ld</code> se ele não couber (<code>MEM=auto</code>; <code>MEM=ram</code> e <code>MEM=ddr2</code> forçam um dos dois, <a href="../../software/linker/#programa-dividido-entre-a-ram-e-a-ddr2">Linker scripts</a>). O <em>heap</em> da <code>newlib</code> do desenho não se aplica: os programas são ligados sem a libc e não usam <code>malloc</code>. O que sobra da DDR2 fica marcado pelos símbolos <code>__ddr_livre_inicio</code> e <code>__ddr_livre_fim</code>.</li>
 </ul>
 <p>Medidas na Nexys A7 (CPU <em>pipeline</em>), com o mesmo programa ligado dos dois jeitos:</p>
 <table>
@@ -3114,6 +3142,11 @@
 <td>2.009 ciclos</td>
 </tr>
 <tr>
+<td>A mesma CNN com os <em>buffers</em> do DMA em <code>DMA_BUFFER</code> e os da CPU em <code>FAST_DATA</code></td>
+<td>1.293 ciclos</td>
+<td>1.297 ciclos</td>
+</tr>
+<tr>
 <td><code>rtos_teste</code>, <code>rtos_hal</code>, <code>dma_test</code>, <code>npu_desc_test</code>, <code>sysid_test</code></td>
 <td>PASS</td>
 <td>PASS</td>
@@ -3125,8 +3158,8 @@
 </tr>
 </tbody>
 </table>
-<p>O código que roda da DDR2 não perde nada quando acerta na <em>cache</em>. O que custa é dado na DDR2: no <code>cpi_bench</code>, os vetores do teste foram para lá; na CNN, as entradas e os pesos que o DMA leva à NPU saem da DDR2 pelo <em>buffer</em> de linha, a uma rajada a cada 8 palavras. É o caso para o qual existe o <code>DMA_BUFFER</code>: os <em>buffers</em> que a NPU lê com latência fixa ficam na RAM.</p>
-<p><strong>Temporização:</strong> a Nexys A7 fechou com WNS de +0,205 ns (tentativa 3 do <code>build.tcl</code>, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,491 ns. Para chegar lá, além do que está na lista acima:</p>
+<p>O código que roda da DDR2 não perde nada quando acerta na <em>cache</em>. O que custa é dado na DDR2: no <code>cpi_bench</code>, os vetores do teste foram para lá; na CNN, as entradas e os pesos que o DMA leva à NPU saem da DDR2 pelo <em>buffer</em> de linha, a uma rajada a cada 8 palavras. É o caso para o qual existe o <code>DMA_BUFFER</code>: com os <em>buffers</em> que a NPU lê na RAM, o programa dividido fica a 4 ciclos (0,3%) do programa inteiro na RAM (<a href="../hierarquia/#desempenho-medido">medidas completas</a>).</p>
+<p><strong>Temporização:</strong> a Nexys A7 fechou com WNS de +0,208 ns no <em>bitstream</em> da release v2.5.0 (tentativa 3 do <code>build.tcl</code>, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,214 ns (tentativa 2). Para chegar lá, além do que está na lista acima:</p>
 <ul>
 <li>o DMA também compara a <em>tag</em> num ciclo e usa o resultado no seguinte (estados <code>D_RD2</code> e <code>D_WR2</code>). Custa 1 ciclo por palavra que o DMA lê da DDR2: a cópia de 4.096 palavras passou de 38.292 para 42.432 ciclos, ainda 4,8 vezes mais rápida que a da etapa 2a;</li>
 <li>os multiplexadores do roteador que devolvem o dado ao núcleo viraram AND-OR com seleção registrada ou exclusiva, sem cadeia de prioridade.</li>
@@ -3292,6 +3325,10 @@
 </table>
 <p>O FreeRTOS não sabe que existem duas memórias: ele só pede memória ao <code>pvPortMalloc</code>, e o <em>heap</em> dele está na BRAM. Por isso tudo que o FreeRTOS cria (as pilhas e os objetos do <em>kernel</em>) fica com latência fixa, sem que quem programa precise fazer nada. Um programa comum, sem as macros, roda certo: o que é crítico para o sistema já está na BRAM, e o resto vai para a DDR2.</p>
 <h2 id="divisao-automatica-no-linkld">Divisão automática no <code>link.ld</code><a class="headerlink" href="#divisao-automatica-no-linkld" title="Permanent link">&para;</a></h2>
+<div class="admonition note">
+<p class="admonition-title">Como ficou</p>
+<p>A divisão foi feita num <em>linker script</em> separado, o <code>link_ddr2.ld</code>, escolhido pelo <code>make sw-fpga</code> quando o programa não cabe na RAM (<code>MEM=auto</code>). O núcleo do FreeRTOS é reconhecido pelos nomes das funções e variáveis (<code>-ffunction-sections</code> e <code>-fdata-sections</code>), e não pelos nomes dos arquivos; não há <code>REGION_ALIAS</code> nem <em>heap</em> da <code>newlib</code>, porque os programas são ligados sem <code>malloc</code>; e as seções das macros de dados zerados se chamam <code>.bss..fast</code>, <code>.bss..big</code> e <code>.bss..dma</code>. O esboço abaixo é o do plano; o que vale hoje está em <a href="../hierarquia/#como-um-programa-e-distribuido-entre-as-memorias">Hierarquia de memória</a> e em <a href="../../software/linker/#programa-dividido-entre-a-ram-e-a-ddr2">Linker scripts</a>.</p>
+</div>
 <p>Quem escreve o programa não escolhe onde as coisas ficam: o <code>link.ld</code> da plataforma decide. As macros só servem para quem quiser mudar a escolha.</p>
 <table>
 <thead>
@@ -3530,7 +3567,7 @@
 <li><strong>A soma por segmento</strong> da imagem segmentada faz o papel do CRC. O <code>make sw-fpga</code> gera o <code>.img</code> de cada programa.</li>
 </ul>
 <p>Conferido na placa, primeiro com a FAT no disco da DDR2 e depois no cartão: a volta completa (Boot ROM → estágio 2 dos blocos fixos → <code>/boot/app.img</code>) funciona com um programa só na RAM e com um dividido entre a RAM e a DDR2, em 2,2 s do reset ao programa.</p>
-<p>O PlatformIO (repositório <code>PlatformIO-Azedinha</code>) ainda não gera o <code>.img</code>. O pacote já leva o <code>mkimage.py</code> com a opção <code>--segmentada</code>.</p>
+<p>O PlatformIO (repositório <code>PlatformIO-Azedinha</code>, plataforma 0.5.0) gera o <code>.bin</code> e o <code>.img</code> pelo <code>mkimage.py</code> do pacote, divide entre a RAM e a DDR2 um programa que não cabe na RAM (<code>board_build.mem</code>) e compila o armazenamento como biblioteca.</p>
 <h3 id="relogio">Relógio<a class="headerlink" href="#relogio" title="Permanent link">&para;</a></h3>
 <p>A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:</p>
 <ol>
@@ -3568,7 +3605,7 @@
 </tr>
 <tr>
 <td>PlatformIO</td>
-<td>o pacote gera o <code>app.img</code> no <em>build</em></td>
+<td>o <em>build</em> gera também o <code>app.img</code> (<code>mkimage.py --segmentada</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -3631,12 +3668,12 @@
 <p><strong>Margem de temporização:</strong> cada etapa fecha com WNS de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. A folga absorve a variação entre placas, temperatura e sínteses, e evita que uma mudança pequena em outro bloco derrube o relógio.</p>
 <h2 id="pontos-em-aberto">Pontos em aberto<a class="headerlink" href="#pontos-em-aberto" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Entrelaçamento:</strong> por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.</li>
-<li><strong>Cache da DDR2:</strong> 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.</li>
+<li><strong>Entrelaçamento:</strong> ficou por palavra, como planejado; o árbitro fechou a temporização.</li>
+<li><strong>Cache da DDR2:</strong> ficou com 8 KB e mapeamento direto, sem pré-busca da linha seguinte; com o código e os <em>buffers</em> da CNN, as medidas não pediram mais.</li>
 <li><strong>L1-I no roteador (2d):</strong> não foi feita. A busca na <em>cache</em> da DDR2 já responde no ciclo seguinte num acerto, como a BRAM; só valeria para código que não cabe nos 8 KB da <em>cache</em>.</li>
 <li><strong>Relógio da DDR2:</strong> o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.</li>
 <li><strong>Boot ROM:</strong> cresceu para 8 KB com o carregador de segmentos (etapa 2c).</li>
-<li><strong>Relógio:</strong> por software ou com o Pmod RTCC.</li>
+<li><strong>Relógio:</strong> ficou por software (<code>relogio.c</code>), guardado no LittleFS; o Pmod RTCC continua uma opção.</li>
 </ul>
 
 
@@ -3658,7 +3695,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 15:04:35 UTC">31 de dezembro de 2026 15:04:35</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 17:05:03 UTC">31 de dezembro de 2026 17:05:03</span>
   </span>
 
     

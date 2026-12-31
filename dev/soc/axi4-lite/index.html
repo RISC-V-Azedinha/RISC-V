@@ -16,7 +16,7 @@
         <link rel="prev" href="../interconexao/">
       
       
-        <link rel="next" href="../memoria-dma/">
+        <link rel="next" href="../hierarquia/">
       
       
         
@@ -1132,6 +1132,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2299,9 +2327,9 @@
 <p>Documento de projeto da versão 2.0, escrito <strong>antes</strong> do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
 </div>
 <figure class="ax-figura">
-<p><img alt="Arquitetura do SoC na versão 2.4" src="../../assets/figuras/soc_v2.svg" width="100%" />
+<p><img alt="Arquitetura do SoC na versão 2.5" src="../../assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>O SoC na versão 2.4. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos gerenciadores. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A evolução planejada, com a RAM em bancos, <em>caches</em> e DDR2, está na <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
+<figcaption>O SoC na versão 2.5, que mantém a divisão decidida aqui. O roteador leva as buscas de instrução (IMem) e os acessos de dados (DMem) à RAM por caminhos diretos, cada destino numa saída própria; o resto passa pelo <em>crossbar</em> AXI4-Lite, com registradores (<em>register slices</em>) na saída dos gerenciadores. Os periféricos de controle ficam num barramento APB, atrás de uma ponte. A RAM em bancos e a DDR2 com <em>cache</em>, que vieram depois, seguem a <a href="#5-preparacao-para-a-hierarquia-de-memoria">decisão 5</a>.</figcaption>
 </figure>
 <h2 id="por-que-mudar">Por que mudar<a class="headerlink" href="#por-que-mudar" title="Permanent link">&para;</a></h2>
 <p>O barramento atual (<code>vld</code>/<code>rdy</code>, um pedido e uma resposta por subordinado) é simples e rápido: uma leitura na RAM leva 2 ciclos, uma escrita leva 1. O custo é que <strong>tudo é combinacional entre o registrador de um gerenciador e o registrador de um subordinado, e de volta</strong>: endereço do gerenciador → decodificação → arbitragem → subordinado → seleção da resposta → gerenciador, num único ciclo. Esse é o caminho crítico do SoC desde a primeira síntese:</p>
@@ -2518,12 +2546,7 @@
 <p>É a organização dos núcleos Cortex-M7 e de muitos RISC-V de microcontrolador: memória local de latência fixa (TCM, <em>tightly coupled memory</em>) fora do barramento, e o barramento só para o resto. O <em>pipeline</em> conta com a latência fixa da RAM local para não perder ciclos; num acesso a periférico, ele para até o pronto, como o multiciclo faz hoje.</p>
 <p>A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. Um multiplexador arbitra os dois com a prioridade de hoje (DMA primeiro, com posse travada). A latência da CPU na RAM fica <strong>igual à atual</strong>.</p>
 <h3 id="5-preparacao-para-a-hierarquia-de-memoria">5. Preparação para a hierarquia de memória<a class="headerlink" href="#5-preparacao-para-a-hierarquia-de-memoria" title="Permanent link">&para;</a></h3>
-<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com uma <em>cache</em> no controlador e o cartão SD como armazenamento, está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>. A figura mostra o SoC planejado, com o que ainda não existe tracejado.</p>
-<figure class="ax-figura">
-<p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
-  </p>
-<figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI, a porta B da Boot ROM no roteador e o controlador DDR2, com a <em>cache</em> dentro e portas para a CPU e para o DMA.</figcaption>
-</figure>
+<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma <em>cache</em> dentro do controlador, como a figura do começo da página mostra. O funcionamento está em <a href="../hierarquia/">Hierarquia de memória</a>, e as decisões, em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
 <p>O que precisa estar certo desde já:</p>
 <p><strong>Onde fica a <em>cache</em>:</strong> dentro do controlador DDR2, do lado da memória, como a <em>system cache</em> de muitos SoCs. A CPU chega a ela por uma porta própria, vinda do roteador, e o DMA pelo <em>crossbar</em>. Os dois passam pela mesma <em>cache</em>, então sempre veem o mesmo dado. A RAM local continua fora dela, como TCM, e os periféricos nunca passam por ela.</p>
 <p>O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das <em>caches</em>.</p>
@@ -2814,7 +2837,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 04:34:43 UTC">31 de dezembro de 2026 04:34:43</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     
@@ -2869,13 +2892,13 @@
         
         
           
-          <a href="../memoria-dma/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Memória e DMA">
+          <a href="../hierarquia/" class="md-footer__link md-footer__link--next" aria-label="Próximo: Hierarquia de memória">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Próximo
               </span>
               <div class="md-ellipsis">
-                Memória e DMA
+                Hierarquia de memória
               </div>
             </div>
             <div class="md-footer__button md-icon">

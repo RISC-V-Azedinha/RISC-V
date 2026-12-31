@@ -869,6 +869,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../soc/hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../soc/memoria-dma/" class="md-nav__link">
         
   
@@ -2085,7 +2113,7 @@
 </tr>
 <tr>
 <td><code>make sw-fpga SW=&lt;programa&gt;</code></td>
-<td>Compila um programa de <code>sw/apps/</code>, <code>tests/</code>, <code>server/</code> ou <code>rtos/</code> com <code>link.ld</code> (ou <code>link_ddr2.ld</code>, com <code>MEM=ddr2</code>) e gera <code>build/fpga/bin/&lt;programa&gt;.{elf,bin,hex}</code>; os de <code>rtos/</code> são ligados ao <a href="../freertos/">FreeRTOS</a>. O <code>.bin</code> sai do <code>tools/mkimage.py</code>: o binário de sempre ou, com segmentos na DDR2, a <a href="../boot/#imagem-segmentada-programas-com-partes-na-ddr2">imagem segmentada</a>. O <code>.img</code> é sempre a imagem segmentada, para o <code>/boot/app.img</code> do cartão</td>
+<td>Compila um programa de <code>sw/apps/</code>, <code>tests/</code>, <code>server/</code> ou <code>rtos/</code> com <code>link.ld</code> (ou, se o programa não couber na RAM, com o <code>link_ddr2.ld</code>, que o divide com a DDR2; <code>MEM=ram</code> e <code>MEM=ddr2</code> forçam um dos dois) e gera <code>build/fpga/bin/&lt;programa&gt;.{elf,bin,hex}</code>; os de <code>rtos/</code> são ligados ao <a href="../freertos/">FreeRTOS</a>. O <code>.bin</code> sai do <code>tools/mkimage.py</code>: o binário de sempre ou, com segmentos na DDR2, a <a href="../boot/#imagem-segmentada-programas-com-partes-na-ddr2">imagem segmentada</a>. O <code>.img</code> é sempre a imagem segmentada, para o <code>/boot/app.img</code> do cartão</td>
 </tr>
 <tr>
 <td><code>make upload SW=&lt;programa&gt;</code></td>
@@ -2261,7 +2289,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:45:11 UTC">31 de dezembro de 2026 11:45:11</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     

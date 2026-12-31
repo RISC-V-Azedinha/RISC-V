@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/dev/soc/memoria-dma/">
       
       
-        <link rel="prev" href="../axi4-lite/">
+        <link rel="prev" href="../hierarquia/">
       
       
         <link rel="next" href="../depuracao/">
@@ -854,6 +854,34 @@
     
   
     Projeto: AXI4-Lite e APB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
   
 
     
@@ -3088,7 +3116,7 @@
 <h1 id="memoria-e-dma">Memória e DMA<a class="headerlink" href="#memoria-e-dma" title="Permanent link">&para;</a></h1>
 <h2 id="espaco-de-enderecamento">Espaço de Endereçamento<a class="headerlink" href="#espaco-de-enderecamento" title="Permanent link">&para;</a></h2>
 <p>A arquitetura RV32I define um espaço de endereçamento linear de <strong>32 bits</strong>, resultando em <strong>4 GB (2³² bytes)</strong> de memória virtualmente endereçável. Este espaço é dividido em regiões distintas para memórias e periféricos, seguindo o modelo de <strong>Memory-Mapped I/O (MMIO)</strong> onde cada dispositivo é acessado através de endereços de memória específicos.</p>
-<p>A organização deste espaço segue as convenções da especificação RISC-V, onde as regiões de memória principal (ROM e RAM) ocupam os extremos inferiores e superiores do mapa, enquanto os periféricos de I/O são mapeados em uma região intermediária.</p>
+<p>A Boot ROM fica no começo do mapa (<code>0x0</code>), onde o núcleo começa a executar, a RAM em <code>0x8000_0000</code>, como nos outros SoCs RISC-V, e a DDR2 em <code>0xC000_0000</code>. Os periféricos ocupam as regiões entre elas. Como as três memórias funcionam juntas está em <a href="../hierarquia/">Hierarquia de memória</a>.</p>
 <h3 id="mapa-de-enderecos-do-soc">Mapa de Endereços do SoC<a class="headerlink" href="#mapa-de-enderecos-do-soc" title="Permanent link">&para;</a></h3>
 <p>Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de <code>soc_config.yml</code> (ver <a href="#configuracao-do-soc">Configuração do SoC</a>):</p>
 <!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
@@ -3228,8 +3256,8 @@
 
 <h3 id="decodificacao-de-enderecos">Decodificação de Endereços<a class="headerlink" href="#decodificacao-de-enderecos" title="Permanent link">&para;</a></h3>
 <p>A decodificação de endereços é feita pelas funções de <code>rtl/soc/soc_map_pkg.vhd</code> (<code>decodifica_axi</code> no <em>crossbar</em>, <code>decodifica_apb</code> na ponte e <code>decodifica</code> no roteador do núcleo), que utilizam os <strong>bits mais significativos (31-28)</strong> do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.</p>
-<p>Cada valor dos 4 bits mais altos escolhe um subordinado: <code>0x0</code> a Boot ROM, <code>0x1</code> a UART, <code>0x2</code> o GPIO, <code>0x3</code> a VGA, <code>0x4</code> o DMA, <code>0x5</code> o CLINT, <code>0x6</code> o PLIC, <code>0x7</code> o cartão SD, <code>0x8</code> a RAM, <code>0x9</code> a NPU e <code>0xA</code> a UART2. Um acesso a uma região sem subordinado é respondido na hora, para que o gerenciador não fique esperando para sempre.</p>
-<p>É importante observar que as regiões <code>0xB</code> até <code>0xF</code> não são utilizadas nesta implementação, servindo como espaço reservado para futuras expansões.</p>
+<p>Cada valor dos 4 bits mais altos escolhe um subordinado: <code>0x0</code> a Boot ROM, <code>0x1</code> a UART, <code>0x2</code> o GPIO, <code>0x3</code> a VGA, <code>0x4</code> o DMA, <code>0x5</code> o CLINT, <code>0x6</code> o PLIC, <code>0x7</code> o cartão SD, <code>0x8</code> a RAM, <code>0x9</code> a NPU, <code>0xA</code> a UART2, <code>0xB</code> o <code>sysid</code> e <code>0xC</code> a DDR2. Um acesso a uma região sem subordinado é respondido na hora com erro (<code>DECERR</code>), para que o gerenciador não fique esperando para sempre; a CPU recebe um <em>access fault</em>.</p>
+<p>As regiões <code>0xD</code> a <code>0xF</code> estão livres. Os 128 MB de cima da região <code>0xC</code> (<code>0xC800_0000</code> em diante) também respondem com erro, porque a DDR2 tem 128 MB.</p>
 <h3 id="configuracao-do-soc">Configuração do SoC<a class="headerlink" href="#configuracao-do-soc" title="Permanent link">&para;</a></h3>
 <p>O arquivo <code>soc_config.yml</code>, na raiz do repositório, é a <strong>fonte única</strong> do mapa de memória: a frequência do relógio, a base de cada subordinado, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, <code>make soc-config</code> regenera os arquivos derivados:</p>
 <table>
@@ -3263,7 +3291,7 @@
 <p>A ROM, a RAM, a UART do console e o CLINT são obrigatórios (<code>required: true</code>): o bootloader e o depurador dependem deles.</p>
 <hr />
 <h2 id="memorias">Memórias<a class="headerlink" href="#memorias" title="Permanent link">&para;</a></h2>
-<p>O SoC dispõe de duas memórias principais: a <strong>Boot ROM</strong>, que armazena o código de inicialização, e a <strong>RAM principal</strong>, utilizada para execução de programas e armazenamento de dados.</p>
+<p>O SoC tem três memórias: a <strong>Boot ROM</strong>, com o código de inicialização, a <strong>RAM principal</strong>, de latência fixa, e, na Nexys A7, a <strong>DDR2</strong> de 128 MB, com uma <em>cache</em> de 8 KB no controlador. Esta seção descreve as portas e os sinais da ROM e da RAM. A DDR2, a <em>cache</em> e a divisão dos programas entre as memórias estão em <a href="../hierarquia/">Hierarquia de memória</a>.</p>
 <h3 id="boot-rom">Boot ROM<a class="headerlink" href="#boot-rom" title="Permanent link">&para;</a></h3>
 <p>A Boot ROM é uma memória apenas de leitura que armazena o bootloader do sistema. Ela é inicializada durante a síntese com o conteúdo de um arquivo HEX externo.</p>
 <h4 id="caracteristicas-tecnicas">Características Técnicas<a class="headerlink" href="#caracteristicas-tecnicas" title="Permanent link">&para;</a></h4>
@@ -3277,7 +3305,7 @@
 <tbody>
 <tr>
 <td><strong>Tamanho</strong></td>
-<td>4 KB (2¹⁰ palavras de 32 bits)</td>
+<td>8 KB (2¹¹ palavras de 32 bits)</td>
 </tr>
 <tr>
 <td><strong>Tipo</strong></td>
@@ -3319,7 +3347,7 @@
 </tr>
 <tr>
 <td><strong>Tipo</strong></td>
-<td>Dual-port com BRAM inferida</td>
+<td>4 bancos entrelaçados por palavra, cada um uma BRAM de duas portas</td>
 </tr>
 <tr>
 <td><strong>Largura de dados</strong></td>
@@ -4041,9 +4069,10 @@
 <p>O DMA disputa os subordinados com a CPU no <a href="../interconexao/"><em>crossbar</em></a>, que arbitra cada subordinado separadamente:</p>
 <ol>
 <li><strong>Subordinados diferentes:</strong> CPU e DMA são atendidos no mesmo ciclo, sem espera.</li>
-<li><strong>Mesmo subordinado:</strong> o DMA tem prioridade, porque as suas transferências são longas e sequenciais; a CPU espera.</li>
+<li><strong>Mesmo subordinado:</strong> o árbitro do subordinado faz rodízio entre os dois, e nenhum tem prioridade fixa.</li>
 <li><strong>Posse:</strong> um gerenciador com transações pendentes num subordinado fica com ele até a última resposta, para que as respostas voltem em ordem.</li>
-<li><strong>RAM:</strong> a CPU acessa a RAM por um caminho próprio, direto à porta B; o DMA chega à mesma porta pelo <em>crossbar</em>, e um multiplexador dá prioridade a ele, com posse travada até o fim do acesso.</li>
+<li><strong>RAM:</strong> a CPU acessa a RAM por um caminho próprio; o DMA chega pelo <em>crossbar</em>. Os dois se encontram nos árbitros dos bancos, que fazem rodízio e só os fazem esperar quando pedem o mesmo banco (<a href="../hierarquia/#ram-em-bancos">RAM em bancos</a>).</li>
+<li><strong>DDR2:</strong> a CPU usa a porta dela na <em>cache</em>, direto do roteador; o DMA, a porta dele, pelo <em>crossbar</em>. As duas portas têm máquinas de falta separadas (<a href="../hierarquia/#ddr2-e-a-cache-do-controlador">DDR2 e a cache do controlador</a>).</li>
 </ol>
 <h3 id="eficiencia-do-sistema-liberacao-do-nucleo-risc-v">Eficiência do Sistema: Liberação do Núcleo RISC-V<a class="headerlink" href="#eficiencia-do-sistema-liberacao-do-nucleo-risc-v" title="Permanent link">&para;</a></h3>
 <h4 id="analise-comparativa-de-ciclos">Análise Comparativa de Ciclos<a class="headerlink" href="#analise-comparativa-de-ciclos" title="Permanent link">&para;</a></h4>
@@ -4177,7 +4206,7 @@
 </table>
 <hr />
 <h2 id="acesso-ao-barramento">Acesso ao barramento<a class="headerlink" href="#acesso-ao-barramento" title="Permanent link">&para;</a></h2>
-<p>O DMA é o segundo gerenciador do SoC, ao lado da CPU. Os dois se ligam aos subordinados pelo <a href="../interconexao/"><em>crossbar</em> AXI4-Lite</a>, com arbitragem por subordinado: quando CPU e DMA acessam subordinados diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo subordinado um deles espera. A busca de instruções e os acessos da CPU à RAM seguem por caminhos próprios, fora do <em>crossbar</em>.</p>
+<p>O DMA é o segundo gerenciador do SoC, ao lado da CPU. Os dois se ligam aos subordinados pelo <a href="../interconexao/"><em>crossbar</em> AXI4-Lite</a>, com arbitragem por subordinado: quando CPU e DMA acessam subordinados diferentes, por exemplo a CPU lendo a UART enquanto o DMA copia da RAM para a NPU, os dois são atendidos no mesmo ciclo; só quando disputam o mesmo subordinado um deles espera. A busca de instruções e os acessos da CPU à ROM, à RAM e à DDR2 seguem por caminhos próprios, fora do <em>crossbar</em>.</p>
 
 
 
@@ -4198,7 +4227,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     
@@ -4236,7 +4265,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
         
           
-          <a href="../axi4-lite/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Projeto: AXI4-Lite e APB">
+          <a href="../hierarquia/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Hierarquia de memória">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -4246,7 +4275,7 @@
                 Anterior
               </span>
               <div class="md-ellipsis">
-                Projeto: AXI4-Lite e APB
+                Hierarquia de memória
               </div>
             </div>
           </a>

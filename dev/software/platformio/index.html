@@ -869,6 +869,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../soc/hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../soc/memoria-dma/" class="md-nav__link">
         
   
@@ -2055,12 +2083,16 @@
 <td>Gera código sem a extensão M, para o <em>bitstream</em> da v1.5</td>
 </tr>
 <tr>
+<td><code>board_build.mem = auto \| ram \| ddr2</code></td>
+<td>Onde fica o programa, como o <code>MEM=</code> do <code>make sw-fpga</code>: <code>auto</code> (padrão na Nexys A7) liga na RAM e, se não couber, divide com a DDR2 pelo <code>link_ddr2.ld</code>; <code>ram</code> (padrão na Nexys 4) só na RAM (<a href="../../soc/hierarquia/#como-um-programa-e-distribuido-entre-as-memorias">Hierarquia de memória</a>)</td>
+</tr>
+<tr>
 <td><code>board_build.ldscript = &lt;arquivo&gt;</code></td>
 <td>Outro <em>linker script</em> (o padrão carrega o programa em <code>0x80000800</code>)</td>
 </tr>
 <tr>
 <td><code>board_upload.save_sd = yes</code></td>
-<td>Também grava o programa no cartão microSD: a placa passa a iniciar com ele</td>
+<td>Também grava o programa no cartão microSD: a placa passa a iniciar com ele. Com o estágio 2 do boot no cartão, vai para <code>/boot/app.img</code></td>
 </tr>
 <tr>
 <td><code>build_flags</code>, <code>build_unflags</code></td>
@@ -2074,10 +2106,12 @@
 <li><strong><code>soc_config.h</code></strong>: o mapa de memória de outro <em>bitstream</em>, gerado com <code>make soc-config</code> a partir do <code>soc_config.yml</code> dele.</li>
 </ul>
 <p>A ligação usa <code>-nostdlib</code> com a newlib-nano e a libgcc: funções de <code>string.h</code> e a aritmética de 64 bits funcionam; <code>printf</code> e <code>malloc</code> da libc não, porque o SoC não tem as chamadas de sistema que elas pedem. Use <code>hal_uart_puts</code> e, com o FreeRTOS, <code>pvPortMalloc</code>.</p>
+<p>O <a href="../armazenamento/">armazenamento no cartão</a> (<code>fs.h</code>, <code>ff.h</code>, <code>lfs.h</code>, <code>kv.h</code>, <code>relogio.h</code>) vem nos dois <em>frameworks</em>, compilado como biblioteca: só entra no programa o que ele usa.</p>
+<p>O <em>build</em> gera o <code>program.bin</code>, para o envio pela UART, e o <code>program.img</code>, sempre a imagem segmentada, para copiar como <code>/boot/app.img</code> no cartão. Os dois saem do <code>mkimage.py</code> do pacote.</p>
 <h2 id="como-a-plataforma-e-montada">Como a plataforma é montada<a class="headerlink" href="#como-a-plataforma-e-montada" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart LR
     subgraph RISC-V["Repositório RISC-V (release)"]
-        SW["sw/: HAL, startup, linker,&lt;br/&gt;FreeRTOS e upload.py"] --&gt;|scripts/empacota_pio.py| TGZ["framework-azedinha-X.Y.Z.tar.gz&lt;br/&gt;(anexo da release)"]
+        SW["sw/: HAL, startup, linker scripts,&lt;br/&gt;FreeRTOS, armazenamento,&lt;br/&gt;upload.py e mkimage.py"] --&gt;|scripts/empacota_pio.py| TGZ["framework-azedinha-X.Y.Z.tar.gz&lt;br/&gt;(anexo da release)"]
     end
     subgraph PLAT["PlatformIO-Azedinha"]
         PJ["platform.json&lt;br/&gt;boards/ e builder/"]
@@ -2087,7 +2121,7 @@
     PJ --&gt; PROJ["Seu projeto&lt;br/&gt;platformio.ini"]</code></pre>
 <ul>
 <li><strong>Pacote <code>framework-azedinha</code>:</strong> gerado de <code>sw/</code> por <code>make pio-pacote</code> (ou <code>python3 scripts/empacota_pio.py</code>) e anexado a cada release. A HAL do PlatformIO é, então, exatamente a do <em>bitstream</em> daquela release.</li>
-<li><strong>Plataforma:</strong> <code>platform.json</code> (pacotes e <em>frameworks</em>), <code>boards/*.json</code> (relógio, ISA, RAM e envio), <code>builder/main.py</code> (compilação, <code>.bin</code> e envio) e <code>builder/frameworks/azedinha.py</code> (o que cada <em>framework</em> compila).</li>
+<li><strong>Plataforma:</strong> <code>platform.json</code> (pacotes e <em>frameworks</em>), <code>boards/*.json</code> (relógio, ISA, RAM e envio), <code>builder/main.py</code> (compilação, <code>.bin</code>, <code>.img</code> e envio), <code>builder/liga.py</code> (a escolha entre o <code>link.ld</code> e o <code>link_ddr2.ld</code>) e <code>builder/frameworks/azedinha.py</code> (o que cada <em>framework</em> compila).</li>
 </ul>
 <p>Para testar uma mudança na HAL antes da release, gere o pacote e aponte o projeto para ele:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>pio-pacote<span class="w">                            </span><span class="c1"># build/pio/framework-azedinha-&lt;versão&gt;.tar.gz</span>
@@ -2116,7 +2150,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="29 de dezembro de 2026 16:00:45 UTC">29 de dezembro de 2026 16:00:45</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:22:35 UTC">31 de dezembro de 2026 16:22:35</span>
   </span>
 
     

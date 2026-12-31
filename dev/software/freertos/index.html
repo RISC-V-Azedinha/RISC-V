@@ -869,6 +869,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../soc/hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../soc/memoria-dma/" class="md-nav__link">
         
   
@@ -2396,7 +2424,7 @@
 </table>
 <p>O <em>kernel</em> básico ocupa cerca de <strong>32 KB de código</strong>. Os grupos de eventos e os <em>stream buffers</em> somam mais 8 KB, que entram no binário mesmo sem uso, porque o <em>link</em> não descarta funções não chamadas.</p>
 <p>Cada tarefa consome do <em>heap</em> a pilha pedida em <code>xTaskCreate</code> (em palavras de 4 bytes) e cerca de 100 bytes do seu descritor (TCB). Cada fila consome os itens e cerca de 80 bytes. O <code>rtos_demo</code> (5 tarefas e uma fila) ocupa 36 KB de código e 103 KB de <code>.bss</code>, de 254 KB de RAM do programa, e deixa 89 KB do <em>heap</em> livres (90.816 bytes, medidos na placa). O <code>xPortGetFreeHeapSize()</code> e o <code>uxTaskGetStackHighWaterMark()</code> mostram as folgas em tempo de execução, como faz o relatório do <code>rtos_demo</code>.</p>
-<p>O programa e os dados ocupam a RAM a partir de <code>0x80000800</code>; o <em>heap</em> é um vetor na <code>.bss</code>.</p>
+<p>O programa e os dados ocupam a RAM a partir de <code>0x80000800</code>; o <em>heap</em> é um vetor na <code>.bss</code> (<code>ucHeap</code>). Um programa com o FreeRTOS que não cabe na RAM é dividido com a DDR2 pelo <code>link_ddr2.ld</code>, que mantém na RAM o núcleo do <em>kernel</em>, o <em>heap</em> (e com ele as pilhas e os objetos das tarefas), a pilha das interrupções e o tratador de <em>trap</em>, reconhecidos pelos nomes (<a href="../../soc/hierarquia/#como-um-programa-e-distribuido-entre-as-memorias">Hierarquia de memória</a>). As tarefas não precisam saber disso: o <code>rtos_teste</code> e o <code>rtos_hal</code> rodam iguais nos dois jeitos.</p>
 <h2 id="programas">Programas<a class="headerlink" href="#programas" title="Permanent link">&para;</a></h2>
 <h3 id="rtos_demo"><code>rtos_demo</code><a class="headerlink" href="#rtos_demo" title="Permanent link">&para;</a></h3>
 <p>Cinco tarefas que mostram o escalonador funcionando:</p>
@@ -2581,7 +2609,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     

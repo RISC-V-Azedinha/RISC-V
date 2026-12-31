@@ -993,6 +993,34 @@
   
   
     <li class="md-nav__item">
+      <a href="soc/hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="soc/memoria-dma/" class="md-nav__link">
         
   
@@ -1994,11 +2022,11 @@
 
 
 <h1 id="soc-risc-v">SoC RISC-V<a class="headerlink" href="#soc-risc-v" title="Permanent link">&para;</a></h1>
-<p>Este repositório contém um <strong>sistema-em-chip (SoC) RISC-V didático</strong>, escrito em <strong>VHDL-2008</strong> e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA <code>RV32IM_Zicsr</code> em uma microarquitetura <em>pipeline</em> de 5 estágios, ligada por uma interconexão <em>crossbar</em> a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma <a href="perifericos/npu/">Unidade de Processamento Neural (NPU)</a> própria.</p>
+<p>Este repositório contém um <strong>sistema-em-chip (SoC) RISC-V didático</strong>, escrito em <strong>VHDL-2008</strong> e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA <code>RV32IM_Zicsr</code> em uma microarquitetura <em>pipeline</em> de 5 estágios, ligada por uma interconexão <em>crossbar</em> a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma <a href="perifericos/npu/">Unidade de Processamento Neural (NPU)</a> própria. A <a href="soc/hierarquia/">hierarquia de memória</a> combina uma RAM interna de latência fixa com 128 MB de DDR2 externa atrás de uma <em>cache</em>, e o cartão microSD guarda o programa e os arquivos, como a <em>flash</em> de um microcontrolador.</p>
 <figure class="ax-figura">
 <p><img alt="Diagrama de blocos do SoC" src="assets/figuras/soc_v2.svg" width="100%" />
   </p>
-<figcaption>Diagrama de blocos do SoC na versão 2.4 (<code>soc_top.vhd</code>): os gerenciadores (CPU e DMA), a memória local de latência fixa, o <em>crossbar</em> AXI4-Lite com a NPU e a VGA, e os periféricos de controle no APB.</figcaption>
+<figcaption>Diagrama de blocos do SoC na versão 2.5 (<code>soc_top.vhd</code>): os gerenciadores (CPU e DMA), a memória local de latência fixa (Boot ROM e RAM em 4 bancos), o controlador DDR2 com a <em>cache</em> de 8 KB, o <em>crossbar</em> AXI4-Lite com a NPU e a VGA, e os periféricos de controle no APB.</figcaption>
 </figure>
 <h2 id="motivacao">Motivação<a class="headerlink" href="#motivacao" title="Permanent link">&para;</a></h2>
 <p>O ensino de Arquitetura de Computadores costuma se apoiar em processadores escalares clássicos, enquanto os sistemas atuais são heterogêneos e combinam núcleos de uso geral com aceleradores de domínio específico. Simuladores didáticos abstraem o hardware, e projetos sintetizáveis de código aberto raramente são pensados para o ensino; nenhum dos ecossistemas didáticos analisados explora a aceleração neural.</p>
@@ -2025,7 +2053,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <tbody>
 <tr>
 <td>Núcleo</td>
-<td>RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,36 medido na placa), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível</td>
+<td>RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,33 medido na placa, no <code>cpi_bench</code>), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível</td>
 </tr>
 <tr>
 <td>Interconexão</td>
@@ -2033,7 +2061,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 </tr>
 <tr>
 <td>Memórias</td>
-<td>Boot ROM de 8 KB (bootloader), RAM de 256 KB em 4 bancos e, na Nexys A7, DDR2 de 128 MB com <em>cache</em> de 8 KB</td>
+<td>Boot ROM de 8 KB (bootloader), RAM de 256 KB em 4 bancos e, na Nexys A7, DDR2 de 128 MB com <em>cache</em> de 8 KB; os programas grandes são divididos entre a RAM e a DDR2 pelo <em>linker</em> (<a href="soc/hierarquia/">Hierarquia de memória</a>)</td>
 </tr>
 <tr>
 <td>DMA</td>
@@ -2042,6 +2070,10 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <tr>
 <td>Periféricos</td>
 <td>GPIO (LEDs, chaves, botões, <em>displays</em> de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD</td>
+</tr>
+<tr>
+<td>Armazenamento</td>
+<td>Cartão microSD com FAT (troca de arquivos com o computador) e LittleFS (dados que sobrevivem a quedas de energia), e boot em dois estágios a partir de <code>/boot/app.img</code> (<a href="software/armazenamento/">Armazenamento</a>)</td>
 </tr>
 <tr>
 <td>NPU</td>
@@ -2122,6 +2154,16 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <td><code>0xA000_0000</code></td>
 <td>16 B</td>
 </tr>
+<tr>
+<td>ID do SoC (<code>sysid</code>)</td>
+<td><code>0xB000_0000</code></td>
+<td>28 B</td>
+</tr>
+<tr>
+<td>DDR2 (só na Nexys A7)</td>
+<td><code>0xC000_0000</code></td>
+<td>128 MB</td>
+</tr>
 </tbody>
 </table>
 <p>A decodificação e os registradores de cada região estão em <a href="soc/memoria-dma/">Memória e DMA</a>.</p>
@@ -2129,9 +2171,9 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <ol>
 <li><strong><a href="primeiros-passos/">Primeiros passos</a>:</strong> ferramentas, simulação, compilação e execução na placa.</li>
 <li><strong>Processador:</strong> as microarquiteturas <a href="processador/monociclo/">monociclo</a> e <a href="processador/multiciclo/">multiciclo</a> e o tratamento de <a href="processador/interrupcoes/">exceções e interrupções</a>.</li>
-<li><strong>SoC:</strong> a <a href="soc/interconexao/">interconexão</a>, a <a href="soc/memoria-dma/">memória e o DMA</a> e o <a href="soc/depuracao/">controlador de depuração</a>.</li>
+<li><strong>SoC:</strong> a <a href="soc/interconexao/">interconexão</a>, a <a href="soc/hierarquia/">hierarquia de memória</a>, a <a href="soc/memoria-dma/">memória e o DMA</a>, o <a href="soc/depuracao/">controlador de depuração</a> e a <a href="soc/identificacao/">identificação do SoC</a>.</li>
 <li><strong>Periféricos:</strong> <a href="perifericos/gpio/">GPIO</a>, <a href="perifericos/uart/">UART</a>, <a href="perifericos/vga/">VGA</a>, <a href="perifericos/sd/">cartão microSD</a> e <a href="perifericos/npu/">NPU</a>.</li>
-<li><strong>Software:</strong> a <a href="software/build/">compilação e o build</a>, o <a href="software/boot/">boot</a> e os <a href="software/linker/">linker scripts</a>.</li>
+<li><strong>Software:</strong> a <a href="software/build/">compilação e o build</a>, o <a href="software/boot/">boot</a>, os <a href="software/linker/">linker scripts</a>, o <a href="software/freertos/">FreeRTOS</a>, o <a href="software/armazenamento/">armazenamento no cartão</a> e o <a href="software/platformio/">PlatformIO</a>.</li>
 <li><strong><a href="software/hal/">HAL</a>:</strong> as bibliotecas de acesso aos periféricos, cada uma com a referência das funções e um programa de exemplo.</li>
 <li><strong>Aplicações:</strong> <a href="aplicacoes/programas/">programas e testes</a>, os <a href="aplicacoes/servidores-npu/">servidores da NPU</a> e as <a href="aplicacoes/ferramentas/">ferramentas do hospedeiro</a>.</li>
 <li><strong>Desenvolvimento:</strong> a <a href="desenvolvimento/verificacao/">verificação</a>, a <a href="desenvolvimento/sintese/">síntese em FPGA</a> e os <a href="desenvolvimento/resultados-sintese/">resultados da síntese</a>.</li>
@@ -2139,20 +2181,23 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <h2 id="estrutura-do-repositorio">Estrutura do repositório<a class="headerlink" href="#estrutura-do-repositorio" title="Permanent link">&para;</a></h2>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>RISC-V/
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── rtl/
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── core/          # Núcleos monociclo e multiciclo (cada um com o seu pkg/ da ISA)
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   ├── soc/           # soc_top, interconexão, Boot ROM, RAM, DMA, CLINT, PLIC e depuração
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   └── perips/        # GPIO, UART, VGA, cartão SD e NPU (submódulo)
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>├── sim/               # Testes Cocotb: unitários, de integração e end-to-end
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── fpga/
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   ├── constraints/   # XDC comum e das placas Nexys 4 e Nexys A7
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   ├── scripts/       # Síntese, programação e gravação da flash (Vivado em modo batch)
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│   ├── sw/            # Bootloader, BSP/HAL, linker scripts, apps, testes, servidores e FreeRTOS (submódulo)
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│   ├── upload.py      # Envio de programas pela UART (e gravação no cartão SD)
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>│   └── sd_image.py    # Gravação do cartão SD pelo computador
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>├── tools/             # Clientes da NPU, benchmarks e depurador
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>├── scripts/           # Seleção de testes e dependências (CI)
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>├── docs/              # Esta documentação (MkDocs)
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>└── makefile           # Testes, compilação, síntese e upload
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>│   ├── core/          # Núcleos monociclo, multiciclo e pipeline (cada um com o seu pkg/ da ISA)
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   ├── soc/           # soc_top, roteador, crossbar, ponte APB, Boot ROM, RAM em bancos, cache da DDR2,
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   │                  # DMA, CLINT, PLIC, sysid e depuração
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   └── perips/        # GPIO, UART, VGA, cartão SD e NPU (submódulo)
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>├── sim/               # Testes Cocotb: unitários, de integração, end-to-end e conformidade
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>├── fpga/
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   ├── constraints/   # XDC comum e das placas Nexys 4 e Nexys A7
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│   ├── ip/            # MIG da DDR2 (Nexys A7)
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│   └── scripts/       # Síntese, programação e gravação da flash (Vivado em modo batch)
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>├── sw/
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│   ├── platform/      # Bootloader, estágio 2 do boot, BSP/HAL, linker scripts, FreeRTOS e armazenamento
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>│   ├── apps/, tests/, server/, rtos/   # Programas, testes de placa, servidores da NPU e exemplos do FreeRTOS
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>│   └── third_party/   # FreeRTOS (submódulo), FatFs e LittleFS
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>├── tools/             # upload.py, mkimage.py, sd_image.py, clientes da NPU, benchmarks e depurador
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>├── scripts/           # Seleção de testes e dependências (CI)
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>├── docs/              # Esta documentação (MkDocs)
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>└── makefile           # Testes, compilação, síntese e upload
 </span></code></pre></div>
 
 
@@ -2174,7 +2219,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
   </span>
 
     
