@@ -159,16 +159,16 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 ### 5. Preparação para a hierarquia de memória
 
-*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com *caches* L1 e o cartão SD como armazenamento, está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md). A figura mostra o SoC planejado, com o que ainda não existe tracejado.
+*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com uma *cache* no controlador e o cartão SD como armazenamento, está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md). A figura mostra o SoC planejado, com o que ainda não existe tracejado.
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI; as <em>caches</em> L1 dentro do roteador da CPU, só para a DDR2; e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
+  <figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI, e o controlador DDR2 como subordinado do <em>crossbar</em>, com a <em>cache</em> dentro.</figcaption>
 </figure>
 
 O que precisa estar certo desde já:
 
-**Onde ficam as *caches*:** dentro do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.
+**Onde fica a *cache*:** dentro do controlador DDR2, do lado da memória, como a *system cache* de muitos SoCs. A CPU e o DMA passam por ela pelo *crossbar*, então os dois sempre veem o mesmo dado. A RAM local continua fora dela, como TCM, e os periféricos nunca passam por ela.
 
 O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das *caches*.
 
@@ -179,15 +179,15 @@ A interface de memória do núcleo já leva os atributos que a proteção de mem
 - **cacheável:** pode ir para a *cache*;
 - **idempotente:** ler duas vezes não tem efeito colateral. Uma FIFO de periférico não é: cada leitura consome um dado.
 
-O gerador leva esses atributos para o `soc_map_pkg.vhd` e o `soc_config.h`. Na v2.0 eles já são usados: uma busca numa região não executável gera *instruction access fault* (decisão 7). Depois, decidem o que a *cache* guarda. É o mecanismo de PMA (*physical memory attributes*) da especificação privilegiada do RISC-V.
+O gerador leva esses atributos para o `soc_map_pkg.vhd` e o `soc_config.h`. Na v2.0 eles já são usados: uma busca numa região não executável gera *instruction access fault* (decisão 7). Depois, dizem de onde a CPU pode buscar instruções na DDR2. É o mecanismo de PMA (*physical memory attributes*) da especificação privilegiada do RISC-V.
 
 **Memória externa:** a região `0xC` (256 MB, `0xC000_0000`–`0xCFFF_FFFF`) fica reservada para a DDR2 de 128 MB da Nexys A7 (veja [DDR2](#ddr2) abaixo). Na Nexys 4, a memória externa é uma PSRAM de 16 MB. A memória externa é lenta, e as *caches* existem por causa dela; a RAM local continua sendo a memória rápida.
 
-**Rajadas no futuro:** o reabastecimento de uma linha de *cache* (*refill*) é o caso típico de rajada AXI4. Quando as *caches* e a DDR2 entrarem, o caminho *cache* ↔ DDR2 passa a ser AXI4 completo, com rajadas `INCR` e `WRAP`. Os tipos do barramento em `bus_pkg.vhd` seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.
+**Rajadas no futuro:** o reabastecimento de uma linha de *cache* (*refill*) é o caso típico de rajada AXI4. Quando a DDR2 entrar, o caminho *cache* ↔ MIG, dentro do controlador, é AXI4 completo, com rajadas `INCR` e `WRAP`. O *crossbar* continua AXI4-Lite ([por quê](hierarquia-memoria.md#por-que-o-crossbar-continua-axi4-lite)). Os tipos do barramento em `bus_pkg.vhd` seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.
 
 **Coerência, por software:**
 - **Instruções:** com uma I\$, código escrito na memória (como o programa que o *bootloader* recebe pela UART) só pode ser executado depois de um `fence.i` (extensão Zifencei). Hoje o núcleo trata o `fence.i` como NOP, e o *bootloader* já o executa antes de saltar: sem custo agora e obrigatório depois.
-- **Dados e DMA:** o DMA não enxerga a D\$. As funções de DMA da HAL vão ganhar a manutenção de *cache* com as instruções da extensão Zicbom (`cbo.clean`, `cbo.inval`, `cbo.flush`).
+- **Dados e DMA:** sem problema de coerência, porque a CPU e o DMA passam pela mesma *cache*.
 
 #### DDR2
 
@@ -201,16 +201,16 @@ Na energização, o controlador calibra a interface. O *bootloader* espera o sin
 **O problema é a latência, não a banda.** O pico, perto de 1,3 GB/s, é mais do que três palavras de 32 bits por ciclo do SoC: muito além do que uma porta de 32 bits consome. Em compensação, uma leitura avulsa leva da ordem de 20 a 30 ciclos do SoC, contra 1 ou 2 da RAM local.
 
 **Como usar bem:**
-1. ***Caches* escondem a latência:** cada falta traz uma linha inteira (por exemplo, 32 bytes, ou duas transferências de 128 bits) numa única rajada AXI4 `INCR`. A I\$ pode já pedir a linha seguinte (pré-busca), porque o código costuma ser sequencial.
-2. **128 bits do lado da memória:** a linha é escrita na BRAM da *cache* com a largura do MIG, e a conversão para 32 bits fica do lado do núcleo.
-3. ***Write-back* com *buffer* de escrita na D\$:** as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da *cache*. Sem isso, cada *store* seria um acesso à DDR2.
+1. **A *cache* esconde a latência:** cada falta traz uma linha inteira (32 bytes, ou duas transferências de 128 bits) numa única rajada AXI4. Ela pode já pedir a linha seguinte (pré-busca), porque o código e as cópias costumam ser sequenciais.
+2. **128 bits do lado da memória:** a conversão de largura fica dentro do controlador, e o *crossbar* continua com 32 bits.
+3. ***Write-back*:** as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da *cache*. Sem isso, cada *store* seria um acesso à DDR2.
 4. **Dois relógios:** o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
-5. **DMA:** rajadas e várias transações pendentes. Os *buffers* ficam numa região sem *cache* ou usam os ganchos de manutenção de *cache* da HAL.
+5. **DMA:** várias transações pendentes; na sequência, a *cache* atende uma palavra por ciclo.
 6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo `link.ld` ([plano](hierarquia-memoria.md#divisao-automatica-no-linkld)).
 
 **Dois cuidados:**
 - **Simulação:** o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do `cocotbext-axi` (`AxiRam`) com latência configurável, e o MIG real só roda na placa.
-- **BRAM:** as *caches* precisam de BRAM, que já está em ~80% de uso. Com a DDR2, a RAM local cai para 128 KB e libera 32 blocos, bem mais que os ~4 das *caches* e dos conversores.
+- **BRAM:** a *cache* e os conversores precisam de ~4 BRAM36, e o uso, hoje em ~80%, vai para ~83%. Cabe sem reduzir a RAM local.
 
 ### 6. DMA: AXI4-Lite com transações pendentes, não rajadas
 
@@ -332,7 +332,7 @@ Registradas para a comparação da etapa de medição, a partir da versão com o
 - *AMBA APB Protocol Specification* (Arm IHI 0024): curta; as fases de preparação e de acesso, `PREADY` e `PSLVERR`.
 - *AMBA AHB Protocol Specification* (Arm IHI 0033): para entender a geração anterior, que ainda aparece em muitos microcontroladores.
 - *The RISC-V Instruction Set Manual, Volume II: Privileged Architecture*: PMA, PMP, memória virtual Sv32, modos de privilégio e exceções de acesso.
-- *RISC-V Base Cache Management Operation ISA Extensions* (Zicbom) e o capítulo Zifencei do Volume I: coerência por software.
+- O capítulo Zifencei do Volume I da especificação do RISC-V: o `fence.i` antes de executar código recém-escrito.
 
 **Livros**
 - Harris & Harris, *Digital Design and Computer Architecture: RISC-V Edition*: o capítulo de sistemas de memória (*caches* e memória virtual) e o de entrada e saída, que mostra um barramento AHB-Lite.

@@ -15,17 +15,14 @@ Fica fora do escopo rodar o Linux. Por isso não há MMU, modos supervisor e usu
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, as <em>caches</em> L1 dentro do roteador da CPU, a porta da DDR2 no <em>crossbar</em>, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
+  <figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, e o controlador DDR2, um subordinado do <em>crossbar</em> com a <em>cache</em> dentro.</figcaption>
 </figure>
 
 O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:
 
 - **RAM em BRAM, em 4 bancos.** As ligações continuam as de hoje: a busca da CPU pela porta A, os dados da CPU direto pelo roteador, e o DMA pelo *crossbar* AXI4-Lite. A diferença está na porta B: os dados da CPU e os canais de leitura e de escrita do AXI deixam de passar por um multiplexador único. Um árbitro em cada banco atende os três, e eles só se esperam quando pedem o mesmo banco no mesmo ciclo.
-- **DDR2 como segunda região do mapa**, em `0xC000_0000`:
-    - a CPU a acessa por *caches* L1, uma de instruções e uma de dados, dentro do roteador dela;
-    - o DMA a acessa por uma porta nova do *crossbar*;
-    - um árbitro AXI4 junta as três origens na frente do controlador.
-- **RAM menor.** Com a DDR2, a RAM em BRAM cai para 128 KB e fica com o que precisa de latência fixa: o núcleo do FreeRTOS, as interrupções, as pilhas e os *buffers* do DMA. A divisão é automática, pelo `link.ld`.
+- **DDR2 como mais um subordinado do *crossbar***, na região `0xC000_0000`. A CPU e o DMA a acessam como acessam a NPU. A *cache* fica **dentro do controlador DDR2**: todos passam por ela, e ninguém precisa saber que ela existe.
+- **A RAM em BRAM continua com 256 KB.** O que roda rápido hoje continua igual. O `link.ld` põe na BRAM o que precisa de latência fixa (o núcleo do FreeRTOS, as interrupções, as pilhas) e manda para a DDR2 o que não cabe ou não é crítico.
 - **Cartão microSD como armazenamento:** boot em dois estágios, uma partição FAT32 para trocar arquivos com o computador e uma partição LittleFS para os dados persistentes.
 
 É a organização dos microcontroladores que rodam FreeRTOS com memória externa, como o STM32H7 e o ESP32: memória interna de latência fixa para o que é crítico e memória externa grande, com *cache*, para o resto.
@@ -35,7 +32,7 @@ O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordina
 | Região | Antes | Depois |
 |---|---|---|
 | `0x0` Boot ROM | 4 KB | 4 KB (8 KB se o estágio 1 do boot crescer) |
-| `0x8` RAM (BRAM) | 256 KB | 128 KB, configurável no `soc_config.yml` |
+| `0x8` RAM (BRAM) | 256 KB | 256 KB (configurável no `soc_config.yml`) |
 | `0xC` DDR2 | — | 128 MB, executável e cacheável |
 | Periféricos | `0x1`–`0x7`, `0x9`–`0xB` | sem mudança |
 
@@ -47,11 +44,24 @@ Não há conflito com o AXI, porque cada acesso tem um destino só, decidido por
 
 | Quem acessa | Região `0x8` (RAM) | Região `0xC` (DDR2) | Demais regiões |
 |---|---|---|---|
-| Busca da CPU | porta I da RAM | L1-I | ROM, ou erro se não for executável |
-| Dados da CPU | porta D da RAM | L1-D | *crossbar* AXI4-Lite |
-| DMA | *crossbar* → porta AXI da RAM | *crossbar* → porta da DDR2 | *crossbar* AXI4-Lite |
+| Busca da CPU | porta I da RAM | gerenciador AXI da CPU → *crossbar* | ROM, ou erro se não for executável |
+| Dados da CPU | porta D da RAM | gerenciador AXI da CPU → *crossbar* | *crossbar* AXI4-Lite |
+| DMA | *crossbar* → porta AXI da RAM | *crossbar* | *crossbar* AXI4-Lite |
 
-O *crossbar* AXI4-Lite continua com as regras de hoje e ganha só um subordinado, a porta da DDR2. Ele não tem rajadas, então as *caches* não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.
+O *crossbar* ganha só mais um subordinado, o controlador DDR2. A única mudança no roteador da CPU é que a busca de instruções na região `0xC` também vai pelo gerenciador AXI, que hoje só leva dados.
+
+### Por que o crossbar continua AXI4-Lite
+
+Passar o *crossbar* para AXI4 completo traria as rajadas (várias palavras por endereço) e os IDs de transação. O custo:
+- o *crossbar*, a ponte APB, a RAM, a ROM, a NPU e a VGA teriam de aceitar rajadas, ou ganhar conversores na frente;
+- o DMA teria de passar a emitir rajadas.
+
+E o ganho seria pequeno:
+- **a CPU não usa rajadas:** cada *load*, *store* ou busca é uma palavra;
+- **o DMA já chega perto de 1 palavra por ciclo** em AXI4-Lite, com até 8 transações pendentes;
+- **onde as rajadas fazem diferença, elas já existem:** entre a *cache* e o MIG, dentro do controlador DDR2, onde cada falta traz uma linha inteira numa rajada AXI4.
+
+Então o *crossbar* fica como está. Os tipos do `bus_pkg.vhd` já seguem os nomes do AXI4, para a extensão ficar fácil se um dia valer a pena. O que mais aumentaria a banda do barramento é alargar os dados de 32 para 64 bits, e isso também não é necessário agora.
 
 ## Etapa 1: RAM em bancos
 
@@ -134,151 +144,102 @@ a cada ciclo, em cada banco b:
 - registrar a decisão do árbitro, ao custo de um ciclo só para a porta AXI;
 - entrelaçar por bloco (`G_INTERLEAVE = BLOCK`, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
 
-## Etapa 2: DDR2 e caches L1
+## Etapa 2: DDR2 com cache no controlador
 
-### Redução da BRAM
+### O bloco
 
-Com a DDR2, a RAM em BRAM guarda só o que precisa de latência fixa:
-- o início do programa e os tratadores de *trap*;
-- o núcleo do FreeRTOS e as interrupções;
-- os dados pequenos;
-- o *heap* do FreeRTOS, com as pilhas e os objetos do *kernel*;
-- os *buffers* do DMA.
+O controlador DDR2 é um subordinado AXI4-Lite do *crossbar*, com a leitura e a escrita separadas, como a porta AXI da RAM. Por dentro, ele tem duas partes:
 
-128 KB sobram para isso, e o tamanho continua configurável (64, 128 ou 256 KB).
+1. **A *cache*** (`ddr2_cache.vhd`, em VHDL e simulável). Atende os acessos de 32 bits que chegam do *crossbar*. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.
+2. **O subsistema da DDR2** (`ddr2_top.vhd`, só na placa). Tem os conversores de relógio e de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
+    - o chip de 16 bits roda a 325 MHz;
+    - o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
+    - o relógio de referência de 200 MHz vem do MMCM.
+
+**Na simulação,** o GHDL não simula o MIG, que é gerado em Verilog. O subsistema vira o modelo `AxiRam` do `cocotbext-axi`, com latência configurável (25 ciclos, por exemplo). A *cache* é simulada de verdade.
+
+**Calibração:** na energização, o MIG calibra a interface. Até terminar, o controlador segura os pedidos. Um bit de *status* (calibração concluída) vai para o `sysid`, e o boot espera esse bit antes de usar a DDR2.
+
+### A cache
+
+| Parâmetro | Valor |
+|---|---|
+| Tamanho | 8 KB, mapeamento direto (2 vias com LRU de 1 bit, se a medida justificar) |
+| Linha | 32 bytes (8 palavras), 256 linhas |
+| Divisão do endereço | palavra `[4:2]`, índice `[12:5]`, *tag* `[26:13]` (14 bits) |
+| Dados | 2 BRAM36 (2048 × 32), com escrita por byte. Uma porta atende os acessos, a outra o preenchimento e a escrita de volta |
+| *Tags* | LUTRAM (256 × 14); bits de válida e suja em *flip-flops* |
+| Política | *write-back* com *write-allocate* |
+
+**Acerto** (em *pipeline*, um acesso por ciclo):
+1. O pedido chega do *crossbar* (AR, ou AW com W). Se a leitura e a escrita chegam juntas, elas se alternam.
+2. A BRAM de dados e a LUTRAM das *tags* são lidas com o índice.
+3. A *tag* é comparada. Num acerto, a leitura devolve a palavra (R), e a escrita grava os bytes, marca a linha como suja e responde (B).
+
+Na sequência, o DMA lê ou escreve uma palavra por ciclo. Para a CPU, um acerto custa uns 5 ciclos, somando a ida e a volta pelo *crossbar*.
+
+**Falta** (a máquina de estados; a *cache* segura novos pedidos até terminar):
+1. A vítima é a linha no mesmo índice.
+2. Se a vítima for válida e suja, a *cache* a escreve de volta: uma rajada AW `INCR` de 8 palavras e a espera da resposta B.
+3. A *cache* busca a linha nova: uma rajada AR `WRAP` de 8 palavras, começando pela palavra pedida.
+4. Assim que a palavra pedida chega, uma leitura já é respondida. Uma escrita é feita depois do preenchimento.
+5. A *cache* grava a *tag* e marca a linha como válida e limpa.
+
+Uma falta custa uns 25 a 30 ciclos a mais, ou o dobro quando a vítima está suja.
+
+**Melhorias, se as medidas pedirem:**
+- um *buffer* para a vítima, que permite buscar a linha nova antes de escrever a velha;
+- pré-busca da linha seguinte, que ajuda o código sequencial e as cópias do DMA;
+- escrita sem leitura quando o DMA escreve uma linha inteira.
+
+**Coerência, de graça:** a CPU e o DMA passam pela mesma *cache*, então todos veem sempre o mesmo dado. Não há instruções de manutenção de *cache*, regras na HAL nem alinhamento obrigatório de *buffers*. Código carregado na DDR2 também é buscado pela mesma *cache*. O `fence.i` antes de saltar continua, como hoje, por causa das instruções que o *pipeline* já buscou.
+
+**Erros:** uma leitura com erro da DDR2 volta como `SLVERR`, e a CPU recebe uma exceção de acesso. Um erro na escrita de volta chega depois do *store* que o causou, então vira uma fonte de interrupção na PLIC.
+
+### A busca de instruções na DDR2
+
+O roteador da CPU passa a mandar para o gerenciador AXI também a busca na região `0xC`. Quando a busca e um dado disputam o gerenciador, o dado vem primeiro, porque é de uma instrução mais antiga. O *pipeline* já aceita uma busca de latência variável (`IMem_rdy`).
+
+Cada busca na DDR2 custa uns 5 ciclos num acerto, então o código que roda da DDR2 fica várias vezes mais lento que o da BRAM. Por isso o `link.ld` mantém na BRAM o código que importa. Se programas grandes precisarem de mais velocidade, uma L1-I pequena no roteador fica como evolução, guiada pela medida.
+
+### Orçamento de BRAM
 
 | Bloco | BRAM36 hoje | BRAM36 depois |
 |---|---:|---:|
-| RAM principal | 64 | 32 (128 KB) |
-| L1-I e L1-D (dados) | — | 2 |
-| Tags das L1 | — | 0 (LUTRAM) |
-| FIFOs do conversor de relógio da DDR2 | — | ~2 |
+| RAM principal (256 KB) | 64 | 64 |
+| *Cache* da DDR2 (dados) | — | 2 |
+| FIFOs dos conversores da DDR2 | — | ~2 |
 | Memória de vídeo, NPU, DMA e Boot ROM | 43,5 | 43,5 |
-| **Total (de 135)** | **107,5 (79,6%)** | **~79,5 (~59%)** |
+| **Total (de 135)** | **107,5 (79,6%)** | **~111,5 (~83%)** |
 
-Menos BRAMs na RAM também encurtam os fios de endereço e de dados que vão até elas. Isso tende a ajudar o caminho crítico de hoje, que é a leitura da BRAM até o PC. Dimensionar a memória de vídeo pelas 76.800 posições que realmente usa libera mais blocos, se for preciso.
-
-### Controlador DDR2
-
-O Artix-7 não tem controlador de DDR no silício. O IP MIG (*Memory Interface Generator*) da Xilinx gera o controlador, com uma porta AXI4 subordinada. Na configuração de referência da Digilent para a Nexys A7, os detalhes estão em [Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2):
-- o chip de 16 bits roda a 325 MHz;
-- o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
-- o relógio de referência de 200 MHz vem do MMCM.
-
-**Organização:**
-- **Árbitro AXI4 em VHDL, simulável.** Ele entrega ao subsistema da DDR2 uma porta AXI4 só, de 32 bits, a 100 MHz.
-- **Subsistema da DDR2 (`ddr2_top`), só na placa:** o conversor de relógio e o de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG.
-- **Simulação:** o GHDL não simula o MIG, que é gerado em Verilog. Nos testes, o subsistema vira o modelo `AxiRam` do `cocotbext-axi`, com latência configurável (25 ciclos, por exemplo).
-- **Calibração:** na energização, o MIG calibra a interface. Um bit de *status* (calibração concluída) vai para o `sysid`, e o boot espera esse bit antes de usar a DDR2.
-- **Alternativa a medir:** com a memória a 400 MHz, o lado do usuário fica em 100 MHz, e o conversor de relógio sai.
-
-### Árbitro AXI4
-
-São três origens: a L1-I, a L1-D e a porta da DDR2 no *crossbar*, que é o DMA.
-
-- **Rodízio (*round-robin*) por transação.** Uma rajada inteira passa antes da próxima, e cada origem espera no máximo as rajadas das outras duas.
-- Os canais de leitura (AR/R) e de escrita (AW/W/B) são arbitrados separadamente.
-- O ID AXI de cada transação é o número da origem. As respostas voltam para quem pediu pelo ID.
-- No começo, cada origem tem no máximo uma transação pendente.
-
-### L1-I (cache de instruções)
-
-| Parâmetro | Valor |
-|---|---|
-| Tamanho | 4 KB, mapeamento direto |
-| Linha | 32 bytes (8 palavras), 128 linhas |
-| Divisão do endereço (região `0xC`) | palavra `[4:2]`, índice `[11:5]`, *tag* `[26:12]` (15 bits) |
-| Dados | 1 BRAM36 (1024 × 32): porta de leitura para a CPU, porta de escrita para o preenchimento |
-| *Tags* | LUTRAM (128 × 15) |
-| Bits de válida | 128 *flip-flops*, para o `fence.i` limpar tudo num ciclo |
-
-**Acerto:**
-1. O endereço chega com a busca e vai para a BRAM de dados e para a LUTRAM das *tags*.
-2. No ciclo seguinte, a *tag* lida é comparada com a do endereço. Se forem iguais e a linha for válida, a cache levanta o `rdy` com a instrução: a mesma latência da RAM.
-
-**Falta** (a máquina de estados):
-1. **Pedido:** uma rajada AR `WRAP` de 8 palavras, começando pela palavra pedida (palavra crítica primeiro).
-2. **Preenchimento:** cada palavra que chega é escrita na BRAM. Quando chega a palavra pedida, ela já vai para a CPU (*early restart*). As buscas seguintes na mesma linha esperam o fim do preenchimento.
-3. **Fim:** grava a *tag*, marca a linha como válida e volta a atender acertos.
-
-**Casos especiais:**
-- **Desvio durante o preenchimento:** o preenchimento termina, porque a linha ainda é útil, e a resposta é descartada pela lógica que o núcleo já tem (`s_lost`).
-- **`fence.i`:** zera todos os bits de válida. O núcleo passa a avisar a cache por um pulso, porque hoje trata o `fence.i` como NOP, e descarta as instruções já buscadas depois dele.
-- **Erro na rajada:** a linha não é validada, e a busca recebe o erro (*instruction access fault*).
-
-**Risco:** o multiplexador entre a instrução da RAM e a da L1-I fica no caminho crítico (BRAM → ID → PC). Se não fechar, a saída da L1-I passa a ser registrada: o acerto custa 2 ciclos, só para o código que roda da DDR2.
-
-### L1-D (cache de dados)
-
-| Parâmetro | Valor |
-|---|---|
-| Tamanho | 4 KB, mapeamento direto (2 vias com LRU de 1 bit, se a medida justificar) |
-| Linha | 32 bytes, 128 linhas, mesma divisão do endereço da L1-I |
-| Política | *write-back* com *write-allocate* |
-| Dados | 1 BRAM36, com escrita por byte |
-| *Tags* | LUTRAM; bits de válida e suja em *flip-flops* |
-
-**Algoritmos:**
-- ***Load* com acerto:** o dado sai no ciclo seguinte, como na RAM.
-- ***Store* com acerto:** o endereço vem do registrador EX/MEM. A *tag* é lida da LUTRAM e comparada no mesmo ciclo, e o acerto habilita a escrita dos bytes na BRAM. A linha fica marcada como suja.
-- **Falta:**
-    1. A vítima é a linha no mesmo índice.
-    2. Se a vítima for válida e suja, a cache a escreve de volta: uma rajada AW `INCR` de 8 palavras, lidas da BRAM, e a espera da resposta B.
-    3. A cache busca a linha nova: uma rajada AR `WRAP` com a palavra pedida primeiro.
-    4. A cache grava a *tag*, marca a linha como válida e limpa, e completa o acesso. Um *load* recebe a palavra assim que ela chega; um *store* escreve depois do preenchimento.
-- **Melhoria depois:** um *buffer* de 32 bytes para a vítima, que permite buscar a linha nova antes de escrever a velha. A falta passa a custar uma rajada, e não duas.
-- **Sem *cache*:** só a região `0xC` passa pela L1-D. Os periféricos nunca passam.
-- **Erro na escrita de volta:** chega depois que o *store* já terminou, então não dá para gerar uma exceção precisa. O erro vira uma fonte de interrupção na PLIC.
-
-**Manutenção da *cache* (extensão Zicbom):** o núcleo passa a decodificar três instruções padrão do RISC-V, todas aplicadas à linha que contém o endereço em `rs1`. Fora da região `0xC`, as três são NOP.
-
-| Instrução | Efeito |
-|---|---|
-| `cbo.clean` | escreve a linha de volta se estiver suja; ela continua válida |
-| `cbo.inval` | invalida a linha sem escrever de volta |
-| `cbo.flush` | escreve de volta, se estiver suja, e invalida |
-
-Para limpar a *cache* inteira, um CSR próprio percorre os 128 índices.
-
-### Coerência com o DMA (por software)
-
-O DMA não enxerga a L1-D. As regras ficam dentro da HAL, e quem usa o DMA não precisa lembrar delas:
-
-| Situação | O que a HAL faz |
-|---|---|
-| O DMA vai ler um *buffer* na DDR2 escrito pela CPU | `cbo.clean` na faixa, antes de disparar |
-| O DMA vai escrever num *buffer* na DDR2 | `cbo.flush` na faixa antes de disparar, e `cbo.inval` depois de terminar |
-| Código carregado na DDR2 (pelo boot ou por um carregador) | `cbo.clean` na faixa e `fence.i` antes de saltar |
-| *Buffer* na RAM em BRAM (`0x8`) | nada: a RAM não tem *cache* |
-
-Os *buffers* de DMA na DDR2 precisam ser alinhados e ter tamanho múltiplo de 32 bytes. Assim uma linha nunca mistura um *buffer* com outra variável. A macro `DMA_BUFFER` cuida disso e, por padrão, põe o *buffer* na RAM em BRAM, onde não há nada a fazer.
+Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
+1. dimensionar a memória de vídeo pelas 76.800 posições que ela usa;
+2. diminuir a RAM no `soc_config.yml`.
 
 ### O que muda
 
 | Arquivo | Mudança |
 |---|---|
-| `rtl/soc/l1_icache.vhd`, `rtl/soc/l1_dcache.vhd` | novos |
-| `rtl/soc/axi4_arbiter.vhd`, `rtl/soc/axil_to_axi4.vhd` | novos: o árbitro e o adaptador do DMA |
+| `rtl/soc/ddr2_cache.vhd` | novo: a *cache*, com a porta AXI4-Lite e a porta AXI4 de rajadas |
 | `rtl/fpga/ddr2_top.vhd` | novo, só na placa: o MIG e os conversores, com os pinos da DDR2 no XDC |
-| `rtl/soc/cpu_mem_router.vhd` | a região `0xC` vai para as L1 |
-| `rtl/core/pipeline` | Zicbom, o pulso do `fence.i` e o descarte das instruções buscadas depois dele |
-| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `exec` e `cacheable`), desligável |
+| `rtl/soc/cpu_mem_router.vhd` | a busca na região `0xC` vai pelo gerenciador AXI |
+| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), desligável |
 | `sysid` | o bit de calibração da DDR2 |
-| `sim/soc/` | o modelo `AxiRam` no lugar da DDR2 |
+| `sim/soc/` | o modelo `AxiRam` atrás da *cache* |
 
 **Verificação:**
-- **Caches:**
+- **Cache:**
     - acerto e falta;
     - escrita de volta;
     - rajada `WRAP` com a palavra crítica primeiro;
-    - Zicbom e `fence.i`;
-    - teste aleatório de *loads* e *stores* contra um modelo de memória.
+    - leitura e escrita do DMA em sequência;
+    - teste aleatório de leituras e escritas contra um modelo de memória.
 - **Placa:** um teste de memória que escreve e confere os 128 MB.
 
 **Medidas:**
 - o CPI do `cpi_bench` rodando da DDR2;
-- a taxa de acerto de cada L1;
-- a banda de cópia, pela CPU e pelo DMA;
+- a taxa de acerto da *cache*;
+- a banda de cópia da DDR2 para a RAM, pelo DMA;
 - o tempo da CNN com os pesos na DDR2.
 
 **Nexys 4:** a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (`ddr2` desligado no `soc_config.yml`), com tudo na BRAM.
@@ -288,8 +249,8 @@ Os *buffers* de DMA na DDR2 precisam ser alinhados e ter tamanho múltiplo de 32
 A RAM em BRAM **não é uma cópia** da DDR2. São duas memórias com endereços diferentes, e cada variável mora numa delas:
 
 1. **No boot:** o programa é uma imagem com segmentos (veja [O cartão microSD como armazenamento](#o-cartao-microsd-como-armazenamento)). O carregador grava os segmentos da BRAM na BRAM e os da DDR2 na DDR2. Ninguém copia nada depois.
-2. **Durante a execução, pela CPU:** um acesso à região `0xC` passa pela L1. Se a linha não está lá, a L1 a busca na DDR2 sozinha, numa rajada, e o programa só percebe uns ciclos a mais. A L1 é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.
-3. **Quando o programa quer dados da DDR2 na BRAM** (os pesos de uma camada, por exemplo, para a NPU ler com latência fixa): ele pede ao DMA. O DMA lê da DDR2 pela porta dela e escreve na RAM pela porta AXI, as duas pelo *crossbar*. A HAL ganha uma função para isso, como o `memcpy`, só que pelo DMA.
+2. **Durante a execução:** um acesso à região `0xC`, da CPU ou do DMA, passa pela *cache* do controlador. Se a linha não está lá, a *cache* a busca na DDR2 sozinha, numa rajada, e quem pediu só percebe uns ciclos a mais. A *cache* é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.
+3. **Quando o programa quer dados da DDR2 na BRAM** (os pesos de uma camada, por exemplo, para a NPU ler com latência fixa): ele pede ao DMA. O DMA lê da DDR2 e escreve na RAM, as duas pelo *crossbar*. A HAL ganha uma função para isso, como o `memcpy`, só que pelo DMA.
 
 ## O que é automático e o que é explícito
 
@@ -298,10 +259,10 @@ A RAM em BRAM **não é uma cópia** da DDR2. São duas memórias com endereços
 | Onde ficam o código, as constantes e as variáveis globais | o `link.ld` da plataforma | automático (veja a tabela abaixo) |
 | Onde ficam as pilhas das tarefas e os objetos do FreeRTOS (filas, semáforos) | o FreeRTOS, pelo `pvPortMalloc` | automático: o *heap* dele fica na BRAM |
 | Onde fica um `malloc` do programa | a `newlib` | automático: o *heap* dela fica na DDR2 |
-| Os *buffers* de DMA | quem programa | explícito, com a macro `DMA_BUFFER` (fica na BRAM) |
+| Os *buffers* de DMA na BRAM, para latência fixa | quem programa | explícito e opcional, com a macro `DMA_BUFFER` |
 | Mudar a escolha do *linker* | quem programa | explícito e opcional, com `FAST_CODE`, `FAST_DATA` ou `BIG_DATA` |
 | Copiar dados da DDR2 para a BRAM | quem programa | explícito, pela função de cópia por DMA da HAL |
-| Manter a L1-D coerente com o DMA | a HAL | automático, dentro das funções de DMA |
+| Manter a *cache* coerente com o DMA | ninguém | não é preciso: todos passam pela mesma *cache* |
 
 O FreeRTOS não sabe que existem duas memórias: ele só pede memória ao `pvPortMalloc`, e o *heap* dele está na BRAM. Por isso tudo que o FreeRTOS cria (as pilhas e os objetos do *kernel*) fica com latência fixa, sem que quem programa precise fazer nada. Um programa comum, sem as macros, roda certo: o que é crítico para o sistema já está na BRAM, e o resto vai para a DDR2.
 
@@ -316,7 +277,7 @@ Quem escreve o programa não escolhe onde as coisas ficam: o `link.ld` da plataf
 | as rotinas de interrupção da HAL (seção `.text.isr`) | os dados inicializados e os não inicializados grandes (`.data`, `.bss`) |
 | os dados pequenos (`.sdata`, `.sbss`) | o *heap* da `newlib` (`malloc`) |
 | o *heap* do FreeRTOS (pilhas e objetos do *kernel*) e a pilha das interrupções | |
-| os *buffers* de DMA (`DMA_BUFFER`) e o que tiver `FAST_CODE` ou `FAST_DATA` | o que tiver `BIG_DATA` |
+| o que tiver `DMA_BUFFER`, `FAST_CODE` ou `FAST_DATA` | o que tiver `BIG_DATA` |
 
 **Como o *linker* decide:**
 - **Por arquivo de objeto:** o núcleo do FreeRTOS é escolhido pelo nome dos arquivos (`*tasks.o(.text*)`).
@@ -328,7 +289,7 @@ Um esboço:
 ```ld
 MEMORY
 {
-  ram (rwx) : ORIGIN = 0x80000800, LENGTH = 128K - 2K
+  ram (rwx) : ORIGIN = 0x80000800, LENGTH = 256K - 2K
   ddr (rwx) : ORIGIN = 0xC0000000, LENGTH = 127M     /* o último 1 MB é do estágio 2 do boot */
 }
 REGION_ALIAS("FAST", ram);
@@ -356,12 +317,12 @@ SECTIONS
 - **Endereço de carga igual ao de execução:** o boot grava cada segmento direto no endereço final, então o `start.s` não copia nada (veja a imagem segmentada, abaixo). Ele continua só zerando os `.bss`.
 - **Sem DDR2, o mesmo código compila:** com o *alias* `BIG` apontando para a RAM, tudo vai para a BRAM, como hoje.
 - ***Heap* em dois níveis:**
-    - o do FreeRTOS (`pvPortMalloc`) fica na BRAM, com `configAPPLICATION_ALLOCATED_HEAP = 1` e o `ucHeap` em `.fast.bss`, e cai de 96 KB para uns 48 KB;
+    - o do FreeRTOS (`pvPortMalloc`) fica na BRAM, com `configAPPLICATION_ALLOCATED_HEAP = 1` e o `ucHeap` em `.fast.bss`, nos mesmos 96 KB de hoje;
     - o `malloc` da `newlib` usa a DDR2, para os dados grandes, protegido por `__malloc_lock`/`__malloc_unlock` com o FreeRTOS.
 - **Estouro:** o GNU `ld` não transborda uma região para outra sozinho. Se a BRAM encher, ele para com `region 'ram' overflowed by N bytes`. O *build* imprime a ocupação de cada região, e o ajuste é mover algo com `BIG_DATA` ou aumentar a RAM.
 - **Macros** (num cabeçalho novo da BSP, `mem_attrs.h`):
     - `FAST_CODE`, `FAST_DATA` e `BIG_DATA` escolhem a região;
-    - `DMA_BUFFER` alinha em 32 bytes e põe na BRAM.
+    - `DMA_BUFFER` põe o *buffer* na BRAM.
 - **PlatformIO:** o pacote `framework-azedinha` leva o `link.ld` novo e a *flag* `-msmall-data-limit=64`. O `SOC_HAS_DDR2` do `soc_config.h` escolhe o *alias*.
 
 ## O cartão microSD como armazenamento
@@ -395,7 +356,7 @@ Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartã
 2. **Estágio 2, no cartão.**
     1. Inicializa o cartão a 25 MHz e monta a partição FAT32.
     2. Lê `/boot/app.img` e grava cada segmento no endereço dele, conferindo o CRC.
-    3. Faz `cbo.clean` nos segmentos da DDR2, executa `fence.i` e salta para a entrada.
+    3. Executa `fence.i` e salta para a entrada.
     4. Sem cartão, sem FAT ou sem programa, espera pela UART. Um programa recebido com `--save` é gravado como `/boot/app.img`.
 3. **Sem DDR2 (Nexys 4):** o estágio 1 carrega o programa direto dos blocos fixos, como hoje.
 
@@ -458,10 +419,9 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 | Etapa | Conteúdo | Depende de | Critério de aceitação |
 |---|---|---|---|
 | 1 | RAM em bancos, com árbitro por banco (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
-| 2a | MIG, porta da DDR2 para o DMA, teste dos 128 MB | — | o teste de memória passa na placa |
-| 2b | L1-I, L1-D, Zicbom e `fence.i` (#106) | 2a | CPI e taxa de acerto medidos, WNS ≥ 0 |
-| 2c | `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
-| 2d | Redução da RAM para 128 KB | 2c | a ocupação de BRAM e o WNS medidos |
+| 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106) | — | o teste de memória passa na placa |
+| 2b | A *cache* dentro do controlador | 2a | taxa de acerto e banda medidas, WNS ≥ 0 |
+| 2c | Busca na DDR2 pelo roteador, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
 | 3a | `hal_sd`, FatFs e LittleFS, com os exemplos | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
 | 3b | Boot em dois estágios a partir da FAT32 | 2c e 3a | a placa liga e roda o `app.img` do cartão, sem o computador |
 
@@ -471,8 +431,8 @@ A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 
 - **Entrelaçamento:** por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.
 - **Envelhecimento:** o limite N do árbitro dos bancos, a ajustar pela medida.
-- **Tamanho da RAM em BRAM** depois da DDR2: 64 ou 128 KB.
-- **L1-D:** mapeamento direto ou 2 vias.
+- **Cache da DDR2:** 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.
+- **L1-I no roteador:** só se o código que roda da DDR2 ficar lento demais.
 - **Relógio da DDR2:** o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.
 - **Boot ROM:** fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.
 - **Relógio:** por software ou com o Pmod RTCC.
