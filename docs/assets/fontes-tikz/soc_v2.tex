@@ -115,7 +115,7 @@
 
 % DDR2: desenhada como a RAM, com a cache dentro do controlador
 \node[mem,minimum width=4.00cm,minimum height=3.65cm] (ddr) at (16.40,-7.925) {};
-\node[anchor=north,align=center] at (16.40,-6.20) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB, só na Nexys A7};
+\node[anchor=north,align=center] at (16.40,-6.20) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB na Nexys A7};
 \node[cmd,minimum width=3.00cm,minimum height=0.85cm] (dcache) at (16.40,-7.575) {\textbf{\emph{Cache}} 8 KB\\ \scriptsize \emph{write-back}, linhas de 32 B};
 \node[ppu,minimum width=3.00cm,minimum height=0.75cm] (mig) at (16.40,-9.175) {\textbf{MIG}\\ \scriptsize 81,25 MHz, 128 bits};
 \draw[bus] (dcache.south) -- (mig.north);
