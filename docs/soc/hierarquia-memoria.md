@@ -15,15 +15,14 @@ Fica fora do escopo rodar o Linux. Por isso não há MMU, modos supervisor e usu
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado. O que ainda não existe está tracejado: o roteador do DMA, os bancos da RAM, a porta da DDR2 no <em>crossbar</em>, as <em>caches</em> L1 da CPU, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
+  <figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, as <em>caches</em> L1 dentro do roteador da CPU, a porta da DDR2 no <em>crossbar</em>, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
 </figure>
 
 O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:
 
-- **RAM em BRAM, em 4 bancos.** A busca da CPU continua com uma porta só dela. Os dados da CPU e os dois canais do DMA são arbitrados banco a banco, e só se esperam quando pedem o mesmo banco no mesmo ciclo.
-- **Roteador do DMA.** O DMA passa a acessar a RAM direto, sem passar pelo *crossbar*, como a CPU já faz. O resto do mapa continua pelo *crossbar*.
+- **RAM em BRAM, em 4 bancos.** As ligações continuam as de hoje: a busca da CPU pela porta A, os dados da CPU direto pelo roteador, e o DMA pelo *crossbar* AXI4-Lite. A diferença está na porta B: os dados da CPU e os canais de leitura e de escrita do AXI deixam de passar por um multiplexador único. Um árbitro em cada banco atende os três, e eles só se esperam quando pedem o mesmo banco no mesmo ciclo.
 - **DDR2 como segunda região do mapa**, em `0xC000_0000`:
-    - a CPU a acessa por *caches* L1, uma de instruções e uma de dados;
+    - a CPU a acessa por *caches* L1, uma de instruções e uma de dados, dentro do roteador dela;
     - o DMA a acessa por uma porta nova do *crossbar*;
     - um árbitro AXI4 junta as três origens na frente do controlador.
 - **RAM menor.** Com a DDR2, a RAM em BRAM cai para 128 KB e fica com o que precisa de latência fixa: o núcleo do FreeRTOS, as interrupções, as pilhas e os *buffers* do DMA. A divisão é automática, pelo `link.ld`.
@@ -50,9 +49,9 @@ Não há conflito com o AXI, porque cada acesso tem um destino só, decidido por
 |---|---|---|---|
 | Busca da CPU | porta I da RAM | L1-I | ROM, ou erro se não for executável |
 | Dados da CPU | porta D da RAM | L1-D | *crossbar* AXI4-Lite |
-| DMA | portas DMA-L e DMA-E da RAM | *crossbar* → porta da DDR2 | *crossbar* AXI4-Lite |
+| DMA | *crossbar* → porta AXI da RAM | *crossbar* → porta da DDR2 | *crossbar* AXI4-Lite |
 
-O *crossbar* AXI4-Lite continua com as regras de hoje: ele não tem rajadas, então as *caches* não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.
+O *crossbar* AXI4-Lite continua com as regras de hoje e ganha só um subordinado, a porta da DDR2. Ele não tem rajadas, então as *caches* não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.
 
 ## Etapa 1: RAM em bancos
 
@@ -63,19 +62,20 @@ Não depende da DDR2 e não muda o firmware: o mesmo endereço, o mesmo tamanho 
 - **4 bancos entrelaçados por palavra.** O banco é `addr[3:2]`, e a linha dentro do banco é `addr[17:4]`. Palavras seguidas ficam em bancos seguidos, então uma varredura sequencial do DMA passa pelos quatro bancos, e a chance de cruzar com a CPU no mesmo banco é de 1 em 4.
 - **Cada banco é uma BRAM de duas portas**, como o `dual_port_ram` de hoje:
     - **porta A:** só a busca de instruções da CPU, como hoje. A busca nunca espera os outros.
-    - **porta B:** um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (D), a leitura do DMA (DMA-L) e a escrita do DMA (DMA-E).
+    - **porta B:** um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (D), que chegam pelo roteador dela, e a leitura (AXI-L) e a escrita (AXI-E) que chegam pelo *crossbar*.
+- **A interface AXI da RAM separa a leitura da escrita.** Hoje o `axil_to_bus` junta as duas num pedido só, e uma cópia RAM → RAM alterna entre ler e escrever. Com os canais separados, a leitura e a escrita do DMA vão a bancos diferentes no mesmo ciclo.
 - **Nenhum nível lógico a mais na leitura.** Uma RAM de 256 KB já é um multiplexador entre várias colunas de BRAM. O entrelaçamento muda só quais bits do endereço escolhem a coluna.
 
 ### A entidade `banked_ram`
 
-A RAM continua uma entidade só, que substitui o `dual_port_ram` no `soc_top`. Por fora, ela tem uma porta por fluxo, todas com o protocolo `vld`/`rdy` do `bus_pkg.vhd`:
+A RAM continua uma entidade só, que substitui o `dual_port_ram`, o `bus_mux2` e o `axil_to_bus` da RAM no `soc_top`. Por fora, ela tem as mesmas duas ligações de hoje: o roteador da CPU (portas I e D, com o protocolo `vld`/`rdy` do `bus_pkg.vhd`) e uma porta subordinada AXI4-Lite no *crossbar*, com a leitura e a escrita separadas.
 
 | Porta | Uso | Operações | Latência sem disputa |
 |---|---|---|---|
 | I | busca da CPU | leitura | dado no ciclo seguinte (fixa) |
 | D | dados da CPU | leitura e escrita, com máscara de bytes | como hoje: leitura no ciclo seguinte, escrita no mesmo ciclo |
-| DMA-L | canal de leitura do DMA | leitura | dado no ciclo seguinte, uma por ciclo |
-| DMA-E | canal de escrita do DMA | escrita, com máscara de bytes | no mesmo ciclo |
+| AXI-L | leitura pelo *crossbar* (AR, R) | leitura | uma por ciclo, com a latência dos *register slices* |
+| AXI-E | escrita pelo *crossbar* (AW, W, B) | escrita, com máscara de bytes | uma por ciclo |
 
 ***Generics*:**
 - `G_SIZE`: o tamanho, vindo do `soc_config.yml`;
@@ -85,54 +85,36 @@ A RAM continua uma entidade só, que substitui o `dual_port_ram` no `soc_top`. P
 
 ### Arbitragem na porta B de cada banco
 
-O algoritmo é **prioridade fixa com envelhecimento**. A CPU vem primeiro, porque cada ciclo de espera dela para o *pipeline* inteiro. O DMA tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.
+O algoritmo é **prioridade fixa com envelhecimento**. A CPU vem primeiro, porque cada ciclo de espera dela para o *pipeline* inteiro. O DMA, que é quem usa a porta AXI, tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.
 
 ```text
 a cada ciclo, em cada banco b:
-  pedidos = portas com vld = 1 e banco(endereço) = b      (D, DMA-L, DMA-E)
-  se o contador de espera de algum canal do DMA chegou a N:
+  pedidos = portas com vld = 1 e banco(endereço) = b      (D, AXI-L, AXI-E)
+  se o contador de espera de algum canal AXI chegou a N:
       vence esse canal                                     (envelhecimento)
   senão, se D está nos pedidos:
       vence D                                              (CPU primeiro)
   senão:
-      vence DMA-L ou DMA-E, alternando entre os dois       (rodízio)
-  para cada canal do DMA que pediu e perdeu: contador += 1
+      vence AXI-L ou AXI-E, alternando entre os dois       (rodízio)
+  para cada canal AXI que pediu e perdeu: contador += 1
   para o canal que venceu: contador = 0
   rdy = 1 só para quem venceu
 ```
 
 - **Tempo máximo de espera:**
     - a CPU espera no máximo 1 ciclo por acesso, quando um canal envelhecido do DMA vence;
-    - um canal do DMA espera no máximo N + 1 ciclos;
+    - um canal AXI espera no máximo N + 1 ciclos;
     - a proposta é N = 4, a ajustar pela medida.
 - **Sem disputa, nada muda:** com um gerenciador só, cada acesso é atendido no ciclo em que chega. É o critério de "CPI sem regressão".
 - **Colisão de endereço:** a CPU buscando uma instrução (porta A) no mesmo endereço que o DMA escreve (porta B), no mesmo ciclo, é código sendo modificado durante a execução. Já acontece hoje e fica como está: quem carrega código executa `fence.i` antes de saltar para ele.
-
-### O roteador do DMA
-
-Os dois canais do DMA saem em AXI4-Lite. O roteador decide, por `addr[31:28]`, entre as portas da RAM (`0x8`) e o *crossbar* (demais regiões). A pré-busca da porta B sai, porque com a porta direta e leituras encadeadas o DMA já lê uma palavra por ciclo.
-
-O AXI exige respostas na ordem dos pedidos, e a RAM responde mais rápido que o *crossbar*. Por isso:
-
-```text
-para cada canal (leitura e escrita), com pendentes e destino_atual:
-  novo pedido com destino D:
-    se pendentes = 0 ou D = destino_atual: envia, destino_atual = D, pendentes += 1
-    senão: segura o pedido (arready/awready = 0) até pendentes = 0
-  a cada resposta devolvida: pendentes -= 1
-```
-
-Trocar de destino só custa ciclos na fronteira entre uma faixa de endereços e outra, como numa cópia da RAM para a NPU, em que cada canal fica sempre no mesmo destino.
 
 ### O que muda
 
 | Arquivo | Mudança |
 |---|---|
-| `rtl/soc/banked_ram.vhd` | novo: bancos, árbitros e as quatro portas |
-| `rtl/soc/dma_router.vhd` | novo: decodificação e a regra de ordem das respostas |
-| `rtl/soc/soc_top.vhd` | sai o `bus_mux2` e o `axil_to_bus` da RAM, entram o `banked_ram` e o roteador do DMA |
-| `soc_config.yml` e gerador | a RAM sai do *crossbar*, com um tipo de barramento novo, `local` |
-| `sim/soc/` | testes novos (abaixo); os do DMA passam a usar o roteador |
+| `rtl/soc/banked_ram.vhd` | novo: bancos, árbitros, as portas I e D e a porta AXI4-Lite com leitura e escrita separadas |
+| `rtl/soc/soc_top.vhd` | saem o `dual_port_ram`, o `bus_mux2` e o `axil_to_bus` da RAM; entra o `banked_ram`, nas mesmas ligações |
+| `sim/soc/` | testes novos do `banked_ram` (abaixo) |
 
 **Verificação:**
 - **`banked_ram`:**
@@ -140,7 +122,6 @@ Trocar de destino só custa ciclos na fronteira entre uma faixa de endereços e 
     - disputa no mesmo banco, com a espera máxima de cada porta conferida;
     - máscara de bytes;
     - teste aleatório contra um modelo de referência em Python.
-- **Roteador do DMA:** a ordem das respostas na troca de destino.
 - **SoC:** o `npu_desc_test` e os testes do DMA.
 
 **Critérios de aceitação:**
@@ -150,7 +131,7 @@ Trocar de destino só custa ciclos na fronteira entre uma faixa de endereços e 
 - WNS ≥ 0 a 100 MHz.
 
 **Risco:** o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Se esse caminho não fechar, há duas saídas:
-- registrar a decisão do árbitro, ao custo de um ciclo só para o DMA;
+- registrar a decisão do árbitro, ao custo de um ciclo só para a porta AXI;
 - entrelaçar por bloco (`G_INTERLEAVE = BLOCK`, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
 
 ## Etapa 2: DDR2 e caches L1
@@ -301,6 +282,28 @@ Os *buffers* de DMA na DDR2 precisam ser alinhados e ter tamanho múltiplo de 32
 - o tempo da CNN com os pesos na DDR2.
 
 **Nexys 4:** a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (`ddr2` desligado no `soc_config.yml`), com tudo na BRAM.
+
+## Como os dados chegam à RAM e à DDR2
+
+A RAM em BRAM **não é uma cópia** da DDR2. São duas memórias com endereços diferentes, e cada variável mora numa delas:
+
+1. **No boot:** o programa é uma imagem com segmentos (veja [O cartão microSD como armazenamento](#o-cartao-microsd-como-armazenamento)). O carregador grava os segmentos da BRAM na BRAM e os da DDR2 na DDR2. Ninguém copia nada depois.
+2. **Durante a execução, pela CPU:** um acesso à região `0xC` passa pela L1. Se a linha não está lá, a L1 a busca na DDR2 sozinha, numa rajada, e o programa só percebe uns ciclos a mais. A L1 é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.
+3. **Quando o programa quer dados da DDR2 na BRAM** (os pesos de uma camada, por exemplo, para a NPU ler com latência fixa): ele pede ao DMA. O DMA lê da DDR2 pela porta dela e escreve na RAM pela porta AXI, as duas pelo *crossbar*. A HAL ganha uma função para isso, como o `memcpy`, só que pelo DMA.
+
+## O que é automático e o que é explícito
+
+| O quê | Quem decide | Como |
+|---|---|---|
+| Onde ficam o código, as constantes e as variáveis globais | o `link.ld` da plataforma | automático (veja a tabela abaixo) |
+| Onde ficam as pilhas das tarefas e os objetos do FreeRTOS (filas, semáforos) | o FreeRTOS, pelo `pvPortMalloc` | automático: o *heap* dele fica na BRAM |
+| Onde fica um `malloc` do programa | a `newlib` | automático: o *heap* dela fica na DDR2 |
+| Os *buffers* de DMA | quem programa | explícito, com a macro `DMA_BUFFER` (fica na BRAM) |
+| Mudar a escolha do *linker* | quem programa | explícito e opcional, com `FAST_CODE`, `FAST_DATA` ou `BIG_DATA` |
+| Copiar dados da DDR2 para a BRAM | quem programa | explícito, pela função de cópia por DMA da HAL |
+| Manter a L1-D coerente com o DMA | a HAL | automático, dentro das funções de DMA |
+
+O FreeRTOS não sabe que existem duas memórias: ele só pede memória ao `pvPortMalloc`, e o *heap* dele está na BRAM. Por isso tudo que o FreeRTOS cria (as pilhas e os objetos do *kernel*) fica com latência fixa, sem que quem programa precise fazer nada. Um programa comum, sem as macros, roda certo: o que é crítico para o sistema já está na BRAM, e o resto vai para a DDR2.
 
 ## Divisão automática no `link.ld`
 
@@ -454,7 +457,7 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 | Etapa | Conteúdo | Depende de | Critério de aceitação |
 |---|---|---|---|
-| 1 | RAM em bancos e roteador do DMA (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
+| 1 | RAM em bancos, com árbitro por banco (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
 | 2a | MIG, porta da DDR2 para o DMA, teste dos 128 MB | — | o teste de memória passa na placa |
 | 2b | L1-I, L1-D, Zicbom e `fence.i` (#106) | 2a | CPI e taxa de acerto medidos, WNS ≥ 0 |
 | 2c | `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |

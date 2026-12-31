@@ -163,12 +163,12 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado: a RAM em 4 bancos, com portas próprias para a CPU e o DMA, o roteador do DMA, as <em>caches</em> L1 na frente da DDR2 e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
+  <figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI; as <em>caches</em> L1 dentro do roteador da CPU, só para a DDR2; e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
 </figure>
 
 O que precisa estar certo desde já:
 
-**Onde ficam as *caches*:** depois do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.
+**Onde ficam as *caches*:** dentro do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.
 
 O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das *caches*.
 
