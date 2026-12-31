@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#projeto-hierarquia-de-memoria-e-ram-em-bancos" class="md-skip">
+        <a href="#projeto-hierarquia-de-memoria-e-armazenamento" class="md-skip">
           Pular para conteúdo
         </a>
       
@@ -1020,10 +1020,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#motivacao" class="md-nav__link">
+  <a href="#objetivos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Motivação
+        Objetivos
       
     </span>
   </a>
@@ -1031,10 +1031,215 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ram-em-bancos" class="md-nav__link">
+  <a href="#arquitetura-planejada" class="md-nav__link">
     <span class="md-ellipsis">
       
-        RAM em bancos
+        Arquitetura planejada
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Arquitetura planejada">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-mapa-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O mapa de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#como-a-ddr2-cabe-no-espaco-de-enderecamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como a DDR2 cabe no espaço de endereçamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#etapa-1-ram-em-bancos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Etapa 1: RAM em bancos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Etapa 1: RAM em bancos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#organizacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organização
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-entidade-banked_ram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A entidade banked_ram
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arbitragem-na-porta-b-de-cada-banco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arbitragem na porta B de cada banco
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-roteador-do-dma" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O roteador do DMA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#etapa-2-ddr2-e-caches-l1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Etapa 2: DDR2 e caches L1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Etapa 2: DDR2 e caches L1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reducao-da-bram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redução da BRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#controlador-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Controlador DDR2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arbitro-axi4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Árbitro AXI4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l1-i-cache-de-instrucoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L1-I (cache de instruções)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l1-d-cache-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L1-D (cache de dados)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coerencia-com-o-dma-por-software" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coerência com o DMA (por software)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#divisao-automatica-no-linkld" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Divisão automática no link.ld
       
     </span>
   </a>
@@ -1042,10 +1247,104 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ddr2-e-caches" class="md-nav__link">
+  <a href="#o-cartao-microsd-como-armazenamento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        DDR2 e caches
+        O cartão microSD como armazenamento
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="O cartão microSD como armazenamento">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hoje" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hoje
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-imagem-segmentada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A imagem segmentada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-em-dois-estagios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot em dois estágios
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organizacao-do-cartao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organização do cartão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pilha-de-software" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pilha de software
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#relogio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relógio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteiro
       
     </span>
   </a>
@@ -1848,10 +2147,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#motivacao" class="md-nav__link">
+  <a href="#objetivos" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Motivação
+        Objetivos
       
     </span>
   </a>
@@ -1859,10 +2158,215 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ram-em-bancos" class="md-nav__link">
+  <a href="#arquitetura-planejada" class="md-nav__link">
     <span class="md-ellipsis">
       
-        RAM em bancos
+        Arquitetura planejada
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Arquitetura planejada">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-mapa-de-memoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O mapa de memória
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#como-a-ddr2-cabe-no-espaco-de-enderecamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como a DDR2 cabe no espaço de endereçamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#etapa-1-ram-em-bancos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Etapa 1: RAM em bancos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Etapa 1: RAM em bancos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#organizacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organização
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-entidade-banked_ram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A entidade banked_ram
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arbitragem-na-porta-b-de-cada-banco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Arbitragem na porta B de cada banco
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-roteador-do-dma" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O roteador do DMA
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#etapa-2-ddr2-e-caches-l1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Etapa 2: DDR2 e caches L1
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Etapa 2: DDR2 e caches L1">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reducao-da-bram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redução da BRAM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#controlador-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Controlador DDR2
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#arbitro-axi4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Árbitro AXI4
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l1-i-cache-de-instrucoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L1-I (cache de instruções)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#l1-d-cache-de-dados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L1-D (cache de dados)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#coerencia-com-o-dma-por-software" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Coerência com o DMA (por software)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#divisao-automatica-no-linkld" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Divisão automática no link.ld
       
     </span>
   </a>
@@ -1870,10 +2374,104 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#ddr2-e-caches" class="md-nav__link">
+  <a href="#o-cartao-microsd-como-armazenamento" class="md-nav__link">
     <span class="md-ellipsis">
       
-        DDR2 e caches
+        O cartão microSD como armazenamento
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="O cartão microSD como armazenamento">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hoje" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hoje
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-imagem-segmentada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A imagem segmentada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-em-dois-estagios" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot em dois estágios
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#organizacao-do-cartao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Organização do cartão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pilha-de-software" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pilha de software
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#relogio" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relógio
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-muda_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que muda
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roteiro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roteiro
       
     </span>
   </a>
@@ -1911,76 +2509,836 @@
   
 
 
-<h1 id="projeto-hierarquia-de-memoria-e-ram-em-bancos">Projeto: hierarquia de memória e RAM em bancos<a class="headerlink" href="#projeto-hierarquia-de-memoria-e-ram-em-bancos" title="Permanent link">&para;</a></h1>
+<h1 id="projeto-hierarquia-de-memoria-e-armazenamento">Projeto: hierarquia de memória e armazenamento<a class="headerlink" href="#projeto-hierarquia-de-memoria-e-armazenamento" title="Permanent link">&para;</a></h1>
 <div class="admonition info">
 <p class="admonition-title">Planejamento</p>
-<p>Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas: a RAM dividida em bancos e a memória externa (DDR2) com caches. Os pontos ainda em aberto estão no fim da página.</p>
+<p>Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/107">#107</a>) e a DDR2 com <em>caches</em> (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/106">#106</a>). Os pontos ainda em aberto estão no fim da página.</p>
 </div>
-<h2 id="motivacao">Motivação<a class="headerlink" href="#motivacao" title="Permanent link">&para;</a></h2>
-<p>Hoje toda a memória do SoC é BRAM:</p>
-<ul>
-<li>256 KB de RAM principal, com duas portas: a porta A é só das instruções; a porta B é dos dados, disputada pela CPU, pelo DMA e pela NPU;</li>
-<li>a Boot ROM;</li>
-<li>a memória de vídeo.</li>
-</ul>
-<p>A BRAM já está com 79,6% de ocupação (<a href="../../desenvolvimento/resultados-sintese/">Resultados da síntese</a>), então a memória não cresce mais dentro do FPGA.</p>
-<p>Isso traz dois limites:</p>
+<h2 id="objetivos">Objetivos<a class="headerlink" href="#objetivos" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Disputa pela porta B.</strong> Uma cópia por DMA ou a leitura dos descritores da NPU para os <em>loads</em> e <em>stores</em> da CPU, e vice-versa. A leitura antecipada do pipeline, que tiraria o ciclo extra dos <em>loads</em>, também esbarrou nessa porta (veja o <a href="../../processador/pipeline/#roteiro">roteiro do pipeline</a>).</li>
-<li><strong>Capacidade.</strong> Programas maiores, os dados da NPU e um sistema operacional como o Linux precisam de megabytes. A Nexys A7 tem 128 MB de DDR2 sem uso.</li>
+<li><strong>A CPU não esperar os outros gerenciadores.</strong> Hoje os dados da CPU e o DMA dividem a porta B da RAM. Enquanto o DMA copia, os <em>loads</em> e <em>stores</em> esperam.</li>
+<li><strong>Rodar aplicações maiores com o FreeRTOS.</strong> Toda a memória do SoC é BRAM (256 KB de RAM), já com 79,6% de ocupação (<a href="../../desenvolvimento/resultados-sintese/">Resultados da síntese</a>). A Nexys A7 tem 128 MB de DDR2 sem uso.</li>
+<li><strong>Usar o cartão microSD como a <em>flash</em> de um microcontrolador:</strong> carregar o programa sem depender do computador, ter um sistema de arquivos e guardar dados entre reinícios.</li>
 </ol>
-<p>A ordem proposta é <strong>primeiro os bancos, depois a DDR2 com caches</strong>. Os bancos são uma mudança menor, ficam toda na BRAM e não mexem no núcleo. A DDR2 reaproveita o árbitro por banco.</p>
-<p>Antes de tudo, uma medida de referência da disputa pela porta B:</p>
+<p>Fica fora do escopo rodar o Linux. Por isso não há MMU, modos supervisor e usuário nem tabelas de página. O núcleo continua só no modo de máquina, como hoje.</p>
+<h2 id="arquitetura-planejada">Arquitetura planejada<a class="headerlink" href="#arquitetura-planejada" title="Permanent link">&para;</a></h2>
+<figure class="ax-figura">
+<p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
+  </p>
+<figcaption>O SoC planejado. O que ainda não existe está tracejado: o roteador do DMA, os bancos da RAM, a porta da DDR2 no <em>crossbar</em>, as <em>caches</em> L1 da CPU, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
+</figure>
+<p>O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:</p>
 <ul>
-<li>o <code>cpi_bench</code> com uma cópia por DMA rodando em paralelo;</li>
-<li>o tempo da CNN no servidor da NPU.</li>
+<li><strong>RAM em BRAM, em 4 bancos.</strong> A busca da CPU continua com uma porta só dela. Os dados da CPU e os dois canais do DMA são arbitrados banco a banco, e só se esperam quando pedem o mesmo banco no mesmo ciclo.</li>
+<li><strong>Roteador do DMA.</strong> O DMA passa a acessar a RAM direto, sem passar pelo <em>crossbar</em>, como a CPU já faz. O resto do mapa continua pelo <em>crossbar</em>.</li>
+<li><strong>DDR2 como segunda região do mapa</strong>, em <code>0xC000_0000</code>:<ul>
+<li>a CPU a acessa por <em>caches</em> L1, uma de instruções e uma de dados;</li>
+<li>o DMA a acessa por uma porta nova do <em>crossbar</em>;</li>
+<li>um árbitro AXI4 junta as três origens na frente do controlador.</li>
 </ul>
-<h2 id="ram-em-bancos">RAM em bancos<a class="headerlink" href="#ram-em-bancos" title="Permanent link">&para;</a></h2>
+</li>
+<li><strong>RAM menor.</strong> Com a DDR2, a RAM em BRAM cai para 128 KB e fica com o que precisa de latência fixa: o núcleo do FreeRTOS, as interrupções, as pilhas e os <em>buffers</em> do DMA. A divisão é automática, pelo <code>link.ld</code>.</li>
+<li><strong>Cartão microSD como armazenamento:</strong> boot em dois estágios, uma partição FAT32 para trocar arquivos com o computador e uma partição LittleFS para os dados persistentes.</li>
+</ul>
+<p>É a organização dos microcontroladores que rodam FreeRTOS com memória externa, como o STM32H7 e o ESP32: memória interna de latência fixa para o que é crítico e memória externa grande, com <em>cache</em>, para o resto.</p>
+<h3 id="o-mapa-de-memoria">O mapa de memória<a class="headerlink" href="#o-mapa-de-memoria" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Região</th>
+<th>Antes</th>
+<th>Depois</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x0</code> Boot ROM</td>
+<td>4 KB</td>
+<td>4 KB (8 KB se o estágio 1 do boot crescer)</td>
+</tr>
+<tr>
+<td><code>0x8</code> RAM (BRAM)</td>
+<td>256 KB</td>
+<td>128 KB, configurável no <code>soc_config.yml</code></td>
+</tr>
+<tr>
+<td><code>0xC</code> DDR2</td>
+<td>—</td>
+<td>128 MB, executável e cacheável</td>
+</tr>
+<tr>
+<td>Periféricos</td>
+<td><code>0x1</code>–<code>0x7</code>, <code>0x9</code>–<code>0xB</code></td>
+<td>sem mudança</td>
+</tr>
+</tbody>
+</table>
+<h3 id="como-a-ddr2-cabe-no-espaco-de-enderecamento">Como a DDR2 cabe no espaço de endereçamento<a class="headerlink" href="#como-a-ddr2-cabe-no-espaco-de-enderecamento" title="Permanent link">&para;</a></h3>
+<p>Os endereços têm 32 bits (4 GB). O mapa divide esse espaço em 16 regiões de 256 MB, escolhidas por <code>addr[31:28]</code>, e a região <code>0xC</code> estava livre. A DDR2 ocupa <code>0xC000_0000</code>–<code>0xC7FF_FFFF</code>. O controlador recebe só o deslocamento <code>addr[26:0]</code>. Os outros 128 MB da região respondem com erro de decodificação.</p>
+<p>Não há conflito com o AXI, porque cada acesso tem um destino só, decidido por <code>addr[31:28]</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Quem acessa</th>
+<th>Região <code>0x8</code> (RAM)</th>
+<th>Região <code>0xC</code> (DDR2)</th>
+<th>Demais regiões</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Busca da CPU</td>
+<td>porta I da RAM</td>
+<td>L1-I</td>
+<td>ROM, ou erro se não for executável</td>
+</tr>
+<tr>
+<td>Dados da CPU</td>
+<td>porta D da RAM</td>
+<td>L1-D</td>
+<td><em>crossbar</em> AXI4-Lite</td>
+</tr>
+<tr>
+<td>DMA</td>
+<td>portas DMA-L e DMA-E da RAM</td>
+<td><em>crossbar</em> → porta da DDR2</td>
+<td><em>crossbar</em> AXI4-Lite</td>
+</tr>
+</tbody>
+</table>
+<p>O <em>crossbar</em> AXI4-Lite continua com as regras de hoje: ele não tem rajadas, então as <em>caches</em> não passam por ele. As L1 falam AXI4, com rajadas, direto com o árbitro da DDR2. O DMA continua AXI4-Lite até a porta da DDR2, onde um adaptador converte para AXI4.</p>
+<h2 id="etapa-1-ram-em-bancos">Etapa 1: RAM em bancos<a class="headerlink" href="#etapa-1-ram-em-bancos" title="Permanent link">&para;</a></h2>
+<p>Não depende da DDR2 e não muda o firmware: o mesmo endereço, o mesmo tamanho (256 KB nesta etapa) e o mesmo <code>link.ld</code>.</p>
+<h3 id="organizacao">Organização<a class="headerlink" href="#organizacao" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Divisão:</strong> os 256 KB em 4 bancos de 64 KB, entrelaçados por palavra (bits [3:2] do endereço). Assim, varreduras sequenciais da CPU, do DMA e da NPU se espalham pelos bancos, e dois gerenciadores em bancos diferentes trabalham no mesmo ciclo.</li>
-<li><strong>Porta A:</strong> cada banco é um <code>dual_port_ram</code> próprio. A porta A continua só das instruções, com o banco escolhido pelo endereço da busca e a resposta registrada, como o roteador do núcleo já faz.</li>
-<li><strong>Porta B:</strong> cada banco ganha um árbitro de três gerenciadores (CPU, adaptador AXI do DMA e NPU), com prioridade fixa e o mesmo <em>lock</em> do <code>bus_mux2</code> atual.</li>
-<li><strong>Adaptador AXI:</strong> o <code>axil_to_bus</code> da RAM, no começo, continua um só e distribui os pedidos pelo endereço, para não mudar o <em>crossbar</em>. Um adaptador por banco fica para depois.</li>
-<li><strong>Pré-busca sequencial:</strong> com o entrelaçamento por palavra, a próxima palavra está no banco seguinte. A pré-busca vira "ler o banco seguinte em paralelo", o que dá até quatro palavras por ciclo ao DMA.</li>
-<li><strong>Leitura antecipada do pipeline:</strong> volta aqui, com a dica do endereço indo só ao banco certo, um caminho bem mais curto que o atual até as 64 BRAMs.</li>
-<li><strong>Risco:</strong> o endereço das BRAMs passa por mais um multiplexador, o do banco, num caminho que já é crítico. Além disso, o entrelaçamento por palavra espalha cada banco pelo chip.</li>
-<li><strong>Alternativa,</strong> se a temporização não fechar: entrelaçar por bloco (bits altos do endereço). Os <em>buffers</em> da NPU e do DMA ficam num banco, e a pilha e os dados da CPU noutro, organizados pelo <code>link.ld</code>.</li>
-<li><strong>Critérios de aceitação:</strong><ul>
-<li>banda agregada CPU + DMA medida;</li>
-<li>CPI sem regressão com um gerenciador só;</li>
-<li>WNS ≥ 0 a 100 MHz.</li>
+<li><strong>4 bancos entrelaçados por palavra.</strong> O banco é <code>addr[3:2]</code>, e a linha dentro do banco é <code>addr[17:4]</code>. Palavras seguidas ficam em bancos seguidos, então uma varredura sequencial do DMA passa pelos quatro bancos, e a chance de cruzar com a CPU no mesmo banco é de 1 em 4.</li>
+<li><strong>Cada banco é uma BRAM de duas portas</strong>, como o <code>dual_port_ram</code> de hoje:<ul>
+<li><strong>porta A:</strong> só a busca de instruções da CPU, como hoje. A busca nunca espera os outros.</li>
+<li><strong>porta B:</strong> um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (D), a leitura do DMA (DMA-L) e a escrita do DMA (DMA-E).</li>
+</ul>
+</li>
+<li><strong>Nenhum nível lógico a mais na leitura.</strong> Uma RAM de 256 KB já é um multiplexador entre várias colunas de BRAM. O entrelaçamento muda só quais bits do endereço escolhem a coluna.</li>
+</ul>
+<h3 id="a-entidade-banked_ram">A entidade <code>banked_ram</code><a class="headerlink" href="#a-entidade-banked_ram" title="Permanent link">&para;</a></h3>
+<p>A RAM continua uma entidade só, que substitui o <code>dual_port_ram</code> no <code>soc_top</code>. Por fora, ela tem uma porta por fluxo, todas com o protocolo <code>vld</code>/<code>rdy</code> do <code>bus_pkg.vhd</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Porta</th>
+<th>Uso</th>
+<th>Operações</th>
+<th>Latência sem disputa</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I</td>
+<td>busca da CPU</td>
+<td>leitura</td>
+<td>dado no ciclo seguinte (fixa)</td>
+</tr>
+<tr>
+<td>D</td>
+<td>dados da CPU</td>
+<td>leitura e escrita, com máscara de bytes</td>
+<td>como hoje: leitura no ciclo seguinte, escrita no mesmo ciclo</td>
+</tr>
+<tr>
+<td>DMA-L</td>
+<td>canal de leitura do DMA</td>
+<td>leitura</td>
+<td>dado no ciclo seguinte, uma por ciclo</td>
+</tr>
+<tr>
+<td>DMA-E</td>
+<td>canal de escrita do DMA</td>
+<td>escrita, com máscara de bytes</td>
+<td>no mesmo ciclo</td>
+</tr>
+</tbody>
+</table>
+<p><strong><em>Generics</em>:</strong>
+- <code>G_SIZE</code>: o tamanho, vindo do <code>soc_config.yml</code>;
+- <code>G_BANKS</code>: o número de bancos, 4;
+- <code>G_INTERLEAVE</code>: <code>WORD</code> (padrão) ou <code>BLOCK</code>, a saída se a temporização não fechar (veja abaixo);
+- o arquivo de inicialização, como hoje.</p>
+<h3 id="arbitragem-na-porta-b-de-cada-banco">Arbitragem na porta B de cada banco<a class="headerlink" href="#arbitragem-na-porta-b-de-cada-banco" title="Permanent link">&para;</a></h3>
+<p>O algoritmo é <strong>prioridade fixa com envelhecimento</strong>. A CPU vem primeiro, porque cada ciclo de espera dela para o <em>pipeline</em> inteiro. O DMA tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>a cada ciclo, em cada banco b:
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  pedidos = portas com vld = 1 e banco(endereço) = b      (D, DMA-L, DMA-E)
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  se o contador de espera de algum canal do DMA chegou a N:
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      vence esse canal                                     (envelhecimento)
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  senão, se D está nos pedidos:
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      vence D                                              (CPU primeiro)
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  senão:
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>      vence DMA-L ou DMA-E, alternando entre os dois       (rodízio)
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  para cada canal do DMA que pediu e perdeu: contador += 1
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  para o canal que venceu: contador = 0
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  rdy = 1 só para quem venceu
+</span></code></pre></div>
+<ul>
+<li><strong>Tempo máximo de espera:</strong><ul>
+<li>a CPU espera no máximo 1 ciclo por acesso, quando um canal envelhecido do DMA vence;</li>
+<li>um canal do DMA espera no máximo N + 1 ciclos;</li>
+<li>a proposta é N = 4, a ajustar pela medida.</li>
+</ul>
+</li>
+<li><strong>Sem disputa, nada muda:</strong> com um gerenciador só, cada acesso é atendido no ciclo em que chega. É o critério de "CPI sem regressão".</li>
+<li><strong>Colisão de endereço:</strong> a CPU buscando uma instrução (porta A) no mesmo endereço que o DMA escreve (porta B), no mesmo ciclo, é código sendo modificado durante a execução. Já acontece hoje e fica como está: quem carrega código executa <code>fence.i</code> antes de saltar para ele.</li>
+</ul>
+<h3 id="o-roteador-do-dma">O roteador do DMA<a class="headerlink" href="#o-roteador-do-dma" title="Permanent link">&para;</a></h3>
+<p>Os dois canais do DMA saem em AXI4-Lite. O roteador decide, por <code>addr[31:28]</code>, entre as portas da RAM (<code>0x8</code>) e o <em>crossbar</em> (demais regiões). A pré-busca da porta B sai, porque com a porta direta e leituras encadeadas o DMA já lê uma palavra por ciclo.</p>
+<p>O AXI exige respostas na ordem dos pedidos, e a RAM responde mais rápido que o <em>crossbar</em>. Por isso:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>para cada canal (leitura e escrita), com pendentes e destino_atual:
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>  novo pedido com destino D:
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    se pendentes = 0 ou D = destino_atual: envia, destino_atual = D, pendentes += 1
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    senão: segura o pedido (arready/awready = 0) até pendentes = 0
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>  a cada resposta devolvida: pendentes -= 1
+</span></code></pre></div>
+<p>Trocar de destino só custa ciclos na fronteira entre uma faixa de endereços e outra, como numa cópia da RAM para a NPU, em que cada canal fica sempre no mesmo destino.</p>
+<h3 id="o-que-muda">O que muda<a class="headerlink" href="#o-que-muda" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Mudança</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rtl/soc/banked_ram.vhd</code></td>
+<td>novo: bancos, árbitros e as quatro portas</td>
+</tr>
+<tr>
+<td><code>rtl/soc/dma_router.vhd</code></td>
+<td>novo: decodificação e a regra de ordem das respostas</td>
+</tr>
+<tr>
+<td><code>rtl/soc/soc_top.vhd</code></td>
+<td>sai o <code>bus_mux2</code> e o <code>axil_to_bus</code> da RAM, entram o <code>banked_ram</code> e o roteador do DMA</td>
+</tr>
+<tr>
+<td><code>soc_config.yml</code> e gerador</td>
+<td>a RAM sai do <em>crossbar</em>, com um tipo de barramento novo, <code>local</code></td>
+</tr>
+<tr>
+<td><code>sim/soc/</code></td>
+<td>testes novos (abaixo); os do DMA passam a usar o roteador</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Verificação:</strong>
+- <strong><code>banked_ram</code>:</strong>
+    - as quatro portas ao mesmo tempo, em bancos diferentes, atendidas no mesmo ciclo;
+    - disputa no mesmo banco, com a espera máxima de cada porta conferida;
+    - máscara de bytes;
+    - teste aleatório contra um modelo de referência em Python.
+- <strong>Roteador do DMA:</strong> a ordem das respostas na troca de destino.
+- <strong>SoC:</strong> o <code>npu_desc_test</code> e os testes do DMA.</p>
+<p><strong>Critérios de aceitação:</strong>
+- o <code>cpi_bench</code> igual ao de hoje (1,36 no rv32im) sem DMA;
+- o <code>cpi_bench</code> com uma cópia por DMA em paralelo, comparado com hoje;
+- a banda do DMA com a CPU rodando;
+- WNS ≥ 0 a 100 MHz.</p>
+<p><strong>Risco:</strong> o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Se esse caminho não fechar, há duas saídas:
+- registrar a decisão do árbitro, ao custo de um ciclo só para o DMA;
+- entrelaçar por bloco (<code>G_INTERLEAVE = BLOCK</code>, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o <code>link.ld</code> põe cada coisa.</p>
+<h2 id="etapa-2-ddr2-e-caches-l1">Etapa 2: DDR2 e caches L1<a class="headerlink" href="#etapa-2-ddr2-e-caches-l1" title="Permanent link">&para;</a></h2>
+<h3 id="reducao-da-bram">Redução da BRAM<a class="headerlink" href="#reducao-da-bram" title="Permanent link">&para;</a></h3>
+<p>Com a DDR2, a RAM em BRAM guarda só o que precisa de latência fixa:
+- o início do programa e os tratadores de <em>trap</em>;
+- o núcleo do FreeRTOS e as interrupções;
+- os dados pequenos;
+- o <em>heap</em> do FreeRTOS, com as pilhas e os objetos do <em>kernel</em>;
+- os <em>buffers</em> do DMA.</p>
+<p>128 KB sobram para isso, e o tamanho continua configurável (64, 128 ou 256 KB).</p>
+<table>
+<thead>
+<tr>
+<th>Bloco</th>
+<th style="text-align: right;">BRAM36 hoje</th>
+<th style="text-align: right;">BRAM36 depois</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAM principal</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">32 (128 KB)</td>
+</tr>
+<tr>
+<td>L1-I e L1-D (dados)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr>
+<td>Tags das L1</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0 (LUTRAM)</td>
+</tr>
+<tr>
+<td>FIFOs do conversor de relógio da DDR2</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">~2</td>
+</tr>
+<tr>
+<td>Memória de vídeo, NPU, DMA e Boot ROM</td>
+<td style="text-align: right;">43,5</td>
+<td style="text-align: right;">43,5</td>
+</tr>
+<tr>
+<td><strong>Total (de 135)</strong></td>
+<td style="text-align: right;"><strong>107,5 (79,6%)</strong></td>
+<td style="text-align: right;"><strong>~79,5 (~59%)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Menos BRAMs na RAM também encurtam os fios de endereço e de dados que vão até elas. Isso tende a ajudar o caminho crítico de hoje, que é a leitura da BRAM até o PC. Dimensionar a memória de vídeo pelas 76.800 posições que realmente usa libera mais blocos, se for preciso.</p>
+<h3 id="controlador-ddr2">Controlador DDR2<a class="headerlink" href="#controlador-ddr2" title="Permanent link">&para;</a></h3>
+<p>O Artix-7 não tem controlador de DDR no silício. O IP MIG (<em>Memory Interface Generator</em>) da Xilinx gera o controlador, com uma porta AXI4 subordinada. Na configuração de referência da Digilent para a Nexys A7, os detalhes estão em <a href="../axi4-lite/#ddr2">Projeto: AXI4-Lite e APB</a>:
+- o chip de 16 bits roda a 325 MHz;
+- o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
+- o relógio de referência de 200 MHz vem do MMCM.</p>
+<p><strong>Organização:</strong>
+- <strong>Árbitro AXI4 em VHDL, simulável.</strong> Ele entrega ao subsistema da DDR2 uma porta AXI4 só, de 32 bits, a 100 MHz.
+- <strong>Subsistema da DDR2 (<code>ddr2_top</code>), só na placa:</strong> o conversor de relógio e o de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG.
+- <strong>Simulação:</strong> o GHDL não simula o MIG, que é gerado em Verilog. Nos testes, o subsistema vira o modelo <code>AxiRam</code> do <code>cocotbext-axi</code>, com latência configurável (25 ciclos, por exemplo).
+- <strong>Calibração:</strong> na energização, o MIG calibra a interface. Um bit de <em>status</em> (calibração concluída) vai para o <code>sysid</code>, e o boot espera esse bit antes de usar a DDR2.
+- <strong>Alternativa a medir:</strong> com a memória a 400 MHz, o lado do usuário fica em 100 MHz, e o conversor de relógio sai.</p>
+<h3 id="arbitro-axi4">Árbitro AXI4<a class="headerlink" href="#arbitro-axi4" title="Permanent link">&para;</a></h3>
+<p>São três origens: a L1-I, a L1-D e a porta da DDR2 no <em>crossbar</em>, que é o DMA.</p>
+<ul>
+<li><strong>Rodízio (<em>round-robin</em>) por transação.</strong> Uma rajada inteira passa antes da próxima, e cada origem espera no máximo as rajadas das outras duas.</li>
+<li>Os canais de leitura (AR/R) e de escrita (AW/W/B) são arbitrados separadamente.</li>
+<li>O ID AXI de cada transação é o número da origem. As respostas voltam para quem pediu pelo ID.</li>
+<li>No começo, cada origem tem no máximo uma transação pendente.</li>
+</ul>
+<h3 id="l1-i-cache-de-instrucoes">L1-I (cache de instruções)<a class="headerlink" href="#l1-i-cache-de-instrucoes" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tamanho</td>
+<td>4 KB, mapeamento direto</td>
+</tr>
+<tr>
+<td>Linha</td>
+<td>32 bytes (8 palavras), 128 linhas</td>
+</tr>
+<tr>
+<td>Divisão do endereço (região <code>0xC</code>)</td>
+<td>palavra <code>[4:2]</code>, índice <code>[11:5]</code>, <em>tag</em> <code>[26:12]</code> (15 bits)</td>
+</tr>
+<tr>
+<td>Dados</td>
+<td>1 BRAM36 (1024 × 32): porta de leitura para a CPU, porta de escrita para o preenchimento</td>
+</tr>
+<tr>
+<td><em>Tags</em></td>
+<td>LUTRAM (128 × 15)</td>
+</tr>
+<tr>
+<td>Bits de válida</td>
+<td>128 <em>flip-flops</em>, para o <code>fence.i</code> limpar tudo num ciclo</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Acerto:</strong>
+1. O endereço chega com a busca e vai para a BRAM de dados e para a LUTRAM das <em>tags</em>.
+2. No ciclo seguinte, a <em>tag</em> lida é comparada com a do endereço. Se forem iguais e a linha for válida, a cache levanta o <code>rdy</code> com a instrução: a mesma latência da RAM.</p>
+<p><strong>Falta</strong> (a máquina de estados):
+1. <strong>Pedido:</strong> uma rajada AR <code>WRAP</code> de 8 palavras, começando pela palavra pedida (palavra crítica primeiro).
+2. <strong>Preenchimento:</strong> cada palavra que chega é escrita na BRAM. Quando chega a palavra pedida, ela já vai para a CPU (<em>early restart</em>). As buscas seguintes na mesma linha esperam o fim do preenchimento.
+3. <strong>Fim:</strong> grava a <em>tag</em>, marca a linha como válida e volta a atender acertos.</p>
+<p><strong>Casos especiais:</strong>
+- <strong>Desvio durante o preenchimento:</strong> o preenchimento termina, porque a linha ainda é útil, e a resposta é descartada pela lógica que o núcleo já tem (<code>s_lost</code>).
+- <strong><code>fence.i</code>:</strong> zera todos os bits de válida. O núcleo passa a avisar a cache por um pulso, porque hoje trata o <code>fence.i</code> como NOP, e descarta as instruções já buscadas depois dele.
+- <strong>Erro na rajada:</strong> a linha não é validada, e a busca recebe o erro (<em>instruction access fault</em>).</p>
+<p><strong>Risco:</strong> o multiplexador entre a instrução da RAM e a da L1-I fica no caminho crítico (BRAM → ID → PC). Se não fechar, a saída da L1-I passa a ser registrada: o acerto custa 2 ciclos, só para o código que roda da DDR2.</p>
+<h3 id="l1-d-cache-de-dados">L1-D (cache de dados)<a class="headerlink" href="#l1-d-cache-de-dados" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tamanho</td>
+<td>4 KB, mapeamento direto (2 vias com LRU de 1 bit, se a medida justificar)</td>
+</tr>
+<tr>
+<td>Linha</td>
+<td>32 bytes, 128 linhas, mesma divisão do endereço da L1-I</td>
+</tr>
+<tr>
+<td>Política</td>
+<td><em>write-back</em> com <em>write-allocate</em></td>
+</tr>
+<tr>
+<td>Dados</td>
+<td>1 BRAM36, com escrita por byte</td>
+</tr>
+<tr>
+<td><em>Tags</em></td>
+<td>LUTRAM; bits de válida e suja em <em>flip-flops</em></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Algoritmos:</strong>
+- <strong><em>Load</em> com acerto:</strong> o dado sai no ciclo seguinte, como na RAM.
+- <strong><em>Store</em> com acerto:</strong> o endereço vem do registrador EX/MEM. A <em>tag</em> é lida da LUTRAM e comparada no mesmo ciclo, e o acerto habilita a escrita dos bytes na BRAM. A linha fica marcada como suja.
+- <strong>Falta:</strong>
+    1. A vítima é a linha no mesmo índice.
+    2. Se a vítima for válida e suja, a cache a escreve de volta: uma rajada AW <code>INCR</code> de 8 palavras, lidas da BRAM, e a espera da resposta B.
+    3. A cache busca a linha nova: uma rajada AR <code>WRAP</code> com a palavra pedida primeiro.
+    4. A cache grava a <em>tag</em>, marca a linha como válida e limpa, e completa o acesso. Um <em>load</em> recebe a palavra assim que ela chega; um <em>store</em> escreve depois do preenchimento.
+- <strong>Melhoria depois:</strong> um <em>buffer</em> de 32 bytes para a vítima, que permite buscar a linha nova antes de escrever a velha. A falta passa a custar uma rajada, e não duas.
+- <strong>Sem <em>cache</em>:</strong> só a região <code>0xC</code> passa pela L1-D. Os periféricos nunca passam.
+- <strong>Erro na escrita de volta:</strong> chega depois que o <em>store</em> já terminou, então não dá para gerar uma exceção precisa. O erro vira uma fonte de interrupção na PLIC.</p>
+<p><strong>Manutenção da <em>cache</em> (extensão Zicbom):</strong> o núcleo passa a decodificar três instruções padrão do RISC-V, todas aplicadas à linha que contém o endereço em <code>rs1</code>. Fora da região <code>0xC</code>, as três são NOP.</p>
+<table>
+<thead>
+<tr>
+<th>Instrução</th>
+<th>Efeito</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cbo.clean</code></td>
+<td>escreve a linha de volta se estiver suja; ela continua válida</td>
+</tr>
+<tr>
+<td><code>cbo.inval</code></td>
+<td>invalida a linha sem escrever de volta</td>
+</tr>
+<tr>
+<td><code>cbo.flush</code></td>
+<td>escreve de volta, se estiver suja, e invalida</td>
+</tr>
+</tbody>
+</table>
+<p>Para limpar a <em>cache</em> inteira, um CSR próprio percorre os 128 índices.</p>
+<h3 id="coerencia-com-o-dma-por-software">Coerência com o DMA (por software)<a class="headerlink" href="#coerencia-com-o-dma-por-software" title="Permanent link">&para;</a></h3>
+<p>O DMA não enxerga a L1-D. As regras ficam dentro da HAL, e quem usa o DMA não precisa lembrar delas:</p>
+<table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>O que a HAL faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>O DMA vai ler um <em>buffer</em> na DDR2 escrito pela CPU</td>
+<td><code>cbo.clean</code> na faixa, antes de disparar</td>
+</tr>
+<tr>
+<td>O DMA vai escrever num <em>buffer</em> na DDR2</td>
+<td><code>cbo.flush</code> na faixa antes de disparar, e <code>cbo.inval</code> depois de terminar</td>
+</tr>
+<tr>
+<td>Código carregado na DDR2 (pelo boot ou por um carregador)</td>
+<td><code>cbo.clean</code> na faixa e <code>fence.i</code> antes de saltar</td>
+</tr>
+<tr>
+<td><em>Buffer</em> na RAM em BRAM (<code>0x8</code>)</td>
+<td>nada: a RAM não tem <em>cache</em></td>
+</tr>
+</tbody>
+</table>
+<p>Os <em>buffers</em> de DMA na DDR2 precisam ser alinhados e ter tamanho múltiplo de 32 bytes. Assim uma linha nunca mistura um <em>buffer</em> com outra variável. A macro <code>DMA_BUFFER</code> cuida disso e, por padrão, põe o <em>buffer</em> na RAM em BRAM, onde não há nada a fazer.</p>
+<h3 id="o-que-muda_1">O que muda<a class="headerlink" href="#o-que-muda_1" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Mudança</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rtl/soc/l1_icache.vhd</code>, <code>rtl/soc/l1_dcache.vhd</code></td>
+<td>novos</td>
+</tr>
+<tr>
+<td><code>rtl/soc/axi4_arbiter.vhd</code>, <code>rtl/soc/axil_to_axi4.vhd</code></td>
+<td>novos: o árbitro e o adaptador do DMA</td>
+</tr>
+<tr>
+<td><code>rtl/fpga/ddr2_top.vhd</code></td>
+<td>novo, só na placa: o MIG e os conversores, com os pinos da DDR2 no XDC</td>
+</tr>
+<tr>
+<td><code>rtl/soc/cpu_mem_router.vhd</code></td>
+<td>a região <code>0xC</code> vai para as L1</td>
+</tr>
+<tr>
+<td><code>rtl/core/pipeline</code></td>
+<td>Zicbom, o pulso do <code>fence.i</code> e o descarte das instruções buscadas depois dele</td>
+</tr>
+<tr>
+<td><code>soc_config.yml</code></td>
+<td>o subordinado <code>ddr2</code> (<code>0xC000_0000</code>, 128 MB, <code>exec</code> e <code>cacheable</code>), desligável</td>
+</tr>
+<tr>
+<td><code>sysid</code></td>
+<td>o bit de calibração da DDR2</td>
+</tr>
+<tr>
+<td><code>sim/soc/</code></td>
+<td>o modelo <code>AxiRam</code> no lugar da DDR2</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Verificação:</strong>
+- <strong>Caches:</strong>
+    - acerto e falta;
+    - escrita de volta;
+    - rajada <code>WRAP</code> com a palavra crítica primeiro;
+    - Zicbom e <code>fence.i</code>;
+    - teste aleatório de <em>loads</em> e <em>stores</em> contra um modelo de memória.
+- <strong>Placa:</strong> um teste de memória que escreve e confere os 128 MB.</p>
+<p><strong>Medidas:</strong>
+- o CPI do <code>cpi_bench</code> rodando da DDR2;
+- a taxa de acerto de cada L1;
+- a banda de cópia, pela CPU e pelo DMA;
+- o tempo da CNN com os pesos na DDR2.</p>
+<p><strong>Nexys 4:</strong> a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (<code>ddr2</code> desligado no <code>soc_config.yml</code>), com tudo na BRAM.</p>
+<h2 id="divisao-automatica-no-linkld">Divisão automática no <code>link.ld</code><a class="headerlink" href="#divisao-automatica-no-linkld" title="Permanent link">&para;</a></h2>
+<p>Quem escreve o programa não escolhe onde as coisas ficam: o <code>link.ld</code> da plataforma decide. As macros só servem para quem quiser mudar a escolha.</p>
+<table>
+<thead>
+<tr>
+<th>Vai para a RAM em BRAM (rápida, latência fixa)</th>
+<th>Vai para a DDR2 (grande, com <em>cache</em>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_start</code> e os tratadores de <em>trap</em></td>
+<td>o resto do código (<code>.text</code>)</td>
+</tr>
+<tr>
+<td>o núcleo do FreeRTOS (<code>tasks</code>, <code>queue</code>, <code>list</code>, <code>timers</code>) e o <em>port</em></td>
+<td>as constantes (<code>.rodata</code>), como os pesos de uma rede</td>
+</tr>
+<tr>
+<td>as rotinas de interrupção da HAL (seção <code>.text.isr</code>)</td>
+<td>os dados inicializados e os não inicializados grandes (<code>.data</code>, <code>.bss</code>)</td>
+</tr>
+<tr>
+<td>os dados pequenos (<code>.sdata</code>, <code>.sbss</code>)</td>
+<td>o <em>heap</em> da <code>newlib</code> (<code>malloc</code>)</td>
+</tr>
+<tr>
+<td>o <em>heap</em> do FreeRTOS (pilhas e objetos do <em>kernel</em>) e a pilha das interrupções</td>
+<td></td>
+</tr>
+<tr>
+<td>os <em>buffers</em> de DMA (<code>DMA_BUFFER</code>) e o que tiver <code>FAST_CODE</code> ou <code>FAST_DATA</code></td>
+<td>o que tiver <code>BIG_DATA</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Como o <em>linker</em> decide:</strong>
+- <strong>Por arquivo de objeto:</strong> o núcleo do FreeRTOS é escolhido pelo nome dos arquivos (<code>*tasks.o(.text*)</code>).
+- <strong>Por seção:</strong> as rotinas de interrupção da HAL e as macros usam seções próprias.
+- <strong>Por tamanho:</strong> o GCC já põe em <code>.sdata</code>/<code>.sbss</code> os objetos até <code>-msmall-data-limit</code> bytes (8 por padrão). A plataforma sobe para 64, e as variáveis pequenas vão para a BRAM sozinhas.</p>
+<p>Um esboço:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>MEMORY
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>{
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>  ram (rwx) : ORIGIN = 0x80000800, LENGTH = 128K - 2K
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>  ddr (rwx) : ORIGIN = 0xC0000000, LENGTH = 127M     /* o último 1 MB é do estágio 2 do boot */
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>}
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>REGION_ALIAS(&quot;FAST&quot;, ram);
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>REGION_ALIAS(&quot;BIG&quot;,  ddr);      /* sem DDR2 (Nexys 4): REGION_ALIAS(&quot;BIG&quot;, ram) */
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
+</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>SECTIONS
+</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>{
+</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>  .fast_text : {
+</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>    KEEP(*(.text.start))
+</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>    *(.text.trap*) *(.text.isr*) *(.fast.text*)
+</span><span id="__span-2-14"><a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>    *tasks.o(.text*) *queue.o(.text*) *list.o(.text*) *timers.o(.text*) *port*.o(.text*)
+</span><span id="__span-2-15"><a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>  } &gt; FAST
+</span><span id="__span-2-16"><a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>  .fast_data : { *(.sdata*) *(.fast.data*) } &gt; FAST
+</span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>  .fast_bss (NOLOAD) : { *(.sbss*) *(.fast.bss*) *(.dma*) } &gt; FAST
+</span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a>  .text   : { *(.text*) }   &gt; BIG
+</span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>  .rodata : { *(.rodata*) } &gt; BIG
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>  .data   : { *(.data*) }   &gt; BIG
+</span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>  .bss (NOLOAD) : { *(.bss*) *(COMMON) } &gt; BIG
+</span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a>  __heap_start = ALIGN(16);                /* malloc da newlib: do fim do .bss ao fim da DDR2 */
+</span><span id="__span-2-23"><a id="__codelineno-2-23" name="__codelineno-2-23" href="#__codelineno-2-23"></a>  __heap_end   = ORIGIN(BIG) + LENGTH(BIG);
+</span><span id="__span-2-24"><a id="__codelineno-2-24" name="__codelineno-2-24" href="#__codelineno-2-24"></a>}
+</span></code></pre></div>
+<p><strong>Detalhes:</strong>
+- <strong>Endereço de carga igual ao de execução:</strong> o boot grava cada segmento direto no endereço final, então o <code>start.s</code> não copia nada (veja a imagem segmentada, abaixo). Ele continua só zerando os <code>.bss</code>.
+- <strong>Sem DDR2, o mesmo código compila:</strong> com o <em>alias</em> <code>BIG</code> apontando para a RAM, tudo vai para a BRAM, como hoje.
+- <strong><em>Heap</em> em dois níveis:</strong>
+    - o do FreeRTOS (<code>pvPortMalloc</code>) fica na BRAM, com <code>configAPPLICATION_ALLOCATED_HEAP = 1</code> e o <code>ucHeap</code> em <code>.fast.bss</code>, e cai de 96 KB para uns 48 KB;
+    - o <code>malloc</code> da <code>newlib</code> usa a DDR2, para os dados grandes, protegido por <code>__malloc_lock</code>/<code>__malloc_unlock</code> com o FreeRTOS.
+- <strong>Estouro:</strong> o GNU <code>ld</code> não transborda uma região para outra sozinho. Se a BRAM encher, ele para com <code>region 'ram' overflowed by N bytes</code>. O <em>build</em> imprime a ocupação de cada região, e o ajuste é mover algo com <code>BIG_DATA</code> ou aumentar a RAM.
+- <strong>Macros</strong> (num cabeçalho novo da BSP, <code>mem_attrs.h</code>):
+    - <code>FAST_CODE</code>, <code>FAST_DATA</code> e <code>BIG_DATA</code> escolhem a região;
+    - <code>DMA_BUFFER</code> alinha em 32 bytes e põe na BRAM.
+- <strong>PlatformIO:</strong> o pacote <code>framework-azedinha</code> leva o <code>link.ld</code> novo e a <em>flag</em> <code>-msmall-data-limit=64</code>. O <code>SOC_HAS_DDR2</code> do <code>soc_config.h</code> escolhe o <em>alias</em>.</p>
+<h2 id="o-cartao-microsd-como-armazenamento">O cartão microSD como armazenamento<a class="headerlink" href="#o-cartao-microsd-como-armazenamento" title="Permanent link">&para;</a></h2>
+<h3 id="hoje">Hoje<a class="headerlink" href="#hoje" title="Permanent link">&para;</a></h3>
+<p>O <em>bootloader</em> da Boot ROM (3,1 KB de 4 KB) espera ~1 s por um programa pela UART. Se não receber, carrega o programa gravado em blocos fixos do cartão, logo depois do MBR, sem sistema de arquivos (<a href="../../perifericos/sd/#formato-no-cartao">Cartão microSD</a>). O programa é um binário contíguo, a partir de <code>0x8000_0800</code>.</p>
+<h3 id="a-imagem-segmentada">A imagem segmentada<a class="headerlink" href="#a-imagem-segmentada" title="Permanent link">&para;</a></h3>
+<p>Com duas regiões (<code>0x8</code> e <code>0xC</code>), um binário contíguo não funciona mais: o espaço de <code>0x8000_0800</code> a <code>0xC000_0000</code> daria 1 GB de zeros. A imagem passa a ser uma lista de segmentos, gerada do ELF (os cabeçalhos <code>PT_LOAD</code>) por uma ferramenta nova, <code>tools/mkimage.py</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Tamanho</th>
+<th>Conteúdo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>magic</code></td>
+<td>4 B</td>
+<td><code>"RVIM"</code></td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>4 B</td>
+<td>versão do formato</td>
+</tr>
+<tr>
+<td><code>entry</code></td>
+<td>4 B</td>
+<td>endereço de entrada (<code>_start</code>)</td>
+</tr>
+<tr>
+<td><code>nseg</code></td>
+<td>4 B</td>
+<td>número de segmentos</td>
+</tr>
+<tr>
+<td>segmentos</td>
+<td>12 B cada</td>
+<td><code>addr</code>, <code>size</code>, <code>crc32</code></td>
+</tr>
+<tr>
+<td>dados</td>
+<td>—</td>
+<td>o conteúdo dos segmentos, em sequência</td>
+</tr>
+</tbody>
+</table>
+<p>Os <code>.bss</code> não vão na imagem. O mesmo formato serve para a UART e para o cartão.</p>
+<h3 id="boot-em-dois-estagios">Boot em dois estágios<a class="headerlink" href="#boot-em-dois-estagios" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Estágio 1, na Boot ROM.</strong><ul>
+<li>Continua aceitando o programa pela UART, para o desenvolvimento.</li>
+<li>Se não receber nada, carrega o estágio 2 dos blocos fixos do cartão, como faz hoje com o programa. Confere o CRC e salta.</li>
+<li>Com a DDR2, espera o bit de calibração e carrega o estágio 2 no último 1 MB dela, que o <code>link.ld</code> das aplicações deixa livre.</li>
+<li>Se o carregador de segmentos não couber nos 4 KB, a ROM vai para 8 KB (+1 BRAM36).</li>
+</ul>
+</li>
+<li><strong>Estágio 2, no cartão.</strong><ol>
+<li>Inicializa o cartão a 25 MHz e monta a partição FAT32.</li>
+<li>Lê <code>/boot/app.img</code> e grava cada segmento no endereço dele, conferindo o CRC.</li>
+<li>Faz <code>cbo.clean</code> nos segmentos da DDR2, executa <code>fence.i</code> e salta para a entrada.</li>
+<li>Sem cartão, sem FAT ou sem programa, espera pela UART. Um programa recebido com <code>--save</code> é gravado como <code>/boot/app.img</code>.</li>
+</ol>
+</li>
+<li><strong>Sem DDR2 (Nexys 4):</strong> o estágio 1 carrega o programa direto dos blocos fixos, como hoje.</li>
+</ol>
+<p>Para trocar o programa, basta copiar o <code>app.img</code> para o cartão no computador, como se faz com a <em>flash</em> de uma placa de desenvolvimento.</p>
+<h3 id="organizacao-do-cartao">Organização do cartão<a class="headerlink" href="#organizacao-do-cartao" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Faixa</th>
+<th>Conteúdo</th>
+<th>Visível no computador</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bloco 0</td>
+<td>MBR (tabela de partições)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>blocos 1 a 8191 (até 4 MB)</td>
+<td>cabeçalho e estágio 2 do boot, em blocos fixos</td>
+<td>não</td>
+</tr>
+<tr>
+<td>partição 1, FAT32 (quase todo o cartão)</td>
+<td><code>/boot/app.img</code>, arquivos do usuário, <em>logs</em> em CSV</td>
+<td>sim</td>
+</tr>
+<tr>
+<td>partição 2, LittleFS (16 MB, por exemplo)</td>
+<td>configurações e dados persistentes</td>
+<td>não</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Por que dois sistemas de arquivos:</strong>
+- <strong>FAT32</strong>, pela biblioteca FatFs: é o que o computador lê e escreve, para trocar programas e arquivos.
+- <strong>LittleFS:</strong> resiste a queda de energia. Os metadados são copiados antes de alterados (<em>copy-on-write</em>), e uma escrita interrompida não corrompe o sistema de arquivos, o que pode acontecer com o FAT. Os dados que precisam sobreviver ao reinício ficam nele.</p>
+<p>O cartão já tem o próprio controlador de desgaste (FTL), então o nivelamento de desgaste do LittleFS é um bônus, não o motivo.</p>
+<h3 id="pilha-de-software">Pilha de software<a class="headerlink" href="#pilha-de-software" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Camada</th>
+<th>Componente</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Aplicação</td>
+<td>arquivos (<code>f_open</code>/<code>lfs_file_open</code>) e um armazenamento chave-valor</td>
+</tr>
+<tr>
+<td>Sistemas de arquivos</td>
+<td>FatFs (licença BSD de 1 cláusula) e LittleFS (BSD de 3 cláusulas), em <code>sw/lib/</code></td>
+</tr>
+<tr>
+<td>Dispositivo de blocos</td>
+<td><code>hal_sd</code>: ler e escrever blocos de 512 bytes, com comandos de múltiplos blocos (CMD18 e CMD25) e endereçamento SDHC</td>
+</tr>
+<tr>
+<td><em>Hardware</em></td>
+<td>o controlador SPI do cartão (<code>sd_spi</code>), que já existe</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Concorrência:</strong> um <em>mutex</em> do FreeRTOS no <code>hal_sd</code>, porque os dois sistemas de arquivos dividem o mesmo SPI. A FatFs usa <code>FF_FS_REENTRANT</code> com os ganchos de <em>mutex</em>, e o LittleFS usa os ganchos de <code>lock</code> e <code>unlock</code>.</li>
+<li><strong>LittleFS no cartão:</strong><ul>
+<li>blocos lógicos de 4 KB (8 setores), com leitura e escrita de 512 bytes;</li>
+<li><code>block_cycles</code> de 500;</li>
+<li>o número de blocos tirado do tamanho da partição.</li>
+</ul>
+</li>
+<li><strong>Armazenamento chave-valor:</strong> <code>kv_set</code> e <code>kv_get</code> guardam cada registro num arquivo do LittleFS. A troca é atômica: a função escreve num arquivo novo e renomeia por cima do antigo. Equivale ao NVS do ESP32.</li>
+<li><strong>Desempenho:</strong> o SPI vai até 25 MHz (<code>DIV = 1</code>), o que dá algo entre 1,5 e 2 MB/s efetivos. Um programa de 1 MB carrega em menos de 1 s. As evoluções possíveis:<ul>
+<li>FIFO e DMA no controlador do cartão, para liberar a CPU durante as transferências;</li>
+<li>um controlador SD nativo de 4 bits, se o slot da placa tiver as quatro linhas de dados ligadas.</li>
 </ul>
 </li>
 </ul>
-<h2 id="ddr2-e-caches">DDR2 e caches<a class="headerlink" href="#ddr2-e-caches" title="Permanent link">&para;</a></h2>
+<h3 id="relogio">Relógio<a class="headerlink" href="#relogio" title="Permanent link">&para;</a></h3>
+<p>A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:</p>
 <ol>
-<li><strong>Controlador.</strong> O MIG do Vivado gera o controlador da DDR2 da Nexys A7: relógio de referência de 200 MHz e interface de usuário a 100 MHz, ou à metade. Ele fica ligado a uma porta AXI4 com rajadas e é testado com um programa que escreve e confere os 128 MB.</li>
-<li><strong>Mapa.</strong> A região <code>0x4000_0000</code> (128 MB) entra no <code>soc_config.yml</code>, não executável no começo. A BRAM continua como memória rápida, para a pilha, os vetores e o código crítico, e o <em>bootloader</em> não muda.</li>
-<li><strong>Cache de dados.</strong> 4 KB, mapeamento direto, linhas de 32 bytes, <em>write-back</em> com <em>write-allocate</em>. Fica entre o roteador do núcleo e a porta AXI4 da DDR, e só atende essa região; os periféricos continuam sem cache.</li>
-<li><strong>Cache de instruções.</strong> 4 KB, só leitura, invalidada inteira pelo <code>fence.i</code>. A região da DDR passa a ser executável, e nos acertos a busca atende o pipeline com uma instrução por ciclo.</li>
-<li><strong>Coerência.</strong> O DMA e a NPU acessam a DDR direto. A HAL ganha <code>cache_flush</code> e <code>cache_invalidate</code> por faixa de endereço (por um CSR próprio ou uma instrução <em>custom</em>), usadas antes e depois de cada transferência.</li>
-<li><strong>Uso.</strong> O <em>bootloader</em> carrega do cartão SD para a DDR programas maiores que a BRAM, e o FreeRTOS põe o <em>heap</em> na DDR.</li>
+<li><strong>Relógio por software:</strong> o <code>mtime</code> do CLINT conta o tempo desde o reset. A data e a hora são acertadas pela UART (pela GUI, por exemplo), e a última hora conhecida fica salva no LittleFS. Depois de um reinício, o relógio continua dali, mas atrasado pelo tempo em que a placa ficou desligada.</li>
+<li><strong>Relógio de verdade:</strong> um Pmod RTCC (MCP79410, I²C, com bateria). Exige um controlador I²C novo no APB.</li>
 </ol>
-<p><strong>Medidas:</strong></p>
-<ul>
-<li>CPI do <code>cpi_bench</code> rodando da DDR, com e sem caches;</li>
-<li>taxa de acerto das caches;</li>
-<li>banda de cópia, pela CPU e pelo DMA;</li>
-<li>tempo da CNN com os pesos na DDR.</li>
-</ul>
-<p><strong>Riscos:</strong></p>
-<ul>
-<li>O MIG ocupa um banco de E/S e precisa de restrições próprias no XDC.</li>
-<li>O domínio de relógio do MIG exige FIFOs assíncronas.</li>
-<li>Uma falta na cache custa 20 a 30 ciclos, então o ganho depende da taxa de acerto.</li>
-<li>A Nexys 4 tem outra memória externa (Cellular RAM de 16 MB), com outro controlador.</li>
-</ul>
-<p>Esta etapa também é a base do <a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/108">roteiro para o Linux</a>, que precisa de megabytes de memória.</p>
+<h3 id="o-que-muda_2">O que muda<a class="headerlink" href="#o-que-muda_2" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>Mudança</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sw/lib/fatfs/</code>, <code>sw/lib/littlefs/</code></td>
+<td>bibliotecas externas, com as licenças</td>
+</tr>
+<tr>
+<td><code>sw/platform/bsp/hal/hal_sd.*</code></td>
+<td>novo: o dispositivo de blocos, a partir do código do <em>bootloader</em></td>
+</tr>
+<tr>
+<td><code>sw/platform/bootloader/</code></td>
+<td>o estágio 1 com a imagem segmentada; o estágio 2 novo (<code>boot2/</code>)</td>
+</tr>
+<tr>
+<td><code>tools/mkimage.py</code>, <code>upload.py</code>, <code>sd_image.py</code></td>
+<td>a imagem segmentada e a gravação em <code>/boot/app.img</code></td>
+</tr>
+<tr>
+<td><code>sw/apps/</code></td>
+<td>exemplos: arquivos na FAT32, chave-valor no LittleFS e o relógio</td>
+</tr>
+<tr>
+<td>PlatformIO</td>
+<td>o pacote gera o <code>app.img</code> no <em>build</em></td>
+</tr>
+</tbody>
+</table>
+<h2 id="roteiro">Roteiro<a class="headerlink" href="#roteiro" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Conteúdo</th>
+<th>Depende de</th>
+<th>Critério de aceitação</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>RAM em bancos e roteador do DMA (#107)</td>
+<td>—</td>
+<td>CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0</td>
+</tr>
+<tr>
+<td>2a</td>
+<td>MIG, porta da DDR2 para o DMA, teste dos 128 MB</td>
+<td>—</td>
+<td>o teste de memória passa na placa</td>
+</tr>
+<tr>
+<td>2b</td>
+<td>L1-I, L1-D, Zicbom e <code>fence.i</code> (#106)</td>
+<td>2a</td>
+<td>CPI e taxa de acerto medidos, WNS ≥ 0</td>
+</tr>
+<tr>
+<td>2c</td>
+<td><code>link.ld</code> com a divisão automática, <code>mkimage.py</code> e o carregador de segmentos</td>
+<td>2b</td>
+<td>o FreeRTOS e a CNN rodando com a divisão</td>
+</tr>
+<tr>
+<td>2d</td>
+<td>Redução da RAM para 128 KB</td>
+<td>2c</td>
+<td>a ocupação de BRAM e o WNS medidos</td>
+</tr>
+<tr>
+<td>3a</td>
+<td><code>hal_sd</code>, FatFs e LittleFS, com os exemplos</td>
+<td>— (só software)</td>
+<td>arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas</td>
+</tr>
+<tr>
+<td>3b</td>
+<td>Boot em dois estágios a partir da FAT32</td>
+<td>2c e 3a</td>
+<td>a placa liga e roda o <code>app.img</code> do cartão, sem o computador</td>
+</tr>
+</tbody>
+</table>
+<p>A etapa 3a não depende de <em>hardware</em> novo e pode correr em paralelo com a 1.</p>
 <h2 id="pontos-em-aberto">Pontos em aberto<a class="headerlink" href="#pontos-em-aberto" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Entrelaçamento dos bancos:</strong> por palavra (mais banda) ou por bloco (mais simples, com temporização mais folgada)?</li>
-<li><strong>Caches:</strong> o tamanho inicial (4 KB cada) e se a cache de instruções entra já na primeira versão.</li>
-<li><strong>Nexys 4:</strong> entra na mesma etapa, com a Cellular RAM, ou fica só a Nexys A7?</li>
+<li><strong>Entrelaçamento:</strong> por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.</li>
+<li><strong>Envelhecimento:</strong> o limite N do árbitro dos bancos, a ajustar pela medida.</li>
+<li><strong>Tamanho da RAM em BRAM</strong> depois da DDR2: 64 ou 128 KB.</li>
+<li><strong>L1-D:</strong> mapeamento direto ou 2 vias.</li>
+<li><strong>Relógio da DDR2:</strong> o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.</li>
+<li><strong>Boot ROM:</strong> fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.</li>
+<li><strong>Relógio:</strong> por software ou com o Pmod RTCC.</li>
 </ul>
 
 
@@ -2002,7 +3360,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:35:13 UTC">31 de dezembro de 2026 03:35:13</span>
   </span>
 
     
