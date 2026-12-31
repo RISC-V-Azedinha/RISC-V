@@ -1848,6 +1848,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#perfis-e-nucleos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Perfis e núcleos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#caminho-critico" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1986,6 +1997,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#perfis-e-nucleos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Perfis e núcleos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#caminho-critico" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2066,13 +2088,13 @@
 
 
 <h1 id="resultados-da-sintese">Resultados da síntese<a class="headerlink" href="#resultados-da-sintese" title="Permanent link">&para;</a></h1>
-<p>Esta página resume os relatórios gerados pelo <code>make fpga-build</code> para a <strong>Nexys A7-100T</strong> (dispositivo <code>xc7a100tcsg324-1</code>), com o SoC completo da versão 2.5:
+<p>Esta página resume os relatórios gerados pelo <code>make fpga-build</code> para a <strong>Nexys A7-100T</strong> (dispositivo <code>xc7a100tcsg324-1</code>), com o SoC completo da versão 3.0:
 - núcleo <em>pipeline</em> RV32IM;
 - <em>crossbar</em> AXI4-Lite e ponte APB;
 - Boot ROM de 8 KB e RAM em 4 bancos;
 - controlador DDR2, com a <em>cache</em> de 8 KB, o MIG e o conversor de relógio;
 - DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB.</p>
-<p>Os relatórios ficam em <code>build/fpga/&lt;placa&gt;/reports/</code> e são refeitos a cada síntese. Os números abaixo são da síntese de 31/12/2026, com o Vivado 2025.2, depois do roteamento e da otimização física.</p>
+<p>Os relatórios ficam em <code>build/fpga/&lt;placa&gt;/reports/</code> e são refeitos a cada síntese. Os números abaixo são dos <em>bitstreams</em> da release v3.0.0 (31/12/2026, Vivado 2025.2), depois do roteamento e da otimização física.</p>
 <table>
 <thead>
 <tr>
@@ -2113,30 +2135,30 @@
 <tbody>
 <tr>
 <td>LUTs</td>
-<td style="text-align: right;">18.642</td>
-<td style="text-align: right;">29,4%</td>
-<td style="text-align: right;">12.373</td>
+<td style="text-align: right;">18.862</td>
+<td style="text-align: right;">29,8%</td>
+<td style="text-align: right;">12.461</td>
 <td style="text-align: right;">63.400</td>
 </tr>
 <tr>
 <td>— como lógica</td>
-<td style="text-align: right;">17.392</td>
-<td style="text-align: right;">27,4%</td>
-<td style="text-align: right;"></td>
+<td style="text-align: right;">17.612</td>
+<td style="text-align: right;">27,8%</td>
+<td style="text-align: right;">12.096</td>
 <td style="text-align: right;">63.400</td>
 </tr>
 <tr>
 <td>— como memória (RAM distribuída e registradores de deslocamento)</td>
 <td style="text-align: right;">1.250</td>
 <td style="text-align: right;">6,6%</td>
-<td style="text-align: right;"></td>
+<td style="text-align: right;">365</td>
 <td style="text-align: right;">19.000</td>
 </tr>
 <tr>
 <td>Registradores (<em>flip-flops</em>)</td>
-<td style="text-align: right;">17.401</td>
+<td style="text-align: right;">17.352</td>
 <td style="text-align: right;">13,7%</td>
-<td style="text-align: right;">11.085</td>
+<td style="text-align: right;">11.166</td>
 <td style="text-align: right;">126.800</td>
 </tr>
 <tr>
@@ -2162,7 +2184,7 @@
 </tr>
 </tbody>
 </table>
-<p>Na Nexys A7, um terço das LUTs a mais vem da DDR2, e quase tudo é da Xilinx: o MIG ocupa 3.922 LUTs e o conversor de relógio AXI, 417. A <em>cache</em> do controlador, escrita no projeto, ocupa 1.639. Sem a DDR2, o SoC da Nexys 4 fica praticamente do tamanho da v2.4.1 (12.207 LUTs). Os 46 pinos a mais são os da DDR2.</p>
+<p>Na Nexys A7, um terço das LUTs a mais vem da DDR2, e quase tudo é da Xilinx: o MIG ocupa 3.920 LUTs e o conversor de relógio AXI, 419. A <em>cache</em> do controlador, escrita no projeto, ocupa 1.667. Sem a DDR2, o SoC da Nexys 4 fica praticamente do tamanho da v2.4.1 (12.207 LUTs). O mapa compacto da v3.0 quase não mudou a área: a decodificação ficou mais simples no <em>crossbar</em> e ganhou um estado na ponte APB. Os 46 pinos a mais são os da DDR2.</p>
 <p>O recurso que limita o projeto continua sendo a <strong>memória em bloco</strong>, com 83% ocupados:
 - a RAM principal de 256 KB ocupa 64 blocos;
 - a memória de vídeo, declarada com <span class="arithmatex">\(2^{17}\)</span> posições de 1 byte (128 KB), ocupa 32 blocos, embora a imagem use só 76.800 bytes;
@@ -2191,15 +2213,15 @@
 <tbody>
 <tr>
 <td>NPU (<code>npu_axil</code>)</td>
-<td style="text-align: right;">4.720 (25,3%)</td>
-<td style="text-align: right;">4.905</td>
+<td style="text-align: right;">4.808 (25,5%)</td>
+<td style="text-align: right;">4.789</td>
 <td style="text-align: right;">10 (4 + 12 × ½)</td>
 <td style="text-align: right;">32</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
 <td>MIG da DDR2 (IP da Xilinx)</td>
-<td style="text-align: right;">3.922 (21,0%)</td>
+<td style="text-align: right;">3.920 (20,8%)</td>
 <td style="text-align: right;">3.600</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2207,31 +2229,31 @@
 </tr>
 <tr>
 <td>Núcleo RV32IM <em>pipeline</em></td>
-<td style="text-align: right;">3.417 (18,3%)</td>
-<td style="text-align: right;">2.317</td>
+<td style="text-align: right;">3.444 (18,3%)</td>
+<td style="text-align: right;">2.316</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">4</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td><em>Cache</em> da DDR2 (<code>ddr2_cache</code>)</td>
-<td style="text-align: right;">1.639 (8,8%)</td>
-<td style="text-align: right;">1.127</td>
+<td style="text-align: right;">1.667 (8,8%)</td>
+<td style="text-align: right;">1.128</td>
 <td style="text-align: right;">4</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">pela placa</td>
 </tr>
 <tr>
 <td><em>Crossbar</em> AXI4-Lite (com os <em>register slices</em>)</td>
-<td style="text-align: right;">1.530 (8,2%)</td>
-<td style="text-align: right;">1.589</td>
+<td style="text-align: right;">1.644 (8,7%)</td>
+<td style="text-align: right;">1.605</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td>Depurador (UART e GDB)</td>
-<td style="text-align: right;">912</td>
+<td style="text-align: right;">883</td>
 <td style="text-align: right;">592</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2239,15 +2261,15 @@
 </tr>
 <tr>
 <td>Ponte AXI4-Lite → APB (com a decodificação dos periféricos)</td>
-<td style="text-align: right;">806</td>
-<td style="text-align: right;">108</td>
+<td style="text-align: right;">787</td>
+<td style="text-align: right;">115</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td>Conversor de relógio AXI (100 ↔ 81,25 MHz, IP da Xilinx)</td>
-<td style="text-align: right;">417</td>
+<td style="text-align: right;">419</td>
 <td style="text-align: right;">1.146</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2255,7 +2277,7 @@
 </tr>
 <tr>
 <td>RAM principal em 4 bancos (256 KB)</td>
-<td style="text-align: right;">323</td>
+<td style="text-align: right;">328</td>
 <td style="text-align: right;">83</td>
 <td style="text-align: right;"><strong>64</strong></td>
 <td style="text-align: right;">—</td>
@@ -2263,7 +2285,7 @@
 </tr>
 <tr>
 <td>GPIO (portas, <em>displays</em>, LEDs RGB)</td>
-<td style="text-align: right;">303</td>
+<td style="text-align: right;">302</td>
 <td style="text-align: right;">827</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2271,7 +2293,7 @@
 </tr>
 <tr>
 <td>DMA</td>
-<td style="text-align: right;">238</td>
+<td style="text-align: right;">235</td>
 <td style="text-align: right;">296</td>
 <td style="text-align: right;">0,5</td>
 <td style="text-align: right;">—</td>
@@ -2279,7 +2301,7 @@
 </tr>
 <tr>
 <td>UART2</td>
-<td style="text-align: right;">90</td>
+<td style="text-align: right;">91</td>
 <td style="text-align: right;">88</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2287,15 +2309,15 @@
 </tr>
 <tr>
 <td>VGA</td>
-<td style="text-align: right;">80</td>
-<td style="text-align: right;">108</td>
+<td style="text-align: right;">81</td>
+<td style="text-align: right;">137</td>
 <td style="text-align: right;"><strong>32</strong></td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">sim</td>
 </tr>
 <tr>
 <td>UART</td>
-<td style="text-align: right;">76</td>
+<td style="text-align: right;">75</td>
 <td style="text-align: right;">82</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2303,7 +2325,7 @@
 </tr>
 <tr>
 <td>PLIC</td>
-<td style="text-align: right;">73</td>
+<td style="text-align: right;">68</td>
 <td style="text-align: right;">174</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: right;">—</td>
@@ -2327,16 +2349,16 @@
 </tr>
 <tr>
 <td>Roteador do núcleo, Boot ROM (8 KB), <code>sysid</code> e topo</td>
-<td style="text-align: right;">40</td>
-<td style="text-align: right;">147</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">162</td>
 <td style="text-align: right;">2</td>
 <td style="text-align: right;">—</td>
 <td style="text-align: center;">não</td>
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td style="text-align: right;"><strong>18.642</strong></td>
-<td style="text-align: right;"><strong>17.401</strong></td>
+<td style="text-align: right;"><strong>18.862</strong></td>
+<td style="text-align: right;"><strong>17.352</strong></td>
 <td style="text-align: right;"><strong>112,5</strong></td>
 <td style="text-align: right;"><strong>36</strong></td>
 <td style="text-align: center;"></td>
@@ -2346,10 +2368,10 @@
 <p>O que a tabela mostra:</p>
 <ul>
 <li><strong>A DDR2 custa cerca de 6.000 LUTs, e dois terços são do MIG.</strong> A <em>cache</em> (1.639 LUTs) é a maior parte do que o projeto escreveu para a DDR2: as <em>tags</em>, as três portas (dados, busca e DMA), as duas máquinas de falta, o <em>buffer</em> de linha e o rodízio dos canais AXI4. O MIG e o conversor só entram na Nexys A7. Na Nexys 4, o <code>soc_top</code> é sintetizado com <code>G_DDR2 = false</code>, e a região <code>0xC</code> responde com erro.</li>
-<li><strong>A RAM em bancos custa 90 LUTs a mais que a RAM antiga</strong> (323 contra 233), pelos quatro árbitros e pela escolha do dado de leitura. Ela ocupa os mesmos 64 blocos.</li>
+<li><strong>A RAM em bancos custa 95 LUTs a mais que a RAM antiga</strong> (328 contra 233), pelos quatro árbitros e pela escolha do dado de leitura. Ela ocupa os mesmos 64 blocos.</li>
 <li><strong>A NPU continua o maior bloco escrito no projeto,</strong> com 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para cerca de 4.700 LUTs e saiu da lista de caminhos críticos.</li>
-<li><strong>O núcleo <em>pipeline</em> custa cerca de 750 LUTs e 650 <em>flip-flops</em> a mais que o multiciclo</strong> (3.417 contra 2.679 LUTs): os registradores de <em>pipeline</em>, a fila de busca, o encaminhamento e a detecção de <em>hazards</em>.</li>
-<li><strong>A ponte APB não é tão grande quanto parece.</strong> Das 806 LUTs da linha, só umas 130 são da ponte: a FSM, o endereço, o dado de leitura e a escolha do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (<code>-flatten_hierarchy rebuilt</code>): os multiplexadores de leitura, as prioridades da PLIC, a escrita no <code>mtime</code> do CLINT e as decodificações de escrita.</li>
+<li><strong>O núcleo <em>pipeline</em> custa cerca de 750 LUTs e 650 <em>flip-flops</em> a mais que o multiciclo</strong> (3.444 contra 2.679 LUTs): os registradores de <em>pipeline</em>, a fila de busca, o encaminhamento e a detecção de <em>hazards</em>.</li>
+<li><strong>A ponte APB não é tão grande quanto parece.</strong> Das 787 LUTs da linha, só umas 130 são da ponte: a FSM, o endereço, o dado de leitura e a escolha da janela do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (<code>-flatten_hierarchy rebuilt</code>): os multiplexadores de leitura, as prioridades da PLIC, a escrita no <code>mtime</code> do CLINT e as decodificações de escrita.</li>
 <li><strong>Os periféricos de controle são baratos:</strong> mesmo somando a parte deles que aparece na ponte, a UART, o SD e o CLINT ficam perto de 100 LUTs cada, e a PLIC, de 250.</li>
 <li><strong>A memória está em dois blocos grandes:</strong> a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.</li>
 </ul>
@@ -2367,30 +2389,94 @@
 <tbody>
 <tr>
 <td><em>Setup</em> (WNS)</td>
-<td style="text-align: right;">+0,208 ns</td>
-<td style="text-align: right;">57.003</td>
-<td style="text-align: right;">+0,214 ns</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">56.895</td>
+<td style="text-align: right;">+0,262 ns</td>
 </tr>
 <tr>
 <td><em>Hold</em> (WHS)</td>
-<td style="text-align: right;">+0,030 ns</td>
-<td style="text-align: right;">57.001</td>
-<td style="text-align: right;"></td>
+<td style="text-align: right;">+0,026 ns</td>
+<td style="text-align: right;">56.893</td>
+<td style="text-align: right;">+0,019 ns</td>
 </tr>
 <tr>
 <td>Largura de pulso (WPWS)</td>
 <td style="text-align: right;">+0,206 ns</td>
-<td style="text-align: right;">19.738</td>
-<td style="text-align: right;"></td>
+<td style="text-align: right;">19.676</td>
+<td style="text-align: right;">+3,750 ns</td>
 </tr>
 </tbody>
 </table>
-<p>Os números são os dos <em>bitstreams</em> da release v2.5.0. A Nexys A7 fechou na tentativa 3 do <code>build.tcl</code>, e a Nexys 4, na tentativa 2.</p>
-<p>O projeto mantém uma folga de <em>setup</em> de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. Ela absorve a variação entre sínteses: o posicionamento muda com qualquer detalhe, e o mesmo RTL da v2.4.1 já deu +0,014 ns e +0,168 ns em duas sínteses. Para chegar lá com a DDR2, o <code>build.tcl</code> tenta até seis estratégias de implementação e fica com a primeira que passa da folga pedida (<a href="../sintese/">Síntese em FPGA</a>). O RTL também ajudou:
+<p>Os números são os dos <em>bitstreams</em> da release v3.0.0. A Nexys 4 fechou na primeira tentativa do <code>build.tcl</code>. A Nexys A7 só passou da meta com uma incerteza extra de 0,9 ns no posicionamento (a sétima estratégia): as seis primeiras pararam entre −0,17 e +0,16 ns.</p>
+<p>Na v3.0, o primeiro caminho crítico da Nexys A7 foi um fio sem lógica nenhuma: o contador horizontal da VGA ia direto ao endereço dos 32 BRAMs da memória de vídeo, espalhados pelo chip (8,6 ns só de roteamento, WNS de +0,18 ns). O endereço passou a ser registrado; como um <em>pixel</em> dura 4 ciclos do relógio, a imagem não muda.</p>
+<p>O projeto mantém uma folga de <em>setup</em> de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. Ela absorve a variação entre sínteses: o posicionamento muda com qualquer detalhe, e o mesmo RTL da v2.4.1 já deu +0,014 ns e +0,168 ns em duas sínteses. Para chegar lá com a DDR2, o <code>build.tcl</code> tenta até sete estratégias de implementação e fica com a primeira que passa da folga pedida (<a href="../sintese/">Síntese em FPGA</a>). O RTL também ajudou:
 - a comparação de <em>tag</em> do DMA na <em>cache</em> passou a ser registrada;
 - uma falta da CPU passou a ser decidida no ciclo seguinte;
 - os multiplexadores do roteador viraram AND-OR com seleção registrada.</p>
 <p>O histórico: na v1.5, a folga era de 18 ps (0 ps com a extensão M); os <em>register slices</em> do <em>crossbar</em> a levaram a 164 ps na v2.0, e ela ficou em 118 ps na v2.1, com o depurador novo. Com o núcleo <em>pipeline</em> (v2.4), ela ficou entre 0 e 170 ps, conforme a síntese. As comparações dos <em>breakpoints</em> e <em>watchpoints</em> são registradas para ficar fora do caminho que congela o núcleo; sem isso, a v2.1 não fechava (WNS de −0,55 ns).</p>
+<h3 id="perfis-e-nucleos">Perfis e núcleos<a class="headerlink" href="#perfis-e-nucleos" title="Permanent link">&para;</a></h3>
+<p>Os cinco <em>bitstreams</em> da release v3.0.0. O perfil <code>tudo</code> é igual ao da Nexys A7. O <code>minimo</code> deixa só o núcleo, as memórias, a UART, o CLINT, o <code>sysid</code> e o depurador (<a href="../../soc/memoria-dma/#perfis-de-sintese">Perfis de síntese</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Síntese</th>
+<th style="text-align: right;">LUTs</th>
+<th style="text-align: right;">FFs</th>
+<th style="text-align: right;">BRAM36</th>
+<th style="text-align: right;">DSPs</th>
+<th style="text-align: right;">WNS</th>
+<th style="text-align: right;">WHS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nexys A7, <em>pipeline</em> (<code>nexys_a7</code>, <code>tudo</code>)</td>
+<td style="text-align: right;">18.862</td>
+<td style="text-align: right;">17.352</td>
+<td style="text-align: right;">112,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">+0,026 ns</td>
+</tr>
+<tr>
+<td>Nexys 4, <em>pipeline</em> (<code>nexys4</code>)</td>
+<td style="text-align: right;">12.461</td>
+<td style="text-align: right;">11.166</td>
+<td style="text-align: right;">108,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">+0,019 ns</td>
+</tr>
+<tr>
+<td>Nexys A7, <em>pipeline</em>, perfil <code>minimo</code></td>
+<td style="text-align: right;">9.474</td>
+<td style="text-align: right;">8.163</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">+0,461 ns</td>
+<td style="text-align: right;">+0,052 ns</td>
+</tr>
+<tr>
+<td>Nexys A7, multiciclo</td>
+<td style="text-align: right;">17.845</td>
+<td style="text-align: right;">16.850</td>
+<td style="text-align: right;">112,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,503 ns</td>
+<td style="text-align: right;">+0,008 ns</td>
+</tr>
+<tr>
+<td>Nexys 4, multiciclo</td>
+<td style="text-align: right;">11.465</td>
+<td style="text-align: right;">10.600</td>
+<td style="text-align: right;">108,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,513 ns</td>
+<td style="text-align: right;">+0,034 ns</td>
+</tr>
+</tbody>
+</table>
+<p>O perfil mínimo tem metade das LUTs e menos da metade dos blocos de RAM: os 66 blocos são a RAM (64) e a Boot ROM (2). O multiciclo custa cerca de 1.000 LUTs a menos que o <em>pipeline</em> e fecha com o dobro da folga.</p>
 <h3 id="caminho-critico">Caminho crítico<a class="headerlink" href="#caminho-critico" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2402,27 +2488,27 @@
 <tbody>
 <tr>
 <td>Origem</td>
-<td><code>U_RAM/GEN_BANKS[3].ram_reg_0_3</code> (um banco da RAM: a instrução buscada)</td>
+<td><code>U_DDR2/GEN_LANES[1].ram_reg</code> (uma via da <em>cache</em> da DDR2: a instrução buscada)</td>
 </tr>
 <tr>
 <td>Destino</td>
-<td><code>U_CORE/r_pc_reg[29]</code> (o PC)</td>
+<td><code>U_CORE/r_pc_reg[6]_rep</code> (o PC)</td>
 </tr>
 <tr>
 <td>Atraso total</td>
-<td>9,794 ns</td>
+<td>10,169 ns (o relógio chega 0,44 ns mais tarde ao destino)</td>
 </tr>
 <tr>
 <td>Lógica</td>
-<td>3,446 ns (35%), em 8 níveis (inclui os ~2 ns de leitura da BRAM)</td>
+<td>3,818 ns (38%), em 11 níveis (inclui os ~2 ns de leitura da BRAM)</td>
 </tr>
 <tr>
 <td>Roteamento</td>
-<td>6,348 ns (65%)</td>
+<td>6,351 ns (62%)</td>
 </tr>
 </tbody>
 </table>
-<p>O caminho é o mesmo da v2.4.1, agora com a escolha do banco no meio. A instrução sai da BRAM no início do ciclo e é decodificada em ID. Se for um <code>jal</code> ou um desvio para trás (previsão BTFN), o alvo carrega o PC no mesmo ciclo. Como nas versões anteriores, o atraso é dominado pelo <strong>roteamento</strong>: os fios entre as LUTs custam mais que as LUTs. Na v2.1, com o multiciclo, o caminho crítico era a resposta de um acesso fora da RAM, do <em>crossbar</em> até o PC.</p>
+<p>O caminho é o mesmo das versões anteriores, com a instrução vindo da <em>cache</em> da DDR2 em vez de um banco da RAM (os dois passam pelo roteador do núcleo e chegam ao PC pela mesma lógica). A instrução sai da BRAM no início do ciclo e é decodificada em ID. Se for um <code>jal</code> ou um desvio para trás (previsão BTFN), o alvo carrega o PC no mesmo ciclo. Como nas versões anteriores, o atraso é dominado pelo <strong>roteamento</strong>: os fios entre as LUTs custam mais que as LUTs. Na v2.1, com o multiciclo, o caminho crítico era a resposta de um acesso fora da RAM, do <em>crossbar</em> até o PC.</p>
 <h3 id="frequencia-maxima-teste-a-125-mhz-v21-multiciclo">Frequência máxima: teste a 125 MHz (v2.1, multiciclo)<a class="headerlink" href="#frequencia-maxima-teste-a-125-mhz-v21-multiciclo" title="Permanent link">&para;</a></h3>
 <p>Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898 ns e 2.822 caminhos violando, o que dá uma frequência máxima perto de <strong>112 MHz</strong>. Os caminhos que falham se dividem em quatro grupos de tamanho parecido, com piores folgas entre −0,85 e −0,90 ns:</p>
 <table>
@@ -2525,7 +2611,7 @@
 <tbody>
 <tr>
 <td>E/S (sobretudo os pinos da DDR2)</td>
-<td style="text-align: right;">0,552</td>
+<td style="text-align: right;">0,544</td>
 </tr>
 <tr>
 <td>MMCMs e PLL (relógios do sistema e do MIG)</td>
@@ -2533,7 +2619,7 @@
 </tr>
 <tr>
 <td>Sinais e lógica</td>
-<td style="text-align: right;">0,163</td>
+<td style="text-align: right;">0,165</td>
 </tr>
 <tr>
 <td>PHASERs do MIG</td>
@@ -2541,15 +2627,19 @@
 </tr>
 <tr>
 <td>Relógios</td>
-<td style="text-align: right;">0,086</td>
+<td style="text-align: right;">0,087</td>
 </tr>
 <tr>
 <td>Blocos de RAM</td>
-<td style="text-align: right;">0,069</td>
+<td style="text-align: right;">0,062</td>
+</tr>
+<tr>
+<td>DSPs e XADC</td>
+<td style="text-align: right;">0,023</td>
 </tr>
 <tr>
 <td><strong>Dinâmica</strong></td>
-<td style="text-align: right;"><strong>1,335</strong></td>
+<td style="text-align: right;"><strong>1,324</strong></td>
 </tr>
 <tr>
 <td>Estática do dispositivo</td>
@@ -2557,15 +2647,15 @@
 </tr>
 <tr>
 <td><strong>Total</strong></td>
-<td style="text-align: right;"><strong>1,450</strong></td>
+<td style="text-align: right;"><strong>1,439</strong></td>
 </tr>
 </tbody>
 </table>
-<p>Na Nexys A7, o SoC consome cerca de 1,45 W, com a junção a 31,6 °C. Na v2.4.1, sem a DDR2, eram 0,43 W. A diferença é quase toda da interface da DDR2: os pinos de E/S com terminação, os PHASERs, o PLL e o MMCM do MIG. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia entre sínteses). Para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.</p>
+<p>Na Nexys A7, o SoC consome cerca de 1,44 W, com a junção a 31,6 °C. Na v2.4.1, sem a DDR2, eram 0,43 W. A diferença é quase toda da interface da DDR2: os pinos de E/S com terminação, os PHASERs, o PLL e o MMCM do MIG. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia entre sínteses). Para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.</p>
 <h2 id="como-reproduzir">Como reproduzir<a class="headerlink" href="#como-reproduzir" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7
 </span></code></pre></div>
-<p>A tabela por bloco sai de <code>report_utilization -hierarchical -hierarchical_depth 3</code>, executado no Vivado sobre o <em>checkpoint</em> <code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>. Os relatórios saem em <code>build/fpga/nexys_a7/reports/</code>, e o registro completo do Vivado, em <code>build/fpga/nexys_a7/logs/build.log</code>. Para a Nexys 4, use <code>BOARD=nexys4</code>: o dispositivo é o mesmo, mas a síntese sai sem a DDR2 (12.373 LUTs, 108,5 blocos de RAM e WNS de +0,491 ns na v2.5). O fluxo está descrito em <a href="../sintese/">Síntese em FPGA</a>.</p>
+<p>A tabela por bloco sai de <code>report_utilization -hierarchical -hierarchical_depth 3</code>, executado no Vivado sobre o <em>checkpoint</em> <code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>. Os relatórios saem em <code>build/fpga/nexys_a7/reports/</code>, e o registro completo do Vivado, em <code>build/fpga/nexys_a7/logs/build.log</code>. Para a Nexys 4, use <code>BOARD=nexys4</code>: o dispositivo é o mesmo, mas a síntese sai sem a DDR2 (12.461 LUTs, 108,5 blocos de RAM e WNS de +0,262 ns na v3.0). O fluxo está descrito em <a href="../sintese/">Síntese em FPGA</a>.</p>
 
 
 
@@ -2586,7 +2676,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 17:05:03 UTC">31 de dezembro de 2026 17:05:03</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 22:51:58 UTC">31 de dezembro de 2026 22:51:58</span>
   </span>
 
     

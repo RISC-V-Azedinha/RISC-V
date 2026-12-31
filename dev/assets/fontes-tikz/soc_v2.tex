@@ -154,14 +154,15 @@
 
 \node[arr,asub] (npu) at (23.60,-1.40) {\textbf{NPU}\\ \footnotesize arranjo sistólico $4\times4$};
 \draw[bus] (20.65,-1.40) -- (npu.west);
-\node[font=\footnotesize,above] at (21.20,-1.35) {\texttt{0x9}};
+\node[font=\footnotesize,above] at (21.20,-1.35) {\texttt{0x2}};
 
 \node[ppu,asub] (vga) at (23.60,-3.10) {\textbf{VGA}\\ \footnotesize memória de vídeo};
 \draw[bus] (20.65,-3.10) -- (vga.west);
-\node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x3}};
+\node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x2}};
 
 \node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-6.50) {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
 \draw[bus] (20.65,-6.50) -- (ponte.west);
+\node[font=\footnotesize,above] at (21.20,-6.45) {\texttt{0x1}};
 
 % ==================================================================== %
 %  PERIFÉRICOS (APB)
@@ -175,14 +176,14 @@
 \node[planelbl,rotate=-90] at (35.25,-6.65) {Periféricos (APB)};
 
 \foreach \i/\addr/\sty/\name/\ext in {
-    0/0x1/ppu/{\textbf{UART}}/{USB-UART},
-    1/0xA/ppu/{\textbf{UART2}}/{Pmod JA},
+    0/0x0/ppu/{\textbf{UART}}/{USB-UART},
+    1/0x1/ppu/{\textbf{UART2}}/{Pmod JA},
     2/0x2/ppu/{\textbf{GPIO}}/{LEDs, chaves, botões,\\ 7 seg., RGB, Pmods},
-    3/0x7/ppu/{\textbf{Cartão SD} (SPI)}/{boot, programas\\ e arquivos},
+    3/0x3/ppu/{\textbf{Cartão SD} (SPI)}/{boot, programas\\ e arquivos},
     4/0x4/fifo/{\textbf{DMA} (configuração)}/{},
     5/0x5/ctrl/{\textbf{CLINT}}/{},
-    6/0x6/ctrl/{\textbf{PLIC}}/{},
-    7/0xB/mem/{\textbf{ID do SoC} (\texttt{sysid})}/{versão, clock, núcleo,\\ periféricos, build}} {
+    6/0x400/ctrl/{\textbf{PLIC}}/{},
+    7/0x6/mem/{\textbf{ID do SoC} (\texttt{sysid})}/{versão, clock, núcleo,\\ periféricos, build}} {
   \pgfmathsetmacro{\y}{-0.85-1.25*\i}
   \node[\sty,sub] at (30.10,\y) {\name};
   \draw[bus] (27.35,\y) -- (28.30,\y);
@@ -196,6 +197,6 @@
 \node[slice] at (0.00,-15.00) {};
 \node[anchor=west,font=\footnotesize] at (0.30,-15.00) {registrador entre gerenciador e interconexão (\emph{register slice})};
 \node[anchor=west,font=\footnotesize] at (10.20,-15.00)
-      {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
+      {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa; no APB, janela \texttt{0x1000\_0000} $+\;n\times$ 4 KB};
 
 \end{tikzpicture}

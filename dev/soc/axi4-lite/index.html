@@ -2638,6 +2638,7 @@
 - <strong>Preparação:</strong> <code>PSEL</code>.
 - <strong>Acesso:</strong> <code>PENABLE</code>, até o <code>PREADY</code> do periférico.</p>
 <p>Uma transação por vez: as leituras vêm de AR e voltam em R; as escritas esperam AW e W, em qualquer ordem, e respondem em B, com <code>PSTRB</code> = <code>WSTRB</code>.</p>
+<p><strong>Decodificação depois do registrador (v3.0).</strong> A ponte captura o endereço e só no ciclo seguinte (estado <code>S_DECODE</code>) escolhe a janela de 4 KB do periférico. A comparação dos bits 27 a 12 sai do caminho que vem do <em>crossbar</em>, e <code>PSEL</code>, <code>PADDR</code> e <code>PWDATA</code> saem todos de registradores, que vão longe até os periféricos espalhados pela FPGA. O custo é 1 ciclo a mais por acesso a um periférico de controle, raro diante dos acessos à RAM. As interrupções dos periféricos também passam por um registrador antes da PLIC.</p>
 <p>Para migrar sem quebrar nada, cada periférico atual entra no APB por um adaptador <code>apb_to_bus.vhd</code>, combinacional e de poucas portas:
 - <code>vld</code> = <code>PSEL and PENABLE</code>;
 - <code>PREADY</code> = <code>rdy</code>;
@@ -2837,7 +2838,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 17:48:23 UTC">31 de dezembro de 2026 17:48:23</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:22:29 UTC">31 de dezembro de 2026 19:22:29</span>
   </span>
 
     

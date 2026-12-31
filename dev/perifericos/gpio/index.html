@@ -1180,10 +1180,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#displays-de-7-segmentos-0x2000_0200" class="md-nav__link">
+  <a href="#displays-de-7-segmentos-0x1000_2200" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Displays de 7 Segmentos (0x2000_0200)
+        Displays de 7 Segmentos (0x1000_2200)
       
     </span>
   </a>
@@ -1191,10 +1191,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#leds-rgb-0x2000_0280" class="md-nav__link">
+  <a href="#leds-rgb-0x1000_2280" class="md-nav__link">
     <span class="md-ellipsis">
       
-        LEDs RGB (0x2000_0280)
+        LEDs RGB (0x1000_2280)
       
     </span>
   </a>
@@ -2021,10 +2021,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#displays-de-7-segmentos-0x2000_0200" class="md-nav__link">
+  <a href="#displays-de-7-segmentos-0x1000_2200" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Displays de 7 Segmentos (0x2000_0200)
+        Displays de 7 Segmentos (0x1000_2200)
       
     </span>
   </a>
@@ -2032,10 +2032,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#leds-rgb-0x2000_0280" class="md-nav__link">
+  <a href="#leds-rgb-0x1000_2280" class="md-nav__link">
     <span class="md-ellipsis">
       
-        LEDs RGB (0x2000_0280)
+        LEDs RGB (0x1000_2280)
       
     </span>
   </a>
@@ -2186,10 +2186,10 @@
 <p>No <code>soc_top</code>, cada pino de Pmod é um <code>inout</code>: ele só é dirigido quando a sua direção é saída; caso contrário fica em alta impedância e pode ser lido. Os pinos de cada placa estão em <code>fpga/constraints/nexys_a7.xdc</code> e <code>nexys4.xdc</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Pinos 2 e 3 do JA e a UART2</p>
-<p>Enquanto a UART2 estiver habilitada (registrador <code>EN</code> em <code>0xA000_0008</code>), os pinos 2 (bit 1) e 3 (bit 2) do JA pertencem a ela, e o que o GPIO programar para eles é ignorado; o registrador <code>IN</code> continua lendo os dois. Com a UART2 desabilitada, que é o estado após o reset, a porta JA inteira é GPIO. Ver <a href="../uart/#uart2-no-pmod-ja">UART2 no Pmod JA</a>.</p>
+<p>Enquanto a UART2 estiver habilitada (registrador <code>EN</code> em <code>0x1000_1008</code>), os pinos 2 (bit 1) e 3 (bit 2) do JA pertencem a ela, e o que o GPIO programar para eles é ignorado; o registrador <code>IN</code> continua lendo os dois. Com a UART2 desabilitada, que é o estado após o reset, a porta JA inteira é GPIO. Ver <a href="../uart/#uart2-no-pmod-ja">UART2 no Pmod JA</a>.</p>
 </div>
 <h2 id="mapa-de-memoria">Mapa de Memória<a class="headerlink" href="#mapa-de-memoria" title="Permanent link">&para;</a></h2>
-<p>O GPIO ocupa <code>0x2000_0000</code> a <code>0x2000_03FF</code>. Cada bloco ocupa 64 bytes (<code>addr[9:6]</code> escolhe o bloco e <code>addr[5:2]</code> o registrador).</p>
+<p>O GPIO ocupa <code>0x1000_2000</code> a <code>0x1000_23FF</code>. Cada bloco ocupa 64 bytes (<code>addr[9:6]</code> escolhe o bloco e <code>addr[5:2]</code> o registrador).</p>
 <table>
 <thead>
 <tr>
@@ -2199,39 +2199,39 @@
 </thead>
 <tbody>
 <tr>
-<td><code>0x2000_0000</code></td>
+<td><code>0x1000_2000</code></td>
 <td>Porta JA (Pmod JA)</td>
 </tr>
 <tr>
-<td><code>0x2000_0040</code></td>
+<td><code>0x1000_2040</code></td>
 <td>Porta JB (Pmod JB)</td>
 </tr>
 <tr>
-<td><code>0x2000_0080</code></td>
+<td><code>0x1000_2080</code></td>
 <td>Porta JC (Pmod JC)</td>
 </tr>
 <tr>
-<td><code>0x2000_00C0</code></td>
+<td><code>0x1000_20C0</code></td>
 <td>Porta JD (Pmod JD)</td>
 </tr>
 <tr>
-<td><code>0x2000_0100</code></td>
+<td><code>0x1000_2100</code></td>
 <td>Porta LED (LD0..LD15)</td>
 </tr>
 <tr>
-<td><code>0x2000_0140</code></td>
+<td><code>0x1000_2140</code></td>
 <td>Porta SW (SW0..SW15)</td>
 </tr>
 <tr>
-<td><code>0x2000_0180</code></td>
+<td><code>0x1000_2180</code></td>
 <td>Porta BTN (bit 0 = BTNU, 1 = BTND, 2 = BTNL, 3 = BTNR)</td>
 </tr>
 <tr>
-<td><code>0x2000_0200</code></td>
+<td><code>0x1000_2200</code></td>
 <td>Displays de 7 segmentos</td>
 </tr>
 <tr>
-<td><code>0x2000_0280</code></td>
+<td><code>0x1000_2280</code></td>
 <td>LEDs RGB</td>
 </tr>
 </tbody>
@@ -2305,7 +2305,7 @@
 </tbody>
 </table>
 <p>Pmods: o bit <em>i</em> da porta é o pino <em>i</em> do conector na ordem 1, 2, 3, 4, 7, 8, 9, 10 (os pinos 5/11 são GND e 6/12, 3,3 V).</p>
-<h3 id="displays-de-7-segmentos-0x2000_0200">Displays de 7 Segmentos (<code>0x2000_0200</code>)<a class="headerlink" href="#displays-de-7-segmentos-0x2000_0200" title="Permanent link">&para;</a></h3>
+<h3 id="displays-de-7-segmentos-0x1000_2200">Displays de 7 Segmentos (<code>0x1000_2200</code>)<a class="headerlink" href="#displays-de-7-segmentos-0x1000_2200" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -2348,7 +2348,7 @@
 </tbody>
 </table>
 <p>Segmentos crus: bit 0 = a, ..., bit 6 = g, bit 7 = ponto; 1 = aceso. O controlador acende um dígito por vez durante 2^14 ciclos (164 µs), o que dá cerca de 760 quadros por segundo.</p>
-<h3 id="leds-rgb-0x2000_0280">LEDs RGB (<code>0x2000_0280</code>)<a class="headerlink" href="#leds-rgb-0x2000_0280" title="Permanent link">&para;</a></h3>
+<h3 id="leds-rgb-0x1000_2280">LEDs RGB (<code>0x1000_2280</code>)<a class="headerlink" href="#leds-rgb-0x1000_2280" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
 <tr>
@@ -2447,7 +2447,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:22:29 UTC">31 de dezembro de 2026 19:22:29</span>
   </span>
 
     

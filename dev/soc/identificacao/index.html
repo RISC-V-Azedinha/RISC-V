@@ -2071,7 +2071,7 @@
 <h3 id="decisoes-de-projeto">Decisões de projeto<a class="headerlink" href="#decisoes-de-projeto" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Somente leitura, valores fixos na síntese.</strong> Nada no <code>sysid</code> muda em execução; ele é uma tabela de constantes. Isso o deixa pequeno e impossível de corromper por software.</li>
-<li><strong>No APB, numa região própria (<code>0xB</code>).</strong> Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos subordinados lentos e raros. A leitura acontece uma vez por programa.</li>
+<li><strong>No APB, numa janela de 4 KB da região dos periféricos de controle.</strong> O barramento de controle é o lugar dos subordinados lentos e raros. A leitura acontece uma vez por programa.</li>
 <li><strong>Um número mágico (<code>AZED</code>) antes de tudo.</strong> Permite distinguir "SoC sem <code>sysid</code>" (exceção de acesso ou um valor qualquer) de "<code>sysid</code> com outra versão". Por isso a HAL lê o <code>ID</code> primeiro, com um tratador de exceção temporário.</li>
 <li><strong>Valores tirados da mesma fonte do software.</strong> <code>VERSION</code>, <code>CLK_HZ</code> e <code>FEATURES</code> vêm do <code>soc_config.yml</code>, como o <code>soc_config.h</code>. Não há uma segunda lista para manter em dia, e a comparação usa as mesmas máscaras dos dois lados.</li>
 <li><strong>O commit no bitstream.</strong> O <code>BUILD</code> amarra a placa a um ponto exato do histórico, o que nenhum número de versão faz entre duas releases.</li>
@@ -2080,7 +2080,7 @@
 <h3 id="o-que-ele-nao-faz">O que ele não faz<a class="headerlink" href="#o-que-ele-nao-faz" title="Permanent link">&para;</a></h3>
 <p>O <code>sysid</code> diz o que foi sintetizado, não se o hardware funciona: um periférico presente em <code>FEATURES</code> pode estar com defeito, e os testes de <code>sw/tests/</code> continuam sendo o jeito de verificá-lo. Ele também não descreve parâmetros finos de cada periférico, como o tamanho de uma FIFO; se um dia isso for necessário, o caminho é estender os registradores em posições novas, sem mudar as existentes.</p>
 <h2 id="registradores">Registradores<a class="headerlink" href="#registradores" title="Permanent link">&para;</a></h2>
-<p>Base <code>0xB000_0000</code>. Todos são somente leitura; uma escrita responde com erro (<code>PSLVERR</code>), e a CPU recebe uma exceção de acesso no <em>store</em>. As posições livres leem 0.</p>
+<p>Base <code>0x1000_6000</code> (até a v2.5, <code>0xB000_0000</code>; o <code>upload.py</code> e o <code>gdbserver.py</code> procuram nos dois). Todos são somente leitura; uma escrita responde com erro (<code>PSLVERR</code>), e a CPU recebe uma exceção de acesso no <em>store</em>. As posições livres leem 0.</p>
 <table>
 <thead>
 <tr>
@@ -2184,7 +2184,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:14:11 UTC">31 de dezembro de 2026 16:14:11</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:22:29 UTC">31 de dezembro de 2026 19:22:29</span>
   </span>
 
     
