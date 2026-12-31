@@ -13,7 +13,7 @@ Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.4](../assets/figuras/soc_v2.svg){ width="100%" }
-  <figcaption>O SoC na versão 2.1 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
+  <figcaption>O SoC na versão 2.4 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
 </figure>
 
 ## O caminho de cada acesso
@@ -188,3 +188,12 @@ A interface nativa da NPU melhora pouco o desempenho (−0,5%): o adaptador `axi
 O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; sobram os disparos do DMA, o *claim* e o *complete* da PLIC e a UART. A vazão do DMA oscila na terceira casa entre medições (1.028 a 1.031 ciclos para 1024 palavras), sem relação com os periféricos de controle.
 
 Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou.
+
+## Evolução planejada
+
+O próximo passo da interconexão é tirar a RAM do *crossbar*. Ela passa a ter 4 bancos, com portas próprias para a CPU e para o DMA, e o DMA ganha um roteador como o da CPU. A DDR2 entra na região `0xC`: a CPU a acessa por *caches* L1, e o DMA por uma porta nova do *crossbar*. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+
+<figure class="ax-figura" markdown>
+  ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
+  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, o roteador do DMA, as <em>caches</em> L1, o árbitro AXI4, o controlador DDR2 e a DDR2. O cartão microSD passa a guardar o boot e os sistemas de arquivos.</figcaption>
+</figure>

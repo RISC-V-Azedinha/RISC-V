@@ -1,10 +1,10 @@
 # SoC RISC-V
 
-Este repositório contém um **sistema-em-chip (SoC) RISC-V didático**, escrito em **VHDL-2008** e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA `RV32IM_Zicsr` em uma microarquitetura multiciclo, ligada por uma interconexão *crossbar* a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma [Unidade de Processamento Neural (NPU)](perifericos/npu.md) própria.
+Este repositório contém um **sistema-em-chip (SoC) RISC-V didático**, escrito em **VHDL-2008** e validado em FPGA (Digilent Nexys A7-100T, Xilinx Artix-7, 100 MHz). O núcleo implementa a ISA `RV32IM_Zicsr` em uma microarquitetura *pipeline* de 5 estágios, ligada por uma interconexão *crossbar* a memórias, controladores de interrupção, DMA, periféricos de entrada e saída e a uma [Unidade de Processamento Neural (NPU)](perifericos/npu.md) própria.
 
 <figure class="ax-figura" markdown>
-  ![Diagrama de blocos do SoC](assets/figuras/soc.svg){ width="720" }
-  <figcaption>Diagrama de blocos do SoC (<code>soc_top.vhd</code>): gerenciadores (CPU e DMA) e subordinados mapeados em memória, ligados por uma interconexão <em>crossbar</em>.</figcaption>
+  ![Diagrama de blocos do SoC](assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>Diagrama de blocos do SoC na versão 2.4 (<code>soc_top.vhd</code>): os gerenciadores (CPU e DMA), a memória local de latência fixa, o <em>crossbar</em> AXI4-Lite com a NPU e a VGA, e os periféricos de controle no APB.</figcaption>
 </figure>
 
 ## Motivação
