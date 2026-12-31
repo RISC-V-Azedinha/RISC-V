@@ -186,6 +186,15 @@ int fs_montar(void) {
     return FS_OK;
 }
 
+int fs_montar_fat(void) {
+    fs_desmontar();
+    if (s_disco->iniciar() != HAL_SD_OK) return FS_SEM_CARTAO;
+    s_pronto = 1;
+    if (f_mount(&fs_fat, "0:", 1) != FR_OK) return FS_ERRO_FAT;
+    s_fat_ok = 1;
+    return FS_OK;
+}
+
 void fs_desmontar(void) {
     if (s_lfs_ok) lfs_unmount(&fs_lfs);
     if (s_fat_ok) f_unmount("0:");

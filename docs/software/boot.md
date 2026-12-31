@@ -262,6 +262,31 @@ O protocolo da UART não muda: a imagem vai como um programa qualquer, e o bootl
 
 Um segmento recusado (por exemplo, uma imagem da Nexys A7 enviada à Nexys 4) imprime `segmento invalido`, e o bootloader volta a esperar um programa. No cartão, a imagem é gravada como chegou (o bootloader a remonta a partir da memória), e o `sd_image.py` grava os dois tipos de arquivo.
 
+O `make sw-fpga` também gera `<programa>.img`, sempre como imagem segmentada (`mkimage.py --segmentada`), mesmo para um programa só na RAM. É o formato do `/boot/app.img` do estágio 2.
+
+### Boot em dois estágios (programa na FAT do cartão)
+
+Na Nexys A7, o programa também pode ficar como um arquivo na FAT do cartão, `/boot/app.img`. Para trocá-lo, basta copiar outro `.img` para o cartão no computador, como se faz com a *flash* de uma placa de desenvolvimento. Os blocos fixos guardam um **estágio 2**, que lê a FAT. A Boot ROM (estágio 1) não muda: ela carrega o estágio 2 como carregaria qualquer imagem segmentada.
+
+1. **Estágio 1** (Boot ROM): espera ~1 s pela UART e, sem programa, carrega o que está nos blocos fixos do cartão. Com o estágio 2 ali, ele vai para o último 1 MB da DDR2, que o `link_ddr2.ld` deixa livre.
+2. **Estágio 2** (`sw/platform/boot2/boot2.c`, ligado com `boot2.ld`, ~23 KB):
+    1. escreve `[BOOT2]` e espera ~1 s pela UART, no mesmo protocolo do estágio 1;
+    2. sem programa pela UART, monta a FAT (partição 1) e carrega `/boot/app.img`, segmento a segmento, direto nos endereços, conferindo a soma de cada um;
+    3. executa `fence.i` e salta para a entrada.
+3. **Sem cartão, sem FAT ou sem `/boot/app.img` válido**, o estágio 2 espera pela UART, como o estágio 1.
+
+| Comando | O que faz |
+|---|---|
+| `make boot2-sd` | Grava o estágio 2 nos blocos fixos do cartão, pelo estágio 1 (`upload.py --save-boot`) |
+| `make upload SW=<programa> SAVE=1` | Com o estágio 2 no cartão, o `upload.py` espera o `[BOOT2]` e manda o programa a ele, que o grava como `/boot/app.img`. Sem o estágio 2, grava nos blocos fixos, como antes |
+| `make sd-erase` | Com o estágio 2: apaga `/boot/app.img`. Sem ele: apaga os blocos fixos |
+| `upload.py --erase-boot` | Apaga os blocos fixos (remove o estágio 2) |
+| copiar `build/fpga/bin/<programa>.img` como `/boot/app.img` | Troca o programa pelo computador |
+
+O estágio 2 grava `/boot/app.new` e o renomeia por cima de `app.img`: um corte no meio deixa o programa antigo. Na Nexys 4, sem DDR2, o estágio 2 não roda (o estágio 1 recusa os segmentos dele), e o programa fica nos blocos fixos, como antes.
+
+**Verificação.** Com o estágio 2 compilado para o disco na DDR2 (`make boot2 APP_DEFS=-DDISCO_RAM`) e enviado pela UART, os dois caminhos funcionaram na placa: um programa enviado com `--save` foi gravado como `/boot/app.img` e executado, e, no reset seguinte, o estágio 2 o carregou da FAT. Foram testados o `sysid_test`, só na RAM, e o `rtos_hal` com `MEM=ddr2`, dividido entre a RAM e a DDR2. Falta a volta inteira no cartão, com o estágio 1 carregando o estágio 2 dos blocos fixos: ela exige formatar o cartão.
+
 ---
 
 ## Resumo do Fluxo de Boot
@@ -280,6 +305,8 @@ O processo completo pode ser visualizado como uma cascata de estágios:
     - Recebeu: recebe o tamanho e grava o binário na RAM a partir de `0x80000800` (e no cartão SD, se pedido)
     - Não recebeu: carrega o programa do cartão SD, se houver um válido; senão, espera pela UART
     - Salta para o endereço da aplicação
+
+3b. **Estágio 2** (boot2.c, opcional, na Nexys A7): quando o que está no cartão é o estágio 2, ele carrega `/boot/app.img` da FAT e salta para ele.
 
 4. **Aplicação do Usuário**:
     - Executa a partir de `main()`

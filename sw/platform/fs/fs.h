@@ -61,6 +61,9 @@ extern lfs_t fs_lfs;                    /* LittleFS (partição 2) */
  * partição 2 zerados, como o tools/sd_image.py deixa) é formatado aqui. */
 int fs_montar(void);
 
+/* Só a FAT (partição 1 de qualquer cartão com MBR), sem o LittleFS: o estágio 2 do boot usa. */
+int fs_montar_fat(void);
+
 /* Desmonta as duas partições (antes de tirar o cartão). */
 void fs_desmontar(void);
 

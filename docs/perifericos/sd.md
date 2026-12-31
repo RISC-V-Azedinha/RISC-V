@@ -9,6 +9,7 @@ O SoC usa o slot de microSD da placa (Nexys A7 ou Nexys 4) para **guardar um pro
 | Bootloader | `sw/platform/bootloader/boot.c` | Inicializa o cartão, grava e carrega o programa |
 | Driver | `sw/platform/bsp/hal/hal_sd.c` | Dispositivo de blocos para os programas: vários blocos por comando, CRC nos dois sentidos ([Armazenamento](../software/armazenamento.md)) |
 | Uploader | `tools/upload.py` | `--save` grava o programa no cartão; `--erase-sd` apaga |
+| Estágio 2 do boot | `sw/platform/boot2/boot2.c` | Opcional, na Nexys A7: fica nos blocos fixos e carrega `/boot/app.img` da FAT ([Boot](../software/boot.md#boot-em-dois-estagios-programa-na-fat-do-cartao)) |
 | Gravação pelo computador | `tools/sd_image.py` | Grava o mesmo formato com o cartão num leitor USB |
 
 **Nada muda para quem não usa o cartão.** Um upload normal (GUI-TCC, Eureka, `make upload`) só carrega na RAM, como antes; o cartão só é gravado quando o upload pede. Sem cartão no slot, a placa espera pela UART, como sempre.
@@ -39,6 +40,7 @@ O bootloader mostra o que aconteceu na UART:
 ```bash
 make upload SW=blink SAVE=1        # envia, grava no cartão e executa
 make sd-erase                      # apaga: a placa volta a esperar pela UART no boot
+make boot2-sd                      # grava o estágio 2 do boot: daí em diante, SAVE=1 grava /boot/app.img na FAT
 
 # Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)
 sudo python3 tools/sd_image.py /dev/sdX build/fpga/bin/blink.bin

@@ -15,8 +15,12 @@ Gera o arquivo que o bootloader carrega, a partir do ELF do programa.
 Os segmentos são os PT_LOAD do ELF com conteúdo no arquivo; as partes sem conteúdo (.bss) são zeradas pelo
 start.s. O protocolo da UART e o formato no cartão são os mesmos para os dois tipos de arquivo.
 
+Com --segmentada, a saída é sempre a imagem segmentada, mesmo para um programa só na RAM: é o formato do
+/boot/app.img que o estágio 2 do boot (boot2) carrega da FAT do cartão, conferindo a soma de cada segmento.
+
 Uso:
     python3 tools/mkimage.py app.elf app.bin
+    python3 tools/mkimage.py --segmentada app.elf app.img
 """
 
 import struct
@@ -84,21 +88,24 @@ def imagem(entry: int, segs) -> bytes:
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    forca = '--segmentada' in args
+    args = [a for a in args if a != '--segmentada']
+    if len(args) != 2:
         sys.exit(__doc__)
-    with open(sys.argv[1], 'rb') as f:
+    with open(args[0], 'rb') as f:
         entry, segs = segmentos(f.read())
     if not segs:
         sys.exit('mkimage: o ELF não tem segmentos para carregar')
 
-    if all(na_ram(a, len(d)) for a, d in segs):
+    if not forca and all(na_ram(a, len(d)) for a, d in segs):
         out, tipo = binario(segs), 'binário'
     else:
         out, tipo = imagem(entry, segs), 'imagem segmentada'
-    with open(sys.argv[2], 'wb') as f:
+    with open(args[1], 'wb') as f:
         f.write(out)
 
-    print(f'mkimage: {sys.argv[2]}: {tipo}, {len(out)} bytes')
+    print(f'mkimage: {args[1]}: {tipo}, {len(out)} bytes')
     for addr, data in segs:
         print(f'    {addr:#010x}  {len(data):>9} bytes')
 

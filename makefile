@@ -141,6 +141,7 @@ help:
 	@echo "   make upload SW=<app>       Compila o C e envia via UART (ex: COM=/dev/ttyUSB0)"
 	@echo "   make upload SW=<app> SAVE=1  Envia e grava também no cartão microSD (boot sem PC)"
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
+	@echo "   make boot2-sd              Grava o estágio 2 do boot no cartão (carrega /boot/app.img da FAT)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
 	@echo "   make sw-all                Compila o bootloader e todos os programas da FPGA (verificação)"
 	@echo "   make pio-pacote            Gera o pacote framework-azedinha do PlatformIO (build/pio/)"
@@ -158,7 +159,7 @@ help:
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all test-sw-soc
+.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot2 boot2-sd boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all test-sw-soc
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -374,6 +375,7 @@ sw-fpga:
 		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
 		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs || exit 1; \
 	$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin > /dev/null || exit 1; \
+	$(PYTHON_BIN) tools/mkimage.py --segmentada $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).img > /dev/null || exit 1; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
 
@@ -406,9 +408,9 @@ soc-config:
 soc-config-check:
 	@$(PYTHON_BIN) scripts/gen_soc_config.py --check
 
-# Compila o bootloader e todos os programas de sw (apps, testes e servidores).
+# Compila o bootloader, o estágio 2 do boot e todos os programas de sw (apps, testes e servidores).
 # Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
-sw-all: boot-fpga
+sw-all: boot-fpga boot2
 	@progs=$$(find $(FPGA_APP_DIRS) -type f \( -name "*.c" -o -name "*.s" \) \
 		| awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort -u); \
 	for p in $$progs; do $(MAKE) --no-print-directory sw-fpga SW=$$p || exit 1; done; \
@@ -445,6 +447,21 @@ upload: sw-fpga
 
 sd-erase:
 	@$(PYTHON_BIN) tools/upload.py -p $(COM) --erase-sd
+
+# Estágio 2 do boot (sw/platform/boot2/): roda no último 1 MB da DDR2, carrega /boot/app.img da FAT do cartão.
+# make boot2 compila; make boot2-sd o grava nos blocos fixos do cartão, pelo estágio 1 (só na Nexys A7).
+boot2:
+	@mkdir -p $(BUILD_FPGA_BOOT)
+	@echo ">>> 🔨 [BOOT2] Compilando o estágio 2 do boot..."
+	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) $(APP_DEFS) $(FS_INC) $(FS_DEFS) -I$(FPGA_SW_DIR)/platform/bsp \
+		-T $(FPGA_SW_DIR)/platform/linker/boot2.ld -o $(BUILD_FPGA_BOOT)/boot2.elf \
+		$(FPGA_SW_DIR)/platform/startup/start.s $(FPGA_SW_DIR)/platform/boot2/boot2.c \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $(FS_SRCS) -lc -lgcc
+	@$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BOOT)/boot2.elf $(BUILD_FPGA_BOOT)/boot2.bin
+	@echo ">>> ✅ Estágio 2: $(BUILD_FPGA_BOOT)/boot2.bin"
+
+boot2-sd: boot2
+	@$(PYTHON_BIN) tools/upload.py -p $(COM) -f $(BUILD_FPGA_BOOT)/boot2.bin --save-boot --no-monitor
 
 # ---------------------------------------------------------
 # 🏆 SUÍTE DE COMPLIANCE OFICIAL RISC-V
