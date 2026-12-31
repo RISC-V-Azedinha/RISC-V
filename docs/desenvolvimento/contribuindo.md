@@ -134,7 +134,7 @@ clock_hz: 100000000
 subordinates:
   - name: uart2                  # nome: vira SUB_UART2, C_EN_UART2, SOC_UART2_BASE...
     description: UART2 no Pmod JA
-    base: 0xA0000000             # múltiplo de 0x1000_0000 (cada subordinado tem 256 MB)
+    base: 0x10001000             # janela de 4 KB na região dos periféricos de controle
     irq: 5                       # fonte na PLIC (1 a 31); omita se não houver interrupção
     enabled: true                # false tira o periférico da síntese
     params:
@@ -144,11 +144,13 @@ subordinates:
 | Campo | Obrigatório | Significado |
 |---|:---:|---|
 | `name` | sim | Identificador em minúsculas; define os nomes no VHDL, no C e no Python |
-| `base` | sim | Endereço base, múltiplo de `0x1000_0000` e único |
+| `base` | sim | Endereço base, múltiplo da janela; a janela não pode se sobrepor à de outro subordinado |
+| `bus` | não | `apb` (padrão), `axi` ou `cpu` (só a ROM) |
+| `window` | não | Tamanho da janela; o padrão é 4 KB no APB, o `size` arredondado no AXI e a região inteira (256 MB) numa memória |
 | `description` | não | Texto da tabela do mapa de memória |
 | `irq` | não | Fonte na PLIC, de 1 a 31, única |
 | `enabled` | não | `true` (padrão) ou `false` |
-| `required` | não | Marca ROM, RAM, UART e CLINT, que não podem ser desabilitados |
+| `required` | não | Marca ROM, RAM, UART, CLINT e `sysid`, que não podem ser desabilitados |
 | `size` | não | Tamanho em bytes (usado nas memórias) |
 | `params` | não | Inteiros passados como constantes ao RTL e ao software |
 
@@ -440,7 +442,7 @@ entity countdown is
         psel_i    : in  std_logic;
         penable_i : in  std_logic;
         pwrite_i  : in  std_logic;
-        paddr_i   : in  std_logic_vector(3 downto 0);   -- Só o offset dentro da região
+        paddr_i   : in  std_logic_vector(3 downto 0);   -- Só o offset dentro da janela
         pwdata_i  : in  std_logic_vector(31 downto 0);
         prdata_o  : out std_logic_vector(31 downto 0);
         pready_o  : out std_logic;
@@ -552,12 +554,12 @@ python3 scripts/gera_deps.py        # registra o teste novo no soc_deps.yml
 
 ### 3. A configuração
 
-Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma base livre e uma IRQ livre, e regenere:
+Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma janela livre da região dos periféricos de controle (`0x1000_7000` a `0x1000_F000` estão livres) e uma IRQ livre, e regenere:
 
 ```yaml
   - name: countdown
     description: Contador regressivo com interrupção
-    base: 0xB0000000
+    base: 0x10007000
     irq: 6
     enabled: true
 ```
@@ -566,7 +568,7 @@ Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma base livre
 make soc-config
 ```
 
-Sem o campo `bus`, o subordinado vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0xB` para a ponte, e a ponte, para `APS_COUNTDOWN`.
+Sem o campo `bus`, o subordinado vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0x1` inteira para a ponte, e a ponte, comparando os bits 27 a 12, manda a janela `0x1000_7000` para `APS_COUNTDOWN`.
 
 ### 4. A ligação no topo
 

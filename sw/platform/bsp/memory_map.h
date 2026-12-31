@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-#include "soc_config.h"     /* Gerado a partir de soc_config.yml: bases, IRQs e SOC_HAS_* */
+#include <soc_config.h>     /* Gerado a partir de soc_config.yml (ou do perfil, por -I): bases, IRQs e SOC_HAS_* */
 
 /* ============================================================================================================== */
 /* MACROS DE ACESSO (VOLATILE)                                                                                    */

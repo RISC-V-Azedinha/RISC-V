@@ -257,6 +257,11 @@ jobs:
       - name: Compilar todos os programas da FPGA
         run: make sw-all
 
+      - name: Compilar todos os programas nos perfis mínimo e completo
+        run: |
+          make sw-all PERFIL=minimo
+          make sw-all PERFIL=tudo
+
 
   # ================================================
   # JOB 5: DOCUMENTAÇÃO (MkDocs em modo estrito)

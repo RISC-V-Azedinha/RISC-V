@@ -51,7 +51,25 @@ COM         ?= /dev/ttyUSB0
 BOARD       ?= nexys_a7
 FPGA_BOARDS := nexys4 nexys_a7
 
+# Perfil de síntese (soc_config.yml, "profiles"): tudo | minimo | nexys_a7 | nexys4. Gera o pacote VHDL e o
+# soc_config.h do perfil em build/perfil/<perfil>/, que passam na frente dos padrões; o perfil pode fixar a placa.
+PERFIL      ?=
+ifneq ($(PERFIL),)
+PERFIL_DIR   := $(CURDIR)/build/perfil/$(PERFIL)
+PERFIL_BOARD := $(shell $(PYTHON_BIN) scripts/gen_soc_config.py --perfil $(PERFIL) >/dev/null && \
+                        $(PYTHON_BIN) scripts/gen_soc_config.py --perfil $(PERFIL) --placa)
+ifeq ($(wildcard $(PERFIL_DIR)/soc_config.h),)
+$(error Perfil inválido: PERFIL=$(PERFIL) (veja "profiles" no soc_config.yml))
+endif
+ifneq ($(PERFIL_BOARD),)
+override BOARD := $(PERFIL_BOARD)
+endif
+export SOC_PERFIL := $(PERFIL)
+endif
+
 FPGA_SW_DIR     := $(PWD)/sw
+# Cabeçalhos do BSP; com PERFIL, o soc_config.h do perfil vem antes do padrão
+BSP_INC         := $(if $(PERFIL),-I$(PERFIL_DIR)) -I$(FPGA_SW_DIR)/platform/bsp
 
 # Diretórios com programas da FPGA (cada .c é um programa). Os de rtos/ são ligados ao FreeRTOS.
 FPGA_APP_DIRS   := $(addprefix $(FPGA_SW_DIR)/,apps tests server rtos)
@@ -76,7 +94,7 @@ FS_INCLUDES_RE  := '^\s*\#\s*include\s*"(fs|fs_exemplo|kv|relogio|ff|lfs)\.h"'
 BUILD_FPGA      := $(PWD)/build/fpga
 BUILD_FPGA_BIN  := $(BUILD_FPGA)/bin
 BUILD_FPGA_BOOT := $(BUILD_FPGA)/boot
-BUILD_FPGA_LOGS := $(BUILD_FPGA)/$(BOARD)/logs
+BUILD_FPGA_LOGS := $(BUILD_FPGA)/$(BOARD)$(if $(PERFIL),-$(PERFIL))/logs
 FPGA_SCRIPTS    := $(PWD)/fpga/scripts
 
 # Auto-detecta se o compilador atual suporta/exige a extensão _zicsr
@@ -353,7 +371,7 @@ test-rtos-all:
 boot-fpga:
 	@mkdir -p $(BUILD_FPGA_BOOT)
 	@echo ">>> 🔨 [BOOT-FPGA] Compilando bootloader..."
-	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/boot.ld \
+	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) $(BSP_INC) -T $(FPGA_SW_DIR)/platform/linker/boot.ld \
 		-o $(BUILD_FPGA_BOOT)/bootloader.elf $(FPGA_SW_DIR)/platform/startup/start.s \
 		$(FPGA_SW_DIR)/platform/bootloader/boot.c $$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c")
 	@$(OBJCOPY) -O binary $(BUILD_FPGA_BOOT)/bootloader.elf $(BUILD_FPGA_BOOT)/bootloader.bin
@@ -374,7 +392,7 @@ sw-fpga:
 	fs=""; fslibs=""; \
 	if grep -qE $(FS_INCLUDES_RE) $$src_file; then fs="$(FS_INC) $(FS_DEFS) $(FS_SRCS)"; fslibs="-lc -lgcc"; fi; \
 	mkdir -p $(BUILD_FPGA_BIN); \
-	liga() { $(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp \
+	liga() { $(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) $(BSP_INC) \
 		-T $(FPGA_SW_DIR)/platform/linker/$$1 -o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
 		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs; }; \
 	if [ "$(MEM)" = "auto" ]; then \
@@ -435,7 +453,7 @@ check-board:
 		echo "❌ Placa inválida: BOARD=$(BOARD). Opções: $(FPGA_BOARDS)"; exit 1; fi
 
 fpga-build: check-board boot-fpga
-	@echo ">>> ⚡ Sintetizando o projeto e gerando Bitstream/MCS [$(BOARD)]..."
+	@echo ">>> ⚡ Sintetizando o projeto e gerando Bitstream/MCS [$(BOARD)$(if $(PERFIL), perfil $(PERFIL))]..."
 	@mkdir -p $(BUILD_FPGA_LOGS)
 	@SOC_CORE=$(SOC_CORE) $(VIVADO_BIN) -mode batch -notrace -source $(FPGA_SCRIPTS)/build.tcl -log $(BUILD_FPGA_LOGS)/build.log -journal $(BUILD_FPGA_LOGS)/build.jou $(VIVADO_TCLARGS)
 	@rm -rf .Xil usage_statistics* vivado*.backup* vivado*.str
@@ -467,7 +485,7 @@ sd-erase:
 boot2:
 	@mkdir -p $(BUILD_FPGA_BOOT)
 	@echo ">>> 🔨 [BOOT2] Compilando o estágio 2 do boot..."
-	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) $(APP_DEFS) $(FS_INC) $(FS_DEFS) -I$(FPGA_SW_DIR)/platform/bsp \
+	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) $(APP_DEFS) $(FS_INC) $(FS_DEFS) $(BSP_INC) \
 		-T $(FPGA_SW_DIR)/platform/linker/boot2.ld -o $(BUILD_FPGA_BOOT)/boot2.elf \
 		$(FPGA_SW_DIR)/platform/startup/start.s $(FPGA_SW_DIR)/platform/boot2/boot2.c \
 		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $(FS_SRCS) -lc -lgcc

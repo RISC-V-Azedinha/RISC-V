@@ -59,7 +59,7 @@ WATCH_NOME = {0b01: "watch", 0b10: "rwatch", 0b11: "awatch"}
 EBREAK   = 0x00100073
 END_BOOT = 0x80000800          # Onde o bootloader põe o programa (e o reset halt começa)
 MAX_PALAVRAS = 1024            # Palavras por READ_MEM/WRITE_MEM
-END_SYSID = 0xB0000000         # Identificação do SoC (v2.3+): ID, VERSION, CLK_HZ, FEATURES, CORE, BUILD
+END_SYSID = (0x10006000, 0xB0000000)   # Identificação do SoC: v3.0+ e v2.3 a v2.5 (ID, VERSION, CLK_HZ, FEATURES...)
 SYSID_MAGIC = 0x44455A41       # "AZED"
 NUCLEOS = {1: "monociclo", 2: "multiciclo", 3: "pipeline"}
 
@@ -202,12 +202,15 @@ class Alvo:
     def identifica(self):
         """Lê o sysid (v2.3+): dicionário com versão, núcleo, relógio, periféricos e commit, ou None se o
         bitstream não tem o sysid (a leitura dá erro de barramento)."""
-        try:
-            d = self._le_palavras(END_SYSID, 6)
-        except ErroAlvo:
-            return None
-        ident, versao, clk, feat, nucleo, build = (int.from_bytes(d[i:i + 4], "little") for i in range(0, 24, 4))
-        if ident != SYSID_MAGIC:
+        for endereco in END_SYSID:
+            try:
+                d = self._le_palavras(endereco, 6)
+            except ErroAlvo:
+                continue
+            ident, versao, clk, feat, nucleo, build = (int.from_bytes(d[i:i + 4], "little") for i in range(0, 24, 4))
+            if ident == SYSID_MAGIC:
+                break
+        else:
             return None
         return {"versao": f"{versao >> 16}.{(versao >> 8) & 0xFF}.{versao & 0xFF}",
                 "nucleo": NUCLEOS.get(nucleo, f"núcleo {nucleo}"), "clk_mhz": clk // 1_000_000,

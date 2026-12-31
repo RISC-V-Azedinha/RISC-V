@@ -47,20 +47,20 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 | Região | Endereço base | Tamanho |
 |---|---|---|
 | Boot ROM | `0x0000_0000` | 8 KB |
-| UART | `0x1000_0000` | 64 KB |
-| GPIO | `0x2000_0000` | 64 KB |
-| VGA | `0x3000_0000` | 128 KB |
-| DMA | `0x4000_0000` | 64 KB |
-| CLINT | `0x5000_0000` | 64 KB |
-| PLIC | `0x6000_0000` | 256 KB |
-| Cartão SD | `0x7000_0000` | 16 B |
+| UART | `0x1000_0000` | 4 KB |
+| UART2 | `0x1000_1000` | 4 KB |
+| GPIO | `0x1000_2000` | 4 KB |
+| Cartão SD | `0x1000_3000` | 4 KB |
+| DMA | `0x1000_4000` | 4 KB |
+| CLINT | `0x1000_5000` | 4 KB |
+| ID do SoC (`sysid`) | `0x1000_6000` | 4 KB |
+| PLIC | `0x1040_0000` | 4 MB |
+| VGA | `0x2000_0000` | 128 KB |
+| NPU | `0x2002_0000` | 4 KB |
 | RAM | `0x8000_0000` | 256 KB |
-| NPU | `0x9000_0000` | 256 MB |
-| UART2 | `0xA000_0000` | 16 B |
-| ID do SoC (`sysid`) | `0xB000_0000` | 28 B |
 | DDR2 (só na Nexys A7) | `0xC000_0000` | 128 MB |
 
-A decodificação e os registradores de cada região estão em [Memória e DMA](soc/memoria-dma.md).
+Os periféricos de controle ficam juntos em `0x1000_0000`, em janelas de 4 KB, e os de dados em `0x2000_0000`; até a v2.5, cada um tinha uma região de 256 MB. A decodificação e os registradores de cada região estão em [Memória e DMA](soc/memoria-dma.md).
 
 ## Organização desta documentação
 

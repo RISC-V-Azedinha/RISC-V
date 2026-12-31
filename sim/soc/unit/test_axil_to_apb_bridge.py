@@ -57,7 +57,7 @@ class ApbSubordinate:
             write = int(dut.apb_pwrite.value)
             wdata = int(dut.apb_pwdata.value)
             strb = int(dut.apb_pstrb.value)
-            assert addr >> 28 == APB_BASE[sel] >> 28, f"PSEL de {sel} para 0x{addr:08X}"
+            assert APB_BASE[sel] <= addr < APB_BASE[sel] + soc.WINDOW[sel], f"PSEL de {sel} para 0x{addr:08X}"
 
             # Fase de acesso: espera aleatória, sinais estáveis
             wait = self.rng.randrange(self.max_wait + 1)
@@ -143,10 +143,11 @@ async def test_espera_e_erro(dut):
 
 @cocotb.test()
 async def test_decerr_sem_periferico(dut):
-    """Região do mapa que não é do APB (ou de periférico desabilitado): DECERR sem acesso APB."""
+    """Endereço sem periférico no APB (outra região, janela livre ou periférico desabilitado): DECERR sem acesso APB."""
     m, apb = await setup(dut)
     n = len(apb.accesses)
-    for addr in (0x80000000, 0x00000010, 0x90000000, 0xF0000000):
+    livre = soc.UART_BASE + 0xF000                   # janela livre na região dos periféricos de controle
+    for addr in (0x80000000, 0x00000010, 0x90000000, 0xF0000000, livre, soc.PLIC_BASE - 4):
         rd = await m.read(addr, 4)
         assert rd.resp == AxiResp.DECERR and rd.data == b'\x00' * 4
         wr = await m.write(addr, b'\xFF' * 4)

@@ -30,7 +30,7 @@ O `sysid` segue o modelo do *System ID Peripheral*: poucos registradores fixos n
 ### Decisões de projeto
 
 - **Somente leitura, valores fixos na síntese.** Nada no `sysid` muda em execução; ele é uma tabela de constantes. Isso o deixa pequeno e impossível de corromper por software.
-- **No APB, numa região própria (`0xB`).** Não disputa endereço com nenhum periférico, e o barramento de controle é o lugar dos subordinados lentos e raros. A leitura acontece uma vez por programa.
+- **No APB, numa janela de 4 KB da região dos periféricos de controle.** O barramento de controle é o lugar dos subordinados lentos e raros. A leitura acontece uma vez por programa.
 - **Um número mágico (`AZED`) antes de tudo.** Permite distinguir "SoC sem `sysid`" (exceção de acesso ou um valor qualquer) de "`sysid` com outra versão". Por isso a HAL lê o `ID` primeiro, com um tratador de exceção temporário.
 - **Valores tirados da mesma fonte do software.** `VERSION`, `CLK_HZ` e `FEATURES` vêm do `soc_config.yml`, como o `soc_config.h`. Não há uma segunda lista para manter em dia, e a comparação usa as mesmas máscaras dos dois lados.
 - **O commit no bitstream.** O `BUILD` amarra a placa a um ponto exato do histórico, o que nenhum número de versão faz entre duas releases.
@@ -42,7 +42,7 @@ O `sysid` diz o que foi sintetizado, não se o hardware funciona: um periférico
 
 ## Registradores
 
-Base `0xB000_0000`. Todos são somente leitura; uma escrita responde com erro (`PSLVERR`), e a CPU recebe uma exceção de acesso no *store*. As posições livres leem 0.
+Base `0x1000_6000` (até a v2.5, `0xB000_0000`; o `upload.py` e o `gdbserver.py` procuram nos dois). Todos são somente leitura; uma escrita responde com erro (`PSLVERR`), e a CPU recebe uma exceção de acesso no *store*. As posições livres leem 0.
 
 | Offset | Nome | Conteúdo |
 |---|---|---|

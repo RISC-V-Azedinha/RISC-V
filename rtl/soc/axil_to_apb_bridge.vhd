@@ -13,10 +13,15 @@
 --             do periférico. A ponte decodifica o periférico pelo endereço (decodifica_apb, do soc_map_pkg) e
 --             liga só o PSEL dele; os demais sinais do APB são comuns a todos.
 --
+--             Isolamento: a ponte registra o endereço antes de decodificá-lo (estado S_DECODE). Assim a comparação
+--             das janelas de 4 KB não fica no caminho que vem do crossbar, e todos os sinais do APB (PSEL, PADDR,
+--             PWDATA...) saem de registradores. Custa 1 ciclo por acesso a um periférico de controle.
+--
 --             Erros: PSLVERR vira SLVERR. Um endereço sem periférico no APB (periférico desabilitado no
 --             soc_config.yml) é respondido com DECERR, sem passar pelo APB.
 --
---             Latência de uma leitura sem espera, do AR aceito ao R: 3 ciclos (captura, preparação e acesso).
+--             Latência de uma leitura sem espera, do AR aceito ao R: 4 ciclos (captura, decodificação, preparação e
+--             acesso).
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -40,7 +45,7 @@ end entity;
 
 architecture rtl of axil_to_apb_bridge is
 
-    type state_t is (S_IDLE, S_SETUP, S_ACCESS, S_RESP);
+    type state_t is (S_IDLE, S_DECODE, S_SETUP, S_ACCESS, S_RESP);
 
     signal r_state  : state_t := S_IDLE;
     signal r_write  : std_logic := '0';
@@ -98,7 +103,6 @@ begin
 
     process(clk_i)
         variable v_have_aw, v_have_w : std_logic;
-        variable v_addr              : std_logic_vector(31 downto 0);
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
@@ -113,17 +117,14 @@ begin
                     when S_IDLE =>
                         v_have_aw := r_have_aw;
                         v_have_w  := r_have_w;
-                        v_addr    := r_addr;
                         if s_ar_hs = '1' then
                             r_write <= '0';
                             r_addr  <= s_axil_i.araddr;
                             r_prot  <= s_axil_i.arprot;
-                            v_addr  := s_axil_i.araddr;
                         end if;
                         if s_aw_hs = '1' then
                             r_addr    <= s_axil_i.awaddr;
                             r_prot    <= s_axil_i.awprot;
-                            v_addr    := s_axil_i.awaddr;
                             v_have_aw := '1';
                         end if;
                         if s_w_hs = '1' then
@@ -136,17 +137,20 @@ begin
                             r_write   <= not s_ar_hs;
                             r_have_aw <= '0';
                             r_have_w  <= '0';
-                            r_sub     <= decodifica_apb(v_addr);
-                            if decodifica_apb(v_addr) = APS_NONE then
-                                r_rdata <= (others => '0');
-                                r_resp  <= C_AXI_DECERR;
-                                r_state <= S_RESP;
-                            else
-                                r_state <= S_SETUP;
-                            end if;
+                            r_state   <= S_DECODE;
                         else
                             r_have_aw <= v_have_aw;
                             r_have_w  <= v_have_w;
+                        end if;
+
+                    when S_DECODE =>
+                        r_sub <= decodifica_apb(r_addr);
+                        if decodifica_apb(r_addr) = APS_NONE then
+                            r_rdata <= (others => '0');
+                            r_resp  <= C_AXI_DECERR;
+                            r_state <= S_RESP;
+                        else
+                            r_state <= S_SETUP;
                         end if;
 
                     when S_SETUP =>

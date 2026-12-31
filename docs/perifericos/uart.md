@@ -301,7 +301,7 @@ Esta analogia ajuda a entender por que não precisamos "limpar" a interrupção 
 
 ## UART2 no Pmod JA
 
-O SoC tem uma segunda instância do mesmo controlador, a **UART2**, em `0xA000_0000`, a 115200 bps (genérico `BAUD_RATE_UART2` do `soc_top`). Ela serve para ligar um módulo externo ao Pmod JA, por exemplo um ESP32 que faz a ponte com o Bluetooth, enquanto a UART do USB continua com o bootloader, o depurador e as mensagens para o PC.
+O SoC tem uma segunda instância do mesmo controlador, a **UART2**, em `0x1000_1000`, a 115200 bps (genérico `BAUD_RATE_UART2` do `soc_top`). Ela serve para ligar um módulo externo ao Pmod JA, por exemplo um ESP32 que faz a ponte com o Bluetooth, enquanto a UART do USB continua com o bootloader, o depurador e as mensagens para o PC.
 
 Os pinos seguem a interface UART do padrão Pmod (Tipo 3):
 

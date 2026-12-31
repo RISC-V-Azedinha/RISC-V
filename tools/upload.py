@@ -104,20 +104,23 @@ else:
 # ==============================================================================
 
 def identifica(ser):
-    """Com o depurador no controle e o núcleo parado, lê o sysid (v2.3+) pela porta de dados.
-    Retorna o texto da identificação, ou None num bitstream sem o sysid (erro de barramento ou, antes da v2.1,
-    nenhuma resposta ao comando READ_MEM)."""
-    ser.reset_input_buffer()
-    ser.write(b'\x13' + (0xB0000000).to_bytes(4, 'little') + (6).to_bytes(2, 'little'))
-    antigo, ser.timeout = ser.timeout, 0.3
-    try:
-        d = ser.read(25)
-    finally:
-        ser.timeout = antigo
-    if len(d) != 25 or d[24] != 0:
-        return None
-    ident, versao, clk, _, nucleo, build = (int.from_bytes(d[i:i + 4], 'little') for i in range(0, 24, 4))
-    if ident != 0x44455A41:
+    """Com o depurador no controle e o núcleo parado, lê o sysid pela porta de dados: em 0x1000_6000 (v3.0+) ou
+    em 0xB000_0000 (v2.3 a v2.5). Retorna o texto da identificação, ou None num bitstream sem o sysid (erro de
+    barramento ou, antes da v2.1, nenhuma resposta ao comando READ_MEM)."""
+    for endereco in (0x10006000, 0xB0000000):
+        ser.reset_input_buffer()
+        ser.write(b'\x13' + endereco.to_bytes(4, 'little') + (6).to_bytes(2, 'little'))
+        antigo, ser.timeout = ser.timeout, 0.3
+        try:
+            d = ser.read(25)
+        finally:
+            ser.timeout = antigo
+        if len(d) != 25 or d[24] != 0:
+            continue
+        ident, versao, clk, _, nucleo, build = (int.from_bytes(d[i:i + 4], 'little') for i in range(0, 24, 4))
+        if ident == 0x44455A41:
+            break
+    else:
         return None
     nome = {1: "monociclo", 2: "multiciclo", 3: "pipeline"}.get(nucleo, f"núcleo {nucleo}")
     return f"SoC v{versao >> 16}.{(versao >> 8) & 0xFF}.{versao & 0xFF} ({nome}, {clk // 1000000} MHz, build {build:08x})"

@@ -7,7 +7,8 @@
 --
 -- Descrição : Mapa de memória do SoC: subordinados da interconexão, decodificação de endereços, endereços base,
 --             fontes de interrupção da PLIC, habilitação de cada periférico e parâmetros.
---             Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.
+--             O nibble superior do endereço escolhe a região de 256 MB. Uma memória ocupa a região inteira; os
+--             periféricos ocupam janelas dentro de uma região (4 KB no APB), comparadas só nos bits acima da janela.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -20,7 +21,7 @@ package soc_map_pkg is
     constant C_CLK_FREQ : integer := 100000000;
 
     -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)
-    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00020500";
+    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00030000";
     constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"00001FFF";
     -- Bits de FEATURES que dependem da placa ("board: true"): o soc_top os zera se a placa não tiver o bloco
     constant C_SOC_FEATURES_BOARD : std_logic_vector(31 downto 0) := x"00001000";
@@ -35,15 +36,15 @@ package soc_map_pkg is
     constant C_BASE_ROM   : std_logic_vector(31 downto 0) := x"00000000";
     constant C_BASE_RAM   : std_logic_vector(31 downto 0) := x"80000000";
     constant C_BASE_UART  : std_logic_vector(31 downto 0) := x"10000000";
-    constant C_BASE_GPIO  : std_logic_vector(31 downto 0) := x"20000000";
-    constant C_BASE_VGA   : std_logic_vector(31 downto 0) := x"30000000";
-    constant C_BASE_NPU   : std_logic_vector(31 downto 0) := x"90000000";
-    constant C_BASE_DMA   : std_logic_vector(31 downto 0) := x"40000000";
-    constant C_BASE_CLINT : std_logic_vector(31 downto 0) := x"50000000";
-    constant C_BASE_PLIC  : std_logic_vector(31 downto 0) := x"60000000";
-    constant C_BASE_SD    : std_logic_vector(31 downto 0) := x"70000000";
-    constant C_BASE_UART2 : std_logic_vector(31 downto 0) := x"A0000000";
-    constant C_BASE_SYSID : std_logic_vector(31 downto 0) := x"B0000000";
+    constant C_BASE_GPIO  : std_logic_vector(31 downto 0) := x"10002000";
+    constant C_BASE_VGA   : std_logic_vector(31 downto 0) := x"20000000";
+    constant C_BASE_NPU   : std_logic_vector(31 downto 0) := x"20020000";
+    constant C_BASE_DMA   : std_logic_vector(31 downto 0) := x"10004000";
+    constant C_BASE_CLINT : std_logic_vector(31 downto 0) := x"10005000";
+    constant C_BASE_PLIC  : std_logic_vector(31 downto 0) := x"10400000";
+    constant C_BASE_SD    : std_logic_vector(31 downto 0) := x"10003000";
+    constant C_BASE_UART2 : std_logic_vector(31 downto 0) := x"10001000";
+    constant C_BASE_SYSID : std_logic_vector(31 downto 0) := x"10006000";
     constant C_BASE_DDR2  : std_logic_vector(31 downto 0) := x"C0000000";
 
     -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação). Os de
@@ -104,17 +105,21 @@ package body soc_map_pkg is
     begin
         case addr(31 downto 28) is
             when x"0" => return SUB_ROM;
-            when x"1" => return SUB_UART;
-            when x"2" => return SUB_GPIO;
-            when x"3" => return SUB_VGA;
-            when x"4" => return SUB_DMA;
-            when x"5" => return SUB_CLINT;
-            when x"6" => return SUB_PLIC;
-            when x"7" => return SUB_SD;
+            when x"1" =>
+                if addr(27 downto 12) = "0000000000000000" then return SUB_UART; end if;   -- uart
+                if addr(27 downto 12) = "0000000000000001" then return SUB_UART2; end if;   -- uart2
+                if addr(27 downto 12) = "0000000000000010" then return SUB_GPIO; end if;   -- gpio
+                if addr(27 downto 12) = "0000000000000011" then return SUB_SD; end if;   -- sd
+                if addr(27 downto 12) = "0000000000000100" then return SUB_DMA; end if;   -- dma
+                if addr(27 downto 12) = "0000000000000101" then return SUB_CLINT; end if;   -- clint
+                if addr(27 downto 12) = "0000000000000110" then return SUB_SYSID; end if;   -- sysid
+                if addr(27 downto 22) = "000001" then return SUB_PLIC; end if;   -- plic
+                return SUB_NONE;
+            when x"2" =>
+                if addr(27 downto 17) = "00000000000" then return SUB_VGA; end if;   -- vga
+                if addr(27 downto 12) = "0000000000100000" then return SUB_NPU; end if;   -- npu
+                return SUB_NONE;
             when x"8" => return SUB_RAM;
-            when x"9" => return SUB_NPU;
-            when x"A" => return SUB_UART2;
-            when x"B" => return SUB_SYSID;
             when x"C" => return SUB_DDR2;
             when others => return SUB_NONE;
         end case;
@@ -124,16 +129,11 @@ package body soc_map_pkg is
     begin
         case addr(31 downto 28) is
             when x"1" => return AXS_APB;
-            when x"2" => return AXS_APB;
-            when x"3" => return AXS_VGA;
-            when x"4" => return AXS_APB;
-            when x"5" => return AXS_APB;
-            when x"6" => return AXS_APB;
-            when x"7" => return AXS_APB;
+            when x"2" =>
+                if addr(27 downto 17) = "00000000000" then return AXS_VGA; end if;   -- vga
+                if addr(27 downto 12) = "0000000000100000" then return AXS_NPU; end if;   -- npu
+                return AXS_NONE;
             when x"8" => return AXS_RAM;
-            when x"9" => return AXS_NPU;
-            when x"A" => return AXS_APB;
-            when x"B" => return AXS_APB;
             when x"C" => return AXS_DDR2;
             when others => return AXS_NONE;
         end case;
@@ -142,14 +142,16 @@ package body soc_map_pkg is
     function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t is
     begin
         case addr(31 downto 28) is
-            when x"1" => return APS_UART;
-            when x"2" => return APS_GPIO;
-            when x"4" => return APS_DMA;
-            when x"5" => return APS_CLINT;
-            when x"6" => return APS_PLIC;
-            when x"7" => return APS_SD;
-            when x"A" => return APS_UART2;
-            when x"B" => return APS_SYSID;
+            when x"1" =>
+                if addr(27 downto 12) = "0000000000000000" then return APS_UART; end if;   -- uart
+                if addr(27 downto 12) = "0000000000000001" then return APS_UART2; end if;   -- uart2
+                if addr(27 downto 12) = "0000000000000010" then return APS_GPIO; end if;   -- gpio
+                if addr(27 downto 12) = "0000000000000011" then return APS_SD; end if;   -- sd
+                if addr(27 downto 12) = "0000000000000100" then return APS_DMA; end if;   -- dma
+                if addr(27 downto 12) = "0000000000000101" then return APS_CLINT; end if;   -- clint
+                if addr(27 downto 12) = "0000000000000110" then return APS_SYSID; end if;   -- sysid
+                if addr(27 downto 22) = "000001" then return APS_PLIC; end if;   -- plic
+                return APS_NONE;
             when others => return APS_NONE;
         end case;
     end function;
@@ -157,7 +159,9 @@ package body soc_map_pkg is
     function regiao_exec(addr : std_logic_vector(31 downto 0)) return boolean is
     begin
         case addr(31 downto 28) is
-            when x"0" | x"8" | x"C" => return true;
+            when x"0" => return true;
+            when x"8" => return true;
+            when x"C" => return true;
             when others => return false;
         end case;
     end function;
@@ -165,7 +169,9 @@ package body soc_map_pkg is
     function regiao_cacheable(addr : std_logic_vector(31 downto 0)) return boolean is
     begin
         case addr(31 downto 28) is
-            when x"0" | x"8" | x"C" => return true;
+            when x"0" => return true;
+            when x"8" => return true;
+            when x"C" => return true;
             when others => return false;
         end case;
     end function;
@@ -173,7 +179,9 @@ package body soc_map_pkg is
     function regiao_idempotent(addr : std_logic_vector(31 downto 0)) return boolean is
     begin
         case addr(31 downto 28) is
-            when x"0" | x"8" | x"C" => return true;
+            when x"0" => return true;
+            when x"8" => return true;
+            when x"C" => return true;
             when others => return false;
         end case;
     end function;

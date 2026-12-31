@@ -1,11 +1,11 @@
 """
 test_axil_crossbar.py - Testes do crossbar AXI4-Lite (rtl/soc/axil_crossbar.vhd).
 
-Três gerenciadores (cocotbext-axi AxiLiteMaster) e os quatro subordinados do mapa (AxiLiteRam): RAM (0x8), VGA (0x3),
-NPU (0x9) e a ponte APB (regiões dos periféricos de controle). A Boot ROM fica fora do crossbar ("bus: cpu"), e a região
-dela responde DECERR. Confere:
-  - decodificação: cada região chega ao seu subordinado, com o endereço completo;
-  - DECERR em região sem subordinado, para leitura e escrita, sem efeito nos subordinados;
+Três gerenciadores (cocotbext-axi AxiLiteMaster) e os subordinados AXI do mapa (AxiLiteRam): RAM, VGA, NPU e DDR2, e a
+ponte APB (a região dos periféricos de controle inteira). As bases e as janelas vêm do soc_config.yml. A Boot ROM fica
+fora do crossbar ("bus: cpu"), e a região dela responde DECERR. Confere:
+  - decodificação: cada janela chega ao seu subordinado, com o endereço completo;
+  - DECERR em região sem subordinado e nos espaços entre as janelas de uma região, sem efeito nos subordinados;
   - gerenciadores em subordinados diferentes ao mesmo tempo, e disputando o mesmo subordinado;
   - transações pendentes: várias leituras e escritas emitidas sem esperar, com as respostas em ordem;
   - tráfego aleatório dos três gerenciadores contra um modelo de referência;
@@ -24,20 +24,30 @@ from cocotbext.axi.constants import AxiResp
 
 import sim.soc.soc_map as soc
 
-# Base de cada subordinado do crossbar (a ponte APB atende as regiões dos periféricos de controle)
-SUBORDINATES = {
-    'ram': 0x80000000,
-    'vga': 0x30000000,
-    'npu': 0x90000000,
-    'apb': 0x10000000,      # UART; as demais regiões APB (APB_REGIONS) também vão à ponte
-}
-# Regiões da ponte e regiões livres, tiradas do soc_config.yml (via sim/soc/soc_map.py)
-_BASES = {n: getattr(soc, n.upper() + '_BASE') for n in soc.BUS}
-APB_REGIONS = sorted(_BASES[n] >> 28 for n, b in soc.BUS.items() if b == 'apb')
-# Sem subordinado no crossbar: regiões livres e as de "bus: cpu" (a Boot ROM, ligada só ao roteador da CPU)
-UNMAPPED = [r << 28 for r in range(16)
-            if r not in {_BASES[n] >> 28 for n, b in soc.BUS.items() if b != 'cpu'}]
 REGION = 1 << 28
+_BASES = {n: getattr(soc, n.upper() + '_BASE') for n in soc.BUS}
+_AXI = [n for n, b in soc.BUS.items() if b == 'axi']
+APB_REGIONS = sorted({_BASES[n] >> 28 for n, b in soc.BUS.items() if b == 'apb'})
+
+# Base de cada subordinado do crossbar; a ponte APB atende a região dos periféricos de controle inteira
+SUBORDINATES = {n: _BASES[n] for n in ('ram', 'vga', 'npu')}
+SUBORDINATES['apb'] = soc.UART_BASE
+# Deslocamento da base dentro da região: é o endereço que o modelo de memória do subordinado vê
+OFF = {n: b % REGION for n, b in SUBORDINATES.items()}
+
+
+def subordinate_of(addr):
+    if addr >> 28 in APB_REGIONS:
+        return 'apb'
+    for n in _AXI:
+        if _BASES[n] <= addr < _BASES[n] + soc.WINDOW[n]:
+            return n
+    return None
+
+
+# Sem subordinado no crossbar: regiões livres, a da Boot ROM ("bus: cpu") e o espaço logo depois de cada janela AXI
+UNMAPPED = [a for a in [r << 28 for r in range(16)] + [_BASES[n] + soc.WINDOW[n] for n in _AXI]
+            if a < 1 << 32 and subordinate_of(a) is None and subordinate_of(a + 0xFFF) is None]
 
 
 async def setup(dut):
@@ -57,34 +67,25 @@ async def setup(dut):
     return managers, rams
 
 
-def subordinate_of(addr):
-    region = addr >> 28
-    if region in APB_REGIONS:
-        return 'apb'
-    for name, base in SUBORDINATES.items():
-        if base >> 28 == region:
-            return name
-    return None
-
-
 @cocotb.test()
 async def test_decodificacao(dut):
-    """Cada região vai ao seu subordinado; a RAM do subordinado recebe o offset dentro da região."""
+    """Cada janela vai ao seu subordinado; o subordinado recebe o endereço completo."""
     managers, rams = await setup(dut)
     m = managers[2]
     for name, base in SUBORDINATES.items():
-        addr = base + 0x1230
+        addr = base + 0x230
         data = (0xA0000000 | base >> 20 | 0x55).to_bytes(4, 'little')
         wr = await m.write(addr, data)
         assert wr.resp == AxiResp.OKAY, f"{name}: escrita com {wr.resp}"
-        assert rams[name].read(0x1230, 4) == data, f"{name}: dado não chegou ao subordinado"
+        assert rams[name].read(OFF[name] + 0x230, 4) == data, f"{name}: dado não chegou ao subordinado"
         rd = await m.read(addr, 4)
         assert rd.resp == AxiResp.OKAY and rd.data == data, f"{name}: leitura {rd}"
 
-    # Todas as regiões do APB chegam à ponte
-    for i, region in enumerate(APB_REGIONS):
-        await m.write((region << 28) + 0x40 + 4 * i, bytes([i, 0, 0, 0x7E]))
-        assert rams['apb'].read(0x40 + 4 * i, 4) == bytes([i, 0, 0, 0x7E])
+    # Todas as janelas do APB chegam à ponte, e também um endereço livre da região (a ponte responde DECERR nele)
+    apb = sorted(_BASES[n] for n, b in soc.BUS.items() if b == 'apb') + [soc.UART_BASE + 0xF000]
+    for i, base in enumerate(apb):
+        await m.write(base + 0x40 + 4 * i, bytes([i, 0, 0, 0x7E]))
+        assert rams['apb'].read(base % REGION + 0x40 + 4 * i, 4) == bytes([i, 0, 0, 0x7E])
 
 
 @cocotb.test()
@@ -92,7 +93,7 @@ async def test_decerr(dut):
     """Região sem subordinado: DECERR, leitura com zero, escrita sem efeito em nenhum subordinado."""
     managers, rams = await setup(dut)
     for name in rams:
-        rams[name].write(0x100, b'\x11\x22\x33\x44')
+        rams[name].write(OFF[name] + 0x100, b'\x11\x22\x33\x44')
     for mi, m in enumerate(managers):
         for addr in UNMAPPED:
             rd = await m.read(addr + 0x100, 4)
@@ -101,7 +102,7 @@ async def test_decerr(dut):
             wr = await m.write(addr + 0x100, b'\xde\xad\xbe\xef')
             assert wr.resp == AxiResp.DECERR, f"gerenciador {mi}, 0x{addr:08X}: escrita com {wr.resp}"
     for name in rams:
-        assert rams[name].read(0x100, 4) == b'\x11\x22\x33\x44', f"{name} foi escrito por um DECERR"
+        assert rams[name].read(OFF[name] + 0x100, 4) == b'\x11\x22\x33\x44', f"{name} foi escrito por um DECERR"
 
     # Depois de um DECERR, o gerenciador volta a acessar subordinados normalmente
     rd = await managers[0].read(SUBORDINATES['ram'] + 0x100, 4)
@@ -114,8 +115,8 @@ async def test_pendentes_em_ordem(dut):
     managers, rams = await setup(dut)
     m = managers[0]
     for i in range(16):
-        rams['ram'].write(4 * i, (0x1000 + i).to_bytes(4, 'little'))
-        rams['npu'].write(4 * i, (0x2000 + i).to_bytes(4, 'little'))
+        rams['ram'].write(OFF['ram'] + 4 * i, (0x1000 + i).to_bytes(4, 'little'))
+        rams['npu'].write(OFF['npu'] + 4 * i, (0x2000 + i).to_bytes(4, 'little'))
 
     # Leituras alternando a cada 4 entre RAM e NPU: o gerenciador precisa esperar as pendentes antes de trocar
     addrs = [(SUBORDINATES['ram'] if (i // 4) % 2 == 0 else SUBORDINATES['npu']) + 4 * i for i in range(16)]
@@ -136,7 +137,7 @@ async def test_pendentes_em_ordem(dut):
         assert ev.data.resp == (AxiResp.DECERR if i == 6 else AxiResp.OKAY), f"escrita {i}: {ev.data.resp}"
     for i in range(12):
         if i != 6:
-            assert rams['vga'].read(4 * i, 4) == (0x3000 + i).to_bytes(4, 'little')
+            assert rams['vga'].read(OFF['vga'] + 4 * i, 4) == (0x3000 + i).to_bytes(4, 'little')
 
 
 @cocotb.test()
@@ -167,7 +168,7 @@ async def test_trafego_aleatorio(dut):
     model = {}            # endereço de palavra -> bytes, por gerenciador (faixas disjuntas)
 
     def faixa(k):
-        return 0x4000 * (k + 1)
+        return 0x400 * (k + 1)          # dentro da menor janela (a da NPU, 4 KB)
 
     async def agente(k, n=150):
         m = managers[k]
@@ -187,7 +188,7 @@ async def test_trafego_aleatorio(dut):
                     assert wr.resp == AxiResp.DECERR
                 else:
                     assert wr.resp == AxiResp.OKAY
-                    cur = bytearray(model.get((name, word), rams[name].read(word, 4)))
+                    cur = bytearray(model.get((name, word), rams[name].read(OFF[name] + word, 4)))
                     cur[off:off + nbytes] = data
                     model[(name, word)] = bytes(cur)
             else:
@@ -195,7 +196,7 @@ async def test_trafego_aleatorio(dut):
                 if name == 'none':
                     assert rd.resp == AxiResp.DECERR
                 else:
-                    exp = model.get((name, word), rams[name].read(word, 4))
+                    exp = model.get((name, word), rams[name].read(OFF[name] + word, 4))
                     assert rd.resp == AxiResp.OKAY and rd.data == exp, \
                         f"gerenciador {k}, {name}+0x{word:X}: {rd.data.hex()} != {exp.hex()}"
             if r.random() < 0.2:
@@ -204,7 +205,7 @@ async def test_trafego_aleatorio(dut):
 
     await Combine(*[cocotb.start_soon(agente(k)) for k in range(3)])
     for (name, word), data in model.items():
-        assert rams[name].read(word, 4) == data, f"{name}+0x{word:X} diverge do modelo"
+        assert rams[name].read(OFF[name] + word, 4) == data, f"{name}+0x{word:X} diverge do modelo"
 
 
 @cocotb.test()
@@ -235,7 +236,7 @@ async def test_troca_de_dono(dut):
         await RisingEdge(dut.clk_i)
 
     base = SUBORDINATES['ram']
-    rams['ram'].write(0x400, b'\x11\x22\x33\x44')
+    rams['ram'].write(OFF['ram'] + 0x400, b'\x11\x22\x33\x44')
     for i in range(4):
         inicio = get_sim_time('ns')
         rd = await with_timeout(outro.read(base + 0x400, 4), 2000, 'ns')
