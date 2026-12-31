@@ -1,7 +1,7 @@
 # Projeto: hierarquia de memória e armazenamento
 
 !!! info "Planejamento"
-    Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos ([#107](https://github.com/RISC-V-Azedinha/RISC-V/issues/107)) e a DDR2 com *caches* ([#106](https://github.com/RISC-V-Azedinha/RISC-V/issues/106)). Os pontos ainda em aberto estão no fim da página.
+    Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos ([#107](https://github.com/RISC-V-Azedinha/RISC-V/issues/107)), a DDR2 com *cache* ([#106](https://github.com/RISC-V-Azedinha/RISC-V/issues/106)), o cartão como armazenamento ([#118](https://github.com/RISC-V-Azedinha/RISC-V/issues/118)) e o boot pelo cartão ([#119](https://github.com/RISC-V-Azedinha/RISC-V/issues/119)). Os pontos ainda em aberto estão no fim da página.
 
 ## Objetivos
 
@@ -452,8 +452,8 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 | 2b | A *cache* dentro do controlador, com a porta da CPU, o acerto durante uma falta e o *buffer* de linha do DMA | 2a | taxa de acerto e banda medidas, WNS ≥ 0 |
 | 2c | Busca na DDR2 pelo roteador, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
 | 2d | L1-I no roteador, se as medidas pedirem | 2c | CPI do código na DDR2 com o DMA rodando |
-| 3a | `hal_sd`, FatFs e LittleFS, com os exemplos | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
-| 3b | Boot em dois estágios a partir da FAT32 | 2c e 3a | a placa liga e roda o `app.img` do cartão, sem o computador |
+| 3a | `hal_sd`, FatFs e LittleFS, com os exemplos (#118) | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
+| 3b | Boot em dois estágios a partir da FAT32 (#119) | 2c e 3a | a placa liga e roda o `app.img` do cartão, sem o computador |
 
 A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 
