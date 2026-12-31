@@ -191,9 +191,9 @@ Os *flip-flops* a mais são os *register slices* e os contadores de transações
 
 ## Evolução planejada
 
-O próximo passo da interconexão é tirar a RAM do *crossbar*. Ela passa a ter 4 bancos, com portas próprias para a CPU e para o DMA, e o DMA ganha um roteador como o da CPU. A DDR2 entra na região `0xC`: a CPU a acessa por *caches* L1, e o DMA por uma porta nova do *crossbar*. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo *crossbar*. O `bus_mux2` sai: um árbitro em cada banco atende os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A DDR2 entra na região `0xC`: a CPU a acessa por *caches* L1 dentro do roteador dela, e o DMA por uma porta nova do *crossbar*. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, o roteador do DMA, as <em>caches</em> L1, o árbitro AXI4, o controlador DDR2 e a DDR2. O cartão microSD passa a guardar o boot e os sistemas de arquivos.</figcaption>
+  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, as <em>caches</em> L1 dentro do roteador da CPU, a porta da DDR2 no <em>crossbar</em>, o árbitro AXI4, o controlador DDR2 e a DDR2.</figcaption>
 </figure>
