@@ -1126,6 +1126,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#boot-rom-direto-ao-roteador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot ROM direto ao roteador
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rodizio-no-crossbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rodízio no crossbar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-muda" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2253,6 +2275,28 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#boot-rom-direto-ao-roteador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot ROM direto ao roteador
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rodizio-no-crossbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rodízio no crossbar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-muda" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2512,7 +2556,7 @@
 <h1 id="projeto-hierarquia-de-memoria-e-armazenamento">Projeto: hierarquia de memória e armazenamento<a class="headerlink" href="#projeto-hierarquia-de-memoria-e-armazenamento" title="Permanent link">&para;</a></h1>
 <div class="admonition info">
 <p class="admonition-title">Planejamento</p>
-<p>Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/107">#107</a>) e a DDR2 com <em>caches</em> (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/106">#106</a>). Os pontos ainda em aberto estão no fim da página.</p>
+<p>Esta página é o plano das próximas mudanças na memória do SoC, ainda não implementadas. Cada etapa tem uma issue: a RAM em bancos (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/107">#107</a>), a DDR2 com <em>cache</em> (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/106">#106</a>), o cartão como armazenamento (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/118">#118</a>) e o boot pelo cartão (<a href="https://github.com/RISC-V-Azedinha/RISC-V/issues/119">#119</a>). Os pontos ainda em aberto estão no fim da página.</p>
 </div>
 <h2 id="objetivos">Objetivos<a class="headerlink" href="#objetivos" title="Permanent link">&para;</a></h2>
 <ol>
@@ -2525,12 +2569,14 @@
 <figure class="ax-figura">
 <p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, e o controlador DDR2, um subordinado do <em>crossbar</em> com a <em>cache</em> dentro.</figcaption>
+<figcaption>O SoC planejado. O que ainda não existe está tracejado: os bancos da RAM, com os árbitros na porta B, e o controlador DDR2, com a <em>cache</em> dentro, uma porta para a CPU e outra para o DMA. A porta B da Boot ROM passa a ir direto ao roteador.</figcaption>
 </figure>
 <p>O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordinada, alimentada pelo DMA. As mudanças:</p>
 <ul>
-<li><strong>RAM em BRAM, em 4 bancos.</strong> As ligações continuam as de hoje: a busca da CPU pela porta A, os dados da CPU direto pelo roteador, e o DMA pelo <em>crossbar</em> AXI4-Lite. A diferença está na porta B: os dados da CPU e os canais de leitura e de escrita do AXI deixam de passar por um multiplexador único. Um árbitro em cada banco atende os três, e eles só se esperam quando pedem o mesmo banco no mesmo ciclo.</li>
-<li><strong>DDR2 como mais um subordinado do <em>crossbar</em></strong>, na região <code>0xC000_0000</code>. A CPU e o DMA a acessam como acessam a NPU. A <em>cache</em> fica <strong>dentro do controlador DDR2</strong>: todos passam por ela, e ninguém precisa saber que ela existe.</li>
+<li><strong>RAM em BRAM, em 4 bancos.</strong> As ligações continuam as de hoje: a busca da CPU pela porta A, os dados da CPU direto pelo roteador, e o DMA pelo <em>crossbar</em> AXI4-Lite. A diferença está na porta B: os dados da CPU e os canais de leitura e de escrita do AXI deixam de passar por um multiplexador único. Um árbitro em cada banco atende os três em rodízio, e eles só se esperam quando pedem o mesmo banco no mesmo ciclo.</li>
+<li><strong>Boot ROM fora do <em>crossbar</em>.</strong> O DMA nunca lê a ROM. A porta B dela, usada pelos <em>loads</em> do <em>bootloader</em> (mensagens e tabelas), vai direto ao roteador da CPU.</li>
+<li><strong>Arbitragem justa em todo lugar.</strong> Nenhum gerenciador tem prioridade fixa: os árbitros fazem rodízio, e cada um espera no máximo alguns ciclos pelo outro.</li>
+<li><strong>DDR2 na região <code>0xC000_0000</code>, com a <em>cache</em> dentro do controlador.</strong> O controlador tem duas portas, como a RAM: uma para a CPU, direto do roteador, e uma para o DMA, no <em>crossbar</em>. Os dois passam pela mesma <em>cache</em>, então ninguém precisa saber que ela existe.</li>
 <li><strong>A RAM em BRAM continua com 256 KB.</strong> O que roda rápido hoje continua igual. O <code>link.ld</code> põe na BRAM o que precisa de latência fixa (o núcleo do FreeRTOS, as interrupções, as pilhas) e manda para a DDR2 o que não cabe ou não é crítico.</li>
 <li><strong>Cartão microSD como armazenamento:</strong> boot em dois estágios, uma partição FAT32 para trocar arquivos com o computador e uma partição LittleFS para os dados persistentes.</li>
 </ul>
@@ -2583,24 +2629,24 @@
 <tr>
 <td>Busca da CPU</td>
 <td>porta I da RAM</td>
-<td>gerenciador AXI da CPU → <em>crossbar</em></td>
-<td>ROM, ou erro se não for executável</td>
+<td>porta da CPU no controlador DDR2</td>
+<td>porta A da ROM, ou erro se não for executável</td>
 </tr>
 <tr>
 <td>Dados da CPU</td>
 <td>porta D da RAM</td>
-<td>gerenciador AXI da CPU → <em>crossbar</em></td>
-<td><em>crossbar</em> AXI4-Lite</td>
+<td>porta da CPU no controlador DDR2</td>
+<td>porta B da ROM (<code>0x0</code>) ou <em>crossbar</em> AXI4-Lite</td>
 </tr>
 <tr>
 <td>DMA</td>
 <td><em>crossbar</em> → porta AXI da RAM</td>
-<td><em>crossbar</em></td>
+<td><em>crossbar</em> → porta do DMA no controlador DDR2</td>
 <td><em>crossbar</em> AXI4-Lite</td>
 </tr>
 </tbody>
 </table>
-<p>O <em>crossbar</em> ganha só mais um subordinado, o controlador DDR2. A única mudança no roteador da CPU é que a busca de instruções na região <code>0xC</code> também vai pelo gerenciador AXI, que hoje só leva dados.</p>
+<p>O <em>crossbar</em> perde a ROM e ganha o controlador DDR2. O roteador da CPU ganha dois destinos diretos: a porta B da ROM e a porta da CPU no controlador DDR2.</p>
 <h3 id="por-que-o-crossbar-continua-axi4-lite">Por que o crossbar continua AXI4-Lite<a class="headerlink" href="#por-que-o-crossbar-continua-axi4-lite" title="Permanent link">&para;</a></h3>
 <p><strong>A rajada continua existindo, onde ela importa.</strong> Ela só faz diferença perto da DRAM. Ler uma palavra avulsa da DDR2 custa quase o mesmo que ler 8 seguidas: o tempo vai em abrir a linha da memória e cruzar os relógios. Por isso a rajada existe onde a DRAM está, entre a <em>cache</em> e o MIG, dentro do controlador. Cada falta traz uma linha inteira numa rajada AXI4. Do lado do <em>crossbar</em>, os acessos são de uma palavra, mas um gerenciador pode ter várias leituras pendentes ao mesmo tempo. Com a linha na <em>cache</em>, ele recebe uma palavra por ciclo, quase o mesmo que uma rajada.</p>
 <p>Passar o <em>crossbar</em> para AXI4 completo traria as rajadas (várias palavras por endereço) e os IDs de transação. O custo:
@@ -2668,29 +2714,25 @@
 - <code>G_INTERLEAVE</code>: <code>WORD</code> (padrão) ou <code>BLOCK</code>, a saída se a temporização não fechar (veja abaixo);
 - o arquivo de inicialização, como hoje.</p>
 <h3 id="arbitragem-na-porta-b-de-cada-banco">Arbitragem na porta B de cada banco<a class="headerlink" href="#arbitragem-na-porta-b-de-cada-banco" title="Permanent link">&para;</a></h3>
-<p>O algoritmo é <strong>prioridade fixa com envelhecimento</strong>. A CPU vem primeiro, porque cada ciclo de espera dela para o <em>pipeline</em> inteiro. O DMA, que é quem usa a porta AXI, tem FIFO e transações pendentes que absorvem esperas curtas, mas não pode esperar para sempre.</p>
+<p>O algoritmo é <strong>rodízio</strong> (<em>round-robin</em>): quem acabou de ser atendido vai para o fim da fila. Nenhum gerenciador tem prioridade fixa. Com prioridade fixa para a CPU, o DMA ficaria parado enquanto a CPU acessasse o mesmo banco; com prioridade para o DMA, como hoje, a CPU para durante uma cópia.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>a cada ciclo, em cada banco b:
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>  pedidos = portas com vld = 1 e banco(endereço) = b      (D, AXI-L, AXI-E)
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  se o contador de espera de algum canal AXI chegou a N:
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      vence esse canal                                     (envelhecimento)
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  senão, se D está nos pedidos:
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      vence D                                              (CPU primeiro)
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  senão:
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>      vence AXI-L ou AXI-E, alternando entre os dois       (rodízio)
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  para cada canal AXI que pediu e perdeu: contador += 1
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  para o canal que venceu: contador = 0
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  rdy = 1 só para quem venceu
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  se houver pedidos:
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>      vence o primeiro pedido depois do último atendido,
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>      na ordem circular D → AXI-L → AXI-E → D
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      último atendido = vencedor
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  rdy = 1 só para quem venceu
 </span></code></pre></div>
 <ul>
-<li><strong>Tempo máximo de espera:</strong><ul>
-<li>a CPU espera no máximo 1 ciclo por acesso, quando um canal envelhecido do DMA vence;</li>
-<li>um canal AXI espera no máximo N + 1 ciclos;</li>
-<li>a proposta é N = 4, a ajustar pela medida.</li>
-</ul>
-</li>
+<li><strong>Tempo máximo de espera:</strong> cada porta espera no máximo 2 ciclos, quando as outras duas pedem o mesmo banco no mesmo ciclo. Como os bancos são entrelaçados por palavra, isso é raro: numa varredura sequencial, o DMA passa por um banco a cada 4 palavras.</li>
 <li><strong>Sem disputa, nada muda:</strong> com um gerenciador só, cada acesso é atendido no ciclo em que chega. É o critério de "CPI sem regressão".</li>
 <li><strong>Colisão de endereço:</strong> a CPU buscando uma instrução (porta A) no mesmo endereço que o DMA escreve (porta B), no mesmo ciclo, é código sendo modificado durante a execução. Já acontece hoje e fica como está: quem carrega código executa <code>fence.i</code> antes de saltar para ele.</li>
 </ul>
+<h3 id="boot-rom-direto-ao-roteador">Boot ROM direto ao roteador<a class="headerlink" href="#boot-rom-direto-ao-roteador" title="Permanent link">&para;</a></h3>
+<p>A porta B da ROM sai do <em>crossbar</em> e vai ao roteador, como a porta D da RAM. Uma leitura de dados na região <code>0x0</code> responde no ciclo seguinte, em vez de cruzar o <em>crossbar</em>. A ROM sai do mapa do <em>crossbar</em> no <code>soc_config.yml</code> (atributo novo, <code>port: cpu</code>), e um acesso do DMA à região <code>0x0</code> passa a responder <code>DECERR</code>.</p>
+<h3 id="rodizio-no-crossbar">Rodízio no crossbar<a class="headerlink" href="#rodizio-no-crossbar" title="Permanent link">&para;</a></h3>
+<p>O <em>crossbar</em> já tem rodízio (<code>G_ROUND_ROBIN</code>), mas falta um detalhe. Como o AXI4-Lite não tem IDs, cada subordinado fica preso ao gerenciador enquanto houver transação dele pendente. Um DMA copiando em sequência mantém sempre algumas transações pendentes, então o subordinado nunca é liberado, e a CPU espera a cópia inteira para acessar, por exemplo, a NPU.</p>
+<p>A correção: quando outro gerenciador está esperando pelo mesmo subordinado, o dono atual para de receber pedidos novos. As transações pendentes dele terminam, e o subordinado passa para o próximo da fila. A troca custa a ida e a volta de uma transação (uns 7 ciclos), e cada gerenciador espera no máximo as transações pendentes do outro.</p>
 <h3 id="o-que-muda">O que muda<a class="headerlink" href="#o-que-muda" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -2706,11 +2748,23 @@
 </tr>
 <tr>
 <td><code>rtl/soc/soc_top.vhd</code></td>
-<td>saem o <code>dual_port_ram</code>, o <code>bus_mux2</code> e o <code>axil_to_bus</code> da RAM; entra o <code>banked_ram</code>, nas mesmas ligações</td>
+<td>saem o <code>dual_port_ram</code>, o <code>bus_mux2</code> e os dois <code>axil_to_bus</code>; entra o <code>banked_ram</code>; a porta B da ROM vai ao roteador</td>
+</tr>
+<tr>
+<td><code>rtl/soc/cpu_mem_router.vhd</code></td>
+<td>os dados da região <code>0x0</code> vão direto à porta B da ROM</td>
+</tr>
+<tr>
+<td><code>rtl/soc/axil_crossbar.vhd</code></td>
+<td>rodízio ligado, com a troca de dono quando outro gerenciador espera</td>
+</tr>
+<tr>
+<td><code>soc_config.yml</code>, <code>scripts/gen_soc_config.py</code></td>
+<td>o atributo <code>port: cpu</code> tira a ROM do <em>crossbar</em></td>
 </tr>
 <tr>
 <td><code>sim/soc/</code></td>
-<td>testes novos do <code>banked_ram</code> (abaixo)</td>
+<td>testes novos do <code>banked_ram</code> e do rodízio do <em>crossbar</em> (abaixo)</td>
 </tr>
 </tbody>
 </table>
@@ -2720,6 +2774,7 @@
     - disputa no mesmo banco, com a espera máxima de cada porta conferida;
     - máscara de bytes;
     - teste aleatório contra um modelo de referência em Python.
+- <strong><em>Crossbar</em>:</strong> um gerenciador em fluxo contínuo e outro pedindo o mesmo subordinado; a espera do segundo fica limitada.
 - <strong>SoC:</strong> o <code>npu_desc_test</code> e os testes do DMA.</p>
 <p><strong>Critérios de aceitação:</strong>
 - o <code>cpi_bench</code> igual ao de hoje (1,36 no rv32im) sem DMA;
@@ -2731,9 +2786,13 @@
 - entrelaçar por bloco (<code>G_INTERLEAVE = BLOCK</code>, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o <code>link.ld</code> põe cada coisa.</p>
 <h2 id="etapa-2-ddr2-com-cache-no-controlador">Etapa 2: DDR2 com cache no controlador<a class="headerlink" href="#etapa-2-ddr2-com-cache-no-controlador" title="Permanent link">&para;</a></h2>
 <h3 id="o-bloco">O bloco<a class="headerlink" href="#o-bloco" title="Permanent link">&para;</a></h3>
-<p>O controlador DDR2 é um subordinado AXI4-Lite do <em>crossbar</em>, com a leitura e a escrita separadas, como a porta AXI da RAM. Por dentro, ele tem duas partes:</p>
+<p>O controlador DDR2 tem duas portas, como a RAM:
+- <strong>porta da CPU</strong>, direto do roteador, com o protocolo <code>vld</code>/<code>rdy</code> do <code>bus_pkg.vhd</code>: as buscas e os dados da CPU na região <code>0xC</code>;
+- <strong>porta do DMA</strong>, subordinada AXI4-Lite no <em>crossbar</em>, com a leitura e a escrita separadas.</p>
+<p>A porta própria da CPU é o que permite que um não espere o outro. Numa porta AXI4-Lite só, as respostas voltam na ordem dos pedidos, porque não há IDs: um acerto da CPU teria de esperar a falta do DMA que chegou antes. Com duas portas, cada uma tem a sua fila. De quebra, a CPU não cruza o <em>crossbar</em>, e um acerto custa 2 ciclos em vez de uns 5.</p>
+<p>Por dentro, o controlador tem duas partes:</p>
 <ol>
-<li><strong>A <em>cache</em></strong> (<code>ddr2_cache.vhd</code>, em VHDL e simulável). Atende os acessos de 32 bits que chegam do <em>crossbar</em>. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.</li>
+<li><strong>A <em>cache</em></strong> (<code>ddr2_cache.vhd</code>, em VHDL e simulável). Atende os acessos de 32 bits das duas portas. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.</li>
 <li><strong>O subsistema da DDR2</strong> (<code>ddr2_top.vhd</code>, só na placa). Tem os conversores de relógio e de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 (<a href="../axi4-lite/#ddr2">Projeto: AXI4-Lite e APB</a>):<ul>
 <li>o chip de 16 bits roda a 325 MHz;</li>
 <li>o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;</li>
@@ -2779,32 +2838,33 @@
 </tbody>
 </table>
 <p><strong>Acerto</strong> (em <em>pipeline</em>, um acesso por ciclo):
-1. O pedido chega do <em>crossbar</em> (AR, ou AW com W). Se a leitura e a escrita chegam juntas, elas se alternam.
+1. O pedido chega por uma das portas. Quando as duas pedem no mesmo ciclo, elas se alternam (rodízio), e cada uma espera no máximo 1 ciclo.
 2. A BRAM de dados e a LUTRAM das <em>tags</em> são lidas com o índice.
-3. A <em>tag</em> é comparada. Num acerto, a leitura devolve a palavra (R), e a escrita grava os bytes, marca a linha como suja e responde (B).</p>
-<p>Na sequência, o DMA lê ou escreve uma palavra por ciclo. Para a CPU, um acerto custa uns 5 ciclos, somando a ida e a volta pelo <em>crossbar</em>.</p>
-<p><strong>Falta</strong> (a máquina de estados; a <em>cache</em> segura novos pedidos até terminar):
+3. A <em>tag</em> é comparada. Num acerto, a leitura devolve a palavra, e a escrita grava os bytes e marca a linha como suja.</p>
+<p>Na sequência, o DMA lê ou escreve uma palavra por ciclo. Para a CPU, um acerto custa 2 ciclos.</p>
+<p><strong>Acerto durante uma falta (obrigatório):</strong> cada porta tem a sua máquina de falta. Enquanto uma porta espera a linha dela chegar da DDR2, a outra continua sendo atendida nos acertos. Só quem errou espera.</p>
+<p><strong>Falta</strong> (a máquina de estados de cada porta):
 1. A vítima é a linha no mesmo índice.
 2. Se a vítima for válida e suja, a <em>cache</em> a escreve de volta: uma rajada AW <code>INCR</code> de 8 palavras e a espera da resposta B.
 3. A <em>cache</em> busca a linha nova: uma rajada AR <code>WRAP</code> de 8 palavras, começando pela palavra pedida.
 4. Assim que a palavra pedida chega, uma leitura já é respondida. Uma escrita é feita depois do preenchimento.
 5. A <em>cache</em> grava a <em>tag</em> e marca a linha como válida e limpa.</p>
 <p>Uma falta custa uns 25 a 30 ciclos a mais, ou o dobro quando a vítima está suja.</p>
+<p><strong>As cópias do DMA não ocupam a <em>cache</em>.</strong> Copiar MBs de pesos por uma <em>cache</em> de 8 KB expulsaria todo o código da CPU. Por isso uma leitura do DMA que erra <strong>não aloca</strong> a linha: ela passa por um <em>buffer</em> de uma linha, à parte, que já pede a linha seguinte enquanto a atual é consumida. Uma leitura do DMA que acerta é atendida pela <em>cache</em>, então o dado que a CPU acabou de escrever chega certo. Uma escrita do DMA que erra também não aloca: vai direto para a DDR2, linha a linha, por um <em>buffer</em> de escrita. Se a linha estiver na <em>cache</em>, a escrita atualiza a <em>cache</em> também. O campo <code>ARCACHE</code>/<code>AWCACHE</code> do AXI pode, depois, deixar o programa escolher, por transferência, se a cópia aloca ou não.</p>
+<p><strong>Disputa na DDR2:</strong> as faltas da CPU e do DMA vão à DDR2 em rodízio, uma linha por vez. A CPU espera no máximo a linha que o DMA está trazendo (uns 10 ciclos com a memória já aberta), e o DMA, no máximo a linha da CPU.</p>
 <p><strong>Por que sem bancos:</strong> na RAM, os bancos deixam a CPU e o DMA acessarem ao mesmo tempo. Na <em>cache</em>, o gargalo é a falta, que espera a DDR2 e trava todos. Bancos só acelerariam os acertos simultâneos, que já são rápidos, e exigiriam várias máquinas de falta disputando a mesma DDR2. As duas portas da BRAM bastam: uma para os acessos, outra para a DDR2.</p>
 <p><strong>Melhorias, se as medidas pedirem:</strong>
-- <strong>acerto durante uma falta</strong> (<em>hit-under-miss</em>): enquanto a <em>cache</em> busca a linha de um gerenciador, continua atendendo os acertos do outro pela porta A;
 - um <em>buffer</em> para a vítima, que permite buscar a linha nova antes de escrever a velha;
-- pré-busca da linha seguinte, que ajuda o código sequencial e as cópias do DMA;
+- pré-busca da linha seguinte também para a CPU, que ajuda o código sequencial;
 - escrita sem leitura quando o DMA escreve uma linha inteira.</p>
 <p><strong>Coerência, de graça:</strong> a CPU e o DMA passam pela mesma <em>cache</em>, então todos veem sempre o mesmo dado. Não há instruções de manutenção de <em>cache</em>, regras na HAL nem alinhamento obrigatório de <em>buffers</em>. Código carregado na DDR2 também é buscado pela mesma <em>cache</em>. O <code>fence.i</code> antes de saltar continua, como hoje, por causa das instruções que o <em>pipeline</em> já buscou.</p>
 <p><strong>Erros:</strong> uma leitura com erro da DDR2 volta como <code>SLVERR</code>, e a CPU recebe uma exceção de acesso. Um erro na escrita de volta chega depois do <em>store</em> que o causou, então vira uma fonte de interrupção na PLIC.</p>
 <h3 id="a-busca-de-instrucoes-na-ddr2">A busca de instruções na DDR2<a class="headerlink" href="#a-busca-de-instrucoes-na-ddr2" title="Permanent link">&para;</a></h3>
-<p>O roteador da CPU passa a mandar para o gerenciador AXI também a busca na região <code>0xC</code>. Quando a busca e um dado disputam o gerenciador, o dado vem primeiro, porque é de uma instrução mais antiga. O <em>pipeline</em> já aceita uma busca de latência variável (<code>IMem_rdy</code>).</p>
-<p>Cada busca na DDR2 custa uns 5 ciclos num acerto, então o código que roda da DDR2 fica várias vezes mais lento que o da BRAM. Pior: cada busca disputa o <em>crossbar</em> e a <em>cache</em> com o DMA. Três medidas, em ordem:</p>
+<p>O roteador da CPU manda para a porta da CPU no controlador DDR2 as buscas e os dados da região <code>0xC</code>. Quando uma busca e um dado pedem ao mesmo tempo, o dado vem primeiro, porque é de uma instrução mais antiga. O <em>pipeline</em> já aceita uma busca de latência variável (<code>IMem_rdy</code>).</p>
+<p>Cada busca na DDR2 custa 2 ciclos num acerto, então o código que roda da DDR2 fica mais lento que o da BRAM, mas não depende do que o DMA está fazendo. Duas medidas, em ordem:</p>
 <ol>
 <li><strong>O <code>link.ld</code> mantém na BRAM o código que importa:</strong> o FreeRTOS, as interrupções e o que tiver <code>FAST_CODE</code>. O laço quente de uma aplicação pode ir para lá com uma macro.</li>
-<li><strong>Prioridade para a CPU na porta da DDR2.</strong> Hoje o árbitro de cada subordinado do <em>crossbar</em> atende o DMA primeiro. Na porta da DDR2, ele passa a usar a mesma política dos bancos da RAM: a CPU primeiro, e o DMA vence depois de esperar N ciclos. Um rodízio justo deixaria a CPU esperando uma transação do DMA a cada busca. Com a prioridade, o DMA só perde banda, e ele tem FIFO e transações pendentes para absorver as esperas.</li>
-<li><strong>L1-I de 4 KB no roteador</strong> (etapa 2d, só se as medidas pedirem). Cada acerto custa 1 ciclo, como na BRAM, e não passa pelo <em>crossbar</em>, então o DMA deixa de atrapalhar a busca. É só leitura: sem escrita de volta e sem coerência, só o <code>fence.i</code> para invalidar tudo. Numa falta, ela pede as 8 palavras da linha por leituras seguidas no <em>crossbar</em>, todas pendentes ao mesmo tempo, e a <em>cache</em> da DDR2 as entrega uma por ciclo.</li>
+<li><strong>L1-I de 4 KB no roteador</strong> (etapa 2d, só se as medidas pedirem). Cada acerto custa 1 ciclo, como na BRAM. É só leitura: sem escrita de volta e sem coerência, só o <code>fence.i</code> para invalidar tudo.</li>
 </ol>
 <h3 id="orcamento-de-bram">Orçamento de BRAM<a class="headerlink" href="#orcamento-de-bram" title="Permanent link">&para;</a></h3>
 <table>
@@ -2857,7 +2917,7 @@
 <tbody>
 <tr>
 <td><code>rtl/soc/ddr2_cache.vhd</code></td>
-<td>novo: a <em>cache</em>, com a porta AXI4-Lite e a porta AXI4 de rajadas</td>
+<td>novo: a <em>cache</em>, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas</td>
 </tr>
 <tr>
 <td><code>rtl/fpga/ddr2_top.vhd</code></td>
@@ -2865,7 +2925,7 @@
 </tr>
 <tr>
 <td><code>rtl/soc/cpu_mem_router.vhd</code></td>
-<td>a busca na região <code>0xC</code> vai pelo gerenciador AXI</td>
+<td>a busca e os dados da região <code>0xC</code> vão à porta da CPU no controlador</td>
 </tr>
 <tr>
 <td><code>soc_config.yml</code></td>
@@ -2886,7 +2946,8 @@
     - acerto e falta;
     - escrita de volta;
     - rajada <code>WRAP</code> com a palavra crítica primeiro;
-    - leitura e escrita do DMA em sequência;
+    - leitura e escrita do DMA em sequência, sem alocar;
+    - acerto da CPU durante uma falta do DMA, e o contrário;
     - teste aleatório de leituras e escritas contra um modelo de memória.
 - <strong>Placa:</strong> um teste de memória que escreve e confere os 128 MB.</p>
 <p><strong>Medidas:</strong>
@@ -2899,7 +2960,7 @@
 <p>A RAM em BRAM <strong>não é uma cópia</strong> da DDR2. São duas memórias com endereços diferentes, e cada variável mora numa delas:</p>
 <ol>
 <li><strong>No boot:</strong> o programa é uma imagem com segmentos (veja <a href="#o-cartao-microsd-como-armazenamento">O cartão microSD como armazenamento</a>). O carregador grava os segmentos da BRAM na BRAM e os da DDR2 na DDR2. Ninguém copia nada depois.</li>
-<li><strong>Durante a execução:</strong> um acesso à região <code>0xC</code>, da CPU ou do DMA, passa pela <em>cache</em> do controlador. Se a linha não está lá, a <em>cache</em> a busca na DDR2 sozinha, numa rajada, e quem pediu só percebe uns ciclos a mais. A <em>cache</em> é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.</li>
+<li><strong>Durante a execução:</strong> um acesso à região <code>0xC</code>, da CPU ou do DMA, passa pela <em>cache</em> do controlador (as cópias do DMA, pelo <em>buffer</em> de linha). Se a linha não está lá, a <em>cache</em> a busca na DDR2 sozinha, numa rajada, e quem pediu só percebe uns ciclos a mais. A <em>cache</em> é a única coisa que copia da DDR2 automaticamente, e só para ela mesma, não para a RAM.</li>
 <li><strong>Quando o programa quer dados da DDR2 na BRAM</strong> (os pesos de uma camada, por exemplo, para a NPU ler com latência fixa): ele pede ao DMA. O DMA lê da DDR2 e escreve na RAM, as duas pelo <em>crossbar</em>. A HAL ganha uma função para isso, como o <code>memcpy</code>, só que pelo DMA.</li>
 </ol>
 <h2 id="o-que-e-automatico-e-o-que-e-explicito">O que é automático e o que é explícito<a class="headerlink" href="#o-que-e-automatico-e-o-que-e-explicito" title="Permanent link">&para;</a></h2>
@@ -3225,7 +3286,7 @@
 <tbody>
 <tr>
 <td>1</td>
-<td>RAM em bancos, com árbitro por banco (#107)</td>
+<td>RAM em bancos, com árbitro por banco; Boot ROM direto ao roteador; rodízio no <em>crossbar</em> (#107)</td>
 <td>—</td>
 <td>CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0</td>
 </tr>
@@ -3237,13 +3298,13 @@
 </tr>
 <tr>
 <td>2b</td>
-<td>A <em>cache</em> dentro do controlador</td>
+<td>A <em>cache</em> dentro do controlador, com a porta da CPU, o acerto durante uma falta e o <em>buffer</em> de linha do DMA</td>
 <td>2a</td>
 <td>taxa de acerto e banda medidas, WNS ≥ 0</td>
 </tr>
 <tr>
 <td>2c</td>
-<td>Busca na DDR2 pelo roteador, prioridade da CPU na porta da DDR2, <code>link.ld</code> com a divisão automática, <code>mkimage.py</code> e o carregador de segmentos</td>
+<td>Busca na DDR2 pelo roteador, <code>link.ld</code> com a divisão automática, <code>mkimage.py</code> e o carregador de segmentos</td>
 <td>2b</td>
 <td>o FreeRTOS e a CNN rodando com a divisão</td>
 </tr>
@@ -3255,13 +3316,13 @@
 </tr>
 <tr>
 <td>3a</td>
-<td><code>hal_sd</code>, FatFs e LittleFS, com os exemplos</td>
+<td><code>hal_sd</code>, FatFs e LittleFS, com os exemplos (#118)</td>
 <td>— (só software)</td>
 <td>arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas</td>
 </tr>
 <tr>
 <td>3b</td>
-<td>Boot em dois estágios a partir da FAT32</td>
+<td>Boot em dois estágios a partir da FAT32 (#119)</td>
 <td>2c e 3a</td>
 <td>a placa liga e roda o <code>app.img</code> do cartão, sem o computador</td>
 </tr>
@@ -3271,9 +3332,8 @@
 <h2 id="pontos-em-aberto">Pontos em aberto<a class="headerlink" href="#pontos-em-aberto" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Entrelaçamento:</strong> por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.</li>
-<li><strong>Envelhecimento:</strong> o limite N do árbitro dos bancos, a ajustar pela medida.</li>
 <li><strong>Cache da DDR2:</strong> 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.</li>
-<li><strong>L1-I no roteador (2d):</strong> só se o código que roda da DDR2 ficar lento demais, mesmo com a prioridade da CPU.</li>
+<li><strong>L1-I no roteador (2d):</strong> só se o código que roda da DDR2 ficar lento demais.</li>
 <li><strong>Relógio da DDR2:</strong> o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.</li>
 <li><strong>Boot ROM:</strong> fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.</li>
 <li><strong>Relógio:</strong> por software ou com o Pmod RTCC.</li>
@@ -3298,7 +3358,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 04:20:41 UTC">31 de dezembro de 2026 04:20:41</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 04:35:45 UTC">31 de dezembro de 2026 04:35:45</span>
   </span>
 
     
