@@ -27,7 +27,7 @@
     
     
       
-        <title>Projeto: AXI4-Lite e APB - SoC RISC-V</title>
+        <title>Barramentos AXI4-Lite e APB - SoC RISC-V</title>
       
     
     
@@ -80,7 +80,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#projeto-barramentos-axi4-lite-e-apb" class="md-skip">
+        <a href="#barramentos-axi4-lite-e-apb" class="md-skip">
           Pular para conteúdo
         </a>
       
@@ -119,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Projeto: AXI4-Lite e APB
+              Barramentos AXI4-Lite e APB
             
           </span>
         </div>
@@ -862,7 +862,7 @@
   <span class="md-ellipsis">
     
   
-    Projeto: AXI4-Lite e APB
+    Barramentos AXI4-Lite e APB
   
 
     
@@ -880,7 +880,7 @@
   <span class="md-ellipsis">
     
   
-    Projeto: AXI4-Lite e APB
+    Barramentos AXI4-Lite e APB
   
 
     
@@ -1263,7 +1263,7 @@
   <span class="md-ellipsis">
     
   
-    Projeto: hierarquia de memória
+    Hierarquia de memória e armazenamento
   
 
     
@@ -2321,7 +2321,7 @@
   
 
 
-<h1 id="projeto-barramentos-axi4-lite-e-apb">Projeto: barramentos AXI4-Lite e APB<a class="headerlink" href="#projeto-barramentos-axi4-lite-e-apb" title="Permanent link">&para;</a></h1>
+<h1 id="barramentos-axi4-lite-e-apb">Barramentos AXI4-Lite e APB<a class="headerlink" href="#barramentos-axi4-lite-e-apb" title="Permanent link">&para;</a></h1>
 <div class="admonition abstract">
 <p class="admonition-title">Situação</p>
 <p>Documento de projeto da versão 2.0, escrito <strong>antes</strong> do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja <a href="../interconexao/">Interconexão</a>.</p>
@@ -2546,7 +2546,7 @@
 <p>É a organização dos núcleos Cortex-M7 e de muitos RISC-V de microcontrolador: memória local de latência fixa (TCM, <em>tightly coupled memory</em>) fora do barramento, e o barramento só para o resto. O <em>pipeline</em> conta com a latência fixa da RAM local para não perder ciclos; num acesso a periférico, ele para até o pronto, como o multiciclo faz hoje.</p>
 <p>A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. Um multiplexador arbitra os dois com a prioridade de hoje (DMA primeiro, com posse travada). A latência da CPU na RAM fica <strong>igual à atual</strong>.</p>
 <h3 id="5-preparacao-para-a-hierarquia-de-memoria">5. Preparação para a hierarquia de memória<a class="headerlink" href="#5-preparacao-para-a-hierarquia-de-memoria" title="Permanent link">&para;</a></h3>
-<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma <em>cache</em> dentro do controlador, como a figura do começo da página mostra. O funcionamento está em <a href="../hierarquia/">Hierarquia de memória</a>, e as decisões, em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>.</p>
+<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma <em>cache</em> dentro do controlador, como a figura do começo da página mostra. O funcionamento está em <a href="../hierarquia/">Hierarquia de memória</a>, e as decisões, em <a href="../hierarquia-memoria/">Hierarquia de memória e armazenamento</a>.</p>
 <p>O que precisa estar certo desde já:</p>
 <p><strong>Onde fica a <em>cache</em>:</strong> dentro do controlador DDR2, do lado da memória, como a <em>system cache</em> de muitos SoCs. A CPU chega a ela por uma porta própria, vinda do roteador, e o DMA pelo <em>crossbar</em>. Os dois passam pela mesma <em>cache</em>, então sempre veem o mesmo dado. A RAM local continua fora dela, como TCM, e os periféricos nunca passam por ela.</p>
 <p>O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das <em>caches</em>.</p>
@@ -2574,7 +2574,7 @@
 3. </em></strong>Write-back<em>:</em><em> as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da </em>cache<em>. Sem isso, cada </em>store<em> seria um acesso à DDR2.
 4. </em><em>Dois relógios:</em><em> o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
 5. </em><em>DMA:</em><em> várias transações pendentes; na sequência, a </em>cache<em> atende uma palavra por ciclo.
-6. </em><em>Cada memória no seu papel:</em><em> código e dados críticos (o </em>kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo <code>link.ld</code> (<a href="../hierarquia-memoria/#divisao-automatica-no-linkld">plano</a>).</p>
+6. </em><em>Cada memória no seu papel:</em><em> código e dados críticos (o </em>kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo <code>link.ld</code> (<a href="../hierarquia-memoria/#divisao-automatica-entre-a-ram-e-a-ddr2">plano</a>).</p>
 <p><strong>Dois cuidados:</strong>
 - <strong>Simulação:</strong> o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do <code>cocotbext-axi</code> (<code>AxiRam</code>) com latência configurável, e o MIG real só roda na placa.
 - <strong>BRAM:</strong> a <em>cache</em> e os conversores precisam de ~4 BRAM36, e o uso, hoje em ~80%, vai para ~83%. Cabe sem reduzir a RAM local.</p>
@@ -2766,7 +2766,7 @@
 </ul>
 <h2 id="fora-do-escopo-da-v20">Fora do escopo da v2.0<a class="headerlink" href="#fora-do-escopo-da-v20" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Caches, DDR2 e rajadas AXI4:</strong> a decisão 5 deixa o lugar pronto, e o plano está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>. MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.</li>
+<li><strong>Caches, DDR2 e rajadas AXI4:</strong> a decisão 5 deixa o lugar pronto, e o plano está em <a href="../hierarquia-memoria/">Hierarquia de memória e armazenamento</a>. MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.</li>
 <li><strong>Núcleo como gerenciador AXI na busca de instruções:</strong> a busca continua direta na porta A. Com a I$, ela passa a reabastecer linhas pela DDR2.</li>
 <li><strong>Domínios de relógio:</strong> tudo continua no relógio único de 100 MHz, inclusive o APB.</li>
 </ul>
@@ -2837,7 +2837,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 16:09:53 UTC">31 de dezembro de 2026 16:09:53</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 17:48:23 UTC">31 de dezembro de 2026 17:48:23</span>
   </span>
 
     
