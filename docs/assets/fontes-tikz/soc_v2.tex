@@ -29,8 +29,8 @@
 % ==================================================================== %
 %  GERENCIADORES E INTERRUPÇÕES
 % ==================================================================== %
-\draw[plane] (-0.70,0.45) rectangle (9.60,-15.45);
-\node[planelbl,rotate=90] at (-0.35,-7.50) {Gerenciadores e interrupções};
+\draw[plane] (-0.70,0.45) rectangle (9.60,-13.85);
+\node[planelbl,rotate=90] at (-0.35,-6.70) {Gerenciadores e interrupções};
 
 \node[cmd,minimum width=9.20cm,minimum height=2.10cm] (dbg) at (4.60,-1.35) {};
 \node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
@@ -65,20 +65,20 @@
 \node[align=center,font=\footnotesize,text=gray!40!black] at (1.30,-9.20)
       {interrupções por fios\\ diretos, fora do\\ barramento};
 
-\node[fifo,minimum width=5.00cm,minimum height=3.00cm] (dma) at (6.60,-13.10) {};
-\node[anchor=north,align=center] at (6.60,-11.80) {\textbf{DMA}\\ (\texttt{dma\_controller})};
-\node[anchor=north,align=center,font=\footnotesize] at (6.60,-12.95)
+\node[fifo,minimum width=5.00cm,minimum height=2.80cm] (dma) at (6.60,-11.95) {};
+\node[anchor=north,align=center] at (6.60,-10.70) {\textbf{DMA}\\ (\texttt{dma\_controller})};
+\node[anchor=north,align=center,font=\footnotesize] at (6.60,-11.85)
       {leitura e escrita em paralelo,\\ até 8 transações pendentes};
 
 % ==================================================================== %
 %  ROTEADOR DA CPU
 % ==================================================================== %
-\node[cmd,minimum width=2.70cm,minimum height=11.40cm] (rot) at (11.80,-6.40) {};
+\node[cmd,minimum width=2.70cm,minimum height=9.35cm] (rot) at (11.80,-5.375) {};
 \node[anchor=north] at (11.80,-0.85) {\textbf{Roteador}};
-\node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95) {erro: busca fora\\ de região executável};
-\foreach \y/\txt in {-1.40/{instr.: ROM}, -2.15/{dados: ROM}, -4.60/{instr.: RAM}, -6.85/{dados: RAM}, -11.70/{dados: AXI}}
+\node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.60) {erro: busca fora\\ de região executável};
+\foreach \y/\txt in {-1.40/{instr.: ROM}, -1.85/{dados: ROM}, -3.35/{instr.: RAM}, -4.95/{dados: RAM}, -9.55/{dados: AXI}}
   \node[anchor=east,font=\footnotesize] at (13.10,\y) {\txt};
-\node[anchor=east,font=\footnotesize,align=right] at (13.10,-10.15) {instr. e dados:\\ DDR2};
+\node[anchor=east,font=\footnotesize,align=right] at (13.10,-8.00) {instr. e dados:\\ DDR2};
 
 \draw[thick] (9.20,-1.85) -- (9.95,-1.85) -- (9.95,-7.20);
 \fill (9.95,-7.20) circle (1.7pt);
@@ -91,64 +91,64 @@
 % ==================================================================== %
 %  MEMÓRIA LOCAL: BOOT ROM E RAM EM BANCOS
 % ==================================================================== %
-\draw[plane] (13.95,0.45) rectangle (18.75,-12.55);
+\draw[plane] (13.95,0.45) rectangle (18.75,-10.35);
 \node[planelbl,anchor=north] at (16.35,0.35) {Memórias};
 
-\node[mem,minimum width=4.00cm,minimum height=2.20cm] (rom) at (16.40,-1.55) {};
+\node[mem,minimum width=4.00cm,minimum height=1.80cm] (rom) at (16.40,-1.40) {};
 \node[anchor=north] at (16.40,-0.55) {\textbf{Boot ROM} (8 KB)};
 \node[anchor=west,font=\footnotesize] at (14.45,-1.40) {porta A: instruções};
-\node[anchor=west,font=\footnotesize,align=left] at (14.45,-2.15) {porta B: dados da CPU};
+\node[anchor=west,font=\footnotesize,align=left] at (14.45,-1.85) {porta B: dados da CPU};
 
-\node[mem,minimum width=4.00cm,minimum height=4.40cm] (ram) at (16.40,-5.80) {};
-\node[anchor=north] at (16.40,-3.70) {\textbf{RAM} (256 KB)};
-\node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
+\node[mem,minimum width=4.00cm,minimum height=3.45cm] (ram) at (16.40,-4.275) {};
+\node[anchor=north] at (16.40,-2.65) {\textbf{RAM} (256 KB)};
+\node[anchor=west,font=\footnotesize] at (14.45,-3.35) {porta A: instruções};
 \foreach \i in {0,1,2,3}
-  \node[mem,minimum width=0.72cm,minimum height=0.80cm,font=\scriptsize] at (15.20+0.80*\i,-5.65) {B\i};
-\node[cmd,minimum width=3.40cm,minimum height=0.55cm,font=\scriptsize] at (16.40,-6.85) {árbitro de cada banco (porta B)};
-\node[font=\footnotesize,text=gray!40!black,align=center] at (16.40,-7.65) {latência fixa, sem \emph{cache};\\ CPU direto, DMA pelo \emph{crossbar}};
+  \node[mem,minimum width=0.72cm,minimum height=0.65cm,font=\scriptsize] at (15.20+0.80*\i,-4.15) {B\i};
+\node[cmd,minimum width=3.40cm,minimum height=0.55cm,font=\scriptsize] at (16.40,-4.95) {árbitro de cada banco (porta B)};
+\node[font=\footnotesize,text=gray!40!black,align=center] at (16.40,-5.60) {latência fixa, sem \emph{cache};\\ CPU direto, DMA pelo \emph{crossbar}};
 
 \draw[sig] (13.15,-1.40) -- (14.40,-1.40);
-\draw[sig] (13.15,-2.15) -- (14.40,-2.15);
-\draw[sig] (13.15,-4.60) -- (14.40,-4.60);
-\draw[bus] (13.15,-6.85) -- (14.70,-6.85);
-\node[font=\footnotesize,above] at (13.78,-6.80) {\texttt{0x8}};
+\draw[sig] (13.15,-1.85) -- (14.40,-1.85);
+\draw[sig] (13.15,-3.35) -- (14.40,-3.35);
+\draw[bus] (13.15,-4.95) -- (14.70,-4.95);
+\node[font=\footnotesize,above] at (13.78,-4.90) {\texttt{0x8}};
 
 % DDR2: desenhada como a RAM, com a cache dentro do controlador
-\node[mem,minimum width=4.00cm,minimum height=3.65cm] (ddr) at (16.40,-10.50) {};
-\node[anchor=north,align=center] at (16.40,-8.70) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB, só na Nexys A7};
-\node[cmd,minimum width=3.00cm,minimum height=0.85cm] (dcache) at (16.40,-10.15) {\textbf{\emph{Cache}} 8 KB\\ \scriptsize \emph{write-back}, linhas de 32 B};
-\node[ppu,minimum width=3.00cm,minimum height=0.75cm] (mig) at (16.40,-11.75) {\textbf{MIG}\\ \scriptsize 81,25 MHz, 128 bits};
+\node[mem,minimum width=4.00cm,minimum height=3.65cm] (ddr) at (16.40,-8.35) {};
+\node[anchor=north,align=center] at (16.40,-6.55) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB, só na Nexys A7};
+\node[cmd,minimum width=3.00cm,minimum height=0.85cm] (dcache) at (16.40,-8.00) {\textbf{\emph{Cache}} 8 KB\\ \scriptsize \emph{write-back}, linhas de 32 B};
+\node[ppu,minimum width=3.00cm,minimum height=0.75cm] (mig) at (16.40,-9.60) {\textbf{MIG}\\ \scriptsize 81,25 MHz, 128 bits};
 \draw[bus] (dcache.south) -- (mig.north);
-\node[anchor=west,font=\scriptsize,align=left] at (16.50,-10.95) {rajadas AXI4,\\ só nas faltas};
-\draw[bus] (13.15,-10.15) -- (dcache.west);
-\node[font=\footnotesize,above] at (13.78,-10.10) {\texttt{0xC}};
+\node[anchor=west,font=\scriptsize,align=left] at (16.50,-8.80) {rajadas AXI4,\\ só nas faltas};
+\draw[bus] (13.15,-8.00) -- (dcache.west);
+\node[font=\footnotesize,above] at (13.78,-7.95) {\texttt{0xC}};
 
 % ==================================================================== %
 %  INTERCONEXÃO AXI4-LITE
 % ==================================================================== %
-\draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-15.45);
-\node[rotate=90,align=center] at (20.025,-7.50)
+\draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-13.85);
+\node[rotate=90,align=center] at (20.025,-6.70)
       {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por subordinado, em rodízio; \texttt{DECERR})};
 
-\draw[sig] (13.15,-11.70) -- (13.60,-11.70) -- (13.60,-13.10) -- (19.40,-13.10);
-\node[lbl,above] at (16.40,-13.05) {gerenciador AXI da CPU};
-\draw[bus] (9.10,-14.10) -- (19.40,-14.10);
-\node[lbl,above] at (15.00,-14.05) {leitura (AR, R)};
-\draw[sig] (9.10,-14.95) -- (19.40,-14.95);
-\node[lbl,above] at (15.00,-14.90) {escrita (AW, W, B)};
-\foreach \y in {-13.10,-14.10,-14.95}
+\draw[sig] (13.15,-9.55) -- (13.60,-9.55) -- (13.60,-10.85) -- (19.40,-10.85);
+\node[lbl,above] at (16.40,-10.80) {gerenciador AXI da CPU};
+\draw[bus] (9.10,-11.85) -- (19.40,-11.85);
+\node[lbl,above] at (15.00,-11.80) {leitura (AR, R)};
+\draw[sig] (9.10,-12.85) -- (19.40,-12.85);
+\node[lbl,above] at (15.00,-12.80) {escrita (AW, W, B)};
+\foreach \y in {-10.85,-11.85,-12.85}
   \node[slice] at (18.90,\y) {};
 
 % subordinados à esquerda: as portas AXI da RAM (aos árbitros dos bancos) e da DDR2 (à cache)
-\draw[bus] (19.40,-6.85) -- (18.10,-6.85);
-\node[font=\footnotesize,above] at (18.95,-6.80) {\texttt{0x8}};
-\draw[bus] (19.40,-10.15) -- (dcache.east);
-\node[font=\footnotesize,above] at (18.95,-10.10) {\texttt{0xC}};
+\draw[bus] (19.40,-4.95) -- (18.10,-4.95);
+\node[font=\footnotesize,above] at (18.95,-4.90) {\texttt{0x8}};
+\draw[bus] (19.40,-8.00) -- (dcache.east);
+\node[font=\footnotesize,above] at (18.95,-7.95) {\texttt{0xC}};
 
 % ==================================================================== %
 %  SUBORDINADOS AXI4-LITE
 % ==================================================================== %
-\draw[plane] (21.10,0.45) rectangle (25.85,-15.45);
+\draw[plane] (21.10,0.45) rectangle (25.85,-13.85);
 \node[planelbl,anchor=north] at (23.475,0.35) {Subordinados AXI4-Lite};
 
 \node[arr,asub] (npu) at (23.60,-1.40) {\textbf{NPU}\\ \footnotesize arranjo sistólico $4\times4$};
@@ -159,19 +159,19 @@
 \draw[bus] (20.65,-3.10) -- (vga.west);
 \node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x3}};
 
-\node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-7.50) {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
-\draw[bus] (20.65,-7.50) -- (ponte.west);
+\node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-6.70) {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
+\draw[bus] (20.65,-6.70) -- (ponte.west);
 
 % ==================================================================== %
 %  PERIFÉRICOS (APB)
 % ==================================================================== %
-\draw[very thick,fill=gray!8] (26.35,0.45) rectangle (27.35,-15.45);
-\node[rotate=90,align=center] at (26.85,-7.50)
+\draw[very thick,fill=gray!8] (26.35,0.45) rectangle (27.35,-13.85);
+\node[rotate=90,align=center] at (26.85,-6.70)
       {\textbf{Barramento APB} (um acesso por vez; estados de espera com \texttt{PREADY})};
-\draw[bus] (ponte.east) -- (26.35,-7.50);
+\draw[bus] (ponte.east) -- (26.35,-6.70);
 
-\draw[plane] (27.85,0.45) rectangle (35.60,-15.45);
-\node[planelbl,rotate=-90] at (35.25,-7.50) {Periféricos (APB)};
+\draw[plane] (27.85,0.45) rectangle (35.60,-13.85);
+\node[planelbl,rotate=-90] at (35.25,-6.70) {Periféricos (APB)};
 
 \foreach \i/\addr/\sty/\name/\ext in {
     0/0x1/ppu/{\textbf{UART}}/{USB-UART},
@@ -192,9 +192,9 @@
 % ==================================================================== %
 %  LEGENDA
 % ==================================================================== %
-\node[slice] at (0.00,-16.80) {};
-\node[anchor=west,font=\footnotesize] at (0.30,-16.80) {registrador entre gerenciador e interconexão (\emph{register slice})};
-\node[anchor=west,font=\footnotesize] at (10.20,-16.80)
+\node[slice] at (0.00,-15.10) {};
+\node[anchor=west,font=\footnotesize] at (0.30,-15.10) {registrador entre gerenciador e interconexão (\emph{register slice})};
+\node[anchor=west,font=\footnotesize] at (10.20,-15.10)
       {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
 
 \end{tikzpicture}
