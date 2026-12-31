@@ -1,7 +1,6 @@
 % Arquitetura planejada do SoC (v3), descrita em docs/soc/hierarquia-memoria.md: a v2.4 (soc_v2.tex) com a RAM
-% em 4 bancos (árbitro por banco nas interfaces de dados da CPU e do AXI), a DDR2 como segunda região do mapa
-% (0xC) com caches L1 dentro do roteador da CPU e um árbitro AXI4 na frente do controlador. O que ainda não existe
-% fica tracejado. Estilo de soc_v2.tex.
+% em 4 bancos (árbitro por banco nas interfaces de dados da CPU e do AXI) e a DDR2 como mais um subordinado do
+% crossbar (região 0xC), com a cache dentro do controlador. O que ainda não existe fica tracejado. Estilo de soc_v2.tex.
 \begin{tikzpicture}[
   x=1cm, y=1cm,
   font=\small,
@@ -46,7 +45,7 @@
 \node[anchor=north,align=center] at (6.60,-4.05) {\textbf{CPU}\\ (\texttt{processor\_top})};
 \node[anchor=north,align=center] at (6.60,-5.25) {RV32IM + Zicsr\\ pipeline de 5 estágios};
 \node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
-      {+ Zicbom (\texttt{cbo.clean},\\ \texttt{cbo.inval}, \texttt{cbo.flush})};
+      {portas de instrução (IMem) e\\ de dados (DMem) independentes};
 
 \draw[bus] (4.80,-3.80) -- (4.80,-2.40);
 \node[anchor=west,font=\footnotesize,align=left] at (4.85,-3.10) {registradores\\ e CSRs};
@@ -77,12 +76,9 @@
 \node[cmd,minimum width=2.70cm,minimum height=9.40cm] (rot) at (11.80,-5.40) {};
 \node[anchor=north] at (11.80,-0.85) {\textbf{Roteador}};
 \node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95) {erro: busca fora\\ de região executável};
-\foreach \y/\txt in {-1.40/{instr.: ROM}, -4.60/{instr.: RAM}, -6.85/{dados: RAM}, -9.60/{AXI}}
+\foreach \y/\txt in {-1.40/{instr.: ROM}, -4.60/{instr.: RAM}, -6.85/{dados: RAM}, -9.60/{dados: AXI}}
   \node[anchor=east,font=\footnotesize] at (13.10,\y) {\txt};
-% caches L1 dentro do roteador: só a região 0xC (DDR2) passa por elas
-\node[fut,minimum width=1.10cm,minimum height=0.95cm,font=\scriptsize] (l1i) at (11.20,-8.35) {\textbf{L1-I}\\ 4 KB};
-\node[fut,minimum width=1.10cm,minimum height=0.95cm,font=\scriptsize] (l1d) at (12.40,-8.35) {\textbf{L1-D}\\ 4 KB};
-\node[font=\scriptsize,text=gray!30!black] at (11.80,-7.55) {\texttt{0xC} (DDR2)};
+\node[align=center,font=\footnotesize,text=gray!30!black] at (11.80,-8.35) {busca na DDR2\\ (\texttt{0xC}): pelo AXI};
 
 \draw[thick] (9.20,-1.85) -- (9.95,-1.85) -- (9.95,-7.20);
 \fill (9.95,-7.20) circle (1.7pt);
@@ -104,12 +100,11 @@
 \node[anchor=west,font=\footnotesize,align=left] at (14.45,-2.15) {porta B: dados (AXI)};
 
 \node[mem,minimum width=4.00cm,minimum height=4.40cm] (ram) at (16.40,-5.80) {};
-\node[anchor=north,align=center] at (16.40,-3.60) {\textbf{RAM} (128 KB)\\ \footnotesize latência fixa, sem \emph{cache}};
+\node[anchor=north,align=center] at (16.40,-3.60) {\textbf{RAM} (256 KB)\\ \footnotesize latência fixa, sem \emph{cache}};
 \node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
 \foreach \i in {0,1,2,3}
   \node[fut,minimum width=0.72cm,minimum height=0.80cm,font=\scriptsize] at (15.20+0.80*\i,-5.65) {B\i};
 \node[fut,minimum width=3.40cm,minimum height=0.55cm,font=\scriptsize] at (16.40,-6.85) {árbitro de cada banco (porta B)};
-\node[font=\scriptsize,text=gray!30!black] at (16.40,-7.60) {D, leitura e escrita do AXI};
 
 \draw[sig] (13.15,-1.40) -- (14.40,-1.40);
 \draw[sig] (13.15,-4.60) -- (14.40,-4.60);
@@ -155,9 +150,15 @@
 \node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-7.50) {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
 \draw[bus] (20.65,-7.50) -- (ponte.west);
 
-\node[fut,asub] (adp) at (23.60,-12.60) {\textbf{Porta da DDR2}\\ \footnotesize AXI4-Lite $\rightarrow$ AXI4};
-\draw[futbus] (20.65,-12.60) -- (adp.west);
-\node[font=\footnotesize,above,text=gray!30!black] at (21.20,-12.55) {\texttt{0xC}};
+% DDR2: mais um subordinado do crossbar, com a cache dentro do controlador
+\node[fut,minimum width=3.80cm,minimum height=4.30cm] (ddr) at (23.60,-11.95) {};
+\node[anchor=north,align=center,text=gray!30!black] at (23.60,-9.90) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB em \texttt{0xC000\_0000}};
+\node[fut,minimum width=3.00cm,minimum height=0.95cm] (dcache) at (23.60,-11.55) {\textbf{\emph{Cache}} 8 KB\\ \scriptsize \emph{write-back}, linhas de 32 B};
+\node[fut,minimum width=3.00cm,minimum height=0.95cm] (mig) at (23.60,-13.30) {\textbf{MIG}\\ \scriptsize 81,25 MHz, 128 bits};
+\draw[futbus] (dcache.south) -- (mig.north);
+\node[anchor=west,font=\scriptsize,text=gray!30!black] at (23.70,-12.42) {só as faltas};
+\draw[futbus] (20.65,-11.55) -- (21.70,-11.55);
+\node[font=\footnotesize,above,text=gray!30!black] at (21.20,-11.50) {\texttt{0xC}};
 
 % ==================================================================== %
 %  PERIFÉRICOS (APB)
@@ -187,48 +188,15 @@
 }
 
 % ==================================================================== %
-%  MEMÓRIA EXTERNA E CACHES (novas)
-% ==================================================================== %
-\draw[plane] (13.90,-15.20) rectangle (27.40,-19.90);
-\node[planelbl,anchor=north west] at (14.05,-15.30) {Memória externa};
-
-% caminhos das L1 (dentro do roteador) até o árbitro: descem e cruzam os canais do DMA
-\draw[futbus,gap] (12.40,-8.83) -- (12.40,-16.60) -- (18.20,-16.60);
-\draw[futsig,gap] (11.20,-8.83) -- (11.20,-18.30) -- (18.20,-18.30);
-\node[lbl,rotate=90,font=\scriptsize] at (11.20,-14.20) {L1-I};
-\node[lbl,rotate=90,font=\scriptsize] at (12.40,-14.20) {L1-D};
-
-\node[fut,minimum width=2.60cm,minimum height=2.20cm] (arb) at (19.50,-17.60) {\textbf{Árbitro}\\ \textbf{AXI4}\\ \footnotesize 3 origens};
-\node[lbl,above] at (16.20,-16.55) {rajadas de 8 palavras};
-\node[lbl,above] at (16.20,-18.25) {rajadas \texttt{WRAP}};
-\draw[futbus] (22.00,-13.20) -- (22.00,-17.00) -- (20.80,-17.00);
-\node[lbl,rotate=90,font=\scriptsize] at (22.00,-15.30) {DMA};
-
-\node[fut,minimum width=3.40cm,minimum height=1.40cm] (mig) at (25.00,-18.20) {\textbf{Controlador DDR2}\\ \footnotesize MIG, 81,25 MHz, 128 bits};
-\draw[futbus] (20.80,-18.20) -- (23.30,-18.20);
-\node[below,font=\scriptsize] at (22.05,-18.25) {FIFOs assínc.};
-
-% ==================================================================== %
-%  FORA DO CHIP
-% ==================================================================== %
-\draw[dashed,gray!60!black] (-0.70,-20.40) -- (35.60,-20.40);
-\node[anchor=south west,font=\footnotesize\bfseries,gray!60!black] at (-0.60,-20.35) {no FPGA};
-\node[anchor=north west,font=\footnotesize\bfseries,gray!60!black] at (-0.60,-20.45) {na placa};
-
-\node[fut,minimum width=3.40cm,minimum height=1.30cm] (ddr) at (25.00,-21.80) {\textbf{DDR2} (128 MB)\\ \footnotesize \texttt{0xC000\_0000}};
-\draw[futbus] (mig.south) -- (ddr.north);
-
-
-% ==================================================================== %
 %  LEGENDA
 % ==================================================================== %
-\node[mem,minimum width=1.00cm,minimum height=0.50cm] at (0.00,-23.30) {};
-\node[anchor=west,font=\footnotesize] at (0.65,-23.30) {existe hoje};
-\node[fut,minimum width=1.00cm,minimum height=0.50cm] at (3.60,-23.30) {};
-\node[anchor=west,font=\footnotesize] at (4.25,-23.30) {planejado};
-\node[slice] at (7.20,-23.30) {};
-\node[anchor=west,font=\footnotesize] at (7.50,-23.30) {\emph{register slice}};
-\node[anchor=west,font=\footnotesize] at (10.20,-23.30)
+\node[mem,minimum width=1.00cm,minimum height=0.50cm] at (0.00,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (0.65,-15.30) {existe hoje};
+\node[fut,minimum width=1.00cm,minimum height=0.50cm] at (3.60,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (4.25,-15.30) {planejado};
+\node[slice] at (7.20,-15.30) {};
+\node[anchor=west,font=\footnotesize] at (7.50,-15.30) {\emph{register slice}};
+\node[anchor=west,font=\footnotesize] at (10.20,-15.30)
       {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
 
 \end{tikzpicture}

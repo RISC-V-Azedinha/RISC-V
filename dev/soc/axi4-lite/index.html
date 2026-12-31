@@ -2490,26 +2490,26 @@
 <p>É a organização dos núcleos Cortex-M7 e de muitos RISC-V de microcontrolador: memória local de latência fixa (TCM, <em>tightly coupled memory</em>) fora do barramento, e o barramento só para o resto. O <em>pipeline</em> conta com a latência fixa da RAM local para não perder ciclos; num acesso a periférico, ele para até o pronto, como o multiciclo faz hoje.</p>
 <p>A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. Um multiplexador arbitra os dois com a prioridade de hoje (DMA primeiro, com posse travada). A latência da CPU na RAM fica <strong>igual à atual</strong>.</p>
 <h3 id="5-preparacao-para-a-hierarquia-de-memoria">5. Preparação para a hierarquia de memória<a class="headerlink" href="#5-preparacao-para-a-hierarquia-de-memoria" title="Permanent link">&para;</a></h3>
-<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com <em>caches</em> L1 e o cartão SD como armazenamento, está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>. A figura mostra o SoC planejado, com o que ainda não existe tracejado.</p>
+<p><em>Caches</em> não entram na v2.0, mas a arquitetura reserva o lugar delas. O plano atual, que inclui a RAM em bancos, a DDR2 com uma <em>cache</em> no controlador e o cartão SD como armazenamento, está em <a href="../hierarquia-memoria/">Projeto: hierarquia de memória e armazenamento</a>. A figura mostra o SoC planejado, com o que ainda não existe tracejado.</p>
 <figure class="ax-figura">
 <p><img alt="Arquitetura planejada do SoC" src="../../assets/figuras/soc_v3.svg" width="100%" />
   </p>
-<figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI; as <em>caches</em> L1 dentro do roteador da CPU, só para a DDR2; e o árbitro AXI4 que junta as <em>caches</em> e o DMA no controlador DDR2.</figcaption>
+<figcaption>O SoC planejado: a RAM em 4 bancos, com um árbitro por banco entre os dados da CPU e o AXI, e o controlador DDR2 como subordinado do <em>crossbar</em>, com a <em>cache</em> dentro.</figcaption>
 </figure>
 <p>O que precisa estar certo desde já:</p>
-<p><strong>Onde ficam as <em>caches</em>:</strong> dentro do roteador da decisão 4, só no caminho da região da DDR2. A RAM local continua fora delas, como TCM, e os periféricos nunca passam por elas.</p>
+<p><strong>Onde fica a <em>cache</em>:</strong> dentro do controlador DDR2, do lado da memória, como a <em>system cache</em> de muitos SoCs. A CPU e o DMA passam por ela pelo <em>crossbar</em>, então os dois sempre veem o mesmo dado. A RAM local continua fora dela, como TCM, e os periféricos nunca passam por ela.</p>
 <p>O projeto não prevê MMU: o objetivo é rodar aplicações maiores com o FreeRTOS, no modo de máquina, e não o Linux. Por isso não há tradução de endereços nem TLBs ao lado das <em>caches</em>.</p>
 <p>A interface de memória do núcleo já leva os atributos que a proteção de memória precisa: busca ou dado, leitura ou escrita e privilégio.</p>
 <p><strong>Atributos das regiões (PMA):</strong> o <code>soc_config.yml</code> passa a declarar, para cada região, se ela é:
 - <strong>executável:</strong> pode ter instruções buscadas;
 - <strong>cacheável:</strong> pode ir para a <em>cache</em>;
 - <strong>idempotente:</strong> ler duas vezes não tem efeito colateral. Uma FIFO de periférico não é: cada leitura consome um dado.</p>
-<p>O gerador leva esses atributos para o <code>soc_map_pkg.vhd</code> e o <code>soc_config.h</code>. Na v2.0 eles já são usados: uma busca numa região não executável gera <em>instruction access fault</em> (decisão 7). Depois, decidem o que a <em>cache</em> guarda. É o mecanismo de PMA (<em>physical memory attributes</em>) da especificação privilegiada do RISC-V.</p>
+<p>O gerador leva esses atributos para o <code>soc_map_pkg.vhd</code> e o <code>soc_config.h</code>. Na v2.0 eles já são usados: uma busca numa região não executável gera <em>instruction access fault</em> (decisão 7). Depois, dizem de onde a CPU pode buscar instruções na DDR2. É o mecanismo de PMA (<em>physical memory attributes</em>) da especificação privilegiada do RISC-V.</p>
 <p><strong>Memória externa:</strong> a região <code>0xC</code> (256 MB, <code>0xC000_0000</code>–<code>0xCFFF_FFFF</code>) fica reservada para a DDR2 de 128 MB da Nexys A7 (veja <a href="#ddr2">DDR2</a> abaixo). Na Nexys 4, a memória externa é uma PSRAM de 16 MB. A memória externa é lenta, e as <em>caches</em> existem por causa dela; a RAM local continua sendo a memória rápida.</p>
-<p><strong>Rajadas no futuro:</strong> o reabastecimento de uma linha de <em>cache</em> (<em>refill</em>) é o caso típico de rajada AXI4. Quando as <em>caches</em> e a DDR2 entrarem, o caminho <em>cache</em> ↔ DDR2 passa a ser AXI4 completo, com rajadas <code>INCR</code> e <code>WRAP</code>. Os tipos do barramento em <code>bus_pkg.vhd</code> seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.</p>
+<p><strong>Rajadas no futuro:</strong> o reabastecimento de uma linha de <em>cache</em> (<em>refill</em>) é o caso típico de rajada AXI4. Quando a DDR2 entrar, o caminho <em>cache</em> ↔ MIG, dentro do controlador, é AXI4 completo, com rajadas <code>INCR</code> e <code>WRAP</code>. O <em>crossbar</em> continua AXI4-Lite (<a href="../hierarquia-memoria/#por-que-o-crossbar-continua-axi4-lite">por quê</a>). Os tipos do barramento em <code>bus_pkg.vhd</code> seguem os nomes de sinais do AXI4 desde já, com o AXI4-Lite como subconjunto, para que essa extensão não exija renomear tudo.</p>
 <p><strong>Coerência, por software:</strong>
 - <strong>Instruções:</strong> com uma I$, código escrito na memória (como o programa que o <em>bootloader</em> recebe pela UART) só pode ser executado depois de um <code>fence.i</code> (extensão Zifencei). Hoje o núcleo trata o <code>fence.i</code> como NOP, e o <em>bootloader</em> já o executa antes de saltar: sem custo agora e obrigatório depois.
-- <strong>Dados e DMA:</strong> o DMA não enxerga a D$. As funções de DMA da HAL vão ganhar a manutenção de <em>cache</em> com as instruções da extensão Zicbom (<code>cbo.clean</code>, <code>cbo.inval</code>, <code>cbo.flush</code>).</p>
+- <strong>Dados e DMA:</strong> sem problema de coerência, porque a CPU e o DMA passam pela mesma <em>cache</em>.</p>
 <h4 id="ddr2">DDR2<a class="headerlink" href="#ddr2" title="Permanent link">&para;</a></h4>
 <p><strong>O controlador.</strong> O Artix-7 não tem controlador de DDR pronto no silício. O IP MIG (<em>Memory Interface Generator</em>) da Xilinx gera o controlador e a interface física e oferece uma porta <strong>AXI4 subordinada</strong>. Na configuração de referência da Digilent para a Nexys A7:
 - a memória (um chip de 16 bits, 128 MB) roda a 325 MHz;
@@ -2518,15 +2518,15 @@
 <p>Na energização, o controlador calibra a interface. O <em>bootloader</em> espera o sinal de fim da calibração antes de usar a DDR2.</p>
 <p><strong>O problema é a latência, não a banda.</strong> O pico, perto de 1,3 GB/s, é mais do que três palavras de 32 bits por ciclo do SoC: muito além do que uma porta de 32 bits consome. Em compensação, uma leitura avulsa leva da ordem de 20 a 30 ciclos do SoC, contra 1 ou 2 da RAM local.</p>
 <p><strong>Como usar bem:</strong>
-1. <strong><em>Caches</em> escondem a latência:</strong> cada falta traz uma linha inteira (por exemplo, 32 bytes, ou duas transferências de 128 bits) numa única rajada AXI4 <code>INCR</code>. A I$ pode já pedir a linha seguinte (pré-busca), porque o código costuma ser sequencial.
-2. <strong>128 bits do lado da memória:</strong> a linha é escrita na BRAM da <em>cache</em> com a largura do MIG, e a conversão para 32 bits fica do lado do núcleo.
-3. <strong><em>Write-back</em> com <em>buffer</em> de escrita na D$:</strong> as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da <em>cache</em>. Sem isso, cada <em>store</em> seria um acesso à DDR2.
-4. <strong>Dois relógios:</strong> o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
-5. <strong>DMA:</strong> rajadas e várias transações pendentes. Os <em>buffers</em> ficam numa região sem <em>cache</em> ou usam os ganchos de manutenção de <em>cache</em> da HAL.
-6. <strong>Cada memória no seu papel:</strong> código e dados críticos (o <em>kernel</em> do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo <code>link.ld</code> (<a href="../hierarquia-memoria/#divisao-automatica-no-linkld">plano</a>).</p>
+1. <strong>A <em>cache<em> esconde a latência:</em><em> cada falta traz uma linha inteira (32 bytes, ou duas transferências de 128 bits) numa única rajada AXI4. Ela pode já pedir a linha seguinte (pré-busca), porque o código e as cópias costumam ser sequenciais.
+2. </em><em>128 bits do lado da memória:</em><em> a conversão de largura fica dentro do controlador, e o </em>crossbar* continua com 32 bits.
+3. </em></strong>Write-back<em>:</em><em> as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da </em>cache<em>. Sem isso, cada </em>store<em> seria um acesso à DDR2.
+4. </em><em>Dois relógios:</em><em> o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
+5. </em><em>DMA:</em><em> várias transações pendentes; na sequência, a </em>cache<em> atende uma palavra por ciclo.
+6. </em><em>Cada memória no seu papel:</em><em> código e dados críticos (o </em>kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo <code>link.ld</code> (<a href="../hierarquia-memoria/#divisao-automatica-no-linkld">plano</a>).</p>
 <p><strong>Dois cuidados:</strong>
 - <strong>Simulação:</strong> o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do <code>cocotbext-axi</code> (<code>AxiRam</code>) com latência configurável, e o MIG real só roda na placa.
-- <strong>BRAM:</strong> as <em>caches</em> precisam de BRAM, que já está em ~80% de uso. Com a DDR2, a RAM local cai para 128 KB e libera 32 blocos, bem mais que os ~4 das <em>caches</em> e dos conversores.</p>
+- <strong>BRAM:</strong> a <em>cache</em> e os conversores precisam de ~4 BRAM36, e o uso, hoje em ~80%, vai para ~83%. Cabe sem reduzir a RAM local.</p>
 <h3 id="6-dma-axi4-lite-com-transacoes-pendentes-nao-rajadas">6. DMA: AXI4-Lite com transações pendentes, não rajadas<a class="headerlink" href="#6-dma-axi4-lite-com-transacoes-pendentes-nao-rajadas" title="Permanent link">&para;</a></h3>
 <p>O DMA continua <strong>AXI4-Lite</strong>, emitindo um novo endereço por ciclo sem esperar a resposta do anterior (<strong>até 8 transações pendentes por motor</strong>; o projeto previa 4, mas a medida na placa mostrou que 8 são necessárias para cobrir a latência dos <em>slices</em>). Rajadas AXI4 ficam de fora nesta versão:</p>
 <ul>
@@ -2753,7 +2753,7 @@
 - <em>AMBA APB Protocol Specification</em> (Arm IHI 0024): curta; as fases de preparação e de acesso, <code>PREADY</code> e <code>PSLVERR</code>.
 - <em>AMBA AHB Protocol Specification</em> (Arm IHI 0033): para entender a geração anterior, que ainda aparece em muitos microcontroladores.
 - <em>The RISC-V Instruction Set Manual, Volume II: Privileged Architecture</em>: PMA, PMP, memória virtual Sv32, modos de privilégio e exceções de acesso.
-- <em>RISC-V Base Cache Management Operation ISA Extensions</em> (Zicbom) e o capítulo Zifencei do Volume I: coerência por software.</p>
+- O capítulo Zifencei do Volume I da especificação do RISC-V: o <code>fence.i</code> antes de executar código recém-escrito.</p>
 <p><strong>Livros</strong>
 - Harris &amp; Harris, <em>Digital Design and Computer Architecture: RISC-V Edition</em>: o capítulo de sistemas de memória (<em>caches</em> e memória virtual) e o de entrada e saída, que mostra um barramento AHB-Lite.
 - Patterson &amp; Hennessy, <em>Computer Organization and Design: RISC-V Edition</em>, capítulo 5: hierarquia de memória, <em>caches</em>, memória virtual e TLB.
@@ -2786,7 +2786,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 03:52:58 UTC">31 de dezembro de 2026 03:52:58</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 04:08:00 UTC">31 de dezembro de 2026 04:08:00</span>
   </span>
 
     
