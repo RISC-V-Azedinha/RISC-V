@@ -52,6 +52,8 @@ O *crossbar* ganha só mais um subordinado, o controlador DDR2. A única mudanç
 
 ### Por que o crossbar continua AXI4-Lite
 
+**A rajada continua existindo, onde ela importa.** Ela só faz diferença perto da DRAM. Ler uma palavra avulsa da DDR2 custa quase o mesmo que ler 8 seguidas: o tempo vai em abrir a linha da memória e cruzar os relógios. Por isso a rajada existe onde a DRAM está, entre a *cache* e o MIG, dentro do controlador. Cada falta traz uma linha inteira numa rajada AXI4. Do lado do *crossbar*, os acessos são de uma palavra, mas um gerenciador pode ter várias leituras pendentes ao mesmo tempo. Com a linha na *cache*, ele recebe uma palavra por ciclo, quase o mesmo que uma rajada.
+
 Passar o *crossbar* para AXI4 completo traria as rajadas (várias palavras por endereço) e os IDs de transação. O custo:
 - o *crossbar*, a ponte APB, a RAM, a ROM, a NPU e a VGA teriam de aceitar rajadas, ou ganhar conversores na frente;
 - o DMA teria de passar a emitir rajadas.
@@ -187,7 +189,10 @@ Na sequência, o DMA lê ou escreve uma palavra por ciclo. Para a CPU, um acerto
 
 Uma falta custa uns 25 a 30 ciclos a mais, ou o dobro quando a vítima está suja.
 
+**Por que sem bancos:** na RAM, os bancos deixam a CPU e o DMA acessarem ao mesmo tempo. Na *cache*, o gargalo é a falta, que espera a DDR2 e trava todos. Bancos só acelerariam os acertos simultâneos, que já são rápidos, e exigiriam várias máquinas de falta disputando a mesma DDR2. As duas portas da BRAM bastam: uma para os acessos, outra para a DDR2.
+
 **Melhorias, se as medidas pedirem:**
+- **acerto durante uma falta** (*hit-under-miss*): enquanto a *cache* busca a linha de um gerenciador, continua atendendo os acertos do outro pela porta A;
 - um *buffer* para a vítima, que permite buscar a linha nova antes de escrever a velha;
 - pré-busca da linha seguinte, que ajuda o código sequencial e as cópias do DMA;
 - escrita sem leitura quando o DMA escreve uma linha inteira.
@@ -200,7 +205,11 @@ Uma falta custa uns 25 a 30 ciclos a mais, ou o dobro quando a vítima está suj
 
 O roteador da CPU passa a mandar para o gerenciador AXI também a busca na região `0xC`. Quando a busca e um dado disputam o gerenciador, o dado vem primeiro, porque é de uma instrução mais antiga. O *pipeline* já aceita uma busca de latência variável (`IMem_rdy`).
 
-Cada busca na DDR2 custa uns 5 ciclos num acerto, então o código que roda da DDR2 fica várias vezes mais lento que o da BRAM. Por isso o `link.ld` mantém na BRAM o código que importa. Se programas grandes precisarem de mais velocidade, uma L1-I pequena no roteador fica como evolução, guiada pela medida.
+Cada busca na DDR2 custa uns 5 ciclos num acerto, então o código que roda da DDR2 fica várias vezes mais lento que o da BRAM. Pior: cada busca disputa o *crossbar* e a *cache* com o DMA. Três medidas, em ordem:
+
+1. **O `link.ld` mantém na BRAM o código que importa:** o FreeRTOS, as interrupções e o que tiver `FAST_CODE`. O laço quente de uma aplicação pode ir para lá com uma macro.
+2. **Prioridade para a CPU na porta da DDR2.** Hoje o árbitro de cada subordinado do *crossbar* atende o DMA primeiro. Na porta da DDR2, ele passa a usar a mesma política dos bancos da RAM: a CPU primeiro, e o DMA vence depois de esperar N ciclos. Um rodízio justo deixaria a CPU esperando uma transação do DMA a cada busca. Com a prioridade, o DMA só perde banda, e ele tem FIFO e transações pendentes para absorver as esperas.
+3. **L1-I de 4 KB no roteador** (etapa 2d, só se as medidas pedirem). Cada acerto custa 1 ciclo, como na BRAM, e não passa pelo *crossbar*, então o DMA deixa de atrapalhar a busca. É só leitura: sem escrita de volta e sem coerência, só o `fence.i` para invalidar tudo. Numa falta, ela pede as 8 palavras da linha por leituras seguidas no *crossbar*, todas pendentes ao mesmo tempo, e a *cache* da DDR2 as entrega uma por ciclo.
 
 ### Orçamento de BRAM
 
@@ -421,7 +430,8 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 | 1 | RAM em bancos, com árbitro por banco (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
 | 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106) | — | o teste de memória passa na placa |
 | 2b | A *cache* dentro do controlador | 2a | taxa de acerto e banda medidas, WNS ≥ 0 |
-| 2c | Busca na DDR2 pelo roteador, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
+| 2c | Busca na DDR2 pelo roteador, prioridade da CPU na porta da DDR2, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
+| 2d | L1-I no roteador, se as medidas pedirem | 2c | CPI do código na DDR2 com o DMA rodando |
 | 3a | `hal_sd`, FatFs e LittleFS, com os exemplos | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
 | 3b | Boot em dois estágios a partir da FAT32 | 2c e 3a | a placa liga e roda o `app.img` do cartão, sem o computador |
 
@@ -432,7 +442,7 @@ A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 - **Entrelaçamento:** por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.
 - **Envelhecimento:** o limite N do árbitro dos bancos, a ajustar pela medida.
 - **Cache da DDR2:** 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.
-- **L1-I no roteador:** só se o código que roda da DDR2 ficar lento demais.
+- **L1-I no roteador (2d):** só se o código que roda da DDR2 ficar lento demais, mesmo com a prioridade da CPU.
 - **Relógio da DDR2:** o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.
 - **Boot ROM:** fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.
 - **Relógio:** por software ou com o Pmod RTCC.
