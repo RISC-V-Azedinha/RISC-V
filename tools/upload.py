@@ -278,7 +278,7 @@ def wait_confirmation(ser):
     while True:
         if ser.in_waiting:
             c = ser.read(1).decode('utf-8', errors='ignore')
-            if c == '.': continue 
+            if c == '.' and (not line.strip() or line.endswith(('.', ' '))): continue  # Progresso; o de "app.img" fica
             if c == '>':
                 Log.success("FPGA confirmou!")
                 break

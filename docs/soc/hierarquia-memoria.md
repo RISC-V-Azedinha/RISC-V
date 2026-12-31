@@ -533,7 +533,7 @@ O que ficou diferente do desenho:
 - **O estágio 2 também fala o protocolo da UART.** É por ele que o `upload.py --save` grava o programa como `/boot/app.img`: o `upload.py` espera o `[BOOT2]` aparecer e só então manda o programa. Sem o estágio 2, o `--save` continua gravando nos blocos fixos.
 - **A soma por segmento** da imagem segmentada faz o papel do CRC. O `make sw-fpga` gera o `.img` de cada programa.
 
-Conferido na placa com o estágio 2 enviado pela UART e a FAT no disco da DDR2: gravar pela UART e carregar da FAT funcionam, com um programa só na RAM e com um dividido entre a RAM e a DDR2. Falta a volta completa no cartão (Boot ROM → estágio 2 dos blocos fixos → `/boot/app.img`), que exige formatar o cartão.
+Conferido na placa, primeiro com a FAT no disco da DDR2 e depois no cartão: a volta completa (Boot ROM → estágio 2 dos blocos fixos → `/boot/app.img`) funciona com um programa só na RAM e com um dividido entre a RAM e a DDR2, em 2,2 s do reset ao programa.
 
 O PlatformIO (repositório `PlatformIO-Azedinha`) ainda não gera o `.img`. O pacote já leva o `mkimage.py` com a opção `--segmentada`.
 

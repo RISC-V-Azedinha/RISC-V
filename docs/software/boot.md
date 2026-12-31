@@ -285,7 +285,9 @@ Na Nexys A7, o programa também pode ficar como um arquivo na FAT do cartão, `/
 
 O estágio 2 grava `/boot/app.new` e o renomeia por cima de `app.img`: um corte no meio deixa o programa antigo. Na Nexys 4, sem DDR2, o estágio 2 não roda (o estágio 1 recusa os segmentos dele), e o programa fica nos blocos fixos, como antes.
 
-**Verificação.** Com o estágio 2 compilado para o disco na DDR2 (`make boot2 APP_DEFS=-DDISCO_RAM`) e enviado pela UART, os dois caminhos funcionaram na placa: um programa enviado com `--save` foi gravado como `/boot/app.img` e executado, e, no reset seguinte, o estágio 2 o carregou da FAT. Foram testados o `sysid_test`, só na RAM, e o `rtos_hal` com `MEM=ddr2`, dividido entre a RAM e a DDR2. Falta a volta inteira no cartão, com o estágio 1 carregando o estágio 2 dos blocos fixos: ela exige formatar o cartão.
+**Verificação.** Com o estágio 2 compilado para o disco na DDR2 (`make boot2 APP_DEFS=-DDISCO_RAM`) e enviado pela UART, os dois caminhos funcionaram na placa: um programa enviado com `--save` foi gravado como `/boot/app.img` e executado, e, no reset seguinte, o estágio 2 o carregou da FAT. Foram testados o `sysid_test`, só na RAM, e o `rtos_hal` com `MEM=ddr2`, dividido entre a RAM e a DDR2.
+
+Depois, no cartão formatado pelo `sd_formatar`, a volta inteira também funcionou: `make boot2-sd`, depois `upload.py --save` (o programa foi para `/boot/app.img`) e um reset sem nada pela UART. A placa passou pela Boot ROM e pelo estágio 2 e executou o programa, com os mesmos dois programas. Do reset ao programa, foram 2,2 s, quase todos nas duas esperas de ~1 s pela UART. O `make sd-erase` apagou `/boot/app.img`, e o estágio 2 passou a esperar pela UART.
 
 ---
 
