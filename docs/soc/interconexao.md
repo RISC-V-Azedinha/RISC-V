@@ -191,9 +191,9 @@ Os *flip-flops* a mais são os *register slices* e os contadores de transações
 
 ## Evolução planejada
 
-O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo *crossbar*. O `bus_mux2` sai: um árbitro em cada banco atende os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A DDR2 entra na região `0xC` como mais um subordinado do *crossbar*, com a *cache* dentro do controlador: a CPU e o DMA a acessam como acessam a NPU. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo *crossbar*. O `bus_mux2` sai: um árbitro em cada banco atende, em rodízio, os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A porta B da Boot ROM sai do *crossbar* e vai direto ao roteador, e o *crossbar* passa a fazer rodízio entre os gerenciadores. A DDR2 entra na região `0xC`, com a *cache* dentro do controlador e duas portas: uma para a CPU, direto do roteador, e uma para o DMA, no *crossbar*. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, e o controlador DDR2 no <em>crossbar</em>, com a <em>cache</em> dentro.</figcaption>
+  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, a porta B da Boot ROM no roteador e o controlador DDR2, com a <em>cache</em> dentro e portas para a CPU e para o DMA.</figcaption>
 </figure>
