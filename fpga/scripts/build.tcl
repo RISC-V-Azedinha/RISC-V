@@ -150,6 +150,7 @@ set estrategias {
     {0.6 AltSpreadLogic_high}
     {0.6 ExtraPostPlacementOpt}
     {0.4 Explore}
+    {0.9 ExtraTimingOpt}
 }
 if {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne ""} {
     lset estrategias 0 0 $::env(OVERCONSTRAINT)
