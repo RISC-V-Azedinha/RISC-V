@@ -15,9 +15,9 @@
 #define MEM_ATTRS_H
 
 #define FAST_CODE   __attribute__((section(".fast.text"), noinline))
-#define FAST_DATA   __attribute__((section(".fast.bss")))
-#define BIG_DATA    __attribute__((section(".big.bss")))
-#define DMA_BUFFER  __attribute__((section(".dma"), aligned(16)))
+#define FAST_DATA   __attribute__((section(".bss..fast")))
+#define BIG_DATA    __attribute__((section(".bss..big")))
+#define DMA_BUFFER  __attribute__((section(".bss..dma"), aligned(16)))
 
 /* Variáveis com valor inicial: FAST_DATA e BIG_DATA servem para as zeradas; estas, para as inicializadas */
 #define FAST_DATA_INIT  __attribute__((section(".fast.data")))

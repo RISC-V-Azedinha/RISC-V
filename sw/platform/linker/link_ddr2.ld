@@ -55,7 +55,7 @@ SECTIONS
     .fast_bss (NOLOAD) : {
         . = ALIGN(4);
         __bss_start = .;
-        *(.sbss*) *(.fast.bss*) *(.dma*)
+        *(.sbss*) *(.bss..fast*) *(.bss..dma*)
         /* Dados do kernel (-fdata-sections): listas, ucHeap do heap_4, xISRStack e as pilhas das tarefas do kernel */
         *(.bss.x* .bss.px* .bss.ux* .bss.ul* .bss.uc*)
         . = ALIGN(4);
@@ -82,7 +82,7 @@ SECTIONS
     .bss (NOLOAD) : {
         . = ALIGN(4);
         __bss2_start = .;
-        *(.bss*) *(.big.bss*) *(COMMON)
+        *(.bss*) *(COMMON)        /* inclui a .bss..big (BIG_DATA) */
         . = ALIGN(4);
         __bss2_end = .;
     } > ddr

@@ -94,10 +94,13 @@ BOOT_OPT    := -Os -fno-tree-loop-distribute-patterns -ffunction-sections -fdata
 
 # Otimização dos apps da FPGA
 APP_OPT     ?= -O2 -fno-tree-loop-distribute-patterns  # sem libc: impede o GCC de gerar chamadas a memset/memcpy
-# Onde fica o programa: ram (link.ld, tudo na RAM, roda nas duas placas) ou ddr2 (link_ddr2.ld, dividido entre a
-# RAM e a DDR2, só na Nexys A7). Uma seção por função e por variável: é por elas que o link_ddr2.ld separa o
-# núcleo do FreeRTOS e os dados pequenos (-msmall-data-limit) do resto.
-MEM         ?= ram
+# Onde fica o programa:
+#   auto (padrão): tudo na RAM se couber; senão, dividido entre a RAM e a DDR2, com um aviso
+#   ram:  link.ld, tudo na RAM (roda nas duas placas); um programa grande demais dá erro
+#   ddr2: link_ddr2.ld, dividido entre a RAM e a DDR2 (só na Nexys A7)
+# Uma seção por função e por variável: é por elas que o link_ddr2.ld separa o núcleo do FreeRTOS e os dados
+# pequenos (-msmall-data-limit) do resto.
+MEM         ?= auto
 APP_MEM     := -ffunction-sections -fdata-sections -msmall-data-limit=64
 APP_LD      := $(if $(filter ddr2,$(MEM)),link_ddr2.ld,link.ld)
 APP_DEFS    ?=                                         # definições extras do programa (ex.: -DDDR2_SIM)
@@ -371,9 +374,20 @@ sw-fpga:
 	fs=""; fslibs=""; \
 	if grep -qE $(FS_INCLUDES_RE) $$src_file; then fs="$(FS_INC) $(FS_DEFS) $(FS_SRCS)"; fslibs="-lc -lgcc"; fi; \
 	mkdir -p $(BUILD_FPGA_BIN); \
-	$(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/$(APP_LD) \
-		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
-		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs || exit 1; \
+	liga() { $(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp \
+		-T $(FPGA_SW_DIR)/platform/linker/$$1 -o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs; }; \
+	if [ "$(MEM)" = "auto" ]; then \
+		log=$$(liga link.ld 2>&1); st=$$?; \
+		if [ $$st -ne 0 ] && echo "$$log" | grep -q "region .ram' overflowed\|will not fit in region .ram'"; then \
+			echo ">>> ⚠️  $(SW) não cabe na RAM: dividido entre a RAM e a DDR2 (só roda na Nexys A7; MEM=ram força a RAM)"; \
+			liga link_ddr2.ld || exit 1; \
+		else \
+			[ -n "$$log" ] && echo "$$log"; [ $$st -eq 0 ] || exit 1; \
+		fi; \
+	else \
+		liga $(APP_LD) || exit 1; \
+	fi; \
 	$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin > /dev/null || exit 1; \
 	$(PYTHON_BIN) tools/mkimage.py --segmentada $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).img > /dev/null || exit 1; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex

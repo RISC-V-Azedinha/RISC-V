@@ -12,7 +12,7 @@ Programas em C para o SoC na placa, compilados pelo makefile da raiz (`make sw-f
 | `platform/bsp/` | Mapa de memória, `soc_config.h` (gerado do `soc_config.yml`) e a HAL (`hal/`, `irq/`) |
 | `platform/freertos/` | Integração do FreeRTOS: `FreeRTOSConfig.h`, *tick* no CLINT e interrupções da PLIC |
 | `platform/fs/` | Armazenamento no cartão: partições (FAT e LittleFS), chave-valor e relógio ([docs](../docs/software/armazenamento.md)) |
-| `platform/linker/`, `platform/startup/` | *Linker scripts* e código de partida |
+| `platform/linker/`, `platform/startup/` | *Linker scripts* (`boot.ld`, `link.ld`, `link_ddr2.ld`, `boot2.ld`) e código de partida; um programa que não cabe na RAM é dividido com a DDR2 sozinho (`MEM=auto`) |
 | `third_party/FreeRTOS-Kernel/` | Kernel do FreeRTOS (submódulo) |
 | `third_party/fatfs/`, `third_party/littlefs/` | FatFs R0.16 e LittleFS v2.11.3, sem modificações, com as licenças |
 

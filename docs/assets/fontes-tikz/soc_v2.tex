@@ -1,7 +1,11 @@
-% Arquitetura do SoC na v2.4: barramentos AXI4-Lite e APB (docs/soc/axi4-lite.md) e o depurador para o GDB.
-% A v3 planejada, com caches, MMU e DDR2, está em soc_v3.tex. Estilo do diagrama do SoC do artigo (fig_soc.tex).
+% Arquitetura do SoC na v2.5 (docs/soc/hierarquia-memoria.md): a RAM em 4 bancos, com um árbitro por banco entre a
+% porta de dados da CPU (roteador) e a do AXI (crossbar, para o DMA); a porta B da Boot ROM direto no roteador; e a
+% DDR2 (região 0xC, só na Nexys A7) com a cache de 8 KB dentro do controlador, uma porta para a CPU (roteador,
+% instruções e dados) e outra para o DMA (crossbar). Estilo do diagrama do SoC do artigo (fig_soc.tex).
 \begin{tikzpicture}[
   x=1cm, y=1cm,
+  % fundo branco: a figura também vai no README, que o GitHub mostra sobre fundo escuro no modo escuro
+  show background rectangle, background rectangle/.style={fill=white,draw=none},
   font=\small,
   >={Stealth[length=2.6mm,width=2mm]},
   blk/.style    = {draw,fill=blue!14,align=center},
@@ -11,7 +15,6 @@
   arr/.style    = {draw,fill=red!16,align=center},
   ppu/.style    = {draw,fill=orange!20,align=center},
   fifo/.style   = {draw,fill=violet!14,align=center},
-  fut/.style    = {draw,dashed,fill=gray!6,text=gray!55!black,align=center},
   sub/.style    = {minimum width=3.60cm,minimum height=0.90cm},
   asub/.style   = {minimum width=3.80cm,minimum height=1.20cm},
   slice/.style  = {draw,fill=white,minimum width=0.30cm,minimum height=0.80cm,inner sep=0pt},
@@ -19,7 +22,7 @@
   planelbl/.style = {font=\bfseries,gray!60!black},
   sig/.style    = {->,thick},
   bus/.style    = {<->,thick},
-  futbus/.style = {<->,thick,dashed,gray!60!black},
+  gap/.style    = {preaction={draw=white,line width=4pt}},
   lbl/.style    = {font=\footnotesize,inner sep=2pt,fill=white}
 ]
 
@@ -29,7 +32,6 @@
 \draw[plane] (-0.70,0.45) rectangle (9.60,-14.45);
 \node[planelbl,rotate=90] at (-0.35,-7.00) {Gerenciadores e interrupções};
 
-% ------------------------ Controlador de depuração ------------------ %
 \node[cmd,minimum width=9.20cm,minimum height=2.10cm] (dbg) at (4.60,-1.35) {};
 \node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
 \node[anchor=north,align=center,font=\footnotesize] at (4.60,-1.45)
@@ -37,16 +39,12 @@
 \draw[sig] (4.60,0.95) -- (4.60,-0.40);
 \node[anchor=west,font=\footnotesize] at (4.75,0.70) {UART (USB)};
 
-% ----------------------------------- CPU ----------------------------- %
 \node[blk,minimum width=5.00cm,minimum height=4.40cm] (cpu) at (6.60,-6.00) {};
-\node[anchor=north,align=center] at (6.60,-4.05)
-      {\textbf{CPU}\\ (\texttt{processor\_top})};
-\node[anchor=north,align=center] at (6.60,-5.25)
-      {RV32IM + Zicsr\\ pipeline de 5 estágios};
+\node[anchor=north,align=center] at (6.60,-4.05) {\textbf{CPU}\\ (\texttt{processor\_top})};
+\node[anchor=north,align=center] at (6.60,-5.25) {RV32IM + Zicsr\\ pipeline de 5 estágios};
 \node[anchor=south,align=center,font=\footnotesize] at (6.60,-8.10)
       {portas de instrução (IMem) e\\ de dados (DMem) independentes};
 
-% depuração <-> CPU
 \draw[bus] (4.80,-3.80) -- (4.80,-2.40);
 \node[anchor=west,font=\footnotesize,align=left] at (4.85,-3.10) {registradores\\ e CSRs};
 \draw[sig] (6.90,-2.40) -- (6.90,-3.80);
@@ -54,77 +52,61 @@
 \draw[sig] (8.40,-2.40) -- (8.40,-3.80);
 \node[anchor=west,font=\footnotesize] at (8.45,-3.10) {reset};
 
-% ------------------------------- PLIC e CLINT ------------------------ %
-\node[ctrl,minimum width=2.40cm,minimum height=1.30cm] (plic) at (1.30,-4.60)
-      {\textbf{PLIC}};
-\node[anchor=south,align=center,font=\footnotesize] at (1.30,-3.70)
-      {fontes: UART, UART2,\\ DMA, NPU e GPIO};
+\node[ctrl,minimum width=2.40cm,minimum height=1.30cm] (plic) at (1.30,-4.60) {\textbf{PLIC}};
+\node[anchor=south,align=center,font=\footnotesize] at (1.30,-3.70) {fontes: UART, UART2,\\ DMA, NPU e GPIO};
 \draw[sig] (1.30,-3.70) -- (1.30,-3.95);
-
-\node[ctrl,minimum width=2.40cm,minimum height=1.80cm] (clint) at (1.30,-7.00)
-      {\textbf{CLINT}\\ \footnotesize temporizador};
-
+\node[ctrl,minimum width=2.40cm,minimum height=1.80cm] (clint) at (1.30,-7.00) {\textbf{CLINT}\\ \footnotesize temporizador};
 \draw[sig] (2.50,-4.60) -- (4.10,-4.60);
 \node[above,font=\footnotesize] at (3.30,-4.55) {externa};
 \draw[sig] (2.50,-6.55) -- (4.10,-6.55);
 \node[above,font=\footnotesize] at (3.30,-6.50) {timer};
 \draw[sig] (2.50,-7.45) -- (4.10,-7.45);
 \node[below,font=\footnotesize] at (3.30,-7.50) {software};
-
 \node[align=center,font=\footnotesize,text=gray!40!black] at (1.30,-9.20)
       {interrupções por fios\\ diretos, fora do\\ barramento};
 
-% ----------------------------------- DMA ----------------------------- %
 \node[fifo,minimum width=5.00cm,minimum height=3.00cm] (dma) at (6.60,-11.60) {};
 \node[anchor=north,align=center] at (6.60,-10.30) {\textbf{DMA}\\ (\texttt{dma\_controller})};
 \node[anchor=north,align=center,font=\footnotesize] at (6.60,-11.45)
       {leitura e escrita em paralelo,\\ até 8 transações pendentes};
 
 % ==================================================================== %
-%  ROTEADOR DAS PORTAS DO NÚCLEO
+%  ROTEADOR DA CPU
 % ==================================================================== %
-% Alto o bastante para cada destino sair reto, na altura dele: ROM (portas A e B), RAM (porta A) e os árbitros
-% dos bancos da RAM, e o gerenciador AXI para os dados
 \node[cmd,minimum width=2.70cm,minimum height=9.40cm] (rot) at (11.80,-5.40) {};
 \node[anchor=north] at (11.80,-0.85) {\textbf{Roteador}};
-\node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95)
-      {erro: busca fora\\ de região executável};
+\node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95) {erro: busca fora\\ de região executável};
 \foreach \y/\txt in {-1.40/{instr.: ROM}, -2.15/{dados: ROM}, -4.60/{instr.: RAM}, -6.85/{dados: RAM}, -9.60/{dados: AXI}}
   \node[anchor=east,font=\footnotesize] at (13.10,\y) {\txt};
+\node[anchor=west,font=\scriptsize] at (11.05,-10.50) {instr. e dados da DDR2};
 
-% depurador: memória pela porta de dados (multiplexador antes do roteador) e watchpoints vigiando a DMem
 \draw[thick] (9.20,-1.85) -- (9.95,-1.85) -- (9.95,-7.20);
 \fill (9.95,-7.20) circle (1.7pt);
 \node[lbl,rotate=90,font=\scriptsize] at (9.95,-5.90) {memória, \emph{watch}};
-
-% portas da CPU (a IMem passa por cima da linha do depurador)
 \draw[thick,preaction={draw=white,line width=4pt}] (9.10,-4.60) -- (10.45,-4.60);
 \draw[thick] (9.10,-7.20) -- (10.45,-7.20);
 \node[lbl,above] at (9.50,-4.55) {IMem};
 \node[lbl,above] at (9.50,-7.15) {DMem};
 
 % ==================================================================== %
-%  MEMÓRIA LOCAL (TCM)
+%  MEMÓRIA LOCAL: BOOT ROM E RAM EM BANCOS
 % ==================================================================== %
 \draw[plane] (13.95,0.45) rectangle (18.75,-8.55);
 \node[planelbl,anchor=north] at (16.35,0.35) {Memória local};
 
 \node[mem,minimum width=4.00cm,minimum height=2.20cm] (rom) at (16.40,-1.55) {};
-\node[anchor=north] at (16.40,-0.55) {\textbf{Boot ROM} (4 KB)};
+\node[anchor=north] at (16.40,-0.55) {\textbf{Boot ROM} (8 KB)};
 \node[anchor=west,font=\footnotesize] at (14.45,-1.40) {porta A: instruções};
-\node[anchor=west,font=\footnotesize] at (14.45,-2.15) {porta B: dados da CPU};
+\node[anchor=west,font=\footnotesize,align=left] at (14.45,-2.15) {porta B: dados da CPU};
 
-% RAM em 4 bancos entrelaçados por palavra: a porta A (busca) lê qualquer banco; a porta B de cada banco tem um
-% árbitro em rodízio entre os dados da CPU e as leituras e escritas AXI
 \node[mem,minimum width=4.00cm,minimum height=4.40cm] (ram) at (16.40,-5.80) {};
 \node[anchor=north] at (16.40,-3.70) {\textbf{RAM} (256 KB)};
 \node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
 \foreach \i in {0,1,2,3}
   \node[mem,minimum width=0.72cm,minimum height=0.80cm,font=\scriptsize] at (15.20+0.80*\i,-5.65) {B\i};
 \node[cmd,minimum width=3.40cm,minimum height=0.55cm,font=\scriptsize] at (16.40,-6.85) {árbitro de cada banco (porta B)};
-\node[font=\footnotesize,text=gray!40!black] at (16.40,-7.55) {latência fixa, fora do barramento};
+\node[font=\footnotesize,text=gray!40!black,align=center] at (16.40,-7.65) {latência fixa, sem \emph{cache};\\ CPU direto, DMA pelo \emph{crossbar}};
 
-% instruções: porta A da ROM e da RAM; dados: ROM e RAM diretas ou gerenciador AXI (demais endereços)
 \draw[sig] (13.15,-1.40) -- (14.40,-1.40);
 \draw[sig] (13.15,-2.15) -- (14.40,-2.15);
 \draw[sig] (13.15,-4.60) -- (14.40,-4.60);
@@ -138,13 +120,12 @@
 \node[rotate=90,align=center] at (20.025,-7.00)
       {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por subordinado, em rodízio; \texttt{DECERR})};
 
-% gerenciadores AXI, com register slices
 \draw[sig] (13.15,-9.60) -- (19.40,-9.60);
 \node[lbl,above] at (16.00,-9.55) {gerenciador AXI da CPU};
 \draw[bus] (9.10,-11.00) -- (19.40,-11.00);
-\node[lbl,above] at (14.00,-10.95) {leitura (AR, R)};
+\node[lbl,above] at (15.00,-10.95) {leitura (AR, R)};
 \draw[sig] (9.10,-12.20) -- (19.40,-12.20);
-\node[lbl,above] at (14.00,-12.15) {escrita (AW, W, B)};
+\node[lbl,above] at (15.00,-12.15) {escrita (AW, W, B)};
 \foreach \y in {-9.60,-11.00,-12.20}
   \node[slice] at (18.90,\y) {};
 
@@ -166,9 +147,22 @@
 \draw[bus] (20.65,-3.10) -- (vga.west);
 \node[font=\footnotesize,above] at (21.20,-3.05) {\texttt{0x3}};
 
-\node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-7.50)
-      {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
+\node[cmd,asub,minimum height=1.60cm] (ponte) at (23.60,-7.50) {\textbf{Ponte}\\ AXI4-Lite $\rightarrow$ APB};
 \draw[bus] (20.65,-7.50) -- (ponte.west);
+
+% DDR2: mais um subordinado do crossbar, com a cache dentro do controlador
+\node[mem,minimum width=3.80cm,minimum height=4.30cm] (ddr) at (23.60,-11.95) {};
+\node[anchor=north,align=center] at (23.60,-9.90) {\textbf{Controlador DDR2}\\ \footnotesize 128 MB em \texttt{0xC000\_0000}};
+\node[cmd,minimum width=3.00cm,minimum height=0.95cm] (dcache) at (23.60,-11.55) {\textbf{\emph{Cache}} 8 KB\\ \scriptsize \emph{write-back}, linhas de 32 B};
+\node[ppu,minimum width=3.00cm,minimum height=0.95cm] (mig) at (23.60,-13.30) {\textbf{MIG}\\ \scriptsize 81,25 MHz, 128 bits};
+\draw[bus] (dcache.south) -- (mig.north);
+\node[anchor=west,font=\scriptsize,align=left] at (23.70,-12.42) {rajadas AXI4,\\ só nas faltas};
+% porta da CPU: do roteador, por baixo do crossbar
+\draw[bus,gap] (11.00,-10.10) -- (11.00,-14.95) -- (21.90,-14.95) -- (21.90,-11.80) -- (22.10,-11.80);
+\node[lbl,font=\scriptsize] at (16.40,-14.95) {porta da CPU (\texttt{0xC}), fora do \emph{crossbar}};
+\node[font=\scriptsize,anchor=north] at (21.20,-11.40) {DMA};
+\draw[bus] (20.65,-11.35) -- (22.10,-11.35);
+\node[font=\footnotesize,above] at (21.20,-11.30) {\texttt{0xC}};
 
 % ==================================================================== %
 %  PERIFÉRICOS (APB)
@@ -185,7 +179,7 @@
     0/0x1/ppu/{\textbf{UART}}/{USB-UART},
     1/0xA/ppu/{\textbf{UART2}}/{Pmod JA},
     2/0x2/ppu/{\textbf{GPIO}}/{LEDs, chaves, botões,\\ 7 seg., RGB, Pmods},
-    3/0x7/ppu/{\textbf{Cartão SD} (SPI)}/{slot microSD},
+    3/0x7/ppu/{\textbf{Cartão SD} (SPI)}/{boot, programas\\ e arquivos},
     4/0x4/fifo/{\textbf{DMA} (configuração)}/{},
     5/0x5/ctrl/{\textbf{CLINT}}/{},
     6/0x6/ctrl/{\textbf{PLIC}}/{},
@@ -196,12 +190,14 @@
   \node[font=\footnotesize,above] at (27.80,\y+0.05) {\texttt{\addr}};
   \node[anchor=west,align=left,font=\footnotesize] at (32.00,\y) {\ext};
 }
+
 % ==================================================================== %
 %  LEGENDA
 % ==================================================================== %
-\node[slice] at (0.00,-15.30) {};
-\node[anchor=west,font=\footnotesize] at (0.30,-15.30) {registrador entre gerenciador e interconexão (\emph{register slice})};
-\node[anchor=west,font=\footnotesize] at (19.40,-15.30)
+\node[slice] at (0.00,-16.00) {};
+\node[anchor=west,font=\footnotesize] at (0.30,-16.00) {registrador entre gerenciador e interconexão (\emph{register slice})};
+\node[anchor=west,font=\footnotesize] at (10.20,-16.00)
       {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
+\node[anchor=west,font=\footnotesize] at (21.10,-16.00) {DDR2 só na Nexys A7};
 
 \end{tikzpicture}

@@ -244,7 +244,7 @@ A pilha do bootloader fica nos 2 KB abaixo do app (`_stack_start = 0x80000800` e
 
 ### Imagem segmentada (programas com partes na DDR2)
 
-Um programa ligado com `MEM=ddr2` tem segmentos na RAM (`0x8000_0800`) e na DDR2 (`0xC000_0000`). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o `make sw-fpga` gera o `.bin` com o `tools/mkimage.py`, que lê os segmentos do ELF (`PT_LOAD`):
+Um programa dividido entre a RAM e a DDR2 (`link_ddr2.ld`, escolhido pelo `make sw-fpga` quando o programa não cabe na RAM) tem segmentos na RAM (`0x8000_0800`) e na DDR2 (`0xC000_0000`). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o `make sw-fpga` gera o `.bin` com o `tools/mkimage.py`, que lê os segmentos do ELF (`PT_LOAD`):
 
 - **Programa só na RAM:** o binário de sempre, igual ao do `objcopy -O binary`.
 - **Programa com segmentos fora da RAM:** a imagem segmentada, com palavras de 32 bits em *little endian*:

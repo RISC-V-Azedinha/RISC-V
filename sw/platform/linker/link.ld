@@ -44,7 +44,7 @@ SECTIONS
         . = ALIGN(4);
         __bss_start = .;
         *(.sbss*)
-        *(.bss*) *(.big.bss*) *(.fast.bss*) *(.dma*)
+        *(.bss*)   /* inclui as das macros de mem_attrs.h: .bss..fast, .bss..big e .bss..dma */
         *(COMMON)
         . = ALIGN(4);
         __bss_end = .;

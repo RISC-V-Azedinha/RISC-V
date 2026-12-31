@@ -2,8 +2,8 @@
 
 A interconexão liga os gerenciadores (a CPU e o DMA) aos subordinados (as memórias e os periféricos). A partir da versão 2.0, ela tem três partes:
 
-- **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à ROM e à RAM não passam por barramento compartilhado.
-- **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da memória local) e os subordinados que recebem esses dados (a porta AXI da RAM, a NPU e a VGA).
+- **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à ROM, à RAM e à DDR2 não passam por barramento compartilhado.
+- **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da memória local) e os subordinados que recebem esses dados (a porta AXI da RAM, a porta do DMA na DDR2, a NPU e a VGA).
 - **Barramento APB:** os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md)), atrás de uma ponte.
 
 !!! note "Nomenclatura"
@@ -12,8 +12,8 @@ A interconexão liga os gerenciadores (a CPU e o DMA) aos subordinados (as memó
 Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
-  ![Arquitetura do SoC na versão 2.4](../assets/figuras/soc_v2.svg){ width="100%" }
-  <figcaption>O SoC na versão 2.4 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da RAM por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte.</figcaption>
+  ![Arquitetura do SoC na versão 2.5](../assets/figuras/soc_v2.svg){ width="100%" }
+  <figcaption>O SoC na versão 2.5 (<code>soc_top.vhd</code>). O roteador leva as buscas e os dados da ROM, da RAM e da DDR2 por caminhos diretos; o resto passa pelo <em>crossbar</em> AXI4-Lite, com <em>register slices</em> nos gerenciadores, e os periféricos de controle ficam no APB, atrás da ponte. O DMA chega à RAM e à DDR2 pelo <em>crossbar</em>.</figcaption>
 </figure>
 
 ## O caminho de cada acesso
@@ -24,6 +24,8 @@ Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e
 | *Load* na RAM | Roteador → porta D da RAM, direto | 2 (1 numa leitura sequencial) |
 | *Store* na RAM | Roteador → porta D da RAM, direto | 1 |
 | *Load* na ROM (dados, ex.: constantes do *bootloader*) | Roteador → porta B da ROM, direto | 2 |
+| Busca, *load* ou *store* na DDR2, acerto na *cache* | Roteador → porta da CPU (ou de busca) na *cache*, direto | como na RAM |
+| Busca, *load* ou *store* na DDR2, falta na *cache* | idem, mais a rajada entre a *cache* e o MIG | ~40 |
 | *Store* num periférico APB (ex.: UART) | Gerenciador AXI da CPU → *crossbar* → ponte → APB | 8 |
 | DMA | Gerenciadores AXI do DMA → *crossbar* → subordinado | Até 1 palavra por ciclo |
 
@@ -223,11 +225,6 @@ O ganho é pequeno porque a NPU, o periférico mais acessado, já era nativa; so
 
 Os *flip-flops* a mais são os *register slices* e os contadores de transações pendentes; em troca, a folga de *setup* aumentou.
 
-## Evolução planejada
+## A hierarquia de memória
 
-O próximo passo é dividir a RAM em 4 bancos, com as mesmas ligações de hoje: a busca e os dados da CPU pelo roteador, e o DMA pelo *crossbar*. O `bus_mux2` sai: um árbitro em cada banco atende, em rodízio, os dados da CPU e a leitura e a escrita do AXI, que só se esperam quando pedem o mesmo banco. A porta B da Boot ROM sai do *crossbar* e vai direto ao roteador, e o *crossbar* passa a fazer rodízio entre os gerenciadores. A DDR2 entra na região `0xC`, com a *cache* dentro do controlador e duas portas: uma para a CPU, direto do roteador, e uma para o DMA, no *crossbar*. O plano completo está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
-
-<figure class="ax-figura" markdown>
-  ![Arquitetura planejada do SoC](../assets/figuras/soc_v3.svg){ width="100%" }
-  <figcaption>O SoC planejado, com o que ainda não existe tracejado: a RAM em bancos, com um árbitro por banco na porta B, a porta B da Boot ROM no roteador e o controlador DDR2, com a <em>cache</em> dentro e portas para a CPU e para o DMA.</figcaption>
-</figure>
+Na v2.5, a RAM foi dividida em 4 bancos, com um árbitro por banco no lugar do antigo multiplexador da porta B; a porta B da Boot ROM saiu do *crossbar* e foi direto ao roteador; o *crossbar* passou a fazer rodízio entre os gerenciadores; e a DDR2 entrou na região `0xC`, com a *cache* dentro do controlador, uma porta para a CPU (direto do roteador) e outra para o DMA (no *crossbar*). Como essas peças funcionam juntas, e como os programas são divididos entre a RAM e a DDR2, está em [Hierarquia de memória](hierarquia.md). As decisões e as medidas de cada etapa estão em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
