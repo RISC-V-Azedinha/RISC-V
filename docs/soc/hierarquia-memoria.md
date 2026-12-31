@@ -92,10 +92,10 @@ A RAM continua uma entidade só, que substitui o `dual_port_ram`, o `bus_mux2` e
 | AXI-E | escrita pelo *crossbar* (AW, W, B) | escrita, com máscara de bytes | uma por ciclo |
 
 ***Generics*:**
-- `G_SIZE`: o tamanho, vindo do `soc_config.yml`;
-- `G_BANKS`: o número de bancos, 4;
-- `G_INTERLEAVE`: `WORD` (padrão) ou `BLOCK`, a saída se a temporização não fechar (veja abaixo);
-- o arquivo de inicialização, como hoje.
+- `G_ADDR_WIDTH`: o número de palavras, em bits (16 = 256 KB);
+- `G_PIPE_A`: a busca em *pipeline* (núcleo *pipeline*) ou com o pedido estável até o `rdy` (multiciclo).
+
+**Pré-busca na porta D**, como no `dual_port_ram`: no ciclo da resposta de uma leitura em A, a porta lê A+1 no banco seguinte, se ele estiver livre (prioridade mais baixa, fora do rodízio). Uma leitura de A+1 logo em seguida responde na hora. A comparação do endereço com a pré-busca decide só o `rdy`; ela não entra no caminho do endereço das BRAMs, que é o caminho crítico.
 
 ### Arbitragem na porta B de cada banco
 
@@ -151,9 +151,9 @@ A correção: quando outro gerenciador está esperando pelo mesmo subordinado, o
 - a banda do DMA com a CPU rodando;
 - WNS ≥ 0 a 100 MHz.
 
-**Risco:** o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Se esse caminho não fechar, há duas saídas:
+**Risco:** o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Na primeira síntese, a comparação da pré-busca estava nesse caminho, e a folga ficou em −0,191 ns; tirá-la de lá foi a primeira correção. Se ainda não fechar, há duas saídas:
 - registrar a decisão do árbitro, ao custo de um ciclo só para a porta AXI;
-- entrelaçar por bloco (`G_INTERLEAVE = BLOCK`, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
+- entrelaçar por bloco (banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
 
 ## Etapa 2: DDR2 com cache no controlador
 
@@ -251,7 +251,8 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 | `rtl/soc/ddr2_cache.vhd` | novo: a *cache*, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas |
 | `rtl/fpga/ddr2_top.vhd` | novo, só na placa: o MIG e os conversores, com os pinos da DDR2 no XDC |
 | `rtl/soc/cpu_mem_router.vhd` | a busca e os dados da região `0xC` vão à porta da CPU no controlador |
-| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), desligável |
+| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), marcado como dependente da placa |
+| `fpga/scripts/board.tcl` | `hasDdr2` por placa (1 na Nexys A7, 0 na Nexys 4), passado à síntese como o *generic* `G_DDR2` |
 | `sysid` | o bit de calibração da DDR2 |
 | `sim/soc/` | o modelo `AxiRam` atrás da *cache* |
 
@@ -271,7 +272,12 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 - a banda de cópia da DDR2 para a RAM, pelo DMA;
 - o tempo da CNN com os pesos na DDR2.
 
-**Nexys 4:** a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (`ddr2` desligado no `soc_config.yml`), com tudo na BRAM.
+**Nexys 4: sem DDR2, decidido pela placa.** A memória externa dela é outra (Cellular RAM de 16 MB), e a DDR2 sai da síntese sem ninguém precisar mexer no `soc_config.yml`:
+
+- o `board.tcl` define `hasDdr2` para cada placa, e o `build.tcl` passa o valor ao `soc_top` como `G_DDR2`; com `G_DDR2 = false`, o controlador e o MIG não são gerados e o XDC da placa não tem os pinos;
+- a região `0xC` continua no mapa, mas sem subordinado: um acesso volta com erro (DECERR) e vira exceção de acesso, como qualquer região vazia;
+- o bit da DDR2 no `sysid` fica em 0, e o software descobre na partida se ela existe (o carregador de segmentos e o `link.ld` usam a RAM no lugar dela, veja [Divisão automática no `link.ld`](#divisao-automatica-no-linkld));
+- a simulação segue o mesmo *generic*, e o CI roda os testes com e sem DDR2.
 
 ## Como os dados chegam à RAM e à DDR2
 
@@ -447,15 +453,17 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 | Etapa | Conteúdo | Depende de | Critério de aceitação |
 |---|---|---|---|
-| 1 | RAM em bancos, com árbitro por banco; Boot ROM direto ao roteador; rodízio no *crossbar* (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
-| 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106) | — | o teste de memória passa na placa |
-| 2b | A *cache* dentro do controlador, com a porta da CPU, o acerto durante uma falta e o *buffer* de linha do DMA | 2a | taxa de acerto e banda medidas, WNS ≥ 0 |
+| 1 | RAM em bancos, com árbitro por banco; Boot ROM direto ao roteador; rodízio no *crossbar* (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ +0,2 ns |
+| 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106); desligado sozinho na Nexys 4 | — | o teste de memória passa na Nexys A7; a Nexys 4 sintetiza sem DDR2 |
+| 2b | A *cache* dentro do controlador, com a porta da CPU, o acerto durante uma falta e o *buffer* de linha do DMA | 2a | taxa de acerto e banda medidas, WNS ≥ +0,2 ns |
 | 2c | Busca na DDR2 pelo roteador, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
 | 2d | L1-I no roteador, se as medidas pedirem | 2c | CPI do código na DDR2 com o DMA rodando |
 | 3a | `hal_sd`, FatFs e LittleFS, com os exemplos (#118) | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
 | 3b | Boot em dois estágios a partir da FAT32 (#119) | 2c e 3a | a placa liga e roda o `app.img` do cartão, sem o computador |
 
 A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
+
+**Margem de temporização:** cada etapa fecha com WNS de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. A folga absorve a variação entre placas, temperatura e sínteses, e evita que uma mudança pequena em outro bloco derrube o relógio.
 
 ## Pontos em aberto
 

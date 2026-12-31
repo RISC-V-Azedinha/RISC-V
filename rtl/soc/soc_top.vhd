@@ -13,13 +13,14 @@
 --             Integra o núcleo processador com memórias e periféricos reais.
 --
 --             Interconexão (v2.0, docs/soc/axi4-lite.md):
---               - o roteador leva as buscas à porta A da ROM ou da RAM e os dados da RAM à porta B dela, direto;
+--               - o roteador leva as buscas à porta A da ROM ou da RAM, e os dados da ROM e da RAM às portas de dados
+--                 delas, direto (a ROM fica fora do crossbar);
+--               - a RAM tem 4 bancos (banked_ram): os dados da CPU e a leitura e a escrita do DMA disputam cada banco
+--                 em rodízio, e só se esperam quando pedem o mesmo banco;
 --               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (gerenciadores: DMA leitura, DMA
---                 escrita e CPU, nessa ordem de prioridade);
---               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
+--                 escrita e CPU), com arbitragem em rodízio por subordinado;
+--               - no crossbar: a porta AXI da RAM (para o DMA), VGA, NPU e a ponte para o APB;
 --               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT, PLIC e sysid).
---             Os periféricos são subordinados nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
---             pelo adaptador axil_to_bus, que mantém a pré-busca das portas B.
 -- 
 ------------------------------------------------------------------------------------------------------------------
 
@@ -100,13 +101,11 @@ architecture rtl of soc_top is
     signal s_cpu_dmem_rdy    : std_logic;
     signal s_cpu_dmem_err    : std_logic;
 
-    -- === Memórias: porta A (instruções) e porta B da RAM (CPU direta × adaptador AXI) =========================
+    -- === Memórias: instruções (porta A) e dados da CPU, direto do roteador ======================================
     signal s_rom_a_req, s_ram_a_req   : bus_req_t;
     signal s_rom_a_rsp, s_ram_a_rsp   : bus_rsp_t;
-    signal s_ram_b_cpu_req            : bus_req_t;
-    signal s_ram_b_cpu_rsp            : bus_rsp_t;
-    signal s_ram_b_axi_req            : bus_req_t;
-    signal s_ram_b_axi_rsp            : bus_rsp_t;
+    signal s_rom_b_req, s_ram_d_req   : bus_req_t;
+    signal s_rom_b_rsp, s_ram_d_rsp   : bus_rsp_t;
 
     -- === AXI4-Lite: gerenciadores (0 = DMA leitura, 1 = DMA escrita, 2 = CPU) e subordinados =============================
     constant C_M_DMA_RD               : natural := 0;
@@ -122,10 +121,6 @@ architecture rtl of soc_top is
     signal s_apb_rsp                  : apb_rsp_arr_t;
 
     -- === Barramento legado: um pedido e uma resposta por subordinado (saída dos adaptadores) ======================
-    signal s_rom_b_req                : bus_req_t;       -- Porta B da ROM, pelo adaptador AXI4-Lite
-    signal s_rom_b_rsp                : bus_rsp_t;
-    signal s_ram_b_req                : bus_req_t;       -- Porta B da RAM, depois do mux DMA/CPU
-    signal s_ram_b_rsp                : bus_rsp_t;
 
     signal s_npu_rst_n                : std_logic;
 
@@ -391,8 +386,10 @@ begin
             rom_a_rsp_i => s_rom_a_rsp,
             ram_a_req_o => s_ram_a_req,
             ram_a_rsp_i => s_ram_a_rsp,
-            ram_b_req_o => s_ram_b_cpu_req,
-            ram_b_rsp_i => s_ram_b_cpu_rsp,
+            rom_b_req_o => s_rom_b_req,
+            rom_b_rsp_i => s_rom_b_rsp,
+            ram_b_req_o => s_ram_d_req,
+            ram_b_rsp_i => s_ram_d_rsp,
             m_axil_o    => s_axm_req(C_M_CPU),
             m_axil_i    => s_axm_rsp(C_M_CPU)
         );
@@ -402,8 +399,9 @@ begin
     -- ============================================================================================================
     -- Slices também nos subordinados: sem eles, a arbitragem do crossbar chegava em lógica combinacional ao
     -- multiplexador da porta B da RAM e dali ao rdy da CPU (caminho crítico de 16 níveis, WNS -1,989 ns).
+    -- Rodízio: nenhum gerenciador tem prioridade fixa, e um subordinado ocupado troca de dono quando outro espera.
     U_XBAR: entity work.axil_crossbar
-        generic map (G_NM => 3, G_SLICE_SUB => true)
+        generic map (G_NM => 3, G_SLICE_SUB => true, G_ROUND_ROBIN => true)
         port map (
             clk_i   => CLK_i,
             rst_i   => s_sys_rst,
@@ -428,30 +426,7 @@ begin
 
     -- Os periféricos de controle são subordinados APB nativos, ligados direto às saídas da ponte (abaixo).
 
-    -- Boot ROM e RAM: AXI4-Lite → porta B (vld/rdy), com a pré-busca da porta B. A NPU e a VGA são subordinados
-    -- AXI4-Lite nativos, ligados direto ao crossbar.
-    U_AXI_ROM: entity work.axil_to_bus
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
-                  bus_req_o => s_rom_b_req, bus_rsp_i => s_rom_b_rsp);
-
-    -- RAM: sem a pausa entre acessos, para a pré-busca da porta B sustentar uma palavra por ciclo
-    U_AXI_RAM: entity work.axil_to_bus
-        generic map (G_BUBBLE => false)
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_RAM), s_axil_o => s_axs_rsp(AXS_RAM),
-                  bus_req_o => s_ram_b_axi_req, bus_rsp_i => s_ram_b_axi_rsp);
-
-    -- Porta B da RAM: o adaptador AXI (DMA) tem prioridade sobre a CPU, como antes
-    U_RAM_B_MUX: entity work.bus_mux2
-        port map (
-            clk_i   => CLK_i,
-            rst_i   => s_sys_rst,
-            a_req_i => s_ram_b_axi_req,
-            a_rsp_o => s_ram_b_axi_rsp,
-            b_req_i => s_ram_b_cpu_req,
-            b_rsp_o => s_ram_b_cpu_rsp,
-            s_req_o => s_ram_b_req,
-            s_rsp_i => s_ram_b_rsp
-        );
+    -- A NPU e a VGA são subordinados AXI4-Lite nativos, ligados direto ao crossbar; a RAM também (banked_ram).
 
     -- ============================================================================================================
     -- COMPONENTES DO SISTEMA
@@ -468,13 +443,18 @@ begin
             data_b_o => s_rom_b_rsp.data, rdy_b_o  => s_rom_b_rsp.rdy
         );
 
-    U_RAM: entity work.dual_port_ram
-        generic map (ADDR_WIDTH => 16, PIPE_A => C_PIPE)
+    -- RAM em 4 bancos: busca (porta A), dados da CPU e a porta AXI do DMA, com um árbitro por banco
+    U_RAM: entity work.banked_ram
+        generic map (G_ADDR_WIDTH => 16, G_PIPE_A => C_PIPE)
         port map (
-            clk_i      => CLK_i,
-            vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
-            vld_b_i  => s_ram_b_req.vld, we_b => s_ram_b_req.we, addr_b => s_ram_b_req.addr(17 downto 2),
-            data_b_i => s_ram_b_req.data, data_b_o => s_ram_b_rsp.data, rdy_b_o => s_ram_b_rsp.rdy
+            clk_i    => CLK_i,
+            rst_i    => s_sys_rst,
+            i_req_i  => s_ram_a_req,
+            i_rsp_o  => s_ram_a_rsp,
+            d_req_i  => s_ram_d_req,
+            d_rsp_o  => s_ram_d_rsp,
+            s_axil_i => s_axs_req(AXS_RAM),
+            s_axil_o => s_axs_rsp(AXS_RAM)
         );
 
     U_UART : entity work.uart_controller

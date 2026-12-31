@@ -68,9 +68,10 @@ package soc_map_pkg is
     constant C_UART_BAUD  : integer := 921600;
     constant C_UART2_BAUD : integer := 115200;
 
-    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)
-    type axi_subordinate_t is (AXS_NONE, AXS_ROM, AXS_RAM, AXS_VGA, AXS_NPU, AXS_APB);
-    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_ROM to AXS_APB;
+    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar). Os de
+    -- "bus: cpu" ficam fora: só o roteador da CPU os acessa, e o crossbar responde DECERR na região deles.
+    type axi_subordinate_t is (AXS_NONE, AXS_RAM, AXS_VGA, AXS_NPU, AXS_APB);
+    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_RAM to AXS_APB;
 
     -- Subordinados do APB, atrás da ponte (APS_NONE = DECERR na ponte)
     type apb_subordinate_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID);
@@ -116,7 +117,6 @@ package body soc_map_pkg is
     function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t is
     begin
         case addr(31 downto 28) is
-            when x"0" => return AXS_ROM;
             when x"1" => return AXS_APB;
             when x"2" => return AXS_APB;
             when x"3" => return AXS_VGA;

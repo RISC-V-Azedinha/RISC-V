@@ -122,21 +122,26 @@ report_utilization -file $rptDir/utilization_synth.rpt
 puts "\n--------------------------------------------------------------------------------------------------------------------------------"
 puts ">>> [4/6] Opt, Place & Route...\n"
 
+# Incerteza extra da implementação, em ns (veja abaixo); pode ser mudada por OVERCONSTRAINT no ambiente
+set overconstraint [expr {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne "" ? $::env(OVERCONSTRAINT) : 0.5}]
+
 if {[catch {
-    # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre DMA,
-    # barramento e núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
+    # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre as BRAMs,
+    # o barramento e o núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
-    # Placement e otimização física com 0,2 ns de incerteza a mais (super-restrição): o roteamento real
-    # costuma custar mais que a estimativa do placement, e a folga extra sobra no fim. A restrição volta ao
-    # normal antes do roteamento.
-    set_clock_uncertainty -setup 0.2 [get_clocks]
+    # Super-restrição: 0,5 ns de incerteza a mais em toda a implementação (placement, otimização física e
+    # roteamento). As ferramentas trabalham para um relógio de 9,5 ns, e a folga sobra no fim. Tirar a incerteza
+    # antes do roteamento, como era antes, deixava o roteador parar em WNS = 0; mantendo-a, a mesma síntese fechou
+    # com +0,475 ns. A meta do projeto é WNS >= +0,2 ns (veja o aviso abaixo).
+    set_clock_uncertainty -setup $overconstraint [get_clocks]
     place_design -directive ExtraTimingOpt -quiet
     # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
     phys_opt_design -directive AggressiveExplore -quiet
-    set_clock_uncertainty -setup 0.0 [get_clocks]
     route_design -directive Explore -quiet
-    # Uma passada pós-roteamento ainda melhora os piores caminhos (e fecha folgas pequenas negativas)
+    # Uma passada pós-roteamento ainda melhora os piores caminhos
     phys_opt_design -directive AggressiveExplore -quiet
+    # A restrição volta ao normal: o WNS abaixo e os relatórios são os do relógio real de 10 ns
+    set_clock_uncertainty -setup 0.0 [get_clocks]
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
     puts "$err"
@@ -147,10 +152,14 @@ write_checkpoint -force $dcpDir/post_route.dcp
 
 # Avisa se o timing não fechou: o bitstream é gerado mesmo assim, mas pode falhar na placa
 set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
+# Meta de folga do projeto: +0,2 ns, para absorver a variação entre placas, temperatura e sínteses
+set wnsMeta 0.2
 if {$wns < 0} {
     puts "\n!!! ATENCAO: TIMING NAO FECHOU (WNS = $wns ns). Veja $rptDir/timing_summary.rpt !!!\n"
+} elseif {$wns < $wnsMeta} {
+    puts "\n!!! ATENCAO: timing fechado com pouca folga (WNS = $wns ns, meta >= $wnsMeta ns). Veja $rptDir/timing_summary.rpt !!!\n"
 } else {
-    puts ">>> Timing fechado: WNS = $wns ns"
+    puts ">>> Timing fechado: WNS = $wns ns (meta >= $wnsMeta ns)"
 }
 report_utilization -file $rptDir/utilization_route.rpt
 report_timing_summary -file $rptDir/timing_summary.rpt

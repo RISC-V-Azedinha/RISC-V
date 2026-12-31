@@ -83,13 +83,13 @@
 % ==================================================================== %
 %  ROTEADOR DAS PORTAS DO NÚCLEO
 % ==================================================================== %
-% Alto o bastante para cada destino sair reto, na altura dele: ROM e RAM (porta A) para as instruções,
-% RAM (porta B) e o gerenciador AXI para os dados
+% Alto o bastante para cada destino sair reto, na altura dele: ROM (portas A e B), RAM (porta A) e os árbitros
+% dos bancos da RAM, e o gerenciador AXI para os dados
 \node[cmd,minimum width=2.70cm,minimum height=9.40cm] (rot) at (11.80,-5.40) {};
 \node[anchor=north] at (11.80,-0.85) {\textbf{Roteador}};
 \node[align=center,font=\footnotesize,text=gray!40!black] at (11.80,-2.95)
       {erro: busca fora\\ de região executável};
-\foreach \y/\txt in {-1.40/{instr.: ROM}, -4.60/{instr.: RAM}, -7.20/{dados: RAM}, -9.60/{dados: AXI}}
+\foreach \y/\txt in {-1.40/{instr.: ROM}, -2.15/{dados: ROM}, -4.60/{instr.: RAM}, -6.85/{dados: RAM}, -9.60/{dados: AXI}}
   \node[anchor=east,font=\footnotesize] at (13.10,\y) {\txt};
 
 % depurador: memória pela porta de dados (multiplexador antes do roteador) e watchpoints vigiando a DMem
@@ -112,30 +112,35 @@
 \node[mem,minimum width=4.00cm,minimum height=2.20cm] (rom) at (16.40,-1.55) {};
 \node[anchor=north] at (16.40,-0.55) {\textbf{Boot ROM} (4 KB)};
 \node[anchor=west,font=\footnotesize] at (14.45,-1.40) {porta A: instruções};
-\node[anchor=west,font=\footnotesize,align=left] at (14.45,-2.15) {porta B: dados da CPU\\ ou DMA (AXI)};
-\node[mem,minimum width=4.00cm,minimum height=4.10cm] (ram) at (16.40,-5.85) {};
-\node[anchor=north] at (16.40,-3.85) {\textbf{RAM} (256 KB)};
-\node[align=center,font=\footnotesize,text=gray!40!black] at (16.40,-5.75) {latência fixa,\\ fora do barramento};
-\node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
-\node[anchor=west,font=\footnotesize,align=left] at (14.45,-6.90) {porta B: dados da CPU\\ ou DMA (AXI)};
+\node[anchor=west,font=\footnotesize] at (14.45,-2.15) {porta B: dados da CPU};
 
-% instruções: porta A da ROM e da RAM
+% RAM em 4 bancos entrelaçados por palavra: a porta A (busca) lê qualquer banco; a porta B de cada banco tem um
+% árbitro em rodízio entre os dados da CPU e as leituras e escritas AXI
+\node[mem,minimum width=4.00cm,minimum height=4.40cm] (ram) at (16.40,-5.80) {};
+\node[anchor=north] at (16.40,-3.70) {\textbf{RAM} (256 KB)};
+\node[anchor=west,font=\footnotesize] at (14.45,-4.60) {porta A: instruções};
+\foreach \i in {0,1,2,3}
+  \node[mem,minimum width=0.72cm,minimum height=0.80cm,font=\scriptsize] at (15.20+0.80*\i,-5.65) {B\i};
+\node[cmd,minimum width=3.40cm,minimum height=0.55cm,font=\scriptsize] at (16.40,-6.85) {árbitro de cada banco (porta B)};
+\node[font=\footnotesize,text=gray!40!black] at (16.40,-7.55) {latência fixa, fora do barramento};
+
+% instruções: porta A da ROM e da RAM; dados: ROM e RAM diretas ou gerenciador AXI (demais endereços)
 \draw[sig] (13.15,-1.40) -- (14.40,-1.40);
+\draw[sig] (13.15,-2.15) -- (14.40,-2.15);
 \draw[sig] (13.15,-4.60) -- (14.40,-4.60);
-% dados: RAM direta (0x8) ou gerenciador AXI (demais endereços)
-\draw[bus] (13.15,-7.20) -- (14.40,-7.20);
-\node[font=\footnotesize,above] at (13.78,-7.15) {\texttt{0x8}};
+\draw[bus] (13.15,-6.85) -- (14.70,-6.85);
+\node[font=\footnotesize,above] at (13.78,-6.80) {\texttt{0x8}};
 
 % ==================================================================== %
 %  INTERCONEXÃO AXI4-LITE
 % ==================================================================== %
 \draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-14.45);
 \node[rotate=90,align=center] at (20.025,-7.00)
-      {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por subordinado; DMA antes da CPU; \texttt{DECERR})};
+      {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por subordinado, em rodízio; \texttt{DECERR})};
 
 % gerenciadores AXI, com register slices
 \draw[sig] (13.15,-9.60) -- (19.40,-9.60);
-\node[lbl,above] at (16.00,-9.55) {gerenciador AXI da CPU: dados fora da RAM};
+\node[lbl,above] at (16.00,-9.55) {gerenciador AXI da CPU};
 \draw[bus] (9.10,-11.00) -- (19.40,-11.00);
 \node[lbl,above] at (14.00,-10.95) {leitura (AR, R)};
 \draw[sig] (9.10,-12.20) -- (19.40,-12.20);
@@ -143,11 +148,9 @@
 \foreach \y in {-9.60,-11.00,-12.20}
   \node[slice] at (18.90,\y) {};
 
-% subordinados à esquerda: dados da ROM e porta do DMA na RAM
-\draw[bus] (19.40,-2.15) -- (18.40,-2.15);
-\node[font=\footnotesize,above] at (18.95,-2.10) {\texttt{0x0}};
-\draw[bus] (19.40,-6.60) -- (18.40,-6.60);
-\node[font=\footnotesize,above] at (18.95,-6.55) {\texttt{0x8}};
+% subordinado à esquerda: a porta AXI da RAM (leitura e escrita vão aos árbitros dos bancos)
+\draw[bus] (19.40,-6.85) -- (18.10,-6.85);
+\node[font=\footnotesize,above] at (18.95,-6.80) {\texttt{0x8}};
 
 % ==================================================================== %
 %  SUBORDINADOS AXI4-LITE

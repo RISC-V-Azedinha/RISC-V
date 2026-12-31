@@ -13,7 +13,7 @@ Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do 
 <!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
 | Base | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |
 | :--- | :--- | :--- | :---: | :--- | :---: | :---: |
-| `0x0000_0000` | `rom` | Boot ROM (bootloader) | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
+| `0x0000_0000` | `rom` | Boot ROM (bootloader) | CPU (direto) | exec, cacheable, idempotent | — | sempre |
 | `0x1000_0000` | `uart` | UART do console (USB) | APB | — | 1 | sempre |
 | `0x2000_0000` | `gpio` | GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB) | APB | — | 4 | sim |
 | `0x3000_0000` | `vga` | Controlador VGA 320x240 | AXI4-Lite | — | — | sim |
@@ -74,7 +74,7 @@ A Boot ROM é uma memória apenas de leitura que armazena o bootloader do sistem
 
 #### Interface de Sinais
 
-A Boot ROM tem **duas portas de leitura independentes**, cada uma com o seu par `vld`/`rdy`: a porta A atende a busca de instruções (IMem), e a porta B, as leituras de dados (DMem). Assim, o bootloader pode buscar uma instrução e ler uma constante da própria ROM no mesmo ciclo.
+A Boot ROM tem **duas portas de leitura independentes**, cada uma com o seu par `vld`/`rdy`: a porta A atende a busca de instruções (IMem), e a porta B, as leituras de dados (DMem). Assim, o bootloader pode buscar uma instrução e ler uma constante da própria ROM no mesmo ciclo. As duas portas vêm direto do roteador da CPU: a ROM fica fora do *crossbar*, e o DMA não a alcança (a região dela responde `DECERR` a ele).
 
 #### Inicialização via arquivo
 
@@ -98,7 +98,7 @@ A RAM principal é uma memória de leitura e escrita utilizada para armazenament
 
 #### Portas e escrita por byte
 
-Como a ROM, a RAM tem duas portas independentes: a porta A atende a busca de instruções, e a porta B, o barramento de dados, por onde passam a CPU e o DMA. Cada porta tem um sinal de escrita de **4 bits**, um por byte da palavra (`we(i)` habilita o byte *i*), de modo que uma escrita pode alterar 1, 2 ou 4 bytes sem tocar nos demais. O índice da palavra é `addr(17 downto 2)`; os dois bits mais baixos do endereço escolhem o byte e são tratados pela LSU.
+A RAM (`banked_ram.vhd`) tem 4 bancos entrelaçados por palavra (o banco é `addr(3 downto 2)`), cada um com duas portas: a porta A atende a busca de instruções, e a porta B é disputada, em rodízio, pelos dados da CPU e pela leitura e pela escrita do DMA, que só se esperam quando pedem o mesmo banco ([RAM em bancos](interconexao.md#ram-em-bancos)). As escritas têm uma máscara de **4 bits**, um por byte da palavra (`we(i)` habilita o byte *i*), de modo que uma escrita pode alterar 1, 2 ou 4 bytes sem tocar nos demais. O índice da palavra é `addr(17 downto 2)`; os dois bits mais baixos do endereço escolhem o byte e são tratados pela LSU.
 
 ##### Relação com a LSU e Endianness
 

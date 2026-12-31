@@ -23,8 +23,8 @@ O que liga o núcleo às memórias e aos periféricos.
 | `cpu_mem_router.vhd` | Roteador do núcleo: caminhos diretos para a RAM e a ROM, o resto em AXI4-Lite |
 | `axil_crossbar.vhd`, `axil_slice.vhd` | *Crossbar* AXI4-Lite e *register slices* |
 | `axil_to_apb_bridge.vhd` | Ponte AXI4-Lite → APB para os periféricos de controle |
-| `axil_to_bus.vhd`, `bus_mux2.vhd` | Adaptador AXI4-Lite → protocolo local (ROM e RAM) e multiplexador das portas B |
-| `boot_rom.vhd`, `dual_port_ram.vhd` | Boot ROM (4 KB) e RAM principal (256 KB) |
+| `boot_rom.vhd` | Boot ROM (4 KB), ligada só ao roteador da CPU |
+| `banked_ram.vhd` | RAM principal (256 KB) em 4 bancos, com um árbitro em rodízio por banco entre a CPU e o AXI |
 | `dma_controller.vhd` | DMA: dois gerenciadores AXI4-Lite e configuração pelo APB |
 | `clint.vhd`, `plic.vhd` | Controladores de interrupção |
 | `debug_controller.vhd` | Depurador pela UART |

@@ -1,13 +1,15 @@
 """
 test_axil_crossbar.py - Testes do crossbar AXI4-Lite (rtl/soc/axil_crossbar.vhd).
 
-Três gerenciadores (cocotbext-axi AxiLiteMaster) e os cinco subordinados do mapa (AxiLiteRam): ROM (0x0), RAM (0x8),
-VGA (0x3), NPU (0x9) e a ponte APB (regiões dos periféricos de controle). Confere:
+Três gerenciadores (cocotbext-axi AxiLiteMaster) e os quatro subordinados do mapa (AxiLiteRam): RAM (0x8), VGA (0x3),
+NPU (0x9) e a ponte APB (regiões dos periféricos de controle). A Boot ROM fica fora do crossbar ("bus: cpu"), e a região
+dela responde DECERR. Confere:
   - decodificação: cada região chega ao seu subordinado, com o endereço completo;
   - DECERR em região sem subordinado, para leitura e escrita, sem efeito nos subordinados;
   - gerenciadores em subordinados diferentes ao mesmo tempo, e disputando o mesmo subordinado;
   - transações pendentes: várias leituras e escritas emitidas sem esperar, com as respostas em ordem;
-  - tráfego aleatório dos três gerenciadores contra um modelo de referência.
+  - tráfego aleatório dos três gerenciadores contra um modelo de referência;
+  - troca de dono (rodízio): um gerenciador em fluxo contínuo não prende o subordinado.
 """
 
 import logging
@@ -15,7 +17,8 @@ import random
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, Combine, Timer
+from cocotb.triggers import RisingEdge, Combine, Timer, with_timeout
+from cocotb.utils import get_sim_time
 from cocotbext.axi import AxiLiteBus, AxiLiteMaster, AxiLiteRam
 from cocotbext.axi.constants import AxiResp
 
@@ -23,7 +26,6 @@ import sim.soc.soc_map as soc
 
 # Base de cada subordinado do crossbar (a ponte APB atende as regiões dos periféricos de controle)
 SUBORDINATES = {
-    'rom': 0x00000000,
     'ram': 0x80000000,
     'vga': 0x30000000,
     'npu': 0x90000000,
@@ -32,7 +34,9 @@ SUBORDINATES = {
 # Regiões da ponte e regiões livres, tiradas do soc_config.yml (via sim/soc/soc_map.py)
 _BASES = {n: getattr(soc, n.upper() + '_BASE') for n in soc.BUS}
 APB_REGIONS = sorted(_BASES[n] >> 28 for n, b in soc.BUS.items() if b == 'apb')
-UNMAPPED = [r << 28 for r in range(16) if r not in {v >> 28 for v in _BASES.values()}]
+# Sem subordinado no crossbar: regiões livres e as de "bus: cpu" (a Boot ROM, ligada só ao roteador da CPU)
+UNMAPPED = [r << 28 for r in range(16)
+            if r not in {_BASES[n] >> 28 for n, b in soc.BUS.items() if b != 'cpu'}]
 REGION = 1 << 28
 
 
@@ -201,3 +205,43 @@ async def test_trafego_aleatorio(dut):
     await Combine(*[cocotb.start_soon(agente(k)) for k in range(3)])
     for (name, word), data in model.items():
         assert rams[name].read(word, 4) == data, f"{name}+0x{word:X} diverge do modelo"
+
+
+@cocotb.test()
+async def test_troca_de_dono(dut):
+    """Um gerenciador lendo sem parar (ARVALID sempre alto, como o DMA) não prende o subordinado: outro entra logo."""
+    # O gerenciador 0 é dirigido à mão; o cocotbext-axi espera cada lote terminar e deixaria as pendências zerarem
+    dut.rst_i.value = 1
+    await Timer(1, unit="ns")
+    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
+    for sig in ('awvalid', 'wvalid', 'bready', 'awaddr', 'wdata', 'wstrb', 'awprot', 'arprot'):
+        getattr(dut, 's0_axil_' + sig).value = 0
+    dut.s0_axil_araddr.value = SUBORDINATES['ram']
+    dut.s0_axil_arvalid.value = 0
+    dut.s0_axil_rready.value = 1
+    outro = AxiLiteMaster(AxiLiteBus.from_prefix(dut, "s2_axil"), dut.clk_i, dut.rst_i)
+    rams = {name: AxiLiteRam(AxiLiteBus.from_prefix(dut, f"m_{name}_axil"), dut.clk_i, dut.rst_i, size=REGION)
+            for name in SUBORDINATES}
+    for m in (1,):
+        AxiLiteMaster(AxiLiteBus.from_prefix(dut, f"s{m}_axil"), dut.clk_i, dut.rst_i)
+    logging.getLogger("cocotb.tb").setLevel(logging.WARNING)
+    for _ in range(5):
+        await RisingEdge(dut.clk_i)
+    dut.rst_i.value = 0
+    await RisingEdge(dut.clk_i)
+
+    dut.s0_axil_arvalid.value = 1                        # Fluxo contínuo de leituras na RAM
+    for _ in range(20):
+        await RisingEdge(dut.clk_i)
+
+    base = SUBORDINATES['ram']
+    rams['ram'].write(0x400, b'\x11\x22\x33\x44')
+    for i in range(4):
+        inicio = get_sim_time('ns')
+        rd = await with_timeout(outro.read(base + 0x400, 4), 2000, 'ns')
+        ciclos = (get_sim_time('ns') - inicio) / 10
+        assert rd.data == b'\x11\x22\x33\x44'
+        assert ciclos < 40, f"o segundo gerenciador esperou {ciclos:.0f} ciclos com o fluxo rodando"
+    dut.s0_axil_arvalid.value = 0
+    for _ in range(20):
+        await RisingEdge(dut.clk_i)

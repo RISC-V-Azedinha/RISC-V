@@ -230,23 +230,10 @@ targets:
     - rtl/soc/soc_map_pkg.vhd
     - rtl/soc/sysid.vhd
     - sim/soc/unit/test_sysid.py
-    dual_port_ram:
-    - rtl/soc/dual_port_ram.vhd
-    - sim/core/single_cycle/include/test_utils.py
-    - sim/soc/unit/test_dual_port_ram.py
     boot_rom:
     - rtl/soc/boot_rom.vhd
     - sim/core/single_cycle/include/test_utils.py
     - sim/soc/unit/test_boot_rom.py
-    axil_to_bus:
-      deps:
-      - rtl/soc/soc_map_pkg.vhd
-      - rtl/soc/bus_pkg.vhd
-      - rtl/soc/axil_to_bus.vhd
-      - sim/soc/wrappers/axil_to_bus_wrapper.vhd
-      - sim/soc/unit/test_axil_to_bus.py
-      wrapper_top: axil_to_bus_wrapper
-      wrapper_src: sim/soc/wrappers/axil_to_bus_wrapper.vhd
     dma_controller:
       deps:
       - rtl/soc/soc_map_pkg.vhd
@@ -274,20 +261,27 @@ targets:
       - sim/soc/unit/test_axil_crossbar.py
       wrapper_top: axil_crossbar_wrapper
       wrapper_src: sim/soc/wrappers/axil_crossbar_wrapper.vhd
+    banked_ram:
+      deps:
+      - rtl/soc/soc_map_pkg.vhd
+      - rtl/soc/bus_pkg.vhd
+      - rtl/soc/banked_ram.vhd
+      - sim/soc/wrappers/banked_ram_wrapper.vhd
+      - sim/soc/unit/test_banked_ram.py
+      wrapper_top: banked_ram_wrapper
+      wrapper_src: sim/soc/wrappers/banked_ram_wrapper.vhd
     soc_top:
     - rtl/soc/axil_slice.vhd
     - rtl/soc/soc_map_pkg.vhd
     - rtl/soc/bus_pkg.vhd
     - rtl/soc/axil_crossbar.vhd
     - rtl/soc/axil_to_apb_bridge.vhd
-    - rtl/soc/axil_to_bus.vhd
+    - rtl/soc/banked_ram.vhd
     - rtl/soc/boot_rom.vhd
-    - rtl/soc/bus_mux2.vhd
     - rtl/soc/clint.vhd
     - rtl/soc/cpu_mem_router.vhd
     - rtl/soc/debug_controller.vhd
     - rtl/soc/dma_controller.vhd
-    - rtl/soc/dual_port_ram.vhd
     - rtl/soc/plic.vhd
     - rtl/soc/sysid.vhd
     - rtl/soc/soc_top.vhd

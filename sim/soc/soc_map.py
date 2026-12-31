@@ -47,7 +47,7 @@ ENABLED = {
 }
 
 BUS = {
-    'rom': 'axi',
+    'rom': 'cpu',
     'ram': 'axi',
     'uart': 'apb',
     'gpio': 'apb',

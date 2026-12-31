@@ -96,13 +96,15 @@ def load_config(path):
             irqs[irq] = name
 
         bus = s.get('bus', 'apb')
-        if bus not in ('axi', 'apb'):
-            raise ConfigError(f"{name}: bus precisa ser 'axi' ou 'apb'")
+        if bus not in ('axi', 'apb', 'cpu'):
+            raise ConfigError(f"{name}: bus precisa ser 'axi', 'apb' ou 'cpu'")
+        if bus == 'cpu' and name != 'rom':
+            raise ConfigError(f"{name}: só a ROM pode ficar fora do crossbar ('bus: cpu')")
         pma = s.get('pma', []) or []
         if not isinstance(pma, list) or any(a not in PMA_ATTRS for a in pma):
             raise ConfigError(f"{name}: pma aceita só {', '.join(PMA_ATTRS)}")
-        if 'exec' in pma and bus != 'axi':
-            raise ConfigError(f"{name}: região executável precisa estar no AXI4-Lite (a busca usa a porta direta)")
+        if 'exec' in pma and bus == 'apb':
+            raise ConfigError(f"{name}: região executável não pode ficar no APB (a busca usa a porta direta)")
 
         subordinates.append({
             'name': name,
@@ -123,8 +125,12 @@ def load_config(path):
         if must not in names:
             raise ConfigError(f"o subordinado '{must}' é obrigatório na lista")
     for s in subordinates:
-        if s['name'] in ('rom', 'ram') and (s['bus'] != 'axi' or 'exec' not in s['pma']):
-            raise ConfigError(f"{s['name']}: precisa de 'bus: axi' e 'pma: [exec, ...]' (as instruções vêm dela)")
+        if s['name'] == 'ram' and s['bus'] != 'axi':
+            raise ConfigError("ram: precisa de 'bus: axi' (o DMA a acessa pelo crossbar)")
+        if s['name'] == 'rom' and s['bus'] not in ('axi', 'cpu'):
+            raise ConfigError("rom: precisa de 'bus: axi' ou 'bus: cpu'")
+        if s['name'] in ('rom', 'ram') and 'exec' not in s['pma']:
+            raise ConfigError(f"{s['name']}: precisa de 'pma: [exec, ...]' (as instruções vêm dela)")
 
     return {'clock_hz': clock, 'version': version, 'subordinates': subordinates}
 
@@ -205,7 +211,8 @@ def gen_vhdl(cfg):
     w('')
     axi = [s for s in subordinates if s['bus'] == 'axi']
     apb = [s for s in subordinates if s['bus'] == 'apb']
-    w('    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)')
+    w('    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar). Os de')
+    w('    -- "bus: cpu" ficam fora: só o roteador da CPU os acessa, e o crossbar responde DECERR na região deles.')
     w(f"    type axi_subordinate_t is ({', '.join(['AXS_NONE'] + ['AXS_' + s['name'].upper() for s in axi] + ['AXS_APB'])});")
     w(f"    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_{axi[0]['name'].upper()} to AXS_APB;")
     w('')
@@ -246,6 +253,8 @@ def gen_vhdl(cfg):
     for s in sorted(subordinates, key=lambda s: s['base']):
         if s['bus'] == 'apb':
             dest = 'AXS_APB'
+        elif s['bus'] == 'cpu':
+            continue
         elif s['enabled']:
             dest = 'AXS_' + s['name'].upper()
         else:
@@ -395,7 +404,7 @@ def gen_doc_table(cfg):
             en = 'sempre'
         else:
             en = 'sim' if s['enabled'] else 'não'
-        bus = 'AXI4-Lite' if s['bus'] == 'axi' else 'APB'
+        bus = {'axi': 'AXI4-Lite', 'apb': 'APB', 'cpu': 'CPU (direto)'}[s['bus']]
         pma = ', '.join(s['pma']) if s['pma'] else '—'
         L.append(f"| {base} | `{s['name']}` | {s['description']} | {bus} | {pma} | {irq} | {en} |")
     return '\n'.join(L)

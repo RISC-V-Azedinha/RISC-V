@@ -12,6 +12,10 @@
 --             gerenciadores que miram subordinados diferentes andam em paralelo. A prioridade é fixa pelo índice do gerenciador
 --             (0 é o mais prioritário), ou rotativa com G_ROUND_ROBIN.
 --
+--             Troca de dono (só com G_ROUND_ROBIN): enquanto outro gerenciador espera pelo subordinado, o dono atual
+--             não emite transações novas nele. As pendentes terminam, o subordinado fica livre e o rodízio passa a vez.
+--             Sem isso, um gerenciador em fluxo contínuo (o DMA) nunca zera as pendências e prende o subordinado.
+--
 --             Ordem das respostas (o AXI4-Lite não tem IDs): cada gerenciador guarda o subordinado atual e quantas
 --             transações tem pendentes nele (até G_MAX_PEND), e só troca de subordinado com o contador em zero. Do
 --             outro lado, o subordinado fica preso ao gerenciador enquanto houver transação dele pendente. Assim, cada
@@ -249,6 +253,7 @@ begin
         variable v_grant   : sl_s_t;
         variable v_owner   : own_s_t;
         variable v_ar_rdy  : sl_m_t;
+        variable v_wait    : boolean;
         variable v_r_vld   : sl_m_t;
         variable v_r_data  : a34_m_t;
     begin
@@ -274,16 +279,26 @@ begin
                     v_own  := m;
                 end if;
             end loop;
+            v_wait := false;
             for m in 0 to G_NM-1 loop
                 if mi_ar_valid(m) = '1' and v_dec(m) = s and v_ok(m) = '1' and (not v_lock or v_own = m) then
                     v_cand(m) := '1';
                 else
                     v_cand(m) := '0';
                 end if;
+                -- Outro gerenciador quer este subordinado e espera o dono atual terminar
+                if G_ROUND_ROBIN and v_lock and m /= v_own and mi_ar_valid(m) = '1' and v_dec(m) = s and
+                   v_ok(m) = '1' then
+                    v_wait := true;
+                end if;
             end loop;
             if v_lock then
                 v_owner(s) := v_own;
-                v_grant(s) := v_cand(v_own);
+                if v_wait then
+                    v_grant(s) := '0';
+                else
+                    v_grant(s) := v_cand(v_own);
+                end if;
             else
                 v_own := escolhe(v_cand, r_rd_last(s), G_ROUND_ROBIN);
                 if v_own >= 0 then
@@ -362,6 +377,7 @@ begin
         variable v_grant  : sl_s_t;
         variable v_owner  : own_s_t;
         variable v_aw_rdy : sl_m_t;
+        variable v_wait   : boolean;
         variable v_w_rdy  : sl_m_t;
         variable v_b_vld  : sl_m_t;
         variable v_b_data : a2_m_t;
@@ -395,6 +411,7 @@ begin
                     v_own  := m;
                 end if;
             end loop;
+            v_wait := false;
             for m in 0 to G_NM-1 loop
                 if (v_aw_req(m) = '1' or v_w_req(m) = '1') and v_dec(m) = s and v_ok(m) = '1' and
                    (not v_lock or v_own = m) then
@@ -402,10 +419,19 @@ begin
                 else
                     v_cand(m) := '0';
                 end if;
+                if G_ROUND_ROBIN and v_lock and m /= v_own and (v_aw_req(m) = '1' or v_w_req(m) = '1') and
+                   v_dec(m) = s and v_ok(m) = '1' then
+                    v_wait := true;
+                end if;
             end loop;
             if v_lock then
                 v_owner(s) := v_own;
-                v_grant(s) := v_cand(v_own);
+                -- A metade que falta de uma escrita já comprometida (AW sem W, ou o contrário) sempre passa
+                if v_wait and v_half(v_own) = '0' then
+                    v_grant(s) := '0';
+                else
+                    v_grant(s) := v_cand(v_own);
+                end if;
             else
                 v_own := escolhe(v_cand, r_wr_last(s), G_ROUND_ROBIN);
                 if v_own >= 0 then

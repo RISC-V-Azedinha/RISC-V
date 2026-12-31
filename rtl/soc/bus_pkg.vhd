@@ -13,8 +13,8 @@
 --             (AMBA IHI 0024). Uma transação tem a fase de preparação (PSEL = 1, PENABLE = 0) e a de acesso
 --             (PSEL = PENABLE = 1), que dura até PREADY = 1.
 --
---             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM, do
---             roteador do núcleo e do adaptador axil_to_bus (portas B da ROM e da RAM no crossbar):
+--             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM e do
+--             roteador do núcleo:
 --               - vld = '1' marca um pedido; we /= "0000" indica escrita (máscara de bytes) e "0000", leitura;
 --               - o subordinado responde com rdy = '1' no ciclo em que o pedido termina (dado de leitura em data);
 --               - enquanto rdy = '0', o pedido é mantido estável.

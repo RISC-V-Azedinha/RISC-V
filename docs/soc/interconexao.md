@@ -2,8 +2,8 @@
 
 A interconexão liga os gerenciadores (a CPU e o DMA) aos subordinados (as memórias e os periféricos). A partir da versão 2.0, ela tem três partes:
 
-- **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à RAM não passam por barramento compartilhado.
-- **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da RAM) e os subordinados que recebem esses dados (as portas B da ROM e da RAM, a NPU e a VGA).
+- **Caminhos diretos da CPU:** as buscas de instrução e os acessos de dados à ROM e à RAM não passam por barramento compartilhado.
+- **Crossbar AXI4-Lite:** quem move dados em volume (o DMA e a CPU fora da memória local) e os subordinados que recebem esses dados (a porta AXI da RAM, a NPU e a VGA).
 - **Barramento APB:** os periféricos de controle (UART, UART2, GPIO, cartão SD, configuração do DMA, CLINT, PLIC e a [identificação do SoC](identificacao.md)), atrás de uma ponte.
 
 !!! note "Nomenclatura"
@@ -21,27 +21,56 @@ Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e
 | Acesso | Caminho | Ciclos no estado de memória (medido) |
 |---|---|:-:|
 | Busca de instrução | Roteador → porta A da ROM ou da RAM | 1 |
-| *Load* na RAM | Roteador → porta B da RAM, direto | 2 |
-| *Store* na RAM | Roteador → porta B da RAM, direto | 1 |
-| *Load* na ROM (dados, ex.: constantes do *bootloader*) | Gerenciador AXI da CPU → *crossbar* → adaptador da porta B da ROM | 7 |
+| *Load* na RAM | Roteador → porta D da RAM, direto | 2 (1 numa leitura sequencial) |
+| *Store* na RAM | Roteador → porta D da RAM, direto | 1 |
+| *Load* na ROM (dados, ex.: constantes do *bootloader*) | Roteador → porta B da ROM, direto | 2 |
 | *Store* num periférico APB (ex.: UART) | Gerenciador AXI da CPU → *crossbar* → ponte → APB | 8 |
 | DMA | Gerenciadores AXI do DMA → *crossbar* → subordinado | Até 1 palavra por ciclo |
 
-Os ciclos foram medidos na simulação do `soc_top` (do `vld` ao `rdy` da porta de dados do núcleo, que fica parado nesse estado). A CPU acessa a RAM com a mesma latência de antes; os acessos a periféricos ficam mais lentos, o que é o preço da divisão: eles são poucos e espaçados.
+Os ciclos foram medidos na simulação do `soc_top` (do `vld` ao `rdy` da porta de dados do núcleo, que fica parado nesse estado), sem disputa. Com o DMA na RAM ao mesmo tempo, um acesso da CPU espera no máximo 2 ciclos a mais, e só quando os dois pedem o mesmo banco. Os acessos a periféricos são mais lentos que os da memória local, o que é o preço da divisão: eles são poucos e espaçados.
 
 ## Roteador das portas do núcleo
 
 O núcleo tem duas portas de memória independentes, uma de instruções e uma de dados, com a mesma interface: o pedido (`vld`, endereço, dado e máscara de bytes) fica estável até `rdy = 1`, e `err = 1` junto com o `rdy` marca um erro. O `cpu_mem_router.vhd` decide o caminho:
 
 - **Instruções:** vão à porta A da Boot ROM ou da RAM. Uma busca fora de região executável (atributo `exec` do `soc_config.yml`) termina na hora com erro: *instruction access fault*.
-- **Dados na RAM** (região `0x8`): vão à porta B da RAM, direto. É a organização de memória local de latência fixa (TCM) dos Cortex-M7 e de muitos núcleos RISC-V de microcontrolador.
+- **Dados na RAM** (região `0x8`): vão à porta D da RAM, direto. É a organização de memória local de latência fixa (TCM) dos Cortex-M7 e de muitos núcleos RISC-V de microcontrolador.
+- **Dados na ROM** (região `0x0`): vão à porta B da ROM, direto. Só a CPU usa essa porta, para as constantes do *bootloader*, então a ROM fica fora do *crossbar* (`bus: cpu` no `soc_config.yml`). Uma escrita termina sem efeito.
 - **Demais dados:** viram transações AXI4-Lite no gerenciador da CPU, um acesso por vez. A resposta de erro (`DECERR` ou `SLVERR`) volta como `err`.
 
-A porta B da RAM tem dois usuários: a CPU, direto, e o adaptador AXI da RAM, pelo qual o DMA lê e escreve. O `bus_mux2.vhd` arbitra os dois com a prioridade de antes da migração (DMA primeiro) e posse travada até o fim do acesso.
+## RAM em bancos
+
+A RAM (`banked_ram.vhd`) tem 4 bancos entrelaçados por palavra: o banco é `addr[3:2]`, e palavras seguidas ficam em bancos seguidos. Cada banco é uma BRAM de duas portas:
+
+- **porta A:** só a busca de instruções. Todos os bancos leem a mesma linha, e a resposta sai do banco da palavra pedida. A busca nunca espera ninguém;
+- **porta B:** um árbitro por banco escolhe, a cada ciclo, entre os dados da CPU (porta D), a leitura (AR/R) e a escrita (AW/W/B) que chegam pelo *crossbar*. Quem pede bancos diferentes é atendido no mesmo ciclo: o DMA pode ler um banco, escrever outro e a CPU acessar um terceiro.
+
+**Rodízio.** O árbitro de cada banco atende na ordem circular CPU → leitura AXI → escrita AXI, a partir do último atendido. Nenhum gerenciador tem prioridade fixa, e cada porta espera no máximo 2 ciclos. Numa cópia sequencial, o DMA passa por um banco a cada 4 palavras, então a disputa com a CPU é rara. Antes, um multiplexador único (`bus_mux2`) dava a porta B inteira ao DMA durante uma cópia, e a CPU esperava.
+
+**Latência da porta D**, igual à do `dual_port_ram` que ela substituiu: a escrita termina no ciclo em que o banco atende, e a leitura no seguinte. No ciclo da resposta, a porta já lê a palavra seguinte no banco seguinte, se ele estiver livre (pré-busca); uma leitura sequencial logo em seguida responde na hora.
+
+**Porta AXI:** leitura e escrita independentes, uma transação de cada por ciclo, com a resposta no ciclo seguinte. Ela substitui o adaptador `axil_to_bus`, que juntava as duas num acesso só.
+
+**Medidas na placa** (Nexys A7, núcleo *pipeline*, 100 MHz, programa `sw/tests/ram_concorrencia_test.c`). A CPU roda um laço de loads e stores num vetor da RAM, e o DMA copia 16 K palavras de RAM para RAM. As medidas são feitas com cada um sozinho e com os dois ao mesmo tempo:
+
+| Medida | v2.4.1 (porta B única) | RAM em bancos |
+|---|---|---|
+| Laço da CPU sozinha | 8.700 ciclos (CPI 1,21) | 8.700 ciclos (CPI 1,21) |
+| Laço da CPU com o DMA copiando | 47.997 ciclos (CPI 6,69, 5,5× mais lento) | 8.957 ciclos (CPI 1,24, +3%) |
+| Cópia do DMA sozinho | 39.364 ciclos (0,41 palavra/ciclo) | 18.496 ciclos (0,88 palavra/ciclo) |
+| Cópia do DMA com a CPU rodando | 48.063 ciclos | 18.815 ciclos (+2%) |
+| CPI do `cpi_bench` (rv32im) | 1,36 | 1,33 |
+
+- **Antes**, o DMA ficava com a porta B durante a cópia toda, e a CPU só andava nas folgas dele: o laço levou 5,5 vezes mais tempo.
+- **Com os bancos**, cada um perde só uns 2 a 3%, nos ciclos em que os dois pedem o mesmo banco.
+- **A cópia do DMA ficou 2,1 vezes mais rápida mesmo sozinho:** a leitura e a escrita dele vão a bancos diferentes no mesmo ciclo, e o `axil_to_bus` fazia uma de cada vez.
+- **O `cpi_bench` melhorou um pouco** (chamadas de 1,50 para 1,43 e `mul` de 1,95 para 1,84). As leituras da pilha, em sequência, acertam mais a pré-busca.
+
+**Custo:** a ocupação de BRAM é a mesma (64 blocos para os 256 KB). O SoC inteiro tem o mesmo número de LUTs da v2.4.1 (12.214), porque os árbitros e o dado de leitura de cada banco ocupam mais ou menos o que o `bus_mux2` e o `axil_to_bus` ocupavam, e 159 *flip-flops* a mais (10.852), em boa parte réplicas que a implementação cria para ganhar folga. A temporização fechou com WNS de +0,341 ns na Nexys A7 e +0,380 ns na Nexys 4.
 
 ## Crossbar AXI4-Lite
 
-O `axil_crossbar.vhd` liga três gerenciadores aos cinco subordinados do AXI4-Lite. O índice do gerenciador é a sua prioridade:
+O `axil_crossbar.vhd` liga três gerenciadores aos quatro subordinados do AXI4-Lite:
 
 | Índice | Gerenciador | Canais |
 |:-:|---|---|
@@ -51,15 +80,14 @@ O `axil_crossbar.vhd` liga três gerenciadores aos cinco subordinados do AXI4-Li
 
 | Subordinado | Regiões | Interface |
 |---|---|---|
-| Boot ROM (porta B) | `0x0` | adaptador `axil_to_bus` |
-| RAM (porta B, para o DMA) | `0x8` | adaptador `axil_to_bus` sem pausa, para a pré-busca |
+| RAM (porta AXI, para o DMA) | `0x8` | AXI4-Lite nativa (`banked_ram`) |
 | VGA | `0x3` | AXI4-Lite nativa (`vga_peripheral`) |
 | NPU | `0x9` | AXI4-Lite nativa (`npu_axil`, no submódulo) |
 | Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
 
-**Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o subordinado pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem subordinado, ou de um subordinado AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito.
+**Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o subordinado pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem subordinado, ou de um subordinado AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito. A região da ROM (`0x0`) também: o DMA não a alcança.
 
-**Arbitragem.** Cada subordinado tem um árbitro de leitura e um de escrita, independentes. Gerenciadores que miram subordinados diferentes andam em paralelo (a CPU lendo a ROM enquanto o DMA copia da RAM para a NPU), e a leitura e a escrita do mesmo subordinado também. Quando dois gerenciadores disputam o mesmo subordinado, ganha o de menor índice; o *generic* `G_ROUND_ROBIN` troca a prioridade fixa por rotativa.
+**Arbitragem.** Cada subordinado tem um árbitro de leitura e um de escrita, independentes. Gerenciadores que miram subordinados diferentes andam em paralelo (a CPU escrevendo na UART enquanto o DMA copia da RAM para a NPU), e a leitura e a escrita do mesmo subordinado também. Quando dois gerenciadores disputam o mesmo subordinado, o árbitro faz rodízio (`G_ROUND_ROBIN`, ligado no `soc_top`): nenhum tem prioridade fixa.
 
 **Transações pendentes e ordem das respostas.** Um gerenciador pode emitir até 8 transações (`G_MAX_PEND`) sem esperar as respostas. São 8 porque a ida e volta de uma leitura do DMA (*slices* do gerenciador e do subordinado, adaptador e RAM) leva cerca de 7 ciclos: com 4, o DMA esgotava o limite e esperava, e a vazão caía para 4/7 ≈ 0,57 palavra por ciclo. Como o AXI4-Lite não tem IDs, as respostas precisam voltar na ordem dos pedidos, e o *crossbar* garante isso com duas regras:
 
@@ -68,9 +96,11 @@ O `axil_crossbar.vhd` liga três gerenciadores aos cinco subordinados do AXI4-Li
 
 Assim, cada subordinado atende um gerenciador por vez, e cada gerenciador recebe as respostas na ordem em que pediu. O DMA nunca troca de subordinado no meio de uma transferência, então a regra não lhe custa nada.
 
+**Troca de dono.** A segunda regra, sozinha, deixaria um gerenciador em fluxo contínuo prender o subordinado: o DMA copiando para a NPU mantém sempre algumas transações pendentes, e a CPU esperaria a cópia inteira para ler o status da NPU. Por isso, com o rodízio, quando outro gerenciador espera pelo subordinado, o dono atual para de emitir transações novas nele. As pendentes terminam, e o subordinado passa ao próximo. A espera fica limitada às transações pendentes do dono, uns 8 ciclos.
+
 **Escrita.** O AW e o W de uma escrita vão ao mesmo subordinado e podem ser aceitos em ciclos diferentes. A escrita fica comprometida com o subordinado no primeiro dos dois aceites; a outra metade segue para ele, e a próxima escrita do gerenciador espera.
 
-**Register slices.** O `axil_slice.vhd` é um registrador com *skid buffer*: corta o caminho combinacional nos dois sentidos e mantém uma transferência por ciclo. O *crossbar* os coloca nos pedidos de cada gerenciador (AR, AW e W, `G_SLICE_REQ`) e nas respostas (R e B, `G_SLICE_RSP`); `G_SLICE_SUB` acrescenta os cinco canais de cada subordinado. O `soc_top` liga os três: sem os *slices* dos subordinados, a arbitragem do *crossbar* chegava em lógica combinacional ao multiplexador da porta B da RAM e dali ao `rdy` da CPU, um caminho de 16 níveis de lógica que deixava a folga de *setup* em -1,989 ns. Cada *slice* custa um ciclo de latência, que as transações pendentes cobrem no DMA; na CPU, só os acessos fora da RAM ficam dois ciclos mais lentos.
+**Register slices.** O `axil_slice.vhd` é um registrador com *skid buffer*: corta o caminho combinacional nos dois sentidos e mantém uma transferência por ciclo. O *crossbar* os coloca nos pedidos de cada gerenciador (AR, AW e W, `G_SLICE_REQ`) e nas respostas (R e B, `G_SLICE_RSP`); `G_SLICE_SUB` acrescenta os cinco canais de cada subordinado. O `soc_top` liga os três: sem os *slices* dos subordinados, a arbitragem do *crossbar* chegava em lógica combinacional ao multiplexador da porta B da RAM e dali ao `rdy` da CPU, um caminho de 16 níveis de lógica que deixava a folga de *setup* em -1,989 ns. Cada *slice* custa um ciclo de latência, que as transações pendentes cobrem no DMA; na CPU, só os acessos fora da memória local ficam dois ciclos mais lentos.
 
 ## Ponte AXI4-Lite → APB
 
@@ -85,7 +115,7 @@ Um endereço sem periférico no APB (um periférico desabilitado no `soc_config.
 
 ## Interfaces dos subordinados
 
-Primeiro a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Depois cada periférico ganhou a sua interface definitiva, e sobraram só os adaptadores da ROM e da RAM.
+Primeiro a interconexão mudou sem alterar nenhum periférico: os que falavam o protocolo `vld`/`rdy` entraram por adaptadores. Depois cada periférico ganhou a sua interface definitiva. Os últimos adaptadores, os da ROM e da RAM, saíram com a RAM em bancos.
 
 **Periféricos de controle: subordinados APB nativos.** UART, UART2, GPIO, cartão SD, a configuração do DMA, CLINT, PLIC e o `sysid` têm as portas planas do APB (`psel_i`, `penable_i`, `pwrite_i`, `paddr_i`, `pwdata_i`, `prdata_o`, `pready_o`, `pslverr_o`), ligadas direto às saídas da ponte. Todos seguem o mesmo padrão:
 
@@ -97,7 +127,7 @@ Antes, o adaptador `apb_to_bus` ligava o `vld` do periférico ao `PSEL and PENAB
 
 **VGA e NPU: subordinados AXI4-Lite nativos.** A VGA aceita o AW e o W juntos, uma escrita por ciclo, e responde em B e R pelos próprios registradores; a única leitura é o VSYNC. A NPU tem um topo AXI4-Lite próprio no submódulo, o `npu_axil`, com leitura e escrita em canais independentes: o DMA pode carregar uma porta da NPU enquanto outro gerenciador esvazia a `O_DATA`, no mesmo ciclo. Veja [NPU](../perifericos/npu.md).
 
-**ROM e RAM: adaptador `axil_to_bus.vhd`.** As portas B das memórias continuam no protocolo `vld`/`rdy` (`bus_pkg.vhd`), que o roteador do núcleo também usa. O pedido vai direto dos canais AR (ou AW e W) para a porta, e o READY do canal é o `rdy` dela. A escrita e a pré-busca da RAM respondem no mesmo ciclo, então o adaptador atende uma transação por ciclo. Depois de um acesso que esperou o `rdy`, ele baixa o `vld` por um ciclo (`G_BUBBLE`), para a ROM distinguir dois pedidos seguidos; a RAM, que trabalha com `vld` contínuo, usa o adaptador sem essa pausa. O adaptador atende um acesso por vez: leitura e escrita nunca no mesmo ciclo.
+**RAM: subordinado AXI4-Lite nativo.** A porta AXI do `banked_ram` atende a leitura e a escrita em canais independentes, cada uma com o árbitro do banco que pede (veja [RAM em bancos](#ram-em-bancos)). A ROM não tem mais porta no *crossbar*.
 
 ## Erros e exceções
 
@@ -129,9 +159,9 @@ Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper
 
 | Teste | O que confere |
 |---|---|
-| `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR`, transações pendentes em ordem (inclusive trocando de subordinado), concorrência dos três gerenciadores e tráfego aleatório com máscara de bytes contra um modelo |
+| `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR` (inclusive na região da ROM), transações pendentes em ordem (inclusive trocando de subordinado), concorrência dos três gerenciadores, tráfego aleatório com máscara de bytes contra um modelo e a troca de dono: um gerenciador lendo sem parar não prende a RAM |
+| `test_banked_ram.py` | A porta AXI, a porta D (latências e pré-busca), a busca em *pipeline*, D e AXI em bancos diferentes no mesmo ciclo, o rodízio no mesmo banco e tráfego aleatório nas três portas contra um modelo, com a espera máxima da porta D |
 | `test_axil_to_apb_bridge.py` | Leitura e escrita em cada periférico, fases do APB, `PSTRB` byte a byte, estados de espera, `PSLVERR` → `SLVERR`, `DECERR` sem acesso ao APB e pedidos concorrentes |
-| `test_axil_to_bus.py` | Subordinado rápido (uma transação por ciclo) e subordinado lento (pausa entre pedidos), um acesso por transação |
 | Testes dos periféricos APB (`test_uart_controller.py`, `test_gpio_controller.py`, `test_sd_spi.py`, `test_clint.py`, `test_plic.py`) | Cada periférico pelo gerenciador APB de `sim/soc/apb.py` (`ApbManager`), que conduz as fases SETUP e ACCESS como a ponte; a UART confere as transações de 2 ciclos e uma transmissão por escrita |
 | `test_vga_peripheral.py` | A VGA pelo AXI4-Lite: VSYNC, pixel na saída e uma escrita por ciclo, com e sem contrapressão no B |
 | `test_dma_controller.py` | Configuração pelo APB, cópias, destino e origem fixos, vazão (0,996 palavra por ciclo em 1024 palavras), no máximo 8 pendentes, erro na leitura e na escrita, CPU congelada |
