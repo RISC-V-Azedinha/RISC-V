@@ -62,11 +62,13 @@ O `makefile` é um único arquivo na raiz do repositório, com quatro grupos de 
 | `make sw-fpga SW=<programa>` | Compila um programa de `sw/apps/`, `tests/`, `server/` ou `rtos/` com `link.ld` (ou `link_ddr2.ld`, com `MEM=ddr2`) e gera `build/fpga/bin/<programa>.{elf,bin,hex}`; os de `rtos/` são ligados ao [FreeRTOS](freertos.md). O `.bin` sai do `tools/mkimage.py`: o binário de sempre ou, com segmentos na DDR2, a [imagem segmentada](boot.md#imagem-segmentada-programas-com-partes-na-ddr2) |
 | `make upload SW=<programa>` | Compila e envia o programa pela UART com o `tools/upload.py`; `SAVE=1` também o grava no cartão microSD |
 | `make sd-erase` | Apaga o programa gravado no cartão |
+| `make upload SW=sd_formatar` | Prepara o cartão para o [armazenamento](armazenamento.md) (FAT e LittleFS) |
 | `make list-apps` | Lista os programas disponíveis |
 
 Cada programa é ligado com o código de inicialização (`sw/platform/startup/start.s`) e com todos os arquivos da BSP (`sw/platform/bsp/`), que reúne o mapa de memória, a HAL de cada periférico e o despacho de interrupções. As otimizações diferem:
 
 - **Bootloader:** `-Os` e remoção das funções não usadas (`--gc-sections`), porque a Boot ROM tem só 8 KB.
+- **Armazenamento:** um programa que inclui `fs.h`, `fs_exemplo.h`, `kv.h`, `relogio.h`, `ff.h` ou `lfs.h` também é ligado à FatFs, ao LittleFS e a `sw/platform/fs/`, com a libc (picolibc) e a libgcc só para o que as bibliotecas usam ([Armazenamento](armazenamento.md)).
 - **Programas:** `-O2`, com `-fno-tree-loop-distribute-patterns`, que impede o GCC de trocar laços por chamadas a `memset`/`memcpy`, inexistentes sem a libc. Também `-ffunction-sections`, `-fdata-sections` e `-msmall-data-limit=64`: uma seção por função e por variável, e as variáveis de até 64 bytes em `.sdata`/`.sbss`. É por essas seções que o `link_ddr2.ld` separa o que fica na RAM ([Linker scripts](linker.md#programa-dividido-entre-a-ram-e-a-ddr2)).
 
 ### Simulação

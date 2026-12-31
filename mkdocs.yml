@@ -132,6 +132,7 @@ nav:
       - Boot: software/boot.md
       - Linker scripts: software/linker.md
       - FreeRTOS: software/freertos.md
+      - Armazenamento no cartão: software/armazenamento.md
       - PlatformIO: software/platformio.md
       - HAL: software/hal.md
   - Aplicações:

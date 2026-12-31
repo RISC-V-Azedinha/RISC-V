@@ -65,6 +65,14 @@ FREERTOS_INC    := -I$(FPGA_SW_DIR)/platform/freertos -I$(FREERTOS_DIR)/include 
 FREERTOS_SRCS   := $(addprefix $(FREERTOS_DIR)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
                    portable/MemMang/heap_4.c) $(FREERTOS_PORT)/port.c $(FREERTOS_PORT)/portASM.S \
                    $(wildcard $(FPGA_SW_DIR)/platform/freertos/*.c)
+# Armazenamento no cartão (sw/platform/fs/): FatFs e LittleFS (sw/third_party/), o chave-valor e o relógio.
+# Entra num programa que inclui fs.h, fs_exemplo.h, kv.h, relogio.h, ff.h ou lfs.h. O LittleFS sem malloc e com o lock da
+# HAL; a libc (picolibc) e a libgcc só completam o que as bibliotecas usam (strlen, __clzsi2, divisão de 64 bits).
+FS_INC          := -I$(FPGA_SW_DIR)/platform/fs -I$(FPGA_SW_DIR)/third_party/fatfs -I$(FPGA_SW_DIR)/third_party/littlefs
+FS_DEFS         := -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT -DLFS_THREADSAFE
+FS_SRCS         := $(addprefix $(FPGA_SW_DIR)/third_party/,fatfs/ff.c fatfs/ffunicode.c littlefs/lfs.c \
+                   littlefs/lfs_util.c) $(wildcard $(FPGA_SW_DIR)/platform/fs/*.c)
+FS_INCLUDES_RE  := '^\s*\#\s*include\s*"(fs|fs_exemplo|kv|relogio|ff|lfs)\.h"'
 BUILD_FPGA      := $(PWD)/build/fpga
 BUILD_FPGA_BIN  := $(BUILD_FPGA)/bin
 BUILD_FPGA_BOOT := $(BUILD_FPGA)/boot
@@ -359,10 +367,12 @@ sw-fpga:
 			echo "❌ FreeRTOS ausente: rode 'git submodule update --init sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
 		rtos="-DHAL_OS_FREERTOS $(FREERTOS_INC) $(FREERTOS_SRCS)";; \
 	esac; \
+	fs=""; fslibs=""; \
+	if grep -qE $(FS_INCLUDES_RE) $$src_file; then fs="$(FS_INC) $(FS_DEFS) $(FS_SRCS)"; fslibs="-lc -lgcc"; fi; \
 	mkdir -p $(BUILD_FPGA_BIN); \
 	$(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/$(APP_LD) \
 		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
-		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$src_file || exit 1; \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs || exit 1; \
 	$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin > /dev/null || exit 1; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"

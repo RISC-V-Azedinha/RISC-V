@@ -15,6 +15,8 @@ Leiaute do pacote:
     linker/link_ddr2.ld      programa dividido entre a RAM e a DDR2 (Nexys A7)
     freertos/                FreeRTOSConfig.h (substituível pelo projeto), tick no CLINT e PLIC
     FreeRTOS-Kernel/         kernel, port GCC/RISC-V e heap_4
+    fs/                      armazenamento no cartão: partições, chave-valor, relógio e a configuração da FatFs
+    fatfs/, littlefs/        as bibliotecas dos sistemas de arquivos, com as licenças
     tools/upload.py          envio pela UART (upload_protocol = azedinha-uart)
     tools/mkimage.py         ELF -> binário ou imagem segmentada (programas com segmentos na DDR2)
     tools/gdbserver.py       servidor do GDB (pio debug)
@@ -70,6 +72,9 @@ def conteudo():
     yield from arquivos(os.path.join(SW, "platform", "freertos"), "freertos")
     for a in KERNEL_ARQUIVOS:
         yield from arquivos(os.path.join(KERNEL, a), os.path.join("FreeRTOS-Kernel", a))
+    yield from arquivos(os.path.join(SW, "platform", "fs"), "fs")
+    yield from arquivos(os.path.join(SW, "third_party", "fatfs"), "fatfs")
+    yield from arquivos(os.path.join(SW, "third_party", "littlefs"), "littlefs")
     yield os.path.join(RAIZ, "tools", "upload.py"), "tools/upload.py"
     yield os.path.join(RAIZ, "tools", "mkimage.py"), "tools/mkimage.py"
     yield os.path.join(RAIZ, "tools", "gdbserver.py"), "tools/gdbserver.py"

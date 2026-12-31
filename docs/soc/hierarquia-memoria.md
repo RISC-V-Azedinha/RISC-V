@@ -460,7 +460,7 @@ Cada segmento traz o próprio cabeçalho antes dos dados, e o *bootloader* grava
     - Com a DDR2, espera o bit de calibração e carrega o estágio 2 no último 1 MB dela, que o `link.ld` das aplicações deixa livre.
     - O carregador de segmentos não coube nos 4 KB (o *bootloader* foi para 4,6 KB), e a ROM foi para 8 KB (+1 BRAM36) na etapa 2c.
 2. **Estágio 2, no cartão.**
-    1. Inicializa o cartão a 25 MHz e monta a partição FAT32.
+    1. Inicializa o cartão e monta a partição FAT.
     2. Lê `/boot/app.img` e grava cada segmento no endereço dele, conferindo o CRC.
     3. Executa `fence.i` e salta para a entrada.
     4. Sem cartão, sem FAT ou sem programa, espera pela UART. Um programa recebido com `--save` é gravado como `/boot/app.img`.
@@ -488,7 +488,7 @@ O cartão já tem o próprio controlador de desgaste (FTL), então o nivelamento
 | Camada | Componente |
 |---|---|
 | Aplicação | arquivos (`f_open`/`lfs_file_open`) e um armazenamento chave-valor |
-| Sistemas de arquivos | FatFs (licença BSD de 1 cláusula) e LittleFS (BSD de 3 cláusulas), em `sw/lib/` |
+| Sistemas de arquivos | FatFs (licença BSD de 1 cláusula) e LittleFS (BSD de 3 cláusulas), em `sw/third_party/` |
 | Dispositivo de blocos | `hal_sd`: ler e escrever blocos de 512 bytes, com comandos de múltiplos blocos (CMD18 e CMD25) e endereçamento SDHC |
 | *Hardware* | o controlador SPI do cartão (`sd_spi`), que já existe |
 
@@ -498,9 +498,31 @@ O cartão já tem o próprio controlador de desgaste (FTL), então o nivelamento
     - `block_cycles` de 500;
     - o número de blocos tirado do tamanho da partição.
 - **Armazenamento chave-valor:** `kv_set` e `kv_get` guardam cada registro num arquivo do LittleFS. A troca é atômica: a função escreve num arquivo novo e renomeia por cima do antigo. Equivale ao NVS do ESP32.
-- **Desempenho:** o SPI vai até 25 MHz (`DIV = 1`), o que dá algo entre 1,5 e 2 MB/s efetivos. Um programa de 1 MB carrega em menos de 1 s. As evoluções possíveis:
+- **Desempenho:** medido a 12,5 MHz (`DIV = 3`): 841 KB/s na leitura e 786 KB/s na escrita, e um programa de 1 MB carrega em ~1,2 s. A 25 MHz, o controlador amostra o MISO cedo demais, e as leituras falham ([Cartão microSD](../perifericos/sd.md#o-driver-dos-programas-hal_sd)). As evoluções possíveis:
     - FIFO e DMA no controlador do cartão, para liberar a CPU durante as transferências;
     - um controlador SD nativo de 4 bits, se o slot da placa tiver as quatro linhas de dados ligadas.
+
+### Estado da etapa 3a
+
+Feita, toda em *software* ([Armazenamento no cartão](../software/armazenamento.md)):
+
+- **`hal_sd`:** vários blocos por comando, CRC16 nos dois sentidos e o estado do cartão (`CMD13`) conferido depois de cada comando. Medido: 841 KB/s na leitura e 786 KB/s na escrita.
+- **FatFs R0.16 e LittleFS v2.11.3** em `sw/third_party/`, sem modificações, ligados por `sw/platform/fs/`: tabela de partições, montagem e formatação, um *mutex* da HAL em cada camada.
+- **Chave-valor** (`kv.h`) e **relógio por software** (`relogio.h`), guardados no LittleFS.
+- **Preparar o cartão:** `sd_formatar`, pela placa, ou `tools/sd_image.py --formatar`, pelo computador.
+- **Exemplos:** `sd_arquivos`, `sd_kv`, `sd_relogio` e `rtos_sd`.
+
+Critérios de aceitação, conferidos num disco na DDR2 (o mesmo código, com `fs_usar(fs_disco_ram(...))`), sem apagar o cartão do slot:
+
+- **Arquivos dos dois lados:** a partição FAT gravada pela placa, baixada pela UART, passa no `fsck.fat`, e o conteúdo e as datas conferem; um arquivo gravado no computador é lido pela placa. A placa também monta a imagem que o `sd_image.py --formatar` cria.
+- **O LittleFS sobrevive a resets no meio das escritas:** 24 resets da CPU em momentos aleatórios, sem perder nada do que já tinha sido gravado (`lfs_queda_test`).
+
+Dois achados no caminho:
+
+- **O cartão do slot é falsificado:** anuncia 32 GB e só lê ~250 MB. O `hal_sd` agora detecta o acesso além do que existe, e a formatação pela placa usa só o que o cartão lê de verdade.
+- **O SPI não chega a 25 MHz** com a amostragem atual do controlador. O SPI fica em 12,5 MHz, a velocidade do *bootloader*.
+
+Falta formatar um cartão de verdade e conferi-lo no computador. Os testes acima evitaram isso para não apagar o cartão que está no slot.
 
 ### Relógio
 
@@ -513,7 +535,7 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 | Arquivo | Mudança |
 |---|---|
-| `sw/lib/fatfs/`, `sw/lib/littlefs/` | bibliotecas externas, com as licenças |
+| `sw/third_party/fatfs/`, `sw/third_party/littlefs/` | bibliotecas externas, com as licenças |
 | `sw/platform/bsp/hal/hal_sd.*` | novo: o dispositivo de blocos, a partir do código do *bootloader* |
 | `sw/platform/bootloader/` | o estágio 1 com a imagem segmentada; o estágio 2 novo (`boot2/`) |
 | `tools/mkimage.py`, `upload.py`, `sd_image.py` | a imagem segmentada e a gravação em `/boot/app.img` |
@@ -540,7 +562,7 @@ A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 
 - **Entrelaçamento:** por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.
 - **Cache da DDR2:** 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.
-- **L1-I no roteador (2d):** só se o código que roda da DDR2 ficar lento demais.
+- **L1-I no roteador (2d):** não foi feita. A busca na *cache* da DDR2 já responde no ciclo seguinte num acerto, como a BRAM; só valeria para código que não cabe nos 8 KB da *cache*.
 - **Relógio da DDR2:** o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.
 - **Boot ROM:** cresceu para 8 KB com o carregador de segmentos (etapa 2c).
 - **Relógio:** por software ou com o Pmod RTCC.
