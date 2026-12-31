@@ -1601,6 +1601,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#programa-dividido-entre-a-ram-e-a-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Programa dividido entre a RAM e a DDR2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resumo-comparativo" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1635,6 +1646,34 @@
     
   
     FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
   
 
     
@@ -2293,6 +2332,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#programa-dividido-entre-a-ram-e-a-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Programa dividido entre a RAM e a DDR2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resumo-comparativo" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2392,7 +2442,7 @@
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>ENTRY(_start)
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>MEMORY {
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  rom (rx) : ORIGIN = 0x00000000, LENGTH = 4K
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  rom (rx) : ORIGIN = 0x00000000, LENGTH = 8K
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>  ram (rwx) : ORIGIN = 0x80000000, LENGTH = 256K 
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>}
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
@@ -2423,7 +2473,7 @@
 <tr>
 <td><code>rom</code></td>
 <td><code>0x00000000</code></td>
-<td>4 KB</td>
+<td>8 KB</td>
 <td>Somente leitura e executável (rx)</td>
 </tr>
 <tr>
@@ -2439,7 +2489,7 @@
 <p>O bootloader coloca <code>.text</code> e <code>.rodata</code> em ROM porque:</p>
 <ol>
 <li>O código do bootloader não precisa ser modificado após a fabricação</li>
-<li>Há apenas 4KB de ROM disponível, suficiente para o bootloader</li>
+<li>Há apenas 8KB de ROM disponível, suficiente para o bootloader</li>
 <li>O bootloader deve executar imediatamente após reset, sem precisar copiar código da RAM</li>
 </ol>
 <p>As seções <code>.data</code> e <code>.bss</code> vão para RAM porque variáveis precisam de memória de leitura-escrita:</p>
@@ -2448,7 +2498,7 @@
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>_stack_start = ORIGIN(ram) + 0x800;  // 0x80000000 + 2K = 0x80000800
 </span></code></pre></div>
 <p>Este símbolo é consumido pelo código de startup (crt0.s/start.s) para inicializar o registrador <code>sp</code> (Stack Pointer). A pilha cresce para baixo, a partir de <code>0x80000800</code>, dividindo os 2 KB com o <code>.bss</code> do bootloader (o bloco de 512 bytes usado com o cartão microSD). Assim, carregar um app grande na RAM, pela UART ou pelo cartão, nunca sobrescreve a pilha do bootloader enquanto ele ainda está executando.</p>
-<p>Como esses 2 KB são pequenos, o bootloader é compilado com <code>-Os -ffunction-sections -fdata-sections -Wl,--gc-sections</code> (<code>BOOT_OPT</code> no makefile): o código cabe nos 4 KB da ROM, e as funções do BSP que ele não usa são descartadas. Ele também não usa variáveis globais inicializadas, porque o startup não copia <code>.data</code> da ROM para a RAM.</p>
+<p>Como esses 2 KB são pequenos, o bootloader é compilado com <code>-Os -ffunction-sections -fdata-sections -Wl,--gc-sections</code> (<code>BOOT_OPT</code> no makefile): o código cabe nos 8 KB da ROM, e as funções do BSP que ele não usa são descartadas. Ele também não usa variáveis globais inicializadas, porque o startup não copia <code>.data</code> da ROM para a RAM.</p>
 <h3 id="analise-do-linkld-aplicacao-do-usuario">Análise do link.ld (Aplicação do Usuário)<a class="headerlink" href="#analise-do-linkld-aplicacao-do-usuario" title="Permanent link">&para;</a></h3>
 <p>O arquivo <code>link.ld</code> é usado para compilar a aplicação que será carregada dinamicamente pelo bootloader:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>OUTPUT_ARCH(riscv)
@@ -2532,6 +2582,37 @@
 <li>Evitar sobreposição acidental com dados do bootloader</li>
 </ol>
 <hr />
+<h2 id="programa-dividido-entre-a-ram-e-a-ddr2">Programa dividido entre a RAM e a DDR2<a class="headerlink" href="#programa-dividido-entre-a-ram-e-a-ddr2" title="Permanent link">&para;</a></h2>
+<p>Na Nexys A7, um programa pode passar dos 254 KB da RAM: com <code>make sw-fpga SW=&lt;programa&gt; MEM=ddr2</code>, ele é ligado com o <code>link_ddr2.ld</code>, que divide o programa entre a RAM (<code>0x8000_0800</code>, BRAM de latência fixa) e a DDR2 (<code>0xC000_0000</code>, 127 MB com <em>cache</em>; o último 1 MB fica para o estágio 2 do boot). A divisão é automática:</p>
+<table>
+<thead>
+<tr>
+<th>Na RAM</th>
+<th>Na DDR2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_start</code>, os tratadores de <em>trap</em> e de interrupção</td>
+<td>o resto do código (<code>.text</code>)</td>
+</tr>
+<tr>
+<td>o núcleo do FreeRTOS: funções e variáveis com os nomes do <em>kernel</em> (<code>x*</code>, <code>v*</code>, <code>pv*</code>, <code>ux*</code>, <code>ul*</code>, <code>prv*</code>, <code>uc*</code>), o que inclui o <code>ucHeap</code> e as pilhas do <em>kernel</em></td>
+<td>as constantes (<code>.rodata</code>), como os pesos de uma rede</td>
+</tr>
+<tr>
+<td>os dados pequenos (<code>.sdata</code>, <code>.sbss</code>, <code>.srodata</code>, até 64 bytes)</td>
+<td>os dados e as variáveis grandes (<code>.data</code>, <code>.bss</code>)</td>
+</tr>
+<tr>
+<td><code>FAST_CODE</code>, <code>FAST_DATA</code> e <code>DMA_BUFFER</code></td>
+<td><code>BIG_DATA</code></td>
+</tr>
+</tbody>
+</table>
+<p>O <em>kernel</em> é reconhecido pelos nomes porque o <code>makefile</code> compila com <code>-ffunction-sections</code> e <code>-fdata-sections</code>: cada função e variável tem uma seção própria (<code>.text.xTaskCreate</code>, <code>.bss.ucHeap</code>). Algo do programa com um nome desses (<code>vTarefa</code>, <code>xFila</code>) também vai para a RAM, o que não faz mal. As macros de <code>mem_attrs.h</code> mudam a escolha caso a caso; com <code>MEM=ram</code>, elas não mudam nada, e o mesmo código liga dos dois jeitos.</p>
+<p>O <code>start.s</code> zera as duas <code>.bss</code>: a da RAM (<code>__bss_start</code> a <code>__bss_end</code>) e a da DDR2 (<code>__bss2_start</code> a <code>__bss2_end</code>, vazia no <code>link.ld</code>). Como o programa tem segmentos nas duas regiões, o <code>.bin</code> é uma <a href="../boot/#imagem-segmentada-programas-com-partes-na-ddr2">imagem segmentada</a>, que o bootloader grava segmento a segmento. O padrão continua <code>MEM=ram</code>: o programa inteiro na RAM roda nas duas placas, e um teste que escreve na DDR2 inteira (o <code>ddr2_test</code>) não apaga o próprio código.</p>
+<hr />
 <h2 id="resumo-comparativo">Resumo Comparativo<a class="headerlink" href="#resumo-comparativo" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2544,7 +2625,7 @@
 <tbody>
 <tr>
 <td>Regiões de memória</td>
-<td>ROM (4KB) + RAM (256KB)</td>
+<td>ROM (8KB) + RAM (256KB)</td>
 <td>Apenas RAM (256KB)</td>
 </tr>
 <tr>
@@ -2590,7 +2671,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 22:56:14 UTC">24 de novembro de 2026 22:56:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
   </span>
 
     

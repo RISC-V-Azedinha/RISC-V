@@ -2022,6 +2022,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../software/platformio/" class="md-nav__link">
         
   
@@ -3081,7 +3109,7 @@
 <td style="text-align: left;"><code>0x0000_0000</code></td>
 <td style="text-align: left;"><code>rom</code></td>
 <td style="text-align: left;">Boot ROM (bootloader)</td>
-<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: center;">CPU (direto)</td>
 <td style="text-align: left;">exec, cacheable, idempotent</td>
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sempre</td>
@@ -3185,6 +3213,15 @@
 <td style="text-align: center;">—</td>
 <td style="text-align: center;">sempre</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>0xC000_0000</code></td>
+<td style="text-align: left;"><code>ddr2</code></td>
+<td style="text-align: left;">DDR2 externa (só nas placas que têm; na Nexys 4, DECERR)</td>
+<td style="text-align: center;">AXI4-Lite</td>
+<td style="text-align: left;">exec, cacheable, idempotent</td>
+<td style="text-align: center;">—</td>
+<td style="text-align: center;">se a placa tiver</td>
+</tr>
 </tbody>
 </table>
 <!-- END soc_config -->
@@ -3261,7 +3298,7 @@
 </tbody>
 </table>
 <h4 id="interface-de-sinais">Interface de Sinais<a class="headerlink" href="#interface-de-sinais" title="Permanent link">&para;</a></h4>
-<p>A Boot ROM tem <strong>duas portas de leitura independentes</strong>, cada uma com o seu par <code>vld</code>/<code>rdy</code>: a porta A atende a busca de instruções (IMem), e a porta B, as leituras de dados (DMem). Assim, o bootloader pode buscar uma instrução e ler uma constante da própria ROM no mesmo ciclo.</p>
+<p>A Boot ROM tem <strong>duas portas de leitura independentes</strong>, cada uma com o seu par <code>vld</code>/<code>rdy</code>: a porta A atende a busca de instruções (IMem), e a porta B, as leituras de dados (DMem). Assim, o bootloader pode buscar uma instrução e ler uma constante da própria ROM no mesmo ciclo. As duas portas vêm direto do roteador da CPU: a ROM fica fora do <em>crossbar</em>, e o DMA não a alcança (a região dela responde <code>DECERR</code> a ele).</p>
 <h4 id="inicializacao-via-arquivo">Inicialização via arquivo<a class="headerlink" href="#inicializacao-via-arquivo" title="Permanent link">&para;</a></h4>
 <p>O conteúdo da ROM vem de um arquivo <code>.hex</code>, com uma palavra de 32 bits por linha, passado pelo <em>generic</em> <code>INIT_FILE</code>. Uma função VHDL lê o arquivo durante a elaboração e preenche o vetor da memória, de modo que o bootloader fica gravado no próprio <em>bitstream</em>: na síntese, o <code>build.tcl</code> passa o <code>bootloader.hex</code> compilado pelo <code>make boot-fpga</code>, e nos testes o Cocotb passa a versão de simulação.</p>
 <p>A memória é descrita para que o Vivado a mapeie em <strong>BRAM</strong> (<em>Block RAM</em>), os blocos de memória dedicados da FPGA, e não em LUTs. Uma BRAM é síncrona: o dado sai um ciclo depois do endereço, e essa latência é o motivo de as memórias usarem o <em>handshake</em> <code>vld</code>/<code>rdy</code> (referência: <a href="https://docs.amd.com/v/u/en-US/ug473_7Series_Memory_Resources">UG473 - 7 Series Memory Resources</a>).</p>
@@ -3299,7 +3336,7 @@
 </tbody>
 </table>
 <h4 id="portas-e-escrita-por-byte">Portas e escrita por byte<a class="headerlink" href="#portas-e-escrita-por-byte" title="Permanent link">&para;</a></h4>
-<p>Como a ROM, a RAM tem duas portas independentes: a porta A atende a busca de instruções, e a porta B, o barramento de dados, por onde passam a CPU e o DMA. Cada porta tem um sinal de escrita de <strong>4 bits</strong>, um por byte da palavra (<code>we(i)</code> habilita o byte <em>i</em>), de modo que uma escrita pode alterar 1, 2 ou 4 bytes sem tocar nos demais. O índice da palavra é <code>addr(17 downto 2)</code>; os dois bits mais baixos do endereço escolhem o byte e são tratados pela LSU.</p>
+<p>A RAM (<code>banked_ram.vhd</code>) tem 4 bancos entrelaçados por palavra (o banco é <code>addr(3 downto 2)</code>), cada um com duas portas: a porta A atende a busca de instruções, e a porta B é disputada, em rodízio, pelos dados da CPU e pela leitura e pela escrita do DMA, que só se esperam quando pedem o mesmo banco (<a href="../interconexao/#ram-em-bancos">RAM em bancos</a>). As escritas têm uma máscara de <strong>4 bits</strong>, um por byte da palavra (<code>we(i)</code> habilita o byte <em>i</em>), de modo que uma escrita pode alterar 1, 2 ou 4 bytes sem tocar nos demais. O índice da palavra é <code>addr(17 downto 2)</code>; os dois bits mais baixos do endereço escolhem o byte e são tratados pela LSU.</p>
 <h5 id="relacao-com-a-lsu-e-endianness">Relação com a LSU e Endianness<a class="headerlink" href="#relacao-com-a-lsu-e-endianness" title="Permanent link">&para;</a></h5>
 <p>O <strong>Load Store Unit (LSU)</strong> é a unidade responsável por formatar os acessos à memória de dados. Ela decodifica o campo <code>Funct3</code> das instruções para gerar os Byte Enables corretos:</p>
 <table>
@@ -4161,7 +4198,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
   </span>
 
     

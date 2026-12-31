@@ -1477,6 +1477,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../software/platformio/" class="md-nav__link">
         
   
@@ -2064,11 +2092,18 @@
 <td><code>BUILD</code></td>
 <td>Os 8 primeiros dígitos hexadecimais do commit do bitstream; 0 numa simulação</td>
 </tr>
+<tr>
+<td><code>0x18</code></td>
+<td><code>STATUS</code></td>
+<td>Estado do hardware. Bit 0: a DDR2 terminou a calibração e está pronta (0 numa placa sem DDR2)</td>
+</tr>
 </tbody>
 </table>
 <p>De onde vem cada valor:</p>
 <ul>
 <li><strong><code>VERSION</code>, <code>CLK_HZ</code> e <code>FEATURES</code></strong> saem do <code>soc_config.yml</code> (<code>version</code>, <code>clock_hz</code> e o <code>enabled</code> de cada subordinado), pelas constantes <code>C_SOC_VERSION</code>, <code>C_CLK_FREQ</code> e <code>C_SOC_FEATURES</code> do <code>soc_map_pkg.vhd</code>. O mesmo gerador escreve <code>SOC_VERSION</code>, <code>SOC_FEATURES</code> e <code>SOC_FEATURE_&lt;X&gt;</code> no <code>soc_config.h</code>, então o software compara os dois lados com as mesmas máscaras.</li>
+<li><strong>Blocos que dependem da placa</strong> (<code>board: true</code> no <code>soc_config.yml</code>, hoje só a DDR2) ficam em <code>SOC_FEATURES_BOARD</code>. O <code>soc_top</code> zera o bit deles no <code>FEATURES</code> quando a placa não os tem (<em>generic</em> <code>G_DDR2</code>), e o software confere em tempo de execução com <code>hal_soc_has(SOC_FEATURE_DDR2)</code>. O <code>hal_soc_check()</code> não reclama da falta deles.</li>
+<li><strong><code>STATUS</code></strong> é o único registrador que muda com o tempo: o bit 0 vem do fim da calibração do MIG. <code>hal_soc_ddr2_ready(timeout_ms)</code> espera por ele.</li>
 <li><strong><code>CORE</code></strong> é a constante <code>C_CORE_ID</code> do <code>riscv_uarch_pkg</code> do núcleo. Cada núcleo tem a própria cópia desse pacote, então o valor acompanha o núcleo que entrou na síntese, sem configuração à parte.</li>
 <li><strong><code>BUILD</code></strong> é o <em>generic</em> <code>BUILD_ID</code> do <code>soc_top</code>. O <code>build.tcl</code> o preenche com <code>git rev-parse --short=8 HEAD</code>.</li>
 </ul>
@@ -2121,7 +2156,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 06:22:32 UTC">31 de dezembro de 2026 06:22:32</span>
   </span>
 
     

@@ -1556,6 +1556,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#imagem-segmentada-programas-com-partes-na-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imagem segmentada (programas com partes na DDR2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-em-dois-estagios-programa-na-fat-do-cartao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot em dois estágios (programa na FAT do cartão)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1624,6 +1646,34 @@
     
   
     FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
   
 
     
@@ -2265,6 +2315,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#imagem-segmentada-programas-com-partes-na-ddr2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imagem segmentada (programas com partes na DDR2)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-em-dois-estagios-programa-na-fat-do-cartao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot em dois estágios (programa na FAT do cartão)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2480,7 +2552,89 @@
 <li>Um upload de <strong>tamanho 0 com o bit 31</strong> apaga o programa do cartão (<code>make sd-erase</code>); o bootloader volta a esperar um programa.</li>
 <li>As mensagens do cartão (<code>SD: gravado</code>, <code>SD: sem cartao</code>...) saem antes do <code>&gt;</code>, e o <code>upload.py</code> as mostra.</li>
 </ul>
-<p>A pilha do bootloader fica nos 2 KB abaixo do app (<code>_stack_start = 0x80000800</code> em <code>boot.ld</code>), junto do bloco de trabalho do cartão: carregar um programa grande não sobrescreve a pilha. O bootloader é compilado com <code>-Os</code> e <code>--gc-sections</code> para caber nos 4 KB da ROM.</p>
+<p>A pilha do bootloader fica nos 2 KB abaixo do app (<code>_stack_start = 0x80000800</code> em <code>boot.ld</code>), junto do bloco de trabalho do cartão: carregar um programa grande não sobrescreve a pilha. O bootloader é compilado com <code>-Os</code> e <code>--gc-sections</code>; desde a imagem segmentada ele tem 4,6 KB, e a Boot ROM passou de 4 para 8 KB (+1 BRAM36).</p>
+<h3 id="imagem-segmentada-programas-com-partes-na-ddr2">Imagem segmentada (programas com partes na DDR2)<a class="headerlink" href="#imagem-segmentada-programas-com-partes-na-ddr2" title="Permanent link">&para;</a></h3>
+<p>Um programa ligado com <code>MEM=ddr2</code> tem segmentos na RAM (<code>0x8000_0800</code>) e na DDR2 (<code>0xC000_0000</code>). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o <code>make sw-fpga</code> gera o <code>.bin</code> com o <code>tools/mkimage.py</code>, que lê os segmentos do ELF (<code>PT_LOAD</code>):</p>
+<ul>
+<li><strong>Programa só na RAM:</strong> o binário de sempre, igual ao do <code>objcopy -O binary</code>.</li>
+<li><strong>Programa com segmentos fora da RAM:</strong> a imagem segmentada, com palavras de 32 bits em <em>little endian</em>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Conteúdo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"RVIM"</code></td>
+<td>identifica a imagem</td>
+</tr>
+<tr>
+<td>entrada</td>
+<td>endereço de <code>_start</code></td>
+</tr>
+<tr>
+<td>número de segmentos</td>
+<td>até 8</td>
+</tr>
+<tr>
+<td>para cada segmento</td>
+<td>endereço, tamanho (múltiplo de 4), soma e os dados</td>
+</tr>
+</tbody>
+</table>
+<p>O protocolo da UART não muda: a imagem vai como um programa qualquer, e o bootloader olha a primeira palavra. Se for <code>"RVIM"</code>, ele grava cada segmento direto no endereço dele e confere a soma (a mesma soma com rotação do cartão). Senão, carrega o binário em <code>0x8000_0800</code>, como sempre. Antes de gravar um segmento, ele confere o destino:
+- na RAM, só depois da área dele (<code>0x8000_0800</code> em diante);
+- na DDR2, só se a placa a tiver (bit da DDR2 no <code>FEATURES</code> do <code>sysid</code>) e depois da calibração (bit 0 do <code>STATUS</code>).</p>
+<p>Um segmento recusado (por exemplo, uma imagem da Nexys A7 enviada à Nexys 4) imprime <code>segmento invalido</code>, e o bootloader volta a esperar um programa. No cartão, a imagem é gravada como chegou (o bootloader a remonta a partir da memória), e o <code>sd_image.py</code> grava os dois tipos de arquivo.</p>
+<p>O <code>make sw-fpga</code> também gera <code>&lt;programa&gt;.img</code>, sempre como imagem segmentada (<code>mkimage.py --segmentada</code>), mesmo para um programa só na RAM. É o formato do <code>/boot/app.img</code> do estágio 2.</p>
+<h3 id="boot-em-dois-estagios-programa-na-fat-do-cartao">Boot em dois estágios (programa na FAT do cartão)<a class="headerlink" href="#boot-em-dois-estagios-programa-na-fat-do-cartao" title="Permanent link">&para;</a></h3>
+<p>Na Nexys A7, o programa também pode ficar como um arquivo na FAT do cartão, <code>/boot/app.img</code>. Para trocá-lo, basta copiar outro <code>.img</code> para o cartão no computador, como se faz com a <em>flash</em> de uma placa de desenvolvimento. Os blocos fixos guardam um <strong>estágio 2</strong>, que lê a FAT. A Boot ROM (estágio 1) não muda: ela carrega o estágio 2 como carregaria qualquer imagem segmentada.</p>
+<ol>
+<li><strong>Estágio 1</strong> (Boot ROM): espera ~1 s pela UART e, sem programa, carrega o que está nos blocos fixos do cartão. Com o estágio 2 ali, ele vai para o último 1 MB da DDR2, que o <code>link_ddr2.ld</code> deixa livre.</li>
+<li><strong>Estágio 2</strong> (<code>sw/platform/boot2/boot2.c</code>, ligado com <code>boot2.ld</code>, ~23 KB):<ol>
+<li>escreve <code>[BOOT2]</code> e espera ~1 s pela UART, no mesmo protocolo do estágio 1;</li>
+<li>sem programa pela UART, monta a FAT (partição 1) e carrega <code>/boot/app.img</code>, segmento a segmento, direto nos endereços, conferindo a soma de cada um;</li>
+<li>executa <code>fence.i</code> e salta para a entrada.</li>
+</ol>
+</li>
+<li><strong>Sem cartão, sem FAT ou sem <code>/boot/app.img</code> válido</strong>, o estágio 2 espera pela UART, como o estágio 1.</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Comando</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make boot2-sd</code></td>
+<td>Grava o estágio 2 nos blocos fixos do cartão, pelo estágio 1 (<code>upload.py --save-boot</code>)</td>
+</tr>
+<tr>
+<td><code>make upload SW=&lt;programa&gt; SAVE=1</code></td>
+<td>Com o estágio 2 no cartão, o <code>upload.py</code> espera o <code>[BOOT2]</code> e manda o programa a ele, que o grava como <code>/boot/app.img</code>. Sem o estágio 2, grava nos blocos fixos, como antes</td>
+</tr>
+<tr>
+<td><code>make sd-erase</code></td>
+<td>Com o estágio 2: apaga <code>/boot/app.img</code>. Sem ele: apaga os blocos fixos</td>
+</tr>
+<tr>
+<td><code>upload.py --erase-boot</code></td>
+<td>Apaga os blocos fixos (remove o estágio 2)</td>
+</tr>
+<tr>
+<td>copiar <code>build/fpga/bin/&lt;programa&gt;.img</code> como <code>/boot/app.img</code></td>
+<td>Troca o programa pelo computador</td>
+</tr>
+</tbody>
+</table>
+<p>O estágio 2 grava <code>/boot/app.new</code> e o renomeia por cima de <code>app.img</code>: um corte no meio deixa o programa antigo. Na Nexys 4, sem DDR2, o estágio 2 não roda (o estágio 1 recusa os segmentos dele), e o programa fica nos blocos fixos, como antes.</p>
+<p><strong>Verificação.</strong> Com o estágio 2 compilado para o disco na DDR2 (<code>make boot2 APP_DEFS=-DDISCO_RAM</code>) e enviado pela UART, os dois caminhos funcionaram na placa: um programa enviado com <code>--save</code> foi gravado como <code>/boot/app.img</code> e executado, e, no reset seguinte, o estágio 2 o carregou da FAT. Foram testados o <code>sysid_test</code>, só na RAM, e o <code>rtos_hal</code> com <code>MEM=ddr2</code>, dividido entre a RAM e a DDR2.</p>
+<p>Depois, no cartão formatado pelo <code>sd_formatar</code>, a volta inteira também funcionou: <code>make boot2-sd</code>, depois <code>upload.py --save</code> (o programa foi para <code>/boot/app.img</code>) e um reset sem nada pela UART. A placa passou pela Boot ROM e pelo estágio 2 e executou o programa, com os mesmos dois programas. Do reset ao programa, foram 2,2 s, quase todos nas duas esperas de ~1 s pela UART. O <code>make sd-erase</code> apagou <code>/boot/app.img</code>, e o estágio 2 passou a esperar pela UART.</p>
 <hr />
 <h2 id="resumo-do-fluxo-de-boot">Resumo do Fluxo de Boot<a class="headerlink" href="#resumo-do-fluxo-de-boot" title="Permanent link">&para;</a></h2>
 <p>O processo completo pode ser visualizado como uma cascata de estágios:</p>
@@ -2505,9 +2659,10 @@
 <li>Salta para o endereço da aplicação</li>
 </ul>
 </li>
-<li>
-<p><strong>Aplicação do Usuário</strong>:</p>
-<ul>
+</ol>
+<p>3b. <strong>Estágio 2</strong> (boot2.c, opcional, na Nexys A7): quando o que está no cartão é o estágio 2, ele carrega <code>/boot/app.img</code> da FAT e salta para ele.</p>
+<ol>
+<li><strong>Aplicação do Usuário</strong>:<ul>
 <li>Executa a partir de <code>main()</code></li>
 <li>Pode usar a pilha pré-configurada e acessar periféricos normalmente</li>
 </ul>
@@ -2534,7 +2689,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="24 de novembro de 2026 22:56:14 UTC">24 de novembro de 2026 22:56:14</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 15:04:35 UTC">31 de dezembro de 2026 15:04:35</span>
   </span>
 
     

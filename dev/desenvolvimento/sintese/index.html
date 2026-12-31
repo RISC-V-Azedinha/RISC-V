@@ -1351,6 +1351,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../software/platformio/" class="md-nav__link">
         
   
@@ -1854,6 +1882,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#o-topo-de-cada-placa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O topo de cada placa
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2255,6 +2294,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#o-topo-de-cada-placa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O topo de cada placa
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2488,7 +2538,7 @@
 <h3 id="sintese-logica">Síntese Lógica<a class="headerlink" href="#sintese-logica" title="Permanent link">&para;</a></h3>
 <p>A <strong>síntese lógica</strong> é o processo de traduzir a descrição comportamental do hardware em linguagem VHDL (Register Transfer Level) para uma netlist de componentes genéricos disponíveis na FPGA-alvo. Este processo é realizado pelo comando <code>synth_design</code> no Vivado e transforma estruturas VHDL em primitivas físicas da arquitetura do dispositivo.</p>
 <p>No contexto deste projeto, a síntese é invocada pelo script <code>build.tcl</code> com os seguintes parâmetros críticos:</p>
-<div class="language-tcl highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">synth_design</span><span class="w"> </span><span class="o">-</span>top<span class="w"> </span>soc_top<span class="w"> </span><span class="o">-</span>part<span class="w"> </span>xc7a100tcsg324-1<span class="w"> </span><span class="err">\</span>
+<div class="language-tcl highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nv">synth_design</span><span class="w"> </span><span class="o">-</span>top<span class="w"> </span>nexys_a7_top<span class="w"> </span><span class="o">-</span>part<span class="w"> </span>xc7a100tcsg324-1<span class="w"> </span><span class="err">\</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="nv">-generic</span><span class="w"> </span><span class="s2">&quot;INIT_FILE=build/fpga/boot/bootloader.hex&quot;</span><span class="w"> </span><span class="err">\</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="nv">-flatten_hierarchy</span><span class="w"> </span>rebuilt<span class="w"> </span><span class="o">-</span>retiming<span class="w"> </span><span class="o">-</span>quiet
 </span></code></pre></div>
@@ -2609,16 +2659,38 @@
 <h3 id="automacao-via-script-tcl">Automação via script TCL<a class="headerlink" href="#automacao-via-script-tcl" title="Permanent link">&para;</a></h3>
 <p>O <code>fpga/scripts/build.tcl</code> implementa o fluxo completo, sem a interface gráfica do Vivado, em seis etapas:</p>
 <ol>
-<li><strong>Configuração:</strong> o <code>board.tcl</code> escolhe, a partir de <code>BOARD</code>, o dispositivo (<code>xc7a100tcsg324-1</code> nas duas placas), a memória flash e os arquivos de restrições (<code>common.xdc</code> e o XDC da placa); as saídas vão para <code>build/fpga/&lt;placa&gt;/</code>.</li>
-<li><strong>Leitura das fontes:</strong> os pacotes e o RTL do núcleo (o pipeline por padrão, ou o multiciclo com <code>CORE_ARCH=multi_cycle</code>), o RTL do SoC e dos periféricos e o da NPU, em VHDL-2008.</li>
-<li><strong>Síntese:</strong> <code>synth_design</code> com o bootloader injetado na Boot ROM pelo <em>generic</em> <code>INIT_FILE</code>.</li>
-<li><strong>Implementação:</strong> <code>opt_design</code>, <code>place_design</code> e <code>phys_opt_design</code> com 0,2 ns de incerteza a mais no relógio (super-restrição: o roteamento real costuma custar mais que a estimativa do posicionamento), <code>route_design</code> com a restrição normal e uma passada de <code>phys_opt_design</code> depois do roteamento. Os relatórios de utilização, temporização e potência ficam em <code>reports/</code>.</li>
-<li><strong><em>Bitstream</em> e flash:</strong> <code>write_bitstream</code> gera o <code>.bit</code> (volátil, carregado pelo JTAG) e <code>write_cfgmem</code> gera o <code>.mcs</code> para a flash Quad-SPI, com o <em>bitstream</em> comprimido para um <em>boot</em> mais rápido.</li>
-<li><strong>Resumo:</strong> utilização de recursos e folga de temporização.</li>
+<li>
+<p><strong>Configuração:</strong> o <code>board.tcl</code> escolhe, a partir de <code>BOARD</code>:</p>
+<ul>
+<li>o dispositivo (<code>xc7a100tcsg324-1</code> nas duas placas) e a memória flash;</li>
+<li>se a placa tem DDR2 (<code>hasDdr2</code>: 1 na Nexys A7, 0 na Nexys 4);</li>
+<li>a entidade de topo, <code>rtl/fpga/&lt;placa&gt;_top.vhd</code>;</li>
+<li>os arquivos de restrições: <code>common.xdc</code>, o XDC da placa e, com DDR2, o <code>ddr2.xdc</code>.</li>
+</ul>
+<p>As saídas vão para <code>build/fpga/&lt;placa&gt;/</code>, e o <em>bitstream</em> continua se chamando <code>soc_top.bit</code>.
+2. <strong>Leitura das fontes:</strong> os pacotes e o RTL do núcleo (o pipeline por padrão, ou o multiciclo com <code>CORE_ARCH=multi_cycle</code>), o RTL do SoC e dos periféricos, o da NPU e o topo da placa, em VHDL-2008. Com DDR2, o <code>ip_ddr2.tcl</code> gera uma vez, em <code>build/fpga/ip/</code>, o controlador da Xilinx (MIG 7 Series, configurado por <code>fpga/ip/ddr2_mig.prj</code>) e o conversor de relógio AXI4, que são sintetizados junto com o resto.
+3. <strong>Síntese:</strong> <code>synth_design</code> com o bootloader injetado na Boot ROM pelo <em>generic</em> <code>INIT_FILE</code>.
+4. <strong>Implementação:</strong> <code>opt_design</code>, <code>place_design</code>, <code>phys_opt_design</code>, <code>route_design</code> e uma passada de <code>phys_opt_design</code> depois do roteamento, todos com uma incerteza a mais no relógio (super-restrição: com 0,5 ns as ferramentas trabalham para 9,5 ns, e a folga sobra no fim). O resultado varia muito com o posicionamento inicial (a mesma síntese vai de +0,02 a +0,39 ns conforme a estratégia), então o <em>script</em> tenta até seis estratégias (incerteza de 0,4 a 0,7 ns e diretivas de <em>placement</em> diferentes), a partir do mesmo <em>checkpoint</em>, e para na primeira que chega à meta de WNS ≥ +0,2 ns; se nenhuma chega, fica com a melhor e avisa. <code>OVERCONSTRAINT</code> troca a incerteza da primeira tentativa e <code>FPGA_TENTATIVAS</code> limita o número delas. A incerteza volta a zero antes dos relatórios, que são os do relógio real. Os relatórios de utilização, temporização e potência ficam em <code>reports/</code>.
+5. <strong><em>Bitstream</em> e flash:</strong> <code>write_bitstream</code> gera o <code>.bit</code> (volátil, carregado pelo JTAG) e <code>write_cfgmem</code> gera o <code>.mcs</code> para a flash Quad-SPI, com o <em>bitstream</em> comprimido para um <em>boot</em> mais rápido.
+6. <strong>Resumo:</strong> utilização de recursos e folga de temporização.</p>
+</li>
 </ol>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7<span class="w">   </span><span class="c1"># equivale a: vivado -mode batch -source fpga/scripts/build.tcl -tclargs nexys_a7</span>
 </span></code></pre></div>
 <p>O <code>program.tcl</code> carrega o <code>.bit</code> pelo JTAG (<code>make fpga-prog</code>), e o <code>flash.tcl</code> grava o <code>.mcs</code> na flash (<code>make fpga-flash</code>), para que a placa inicie com o SoC sempre que for ligada.</p>
+<h3 id="o-topo-de-cada-placa">O topo de cada placa<a class="headerlink" href="#o-topo-de-cada-placa" title="Permanent link">&para;</a></h3>
+<p>O <code>soc_top</code> é o SoC inteiro, o mesmo da simulação. Em volta dele, cada placa tem uma entidade de topo em <code>rtl/fpga/</code>:</p>
+<ul>
+<li><strong><code>nexys4_top</code>:</strong> só o SoC, com <code>G_DDR2 = false</code>. A Nexys 4 não tem DDR2 (a memória externa dela é uma Cellular RAM). A região <code>0xC</code> responde com erro (DECERR), e o bit da DDR2 no <code>FEATURES</code> do <code>sysid</code> fica em 0.</li>
+<li><strong><code>nexys_a7_top</code>:</strong> o SoC com <code>G_DDR2 = true</code> e, fora dele, o que só existe na placa:<ul>
+<li>um MMCM que gera 200 MHz a partir dos 100 MHz da placa;</li>
+<li>o MIG, que leva a DDR2 a 325 MHz, com a interface AXI4 de 128 bits no relógio dele (<code>ui_clk</code>, 81,25 MHz);</li>
+<li>o conversor de relógio AXI4 entre o relógio do SoC e o <code>ui_clk</code>;</li>
+<li>dois <em>flip-flops</em> que trazem o fim da calibração para o relógio do SoC.</li>
+</ul>
+</li>
+</ul>
+<p>Assim, a escolha da placa decide sozinha se a DDR2 existe. O <code>soc_config.yml</code> marca a DDR2 com <code>board: true</code>, e nenhum arquivo precisa mudar ao trocar de placa. Os pinos da DDR2 vêm do próprio MIG, sem entrar no <code>nexys_a7.xdc</code>.</p>
 <hr />
 <h2 id="restricoes-fisicas-e-temporais-constraints">Restrições Físicas e Temporais (Constraints)<a class="headerlink" href="#restricoes-fisicas-e-temporais-constraints" title="Permanent link">&para;</a></h2>
 <h3 id="ancoragem-fisica-nexys4xdc-nexys_a7xdc">Ancoragem Física (nexys4.xdc / nexys_a7.xdc)<a class="headerlink" href="#ancoragem-fisica-nexys4xdc-nexys_a7xdc" title="Permanent link">&para;</a></h3>
@@ -2814,7 +2886,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:07:02 UTC">31 de dezembro de 2026 11:07:02</span>
   </span>
 
     

@@ -1279,6 +1279,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#o-driver-dos-programas-hal_sd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O driver dos programas (hal_sd)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1490,6 +1501,34 @@
     
   
     FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
   
 
     
@@ -1997,6 +2036,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#o-driver-dos-programas-hal_sd" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O driver dos programas (hal_sd)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2056,9 +2106,19 @@
 <td>Inicializa o cartão, grava e carrega o programa</td>
 </tr>
 <tr>
+<td>Driver</td>
+<td><code>sw/platform/bsp/hal/hal_sd.c</code></td>
+<td>Dispositivo de blocos para os programas: vários blocos por comando, CRC nos dois sentidos (<a href="../../software/armazenamento/">Armazenamento</a>)</td>
+</tr>
+<tr>
 <td>Uploader</td>
 <td><code>tools/upload.py</code></td>
 <td><code>--save</code> grava o programa no cartão; <code>--erase-sd</code> apaga</td>
+</tr>
+<tr>
+<td>Estágio 2 do boot</td>
+<td><code>sw/platform/boot2/boot2.c</code></td>
+<td>Opcional, na Nexys A7: fica nos blocos fixos e carrega <code>/boot/app.img</code> da FAT (<a href="../../software/boot/#boot-em-dois-estagios-programa-na-fat-do-cartao">Boot</a>)</td>
 </tr>
 <tr>
 <td>Gravação pelo computador</td>
@@ -2117,10 +2177,11 @@
 <h2 id="uso">Uso<a class="headerlink" href="#uso" title="Permanent link">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>upload<span class="w"> </span><span class="nv">SW</span><span class="o">=</span>blink<span class="w"> </span><span class="nv">SAVE</span><span class="o">=</span><span class="m">1</span><span class="w">        </span><span class="c1"># envia, grava no cartão e executa</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>make<span class="w"> </span>sd-erase<span class="w">                      </span><span class="c1"># apaga: a placa volta a esperar pela UART no boot</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>--erase
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>make<span class="w"> </span>boot2-sd<span class="w">                      </span><span class="c1"># grava o estágio 2 do boot: daí em diante, SAVE=1 grava /boot/app.img na FAT</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="c1"># Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>build/fpga/bin/blink.bin
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>sudo<span class="w"> </span>python3<span class="w"> </span>tools/sd_image.py<span class="w"> </span>/dev/sdX<span class="w"> </span>--erase
 </span></code></pre></div>
 <p>Gravar de novo o mesmo programa não reescreve o cartão (<code>SD: ja gravado</code>).</p>
 <h2 id="formato-no-cartao">Formato no Cartão<a class="headerlink" href="#formato-no-cartao" title="Permanent link">&para;</a></h2>
@@ -2288,6 +2349,16 @@
 <p>Leitura de bloco: <code>CMD17</code>, espera o token <code>0xFE</code>, 512 bytes e 2 de CRC. Gravação: <code>CMD24</code>, token <code>0xFE</code>, 512 bytes, 2 de CRC, resposta <code>xxx00101</code> (aceito) e espera o cartão soltar o MISO (ocupado em 0). Todas as esperas têm limite de tempo pelo <code>mtime</code> do CLINT, então um cartão ausente ou com defeito nunca trava o boot.</p>
 <p><strong>CRC.</strong> Pela especificação, no modo SPI o cartão só confere o CRC do <code>CMD0</code> e do <code>CMD8</code>. Na prática há cartões que conferem tudo: o SanDisk Ultra microSDHC de 32 GB usado nos testes recusa o <code>ACMD41</code> sem CRC (R1 <code>0x08</code>) e os blocos gravados sem CRC (resposta <code>0x0B</code>). Por isso o bootloader manda o CRC7 certo em todos os comandos e o CRC16-CCITT em todos os blocos gravados (o CRC dos blocos lidos não é conferido). O mesmo cartão também responde <code>0x00</code> ao <code>CMD8</code>, em vez de <code>0x01</code>: o bootloader considera SD v2 qualquer resposta sem o bit de "comando ilegal".</p>
 <p>Medido na Nexys A7 com esse cartão: inicialização + gravação de 5 KB em 65 ms; inicialização + leitura em 51 ms (a inicialização inclui 40 ms de espera da alimentação).</p>
+<h3 id="o-driver-dos-programas-hal_sd">O driver dos programas (<code>hal_sd</code>)<a class="headerlink" href="#o-driver-dos-programas-hal_sd" title="Permanent link">&para;</a></h3>
+<p>O <code>hal_sd</code> parte do código do <em>bootloader</em> e acrescenta o que um sistema de arquivos precisa:</p>
+<ul>
+<li><strong>Vários blocos por comando:</strong> <code>CMD18</code> na leitura (com <code>CMD12</code> no fim) e <code>ACMD23</code> + <code>CMD25</code> na escrita. O último bloco do cartão é lido sempre com <code>CMD17</code>, porque o <code>CMD18</code> lê adiante.</li>
+<li><strong>CRC16 também nas leituras:</strong> um bloco com o CRC errado é lido de novo, até 3 vezes.</li>
+<li><strong>Estado depois de cada comando (<code>CMD13</code>):</strong> um erro de gravação, ou uma leitura além do que o cartão tem, vira erro em vez de dados errados. Sem isso, o erro "fora da faixa" fica guardado no cartão e faz o comando seguinte ser recusado (R1 <code>0x40</code>).</li>
+<li><strong>Capacidade</strong> pelo registrador CSD, e um <em>mutex</em> da HAL em cada operação.</li>
+</ul>
+<p>Medido no cartão do slot (<code>sd_test</code>): leitura de 841 KB/s e escrita de 786 KB/s em lotes de 32 KB.</p>
+<p><strong>SPI a 25 MHz (<code>DIV = 1</code>) não funciona.</strong> O controlador amostra o MISO de um registrador, 10 ns antes da subida do SCK. A 25 MHz, isso fica a 10 ns da descida em que o cartão muda o MISO, menos que o atraso de saída do cartão (até 14 ns) somado aos dos pinos. A leitura do CSD já chega com o CRC errado. O <code>hal_sd</code> usa 12,5 MHz (<code>DIV = 3</code>), como o <em>bootloader</em>. Para chegar aos 25 MHz, o controlador teria de amostrar o MISO mais tarde, perto da subida seguinte.</p>
 <h2 id="verificacao">Verificação<a class="headerlink" href="#verificacao" title="Permanent link">&para;</a></h2>
 <p><code>make test-unit-sd_spi</code> usa um modelo de cartão (subordinado SPI modo 0) no testbench:</p>
 <table>
@@ -2320,6 +2391,7 @@
 </tr>
 </tbody>
 </table>
+<p>Na placa, o <code>sd_test</code> confere o <code>hal_sd</code> no cartão do slot sem perder nada: lê o MBR, procura a capacidade real, mede a leitura de 1 MB e grava 32 KB nos últimos blocos legíveis, confere e restaura o conteúdo original.</p>
 
 
 
@@ -2340,7 +2412,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:25:01 UTC">30 de dezembro de 2026 02:25:01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 11:45:11 UTC">31 de dezembro de 2026 11:45:11</span>
   </span>
 
     

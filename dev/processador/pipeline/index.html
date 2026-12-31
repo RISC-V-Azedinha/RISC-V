@@ -1621,6 +1621,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../software/platformio/" class="md-nav__link">
         
   
@@ -2642,7 +2670,7 @@
   </p>
 <figcaption>(a) Um <em>load</em> de um periférico no AXI4-Lite fica 3 ciclos em MEM; as instruções de trás esperam congeladas, e WB recebe bolhas. (b) A <code>mul</code> fica 4 ciclos em EX; MEM recebe bolhas, e o produto chega à <code>add</code> pelo encaminhamento EX/MEM → EX.</figcaption>
 </figure>
-<p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> de <code>dual_port_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. O roteador também ganha o modo (<code>PIPE_IF</code>): como o endereço já é outro quando a resposta chega, ele registra de onde ela vem (ROM ou RAM) e o erro de uma busca fora de região executável, que agora também chega no ciclo seguinte. Com o ID parado, as respostas que já estavam a caminho vão para a fila da busca.</p>
+<p><strong>Memória de instruções.</strong> No multiciclo, a porta A da RAM responde no ciclo seguinte ao pedido e só aceita outro pedido depois da resposta (o <em>edge guard</em> da porta A, hoje no <code>banked_ram.vhd</code>), o que dá uma busca a cada dois ciclos. O pipeline precisa de uma busca por ciclo. A porta ganha um modo em <em>pipeline</em>, escolhido por um <em>generic</em>: um endereço novo a cada ciclo e o dado no ciclo seguinte, que é o comportamento natural da BRAM. O multiciclo continua com o modo atual. O roteador também ganha o modo (<code>PIPE_IF</code>): como o endereço já é outro quando a resposta chega, ele registra de onde ela vem (ROM ou RAM) e o erro de uma busca fora de região executável, que agora também chega no ciclo seguinte. Com o ID parado, as respostas que já estavam a caminho vão para a fila da busca.</p>
 <p><strong>Memória de dados.</strong> A interface <code>vld</code>/<code>rdy</code> atual já serve: MEM apresenta o pedido e espera o <code>rdy</code>. Na RAM, uma escrita é confirmada no mesmo ciclo; uma leitura, no ciclo seguinte. Por isso, todo <em>load</em> da RAM fica dois ciclos em MEM, e os acessos ao AXI, o tempo que o periférico levar. Uma <strong>leitura antecipada</strong> eliminaria o ciclo extra dos <em>loads</em> da RAM (ela foi implementada e medida, e ficou para depois da RAM em bancos; veja o <a href="#roteiro">roteiro</a>): o endereço calculado em EX já vai à porta B da RAM no fim de EX, e o dado está pronto quando o <em>load</em> chega a MEM. Uma leitura da RAM não tem efeito colateral, então antecipá-la é seguro mesmo que a instrução seja descartada depois. Os acessos ao AXI (periféricos, em que uma leitura pode consumir um dado, como na FIFO da UART) continuam só em MEM.</p>
 <p><strong>Unidade M.</strong> É a mesma do multiciclo: <code>start</code> em EX, e EX parado até <code>done</code>. A multiplicação leva 4 ciclos e a divisão, 34. Como o resultado entra no <code>result</code> de EX, ele é encaminhado como o de qualquer outra instrução.</p>
 <p><strong>CSRs.</strong> O banco de CSRs é lido e escrito em MEM, no <em>commit</em>, e só por uma instrução de cada vez. Isso serializa o acesso sem nenhum mecanismo extra: quando um <code>csrw</code> escreve, todas as instruções mais velhas já passaram do <em>commit</em>. Uma escrita em <code>mtvec</code> vale para um <code>ecall</code> logo em seguida, e uma escrita em <code>mie</code> ou <code>mstatus</code> vale para a interrupção avaliada na instrução seguinte.</p>
@@ -3007,7 +3035,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="30 de dezembro de 2026 02:07:07 UTC">30 de dezembro de 2026 02:07:07</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 05:45:50 UTC">31 de dezembro de 2026 05:45:50</span>
   </span>
 
     
