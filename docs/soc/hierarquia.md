@@ -1,6 +1,6 @@
 # Hierarquia de memória
 
-Esta página descreve como a memória do SoC funciona na versão 2.5: as memórias e seus caminhos, a *cache* da DDR2, como o *linker* distribui um programa entre elas e como o boot o carrega. As decisões de projeto e a ordem em que tudo foi feito estão em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+Esta página descreve como a memória do SoC funciona na versão 2.5: as memórias e seus caminhos, a *cache* da DDR2, como o *linker* distribui um programa entre elas e como o boot o carrega. As decisões de projeto e a ordem em que tudo foi feito estão em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.5](../assets/figuras/soc_v2.svg){ width="100%" }
@@ -101,7 +101,7 @@ Entre o SoC e o MIG fica a *cache* (`ddr2_cache.vhd`), **dentro do controlador**
 
 Cada porta tem a sua máquina de falta. Uma falta numa porta não para os acertos da outra (*hit-under-miss*): a CPU continua acertando enquanto o DMA espera a DDR2, e vice-versa. Os canais AR e AW/W do AXI4 até o MIG são divididos em rodízio entre as duas máquinas, com o ID 0 para a CPU e o ID 1 para o DMA, e as respostas voltam pelo ID.
 
-As rajadas AXI4 existem só entre a *cache* e o MIG, onde fazem diferença: ler uma palavra avulsa da DDR2 custa quase o mesmo que ler uma linha inteira. O *crossbar* continua AXI4-Lite, com acessos de uma palavra e várias transações pendentes ([Projeto: por que o crossbar continua AXI4-Lite](hierarquia-memoria.md#por-que-o-crossbar-continua-axi4-lite)).
+As rajadas AXI4 existem só entre a *cache* e o MIG, onde fazem diferença: ler uma palavra avulsa da DDR2 custa quase o mesmo que ler uma linha inteira. O *crossbar* continua AXI4-Lite, com acessos de uma palavra e várias transações pendentes ([Hierarquia de memória e armazenamento: por que o crossbar continua AXI4-Lite](hierarquia-memoria.md#por-que-o-crossbar-continua-axi4-lite)).
 
 ### Coerência
 

@@ -116,12 +116,12 @@ nav:
       - Exceções e interrupções: processador/interrupcoes.md
   - SoC:
       - Interconexão: soc/interconexao.md
-      - "Projeto: AXI4-Lite e APB": soc/axi4-lite.md
+      - Barramentos AXI4-Lite e APB: soc/axi4-lite.md
       - Hierarquia de memória: soc/hierarquia.md
       - Memória e DMA: soc/memoria-dma.md
       - Controlador de depuração: soc/depuracao.md
       - Identificação do SoC: soc/identificacao.md
-      - "Projeto: hierarquia de memória": soc/hierarquia-memoria.md
+      - Hierarquia de memória e armazenamento: soc/hierarquia-memoria.md
   - Periféricos:
       - GPIO: perifericos/gpio.md
       - UART: perifericos/uart.md

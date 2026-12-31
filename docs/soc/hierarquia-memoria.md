@@ -1,4 +1,4 @@
-# Projeto: hierarquia de memória e armazenamento
+# Hierarquia de memória e armazenamento
 
 !!! info "Documento de projeto, implementado na v2.5"
     Esta página é o plano da memória do SoC, escrito **antes** do RTL, com o estado de cada etapa registrado ao fim dela. Todas as etapas foram feitas, menos a 2d (L1-I), que as medidas mostraram desnecessária: a RAM em bancos ([#107](https://github.com/RISC-V-Azedinha/RISC-V/issues/107)), a DDR2 com *cache* ([#106](https://github.com/RISC-V-Azedinha/RISC-V/issues/106)), o cartão como armazenamento ([#118](https://github.com/RISC-V-Azedinha/RISC-V/issues/118)) e o boot pelo cartão ([#119](https://github.com/RISC-V-Azedinha/RISC-V/issues/119)). **O funcionamento atual está em [Hierarquia de memória](hierarquia.md)**, e o armazenamento, em [Armazenamento no cartão](../software/armazenamento.md). Onde a implementação ficou diferente do plano, a seção "Estado" da etapa explica o porquê.
@@ -168,7 +168,7 @@ A porta própria da CPU é o que permite que um não espere o outro. Numa porta 
 Por dentro, o controlador tem duas partes:
 
 1. **A *cache*** (`ddr2_cache.vhd`, em VHDL e simulável). Atende os acessos de 32 bits das duas portas. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.
-2. **O subsistema da DDR2** (no topo da placa, `rtl/fpga/nexys_a7_top.vhd`). Tem o conversor de relógio AXI4 da Xilinx (100 → 81,25 MHz) e o MIG; a largura de 128 bits já sai do controlador do lado do SoC. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
+2. **O subsistema da DDR2** (no topo da placa, `rtl/fpga/nexys_a7_top.vhd`). Tem o conversor de relógio AXI4 da Xilinx (100 → 81,25 MHz) e o MIG; a largura de 128 bits já sai do controlador do lado do SoC. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Barramentos AXI4-Lite e APB](axi4-lite.md#ddr2)):
     - o chip de 16 bits roda a 325 MHz;
     - o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
     - o relógio de referência de 200 MHz vem do MMCM.

@@ -1,4 +1,4 @@
-# Projeto: barramentos AXI4-Lite e APB
+# Barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
     Documento de projeto da versão 2.0, escrito **antes** do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja [Interconexão](interconexao.md).
@@ -159,7 +159,7 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 ### 5. Preparação para a hierarquia de memória
 
-*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma *cache* dentro do controlador, como a figura do começo da página mostra. O funcionamento está em [Hierarquia de memória](hierarquia.md), e as decisões, em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma *cache* dentro do controlador, como a figura do começo da página mostra. O funcionamento está em [Hierarquia de memória](hierarquia.md), e as decisões, em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 O que precisa estar certo desde já:
 
@@ -305,7 +305,7 @@ Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/c
 
 ## Fora do escopo da v2.0
 
-- **Caches, DDR2 e rajadas AXI4:** a decisão 5 deixa o lugar pronto, e o plano está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md). MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.
+- **Caches, DDR2 e rajadas AXI4:** a decisão 5 deixa o lugar pronto, e o plano está em [Hierarquia de memória e armazenamento](hierarquia-memoria.md). MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.
 - **Núcleo como gerenciador AXI na busca de instruções:** a busca continua direta na porta A. Com a I\$, ela passa a reabastecer linhas pela DDR2.
 - **Domínios de relógio:** tudo continua no relógio único de 100 MHz, inclusive o APB.
 
