@@ -247,6 +247,8 @@ No DMA, um erro para a transferência e acende um bit novo de erro no registrado
 
 Uma transação por vez: as leituras vêm de AR e voltam em R; as escritas esperam AW e W, em qualquer ordem, e respondem em B, com `PSTRB` = `WSTRB`.
 
+**Decodificação depois do registrador (v3.0).** A ponte captura o endereço e só no ciclo seguinte (estado `S_DECODE`) escolhe a janela de 4 KB do periférico. A comparação dos bits 27 a 12 sai do caminho que vem do *crossbar*, e `PSEL`, `PADDR` e `PWDATA` saem todos de registradores, que vão longe até os periféricos espalhados pela FPGA. O custo é 1 ciclo a mais por acesso a um periférico de controle, raro diante dos acessos à RAM. As interrupções dos periféricos também passam por um registrador antes da PLIC.
+
 Para migrar sem quebrar nada, cada periférico atual entra no APB por um adaptador `apb_to_bus.vhd`, combinacional e de poucas portas:
 - `vld` = `PSEL and PENABLE`;
 - `PREADY` = `rdy`;

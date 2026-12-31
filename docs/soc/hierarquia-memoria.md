@@ -32,12 +32,13 @@ As três decisões que definem o desenho:
 
 ### O mapa de memória
 
-O espaço de 32 bits é dividido em 16 regiões de 256 MB, escolhidas por `addr[31:28]`:
+O espaço de 32 bits é dividido em 16 regiões de 256 MB, escolhidas por `addr[31:28]`. Cada memória ocupa uma região inteira, e os periféricos dividem as regiões `0x1` e `0x2` em janelas ([Memória e DMA](memoria-dma.md#decodificacao-de-enderecos)):
 
 | Região | Conteúdo | Tamanho | Atributos |
 |---|---|---|---|
 | `0x0` | Boot ROM | 8 KB | executável |
-| `0x1`–`0x7`, `0x9`–`0xB` | periféricos | — | — |
+| `0x1` | periféricos de controle (APB), em janelas de 4 KB | — | — |
+| `0x2` | VGA e NPU (AXI) | — | — |
 | `0x8` | RAM (BRAM, 4 bancos) | 256 KB (configurável no `soc_config.yml`) | executável, idempotente |
 | `0xC` | DDR2 | 128 MB, só na Nexys A7 | executável, cacheável, idempotente |
 

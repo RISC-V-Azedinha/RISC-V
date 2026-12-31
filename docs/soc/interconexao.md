@@ -81,15 +81,15 @@ O `axil_crossbar.vhd` liga três gerenciadores aos quatro subordinados do AXI4-L
 | 1 | DMA, motor de escrita | AW, W, B |
 | 2 | CPU (dados fora da RAM) | AR, R, AW, W, B |
 
-| Subordinado | Regiões | Interface |
+| Subordinado | Endereços | Interface |
 |---|---|---|
 | RAM (porta AXI, para o DMA) | `0x8` | AXI4-Lite nativa (`banked_ram`) |
-| VGA | `0x3` | AXI4-Lite nativa (`vga_peripheral`) |
-| NPU | `0x9` | AXI4-Lite nativa (`npu_axil`, no submódulo) |
+| VGA | `0x2000_0000`, 128 KB | AXI4-Lite nativa (`vga_peripheral`) |
+| NPU | `0x2002_0000`, 4 KB | AXI4-Lite nativa (`npu_axil`, no submódulo) |
 | DDR2 | `0xC` | a porta do DMA na `ddr2_cache`, que vai ao MIG por AXI4 de 128 bits (a CPU usa a outra porta, direto do roteador); numa placa sem DDR2, `axil_decerr` |
-| Ponte APB | `0x1`, `0x2`, `0x4` a `0x7`, `0xA` | — |
+| Ponte APB | a região `0x1` inteira | — |
 
-**Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o subordinado pelos 4 bits mais altos do endereço. As regiões dos periféricos de controle vão todas à ponte. Uma região sem subordinado, ou de um subordinado AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito. A região da ROM (`0x0`) também: o DMA não a alcança.
+**Decodificação.** A função `decodifica_axi`, gerada a partir do `soc_config.yml`, escolhe o subordinado pelos 4 bits mais altos do endereço e, na região `0x2`, que a VGA e a NPU dividem, pelos bits acima da janela de cada uma. A região `0x1`, dos periféricos de controle, vai inteira à ponte, que escolhe a janela. Um endereço sem subordinado, ou de um subordinado AXI desabilitado, é respondida pelo próprio *crossbar* com `DECERR`: a leitura devolve zero, e a escrita não tem efeito. A região da ROM (`0x0`) também: o DMA não a alcança.
 
 **Arbitragem.** Cada subordinado tem um árbitro de leitura e um de escrita, independentes. Gerenciadores que miram subordinados diferentes andam em paralelo (a CPU escrevendo na UART enquanto o DMA copia da RAM para a NPU), e a leitura e a escrita do mesmo subordinado também. Quando dois gerenciadores disputam o mesmo subordinado, o árbitro faz rodízio (`G_ROUND_ROBIN`, ligado no `soc_top`): nenhum tem prioridade fixa.
 

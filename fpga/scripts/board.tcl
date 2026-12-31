@@ -46,5 +46,10 @@ if {$hasDdr2} {
 }
 set topEntity "${boardName}_top"
 set outputDir "./build/fpga/$boardName"
+# Perfil de síntese (make ... PERFIL=<nome>): pacote do mapa em build/perfil/<nome>/ e saída separada
+set perfil [expr {[info exists ::env(SOC_PERFIL)] ? $::env(SOC_PERFIL) : ""}]
+if {$perfil ne ""} {
+    append outputDir "-$perfil"
+}
 
 puts ">>> Placa alvo: $boardName ($targetPart, topo $topEntity, DDR2: [expr {$hasDdr2 ? "sim" : "não"}])"

@@ -26,23 +26,23 @@ A interrupção do GPIO é a **fonte 4 do PLIC** (`PLIC_SOURCE_GPIO`): o OU das 
 No `soc_top`, cada pino de Pmod é um `inout`: ele só é dirigido quando a sua direção é saída; caso contrário fica em alta impedância e pode ser lido. Os pinos de cada placa estão em `fpga/constraints/nexys_a7.xdc` e `nexys4.xdc`.
 
 !!! note "Pinos 2 e 3 do JA e a UART2"
-    Enquanto a UART2 estiver habilitada (registrador `EN` em `0xA000_0008`), os pinos 2 (bit 1) e 3 (bit 2) do JA pertencem a ela, e o que o GPIO programar para eles é ignorado; o registrador `IN` continua lendo os dois. Com a UART2 desabilitada, que é o estado após o reset, a porta JA inteira é GPIO. Ver [UART2 no Pmod JA](uart.md#uart2-no-pmod-ja).
+    Enquanto a UART2 estiver habilitada (registrador `EN` em `0x1000_1008`), os pinos 2 (bit 1) e 3 (bit 2) do JA pertencem a ela, e o que o GPIO programar para eles é ignorado; o registrador `IN` continua lendo os dois. Com a UART2 desabilitada, que é o estado após o reset, a porta JA inteira é GPIO. Ver [UART2 no Pmod JA](uart.md#uart2-no-pmod-ja).
 
 ## Mapa de Memória
 
-O GPIO ocupa `0x2000_0000` a `0x2000_03FF`. Cada bloco ocupa 64 bytes (`addr[9:6]` escolhe o bloco e `addr[5:2]` o registrador).
+O GPIO ocupa `0x1000_2000` a `0x1000_23FF`. Cada bloco ocupa 64 bytes (`addr[9:6]` escolhe o bloco e `addr[5:2]` o registrador).
 
 | Endereço | Bloco |
 | --- | --- |
-| `0x2000_0000` | Porta JA (Pmod JA) |
-| `0x2000_0040` | Porta JB (Pmod JB) |
-| `0x2000_0080` | Porta JC (Pmod JC) |
-| `0x2000_00C0` | Porta JD (Pmod JD) |
-| `0x2000_0100` | Porta LED (LD0..LD15) |
-| `0x2000_0140` | Porta SW (SW0..SW15) |
-| `0x2000_0180` | Porta BTN (bit 0 = BTNU, 1 = BTND, 2 = BTNL, 3 = BTNR) |
-| `0x2000_0200` | Displays de 7 segmentos |
-| `0x2000_0280` | LEDs RGB |
+| `0x1000_2000` | Porta JA (Pmod JA) |
+| `0x1000_2040` | Porta JB (Pmod JB) |
+| `0x1000_2080` | Porta JC (Pmod JC) |
+| `0x1000_20C0` | Porta JD (Pmod JD) |
+| `0x1000_2100` | Porta LED (LD0..LD15) |
+| `0x1000_2140` | Porta SW (SW0..SW15) |
+| `0x1000_2180` | Porta BTN (bit 0 = BTNU, 1 = BTND, 2 = BTNL, 3 = BTNR) |
+| `0x1000_2200` | Displays de 7 segmentos |
+| `0x1000_2280` | LEDs RGB |
 
 ### Registradores de uma Porta
 
@@ -62,7 +62,7 @@ Os nomes seguem os microcontroladores (MSP430, STM32): `IN`, `OUT` e `DIR` para 
 
 Pmods: o bit *i* da porta é o pino *i* do conector na ordem 1, 2, 3, 4, 7, 8, 9, 10 (os pinos 5/11 são GND e 6/12, 3,3 V).
 
-### Displays de 7 Segmentos (`0x2000_0200`)
+### Displays de 7 Segmentos (`0x1000_2200`)
 
 | Offset | Nome | Descrição |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Pmods: o bit *i* da porta é o pino *i* do conector na ordem 1, 2, 3, 4, 7, 8, 9
 
 Segmentos crus: bit 0 = a, ..., bit 6 = g, bit 7 = ponto; 1 = aceso. O controlador acende um dígito por vez durante 2^14 ciclos (164 µs), o que dá cerca de 760 quadros por segundo.
 
-### LEDs RGB (`0x2000_0280`)
+### LEDs RGB (`0x1000_2280`)
 
 | Offset | Nome | Descrição |
 | --- | --- | --- |

@@ -84,8 +84,14 @@ foreach dir $perip_dirs {
 # Lê arquivos soltos na raiz de perips (se houver)
 read_dir "./rtl/perips" "*.vhd"
 
-# SoC Top Level
-read_dir "./rtl/soc" "*.vhd"
+# SoC Top Level (com um perfil, o pacote do mapa vem de build/perfil/<perfil>/ em vez do padrão)
+if {$perfil eq ""} {
+    read_dir "./rtl/soc" "*.vhd"
+} else {
+    puts "    + Perfil: $perfil"
+    set socFiles [lsearch -all -inline -not [glob -directory "./rtl/soc" "*.vhd"] "*soc_map_pkg.vhd"]
+    read_vhdl -vhdl2008 [concat [list "./build/perfil/$perfil/soc_map_pkg.vhd"] $socFiles]
+}
 
 # Topo da placa (só o dela: o da Nexys A7 usa os IPs da DDR2)
 read_vhdl -vhdl2008 "./rtl/fpga/${topEntity}.vhd"
@@ -144,6 +150,7 @@ set estrategias {
     {0.6 AltSpreadLogic_high}
     {0.6 ExtraPostPlacementOpt}
     {0.4 Explore}
+    {0.9 ExtraTimingOpt}
 }
 if {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne ""} {
     lset estrategias 0 0 $::env(OVERCONSTRAINT)

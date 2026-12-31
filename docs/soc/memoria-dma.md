@@ -4,37 +4,44 @@
 
 A arquitetura RV32I define um espaço de endereçamento linear de **32 bits**, resultando em **4 GB (2³² bytes)** de memória virtualmente endereçável. Este espaço é dividido em regiões distintas para memórias e periféricos, seguindo o modelo de **Memory-Mapped I/O (MMIO)** onde cada dispositivo é acessado através de endereços de memória específicos.
 
-A Boot ROM fica no começo do mapa (`0x0`), onde o núcleo começa a executar, a RAM em `0x8000_0000`, como nos outros SoCs RISC-V, e a DDR2 em `0xC000_0000`. Os periféricos ocupam as regiões entre elas. Como as três memórias funcionam juntas está em [Hierarquia de memória](hierarquia.md).
+A Boot ROM fica no começo do mapa (`0x0`), onde o núcleo começa a executar, a RAM em `0x8000_0000`, como nos outros SoCs RISC-V, e a DDR2 em `0xC000_0000`. Os periféricos de controle ficam juntos em `0x1000_0000`, em janelas de 4 KB, e os de dados (VGA e NPU) em `0x2000_0000`. Como as três memórias funcionam juntas está em [Hierarquia de memória](hierarquia.md).
 
 ### Mapa de Endereços do SoC
 
-Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço; dentro dela, o periférico usa só os bits de offset de que precisa (o detalhe de cada um está na sua página). A tabela é gerada a partir de `soc_config.yml` (ver [Configuração do SoC](#configuracao-do-soc)):
+O nibble superior do endereço escolhe uma região de 256 MB. Cada memória ocupa uma região inteira; os periféricos dividem uma região em janelas, e cada um usa só os bits de offset de que precisa dentro da sua (o detalhe de cada um está na sua página). A tabela é gerada a partir de `soc_config.yml` (ver [Configuração do SoC](#configuracao-do-soc)):
 
 <!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->
-| Base | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |
-| :--- | :--- | :--- | :---: | :--- | :---: | :---: |
-| `0x0000_0000` | `rom` | Boot ROM (bootloader) | CPU (direto) | exec, cacheable, idempotent | — | sempre |
-| `0x1000_0000` | `uart` | UART do console (USB) | APB | — | 1 | sempre |
-| `0x2000_0000` | `gpio` | GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB) | APB | — | 4 | sim |
-| `0x3000_0000` | `vga` | Controlador VGA 320x240 | AXI4-Lite | — | — | sim |
-| `0x4000_0000` | `dma` | Controlador de DMA (configuração) | APB | — | 2 | sim |
-| `0x5000_0000` | `clint` | CLINT (temporizador e interrupção de software) | APB | — | — | sempre |
-| `0x6000_0000` | `plic` | PLIC (interrupções externas) | APB | — | — | sim |
-| `0x7000_0000` | `sd` | Cartão microSD (controlador SPI) | APB | — | — | sim |
-| `0x8000_0000` | `ram` | RAM principal | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
-| `0x9000_0000` | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
-| `0xA000_0000` | `uart2` | UART2 no Pmod JA | APB | — | 5 | sim |
-| `0xB000_0000` | `sysid` | Identificação do SoC (versão, relógio, núcleo e periféricos) | APB | — | — | sempre |
-| `0xC000_0000` | `ddr2` | DDR2 externa (só nas placas que têm; na Nexys 4, DECERR) | AXI4-Lite | exec, cacheable, idempotent | — | se a placa tiver |
+| Base | Tamanho | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |
+| :--- | ---: | :--- | :--- | :---: | :--- | :---: | :---: |
+| `0x0000_0000` | 8 KB | `rom` | Boot ROM (bootloader) | CPU (direto) | exec, cacheable, idempotent | — | sempre |
+| `0x1000_0000` | 4 KB | `uart` | UART do console (USB) | APB | — | 1 | sempre |
+| `0x1000_1000` | 4 KB | `uart2` | UART2 no Pmod JA | APB | — | 5 | sim |
+| `0x1000_2000` | 4 KB | `gpio` | GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB) | APB | — | 4 | sim |
+| `0x1000_3000` | 4 KB | `sd` | Cartão microSD (controlador SPI) | APB | — | — | sim |
+| `0x1000_4000` | 4 KB | `dma` | Controlador de DMA (configuração) | APB | — | 2 | sim |
+| `0x1000_5000` | 4 KB | `clint` | CLINT (temporizador e interrupção de software) | APB | — | — | sempre |
+| `0x1000_6000` | 4 KB | `sysid` | Identificação do SoC (versão, relógio, núcleo e periféricos) | APB | — | — | sempre |
+| `0x1040_0000` | 4 MB | `plic` | PLIC (interrupções externas) | APB | — | — | sim |
+| `0x2000_0000` | 128 KB | `vga` | Controlador VGA 320x240 | AXI4-Lite | — | — | sim |
+| `0x2002_0000` | 4 KB | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
+| `0x8000_0000` | 256 KB | `ram` | RAM principal | AXI4-Lite | exec, cacheable, idempotent | — | sempre |
+| `0xC000_0000` | 128 MB | `ddr2` | DDR2 externa (só nas placas que têm; na Nexys 4, DECERR) | AXI4-Lite | exec, cacheable, idempotent | — | se a placa tiver |
 <!-- END soc_config -->
 
 ### Decodificação de Endereços
 
-A decodificação de endereços é feita pelas funções de `rtl/soc/soc_map_pkg.vhd` (`decodifica_axi` no *crossbar*, `decodifica_apb` na ponte e `decodifica` no roteador do núcleo), que utilizam os **bits mais significativos (31-28)** do endereço de 32 bits para identificar qual periférico ou memória deve responder à requisição. Esta abordagem permite uma decodificação rápida e simples, utilizando apenas 4 bits para selecionar entre até 16 regiões distintas.
+A decodificação é feita pelas funções de `rtl/soc/soc_map_pkg.vhd` (`decodifica` no roteador do núcleo, `decodifica_axi` no *crossbar* e `decodifica_apb` na ponte), em dois níveis:
 
-Cada valor dos 4 bits mais altos escolhe um subordinado: `0x0` a Boot ROM, `0x1` a UART, `0x2` o GPIO, `0x3` a VGA, `0x4` o DMA, `0x5` o CLINT, `0x6` o PLIC, `0x7` o cartão SD, `0x8` a RAM, `0x9` a NPU, `0xA` a UART2, `0xB` o `sysid` e `0xC` a DDR2. Um acesso a uma região sem subordinado é respondido na hora com erro (`DECERR`), para que o gerenciador não fique esperando para sempre; a CPU recebe um *access fault*.
+1. **Região.** Os bits 31 a 28 escolhem uma de 16 regiões de 256 MB: `0x0` a Boot ROM, `0x1` os periféricos de controle (APB), `0x2` os periféricos de dados (AXI), `0x8` a RAM e `0xC` a DDR2. As memórias são decididas só por esse nível, de modo que o caminho do roteador até elas continua tão curto quanto antes.
+2. **Janela.** Numa região dividida, cada subordinado tem uma janela alinhada ao próprio tamanho, e a função compara só os bits acima dela: os bits 27 a 12 para uma janela de 4 KB, 27 a 17 para os 128 KB da VGA e 27 a 22 para os 4 MB da PLIC.
 
-As regiões `0xD` a `0xF` estão livres. Os 128 MB de cima da região `0xC` (`0xC800_0000` em diante) também respondem com erro, porque a DDR2 tem 128 MB.
+No *crossbar*, a região `0x1` inteira vai à ponte APB, e é a ponte que escolhe a janela. Ela faz isso a partir do endereço já registrado, num estado próprio (`S_DECODE`), e por isso a comparação das janelas não fica no caminho que vem do *crossbar*; o custo é 1 ciclo a mais por acesso a um periférico de controle (ver [Barramentos AXI4-Lite e APB](axi4-lite.md)).
+
+Um acesso a um endereço sem subordinado (uma região livre ou uma janela livre de uma região dividida) é respondido na hora com erro (`DECERR`), para que o gerenciador não fique esperando para sempre; a CPU recebe um *access fault*.
+
+**Espaço livre.** Na região `0x1` há 9 janelas de 4 KB livres para periféricos de controle novos (`0x1000_7000` a `0x1000_F000`, e muito mais acima delas, antes da PLIC); na região `0x2`, todo o espaço depois da NPU; e as regiões `0x3` a `0x7`, `0x9` a `0xB` e `0xD` a `0xF` estão vazias. Os 128 MB de cima da região `0xC` (`0xC800_0000` em diante) respondem com erro, porque a DDR2 tem 128 MB.
+
+**Por que não os endereços da SiFive para o CLINT e a PLIC.** Nos SoCs da SiFive o CLINT fica em `0x0200_0000` e a PLIC em `0x0C00_0000`, ambos na região `0x0`, que aqui é da Boot ROM e decidida só pelo nibble superior. Colocá-los lá obrigaria o roteador a comparar mais bits no caminho da ROM. Os registradores internos dos dois seguem o layout padrão (a PLIC com o limiar e o *claim* em `+0x20_0000`, por isso a janela de 4 MB), e o software os encontra por `SOC_CLINT_BASE` e `SOC_PLIC_BASE`.
 
 ### Configuração do SoC
 
@@ -42,7 +49,7 @@ O arquivo `soc_config.yml`, na raiz do repositório, é a **fonte única** do ma
 
 | Arquivo gerado | Para quem |
 |---|---|
-| `rtl/soc/soc_map_pkg.vhd` | RTL: tipo `subordinate_t`, função `decodifica`, constantes `C_BASE_*`, `C_IRQ_*`, `C_EN_*` e parâmetros |
+| `rtl/soc/soc_map_pkg.vhd` | RTL: tipo `subordinate_t`, funções de decodificação, constantes `C_BASE_*`, `C_IRQ_*`, `C_EN_*` e parâmetros |
 | `sw/platform/bsp/soc_config.h` | Software: `SOC_*_BASE`, `SOC_*_IRQ`, `SOC_HAS_*` e `SOC_CLK_HZ` (usados pelo `memory_map.h`, pela HAL e pelo bootloader) |
 | `sim/soc/soc_map.py` | Testes Cocotb |
 | tabela acima | Documentação |
@@ -51,7 +58,20 @@ A CI roda `make soc-config-check` e falha se algum desses arquivos estiver desat
 
 **Desabilitar um periférico** (`enabled: false`) o tira da síntese: no `soc_top`, a instância fica num bloco `if C_EN_<X> generate`, e o bloco complementar põe as saídas em repouso e responde aos acessos com `C_BUS_RSP_NONE` (conclui na hora, lendo zero), para que um programa que toque no periférico nunca trave o barramento. O endereço e a IRQ continuam reservados, e os pinos da entidade de topo continuam existindo, de modo que o XDC não muda. O software pode testar `SOC_HAS_<X>`; o bootloader, por exemplo, deixa de tentar o cartão quando `SOC_HAS_SD` é 0.
 
-A ROM, a RAM, a UART do console e o CLINT são obrigatórios (`required: true`): o bootloader e o depurador dependem deles.
+A ROM, a RAM, a UART do console, o CLINT e o `sysid` são obrigatórios (`required: true`): o bootloader e o depurador dependem deles.
+
+### Perfis de síntese
+
+A seção `profiles` do `soc_config.yml` define as combinações de periféricos sintetizadas a cada release:
+
+| Perfil | Periféricos | Placa |
+|---|---|---|
+| `tudo` | todos ligados | a do `BOARD` |
+| `minimo` | só os obrigatórios (ROM, RAM, UART, CLINT e `sysid`) | a do `BOARD` |
+| `nexys_a7` | a configuração padrão (os `enabled` de cada subordinado) | Nexys A7 |
+| `nexys4` | a configuração padrão, sem a DDR2, que a placa não tem | Nexys 4 |
+
+`make fpga-build PERFIL=minimo` gera o pacote VHDL e o `soc_config.h` do perfil em `build/perfil/minimo/`, que entram no lugar dos padrões na síntese, no *bootloader* e nos programas (`make sw-all PERFIL=minimo`), e grava o *bitstream* em `build/fpga/<placa>-minimo/`. Sem `PERFIL`, valem os arquivos gerados no repositório, que são os dos *bitstreams* da release. O registrador `FEATURES` do `sysid` reflete o perfil, e `hal_soc_check()` acusa um programa compilado para um periférico que o *bitstream* não tem. A CI compila todos os programas nos perfis `minimo` e `tudo`; os recursos e a folga de cada perfil estão em [Resultados da síntese](../desenvolvimento/resultados-sintese.md).
 
 ---
 
@@ -192,7 +212,7 @@ Controlador de comunicação serial UART.
 
 ---
 
-#### GPIO (`0x2000_0000`)
+#### GPIO (`0x1000_2000`)
 
 Portas de entrada/saída no estilo de microcontrolador (Pmods, LEDs, chaves e botões), displays de 7 segmentos e LEDs RGB. Detalhes em [GPIO Controller](../perifericos/gpio.md).
 
@@ -209,7 +229,7 @@ Registradores de cada porta: `IN` (`0x00`), `OUT` (`0x04`), `DIR` (`0x08`), `OUT
 
 ---
 
-#### VGA (`0x3000_0000`)
+#### VGA (`0x2000_0000`)
 
 Controlador de vídeo VGA com frame buffer de 320x240 pixels.
 
@@ -220,7 +240,7 @@ Controlador de vídeo VGA com frame buffer de 320x240 pixels.
 
 ---
 
-#### CLINT (`0x5000_0000`)
+#### CLINT (`0x1000_5000`)
 
 **Core Local Interrupt Controller** - Gerencia interrupções de timer e software localmente.
 
@@ -236,7 +256,7 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 
 ---
 
-#### PLIC (`0x6000_0000`)
+#### PLIC (`0x1040_0000`)
 
 **Platform-Level Interrupt Controller** - Gerencia prioridades e roteamento de interrupções externas.
 
@@ -250,7 +270,7 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 
 ---
 
-#### DMA (`0x4000_0000`)
+#### DMA (`0x1000_4000`)
 
 **Direct Memory Access Controller** - Transferência de dados autônoma entre memória e periféricos.
 
@@ -272,7 +292,7 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 
 ---
 
-#### Cartão SD (`0x7000_0000`)
+#### Cartão SD (`0x1000_3000`)
 
 **Controlador SPI do slot de microSD** - Transfere bytes com o cartão; os comandos do cartão ficam no software (o bootloader usa o cartão para guardar um programa).
 
@@ -287,7 +307,7 @@ Detalhes em [Cartão microSD](../perifericos/sd.md).
 
 ---
 
-#### NPU (`0x9000_0000`)
+#### NPU (`0x2002_0000`)
 
 **Neural Processing Unit** - Acelerador de hardware para operações de redes neurais.
 

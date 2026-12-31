@@ -79,7 +79,7 @@ A gravação primeiro apaga o cabeçalho, depois grava o programa e só no fim g
 | `SD_RESET_o` | E2 | Alimentação do cartão (1 = desligado) |
 | `SD_CD_i` | A1 | Detecção do cartão (0 = cartão no slot), com pull-up |
 
-### Registradores (`0x7000_0000`)
+### Registradores (`0x1000_3000`)
 
 | Offset | Nome | Acesso | Descrição |
 | --- | --- | --- | --- |

@@ -86,6 +86,7 @@ architecture rtl of vga_peripheral is
     signal pixel_x    : integer range 0 to 799;            -- Contador horizontal completo
     signal pixel_y    : integer range 0 to 524;            -- Contador vertical completo
     signal video_on   : std_logic;                         -- Sinal de área ativa de vídeo
+    signal r_video_on : std_logic := '0';                  -- video_on atrasado como o endereço registrado
     signal s_vsync    : std_logic;                         -- Sinal interno de VSYNC
     
     signal vram_addr  : std_logic_vector(16 downto 0);     -- Endereço para a Video RAM
@@ -242,14 +243,24 @@ begin
 
         x_scaled <= pixel_x / 2;
         y_scaled <= pixel_y / 2;
-        vram_addr <= std_logic_vector(to_unsigned(y_scaled * 320 + x_scaled, 17));
+    -- O endereço é registrado: os BRAMs da memória de vídeo ficam espalhados pelo chip, e o fio do contador até
+    -- eles era o caminho crítico do SoC (8,6 ns só de roteamento). Um pixel dura 4 ciclos do relógio, então o
+    -- ciclo a mais não muda a imagem; o video_on atrasa junto, para o apagamento continuar alinhado com a cor.
+
+        process(clk_i)
+        begin
+            if rising_edge(clk_i) then
+                vram_addr  <= std_logic_vector(to_unsigned(y_scaled * 320 + x_scaled, 17));
+                r_video_on <= video_on;
+            end if;
+        end process;
 
     -- Lógica de Saída de Cor para o Monitor VGA
 
         process(clk_i)
         begin
             if rising_edge(clk_i) then
-                if video_on = '1' then
+                if r_video_on = '1' then
                     vga_r_o <= vram_data(7 downto 5) & "0";
                     vga_g_o <= vram_data(4 downto 2) & "0";
                     vga_b_o <= vram_data(1 downto 0) & "00";

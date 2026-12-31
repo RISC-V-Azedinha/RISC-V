@@ -123,7 +123,7 @@ void draw_line(int x0, int y0, int x1, int y1, uint8_t color) {
 O VGA Controller conecta-se ao barramento do SoC como um periférico mapeado em memória:
 
 ```
-Endereço Base: 0x30000000
+Endereço Base: 0x20000000
 ```
 
 A CPU acessa a VRAM escrevendo bytes diretamente neste intervalo de endereços. O controlador de vídeo lê esses dados autonomamente para gerar a imagem.

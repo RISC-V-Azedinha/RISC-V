@@ -1,6 +1,6 @@
 # HAL
 
-A **HAL** (*Hardware Abstraction Layer*) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como `0x2000_0104`, o programa chama `hal_leds_write(0x00FF)`. Ela fica em `sw/platform/bsp/` e é ligada a todo programa compilado para a FPGA, pelo `makefile` deste repositório ou pelo [PlatformIO](platformio.md).
+A **HAL** (*Hardware Abstraction Layer*) é a camada de software que esconde os registradores dos periféricos atrás de funções em C. Em vez de escrever num endereço como `0x1000_2104`, o programa chama `hal_leds_write(0x00FF)`. Ela fica em `sw/platform/bsp/` e é ligada a todo programa compilado para a FPGA, pelo `makefile` deste repositório ou pelo [PlatformIO](platformio.md).
 
 !!! info "A referência da HAL fica na documentação da plataforma"
     As páginas de cada periférico, com as funções e programas de exemplo, estão na **[documentação da plataforma PlatformIO-Azedinha](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/hal/)**, junto da instalação, do FreeRTOS e da depuração com o GDB: é lá que está tudo o que é preciso para escrever firmware para o SoC. Esta documentação trata do *hardware* e de como ele é construído e verificado.

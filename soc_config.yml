@@ -13,7 +13,12 @@
 #   docs/soc/memoria-dma.md                 tabela do mapa de memória (entre os marcadores)
 #
 # Regras:
-#   - Cada subordinado ocupa uma região de 256 MB: a base precisa ter os 28 bits inferiores em zero.
+#   - O nibble superior do endereço (addr[31:28]) divide o espaço em 16 regiões de 256 MB. Uma memória (pma com
+#     "exec") ocupa a região inteira. Os outros subordinados ocupam uma janela dentro de uma região: 4 KB no APB,
+#     por padrão, ou o "size" arredondado para uma potência de 2 no AXI; "window" escolhe outra. A base precisa ser
+#     múltipla da janela, as janelas não podem se sobrepor, e uma região tem subordinados de um barramento só.
+#   - Organização: periféricos de controle na região 0x1 (APB, janelas de 4 KB), periféricos de dados na região 0x2
+#     (AXI), e as memórias nas regiões 0x0 (ROM), 0x8 (RAM) e 0xC (DDR2).
 #   - Endereços e IRQs são fixos, mesmo com o periférico desabilitado: um binário compilado para
 #     uma configuração continua com os mesmos endereços em outra.
 #   - "enabled: false" tira o periférico da síntese. Um acesso a ele responde com erro de decodificação
@@ -31,10 +36,24 @@
 #   - A ordem da lista é a ordem do tipo subordinate_t no VHDL e a dos bits de FEATURES no sysid (bit i = i-ésimo
 #     subordinado). Acrescente subordinados novos no fim, para os bits dos antigos não mudarem.
 #   - "version" é a versão do SoC (maior.menor.correção), lida pelo software no registrador VERSION do sysid.
+#   - "profiles" são as combinações sintetizadas a cada release, escolhidas por "make fpga-build PERFIL=<nome>".
+#     "enabled: all" liga todos os periféricos; uma lista liga só eles, além dos "required: true"; sem "enabled", vale
+#     o "enabled" de cada subordinado. "board" fixa a placa. Os arquivos do perfil vão para build/perfil/<nome>/
+#     (o pacote VHDL e o soc_config.h); sem PERFIL, valem os arquivos gerados acima.
 # ==================================================================================================
 
-version: 2.5.0
+version: 3.0.0
 clock_hz: 100000000
+
+profiles:
+  tudo:                         # todos os periféricos ligados
+    enabled: all
+  minimo:                       # só os blocos obrigatórios e o console
+    enabled: [uart]
+  nexys_a7:                     # bitstream da release na Nexys A7 (a configuração padrão)
+    board: nexys_a7
+  nexys4:                       # bitstream da release na Nexys 4 (a mesma, sem a DDR2)
+    board: nexys4
 
 subordinates:
   - name: rom
@@ -64,52 +83,55 @@ subordinates:
 
   - name: gpio
     description: GPIO (LEDs, chaves, botões, Pmods, displays e LEDs RGB)
-    base: 0x20000000
+    base: 0x10002000
     bus: apb
     irq: 4
     enabled: true
 
   - name: vga
     description: Controlador VGA 320x240
-    base: 0x30000000
+    base: 0x20000000
     bus: axi
+    size: 131072
     enabled: true
 
   - name: npu
     description: Unidade de Processamento Neural
-    base: 0x90000000
+    base: 0x20020000
     bus: axi
+    window: 4096
     irq: 3
     enabled: true
 
   - name: dma
     description: Controlador de DMA (configuração)
-    base: 0x40000000
+    base: 0x10004000
     bus: apb
     irq: 2
     enabled: true
 
   - name: clint
     description: CLINT (temporizador e interrupção de software)
-    base: 0x50000000
+    base: 0x10005000
     bus: apb
     required: true
 
   - name: plic
     description: PLIC (interrupções externas)
-    base: 0x60000000
+    base: 0x10400000
     bus: apb
+    window: 0x400000          # layout padrão da PLIC: o limiar e o claim ficam em +0x200000
     enabled: true
 
   - name: sd
     description: Cartão microSD (controlador SPI)
-    base: 0x70000000
+    base: 0x10003000
     bus: apb
     enabled: true
 
   - name: uart2
     description: UART2 no Pmod JA
-    base: 0xA0000000
+    base: 0x10001000
     bus: apb
     irq: 5
     enabled: true
@@ -118,7 +140,7 @@ subordinates:
 
   - name: sysid
     description: Identificação do SoC (versão, relógio, núcleo e periféricos)
-    base: 0xB0000000
+    base: 0x10006000
     bus: apb
     required: true
 

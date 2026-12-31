@@ -15,29 +15,30 @@
 #define SOC_CLK_HZ          100000000u
 
 /* Versão do SoC para a qual o software é compilado (o sysid da placa diz a do bitstream) */
-#define SOC_VERSION_MAJOR   2
-#define SOC_VERSION_MINOR   5
+#define SOC_VERSION_MAJOR   3
+#define SOC_VERSION_MINOR   0
 #define SOC_VERSION_PATCH   0
-#define SOC_VERSION         0x020500u
+#define SOC_VERSION         0x030000u
 
 /* Endereços base */
 #define SOC_ROM_BASE         0x00000000u
 #define SOC_RAM_BASE         0x80000000u
 #define SOC_UART_BASE        0x10000000u
-#define SOC_GPIO_BASE        0x20000000u
-#define SOC_VGA_BASE         0x30000000u
-#define SOC_NPU_BASE         0x90000000u
-#define SOC_DMA_BASE         0x40000000u
-#define SOC_CLINT_BASE       0x50000000u
-#define SOC_PLIC_BASE        0x60000000u
-#define SOC_SD_BASE          0x70000000u
-#define SOC_UART2_BASE       0xA0000000u
-#define SOC_SYSID_BASE       0xB0000000u
+#define SOC_GPIO_BASE        0x10002000u
+#define SOC_VGA_BASE         0x20000000u
+#define SOC_NPU_BASE         0x20020000u
+#define SOC_DMA_BASE         0x10004000u
+#define SOC_CLINT_BASE       0x10005000u
+#define SOC_PLIC_BASE        0x10400000u
+#define SOC_SD_BASE          0x10003000u
+#define SOC_UART2_BASE       0x10001000u
+#define SOC_SYSID_BASE       0x10006000u
 #define SOC_DDR2_BASE        0xC0000000u
 
 /* Tamanhos das memórias (bytes) */
 #define SOC_ROM_SIZE         8192u
 #define SOC_RAM_SIZE         262144u
+#define SOC_VGA_SIZE         131072u
 #define SOC_DDR2_SIZE        134217728u
 
 /* Periféricos presentes (1) ou fora da síntese (0). Os de SOC_FEATURES_BOARD dependem também da placa:

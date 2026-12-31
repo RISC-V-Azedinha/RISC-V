@@ -264,15 +264,19 @@ begin
     -- ============================================================================================================
     s_sys_rst <= Reset_i OR s_debug_rst;
 
-    -- Fontes da PLIC: os números vêm de soc_config.yml (C_IRQ_*); um periférico fora da síntese fica em '0'
-    process(all)
+    -- Fontes da PLIC: os números vêm de soc_config.yml (C_IRQ_*); um periférico fora da síntese fica em '0'.
+    -- Registradas: a lógica de interrupção dos periféricos não chega à PLIC no mesmo ciclo (1 ciclo de latência,
+    -- irrelevante diante do tratamento de uma interrupção).
+    process(CLK_i)
     begin
+      if rising_edge(CLK_i) then
         s_plic_sources               <= (others => '0');
         s_plic_sources(C_IRQ_UART)   <= s_uart_irq;
         s_plic_sources(C_IRQ_DMA)    <= s_dma_irq;
         s_plic_sources(C_IRQ_NPU)    <= s_npu_irq;
         s_plic_sources(C_IRQ_GPIO)   <= s_gpio_irq;
         s_plic_sources(C_IRQ_UART2)  <= s_uart2_irq;
+      end if;
     end process;
 
     -- ============================================================================================================
@@ -639,7 +643,7 @@ begin
         U_PLIC: entity work.plic
             port map (
                 clk_i => CLK_i, rst_i => s_sys_rst,
-                psel_i => s_apb_req(APS_PLIC).psel, penable_i => s_apb_req(APS_PLIC).penable, pwrite_i => s_apb_req(APS_PLIC).pwrite, paddr_i => s_apb_req(APS_PLIC).paddr(23 downto 0), pwdata_i => s_apb_req(APS_PLIC).pwdata, prdata_o => s_apb_rsp(APS_PLIC).prdata, pready_o => s_apb_rsp(APS_PLIC).pready, pslverr_o => s_apb_rsp(APS_PLIC).pslverr,
+                psel_i => s_apb_req(APS_PLIC).psel, penable_i => s_apb_req(APS_PLIC).penable, pwrite_i => s_apb_req(APS_PLIC).pwrite, paddr_i => "00" & s_apb_req(APS_PLIC).paddr(21 downto 0), pwdata_i => s_apb_req(APS_PLIC).pwdata, prdata_o => s_apb_rsp(APS_PLIC).prdata, pready_o => s_apb_rsp(APS_PLIC).pready, pslverr_o => s_apb_rsp(APS_PLIC).pslverr,
                 Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
             );
     end generate;

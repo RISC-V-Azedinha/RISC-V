@@ -32,7 +32,9 @@ OUT_DOC = 'docs/soc/memoria-dma.md'
 DOC_BEGIN = '<!-- BEGIN soc_config: gerado por scripts/gen_soc_config.py, não edite -->'
 DOC_END = '<!-- END soc_config -->'
 
-REGION_BITS = 28            # cada subordinado ocupa 2^28 bytes (256 MB), escolhido pelo nibble superior
+REGION_BITS = 28            # o espaço é dividido em 16 regiões de 2^28 bytes (256 MB), pelo nibble superior
+APB_WINDOW = 4096           # janela padrão de um periférico no APB
+MIN_WINDOW = 4096
 PLIC_SOURCES = 32           # fontes da PLIC (0 = nenhuma)
 PMA_ATTRS = ('exec', 'cacheable', 'idempotent')   # atributos de região (PMA)
 
@@ -45,9 +47,37 @@ class ConfigError(Exception):
 # Leitura e validação
 # =================================================================================================
 
-def load_config(path):
+BOARDS = ('nexys4', 'nexys_a7')
+
+
+def apply_profile(cfg, name):
+    """Aplica um perfil de síntese ao dicionário lido do YAML (antes da validação)."""
+    profiles = cfg.get('profiles') or {}
+    if name not in profiles:
+        raise ConfigError(f"perfil '{name}' não existe (perfis: {', '.join(profiles) or 'nenhum'})")
+    p = profiles[name] or {}
+    if 'board' in p and p['board'] not in BOARDS:
+        raise ConfigError(f"perfil {name}: placa '{p['board']}' desconhecida ({', '.join(BOARDS)})")
+    en = p.get('enabled')
+    if en is None:
+        return p
+    names = {s.get('name') for s in cfg['subordinates']}
+    if en != 'all':
+        if not isinstance(en, list) or not set(en) <= names:
+            raise ConfigError(f"perfil {name}: 'enabled' precisa ser 'all' ou uma lista de subordinados")
+    for s in cfg['subordinates']:
+        s['enabled'] = en == 'all' or s.get('required', False) or s.get('name') in en
+    return p
+
+
+def load_config(path, profile=None):
     with open(path, encoding='utf-8') as f:
         cfg = yaml.safe_load(f)
+    if isinstance(cfg, dict):
+        for n in (cfg.get('profiles') or {}):
+            apply_profile(yaml.safe_load(yaml.safe_dump(cfg)), n)       # valida todos, numa cópia
+        if profile:
+            cfg['profile'] = apply_profile(cfg, profile)
 
     if not isinstance(cfg, dict) or 'subordinates' not in cfg or 'clock_hz' not in cfg:
         raise ConfigError("soc_config.yml precisa das chaves 'clock_hz' e 'subordinates'")
@@ -75,12 +105,6 @@ def load_config(path):
         base = s.get('base')
         if not isinstance(base, int) or not 0 <= base < 2**32:
             raise ConfigError(f"{name}: base inválida")
-        if base & ((1 << REGION_BITS) - 1):
-            raise ConfigError(f"{name}: a base 0x{base:08X} precisa ser múltipla de 256 MB (0x10000000)")
-        region = base >> REGION_BITS
-        if region in bases:
-            raise ConfigError(f"{name}: a região 0x{base:08X} já pertence a {bases[region]}")
-        bases[region] = name
 
         required = bool(s.get('required', False))
         enabled = bool(s.get('enabled', True))
@@ -109,8 +133,26 @@ def load_config(path):
         if board and (bus != 'axi' or required):
             raise ConfigError(f"{name}: 'board: true' só vale para um subordinado AXI opcional")
 
+        window = s.get('window')
+        if window is None:
+            if 'exec' in pma:
+                window = 1 << REGION_BITS             # memória: a região inteira (os endereços se repetem nela)
+            elif bus == 'apb':
+                window = APB_WINDOW
+            elif s.get('size') is not None:
+                window = 1 << max(int(s['size']) - 1, 1).bit_length()
+            else:
+                raise ConfigError(f"{name}: um subordinado AXI que não é memória precisa de 'size' ou 'window'")
+        if not isinstance(window, int) or window & (window - 1) or not MIN_WINDOW <= window <= 1 << REGION_BITS:
+            raise ConfigError(f"{name}: a janela precisa ser uma potência de 2 entre 4 KB e 256 MB")
+        if base % window:
+            raise ConfigError(f"{name}: a base 0x{base:08X} precisa ser múltipla da janela (0x{window:X})")
+        if s.get('size') is not None and int(s['size']) > window:
+            raise ConfigError(f"{name}: o tamanho é maior que a janela")
+
         subordinates.append({
             'name': name,
+            'window': window,
             'bus': bus,
             'pma': pma,
             'description': s.get('description', ''),
@@ -122,6 +164,20 @@ def load_config(path):
             'board': board,
             'params': s.get('params', {}) or {},
         })
+
+    ordem = sorted(subordinates, key=lambda s: s['base'])
+    for a, b in zip(ordem, ordem[1:]):
+        if a['base'] + a['window'] > b['base']:
+            raise ConfigError(f"{b['name']}: a janela se sobrepõe à de {a['name']}")
+    regioes = {}
+    for s in subordinates:
+        regioes.setdefault(s['base'] >> REGION_BITS, []).append(s)
+    for reg, subs in regioes.items():
+        if len({s['bus'] for s in subs}) > 1:
+            raise ConfigError(f"região 0x{reg:X}: os subordinados precisam estar todos no mesmo barramento "
+                              f"({', '.join(s['name'] for s in subs)})")
+        if len(subs) > 1 and any(s['window'] == 1 << REGION_BITS for s in subs):
+            raise ConfigError(f"região 0x{reg:X}: um subordinado ocupa a região inteira e não pode dividi-la")
 
     if len(subordinates) > 32:
         raise ConfigError("no máximo 32 subordinados (um bit de FEATURES para cada)")
@@ -136,7 +192,7 @@ def load_config(path):
         if s['name'] in ('rom', 'ram') and 'exec' not in s['pma']:
             raise ConfigError(f"{s['name']}: precisa de 'pma: [exec, ...]' (as instruções vêm dela)")
 
-    return {'clock_hz': clock, 'version': version, 'subordinates': subordinates}
+    return {'clock_hz': clock, 'version': version, 'subordinates': subordinates, 'profile': cfg.get('profile')}
 
 
 def features(cfg):
@@ -177,7 +233,8 @@ def gen_vhdl(cfg):
     w('--')
     w('-- Descrição : Mapa de memória do SoC: subordinados da interconexão, decodificação de endereços, endereços base,')
     w('--             fontes de interrupção da PLIC, habilitação de cada periférico e parâmetros.')
-    w('--             Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do endereço.')
+    w('--             O nibble superior do endereço escolhe a região de 256 MB. Uma memória ocupa a região inteira; os')
+    w('--             periféricos ocupam janelas dentro de uma região (4 KB no APB), comparadas só nos bits acima da janela.')
     w('--')
     w('-' * 114)
     w('')
@@ -250,53 +307,42 @@ def gen_vhdl(cfg):
     w('')
     w('package body soc_map_pkg is')
     w('')
-    w('    function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t is')
-    w('    begin')
-    w('        case addr(31 downto 28) is')
-    for s in sorted(subordinates, key=lambda s: s['base']):
-        w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return {vhdl_name(s)};")
-    w('            when others => return SUB_NONE;')
-    w('        end case;')
-    w('    end function;')
-    w('')
-    w('    function decodifica_axi(addr : std_logic_vector(31 downto 0)) return axi_subordinate_t is')
-    w('    begin')
-    w('        case addr(31 downto 28) is')
-    for s in sorted(subordinates, key=lambda s: s['base']):
-        if s['bus'] == 'apb':
-            dest = 'AXS_APB'
-        elif s['bus'] == 'cpu':
-            continue
-        elif s['enabled']:
-            dest = 'AXS_' + s['name'].upper()
-        else:
-            continue
-        w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return {dest};")
-    w('            when others => return AXS_NONE;')
-    w('        end case;')
-    w('    end function;')
-    w('')
-    w('    function decodifica_apb(addr : std_logic_vector(31 downto 0)) return apb_subordinate_t is')
-    w('    begin')
-    w('        case addr(31 downto 28) is')
-    for s in sorted(apb, key=lambda s: s['base']):
-        if s['enabled']:
-            w(f"            when x\"{s['base'] >> REGION_BITS:X}\" => return APS_{s['name'].upper()};")
-    w('            when others => return APS_NONE;')
-    w('        end case;')
-    w('    end function;')
-    for a in PMA_ATTRS:
-        w('')
-        w(f'    function regiao_{a}(addr : std_logic_vector(31 downto 0)) return boolean is')
+    def caso(funcao, tipo, entradas, padrao):
+        """Uma função de decodificação: case no nibble da região e, dentro de uma região dividida, uma comparação
+        dos bits acima da janela de cada subordinado. entradas = [(subordinado, valor de retorno)]."""
+        w(f'    function {funcao}(addr : std_logic_vector(31 downto 0)) return {tipo} is')
         w('    begin')
         w('        case addr(31 downto 28) is')
-        regs = [s for s in sorted(subordinates, key=lambda s: s['base']) if a in s['pma']]
-        if regs:
-            w(f"            when {' | '.join(chr(120) + chr(34) + format(s['base'] >> REGION_BITS, 'X') + chr(34) for s in regs)} => return true;")
-        w('            when others => return false;')
+        regs = {}
+        for sub, val in sorted(entradas, key=lambda e: e[0]['base']):
+            regs.setdefault(sub['base'] >> REGION_BITS, []).append((sub, val))
+        for reg, lista in sorted(regs.items()):
+            if len(lista) == 1 and lista[0][0]['window'] == 1 << REGION_BITS:
+                w(f'            when x"{reg:X}" => return {lista[0][1]};')
+                continue
+            w(f'            when x"{reg:X}" =>')
+            for sub, val in lista:
+                k = sub['window'].bit_length() - 1
+                bits = format((sub['base'] >> k) & ((1 << (REGION_BITS - k)) - 1), f'0{REGION_BITS - k}b')
+                w(f'                if addr(27 downto {k}) = "{bits}" then return {val}; end if;   -- {sub["name"]}')
+            w(f'                return {padrao};')
+        w(f'            when others => return {padrao};')
         w('        end case;')
         w('    end function;')
-    w('')
+        w('')
+
+    caso('decodifica', 'subordinate_t', [(s, vhdl_name(s)) for s in subordinates], 'SUB_NONE')
+    # crossbar: uma região do APB vai inteira à ponte (ela decodifica as janelas); uma região AXI dividida compara
+    ent = []
+    regioes_apb = sorted({s['base'] >> REGION_BITS for s in apb})
+    for reg in regioes_apb:
+        ent.append(({'base': reg << REGION_BITS, 'window': 1 << REGION_BITS, 'name': 'APB'}, 'AXS_APB'))
+    ent += [(s, 'AXS_' + s['name'].upper()) for s in axi if s['enabled']]
+    caso('decodifica_axi', 'axi_subordinate_t', ent, 'AXS_NONE')
+    caso('decodifica_apb', 'apb_subordinate_t', [(s, 'APS_' + s['name'].upper()) for s in apb if s['enabled']],
+         'APS_NONE')
+    for a in PMA_ATTRS:
+        caso(f'regiao_{a}', 'boolean', [(s, 'true') for s in subordinates if a in s['pma']], 'false')
     w('end package body;')
     return '\n'.join(L) + '\n'
 
@@ -392,6 +438,11 @@ def gen_py(cfg):
         if s['irq'] is not None:
             w(f"{s['name'].upper() + '_IRQ':<{len(max(subordinates, key=lambda x: len(x['name']))['name']) + 6}}= {s['irq']}")
     w('')
+    w('WINDOW = {')
+    for s in subordinates:
+        w(f"    {s['name']!r}: 0x{s['window']:X},")
+    w('}')
+    w('')
     w('ENABLED = {')
     for s in subordinates:
         w(f"    {s['name']!r}: {s['enabled']},")
@@ -410,8 +461,8 @@ def gen_py(cfg):
 
 
 def gen_doc_table(cfg):
-    L = ['| Base | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |',
-         '| :--- | :--- | :--- | :---: | :--- | :---: | :---: |']
+    L = ['| Base | Tamanho | Subordinado | Descrição | Barramento | Atributos | IRQ da PLIC | Na síntese |',
+         '| :--- | ---: | :--- | :--- | :---: | :--- | :---: | :---: |']
     for s in sorted(cfg['subordinates'], key=lambda s: s['base']):
         base = f"`0x{s['base'] >> 16:04X}_{s['base'] & 0xFFFF:04X}`"
         irq = str(s['irq']) if s['irq'] is not None else '—'
@@ -423,7 +474,9 @@ def gen_doc_table(cfg):
             en = 'sim' if s['enabled'] else 'não'
         bus = {'axi': 'AXI4-Lite', 'apb': 'APB', 'cpu': 'CPU (direto)'}[s['bus']]
         pma = ', '.join(s['pma']) if s['pma'] else '—'
-        L.append(f"| {base} | `{s['name']}` | {s['description']} | {bus} | {pma} | {irq} | {en} |")
+        tam = s['size'] if s['size'] is not None else s['window']
+        tam = f"{tam >> 20} MB" if tam >= 1 << 20 else f"{tam >> 10} KB"
+        L.append(f"| {base} | {tam} | `{s['name']}` | {s['description']} | {bus} | {pma} | {irq} | {en} |")
     return '\n'.join(L)
 
 
@@ -440,7 +493,29 @@ def render_doc(cfg, current):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='não escreve; falha se algum arquivo estiver desatualizado')
+    ap.add_argument('--perfil', help='gera o pacote VHDL e o soc_config.h de um perfil de síntese em --saida')
+    ap.add_argument('--saida', help='diretório dos arquivos do perfil (padrão: build/perfil/<perfil>)')
+    ap.add_argument('--placa', action='store_true', help='com --perfil: só escreve a placa do perfil (ou nada)')
     args = ap.parse_args()
+
+    if args.perfil:
+        try:
+            cfg = load_config(CONFIG, args.perfil)
+            if args.placa:
+                print(cfg['profile'].get('board', ''))
+                return 0
+            out = args.saida or os.path.join(ROOT, 'build', 'perfil', args.perfil)
+            os.makedirs(out, exist_ok=True)
+            for nome, conteudo in ((os.path.basename(OUT_VHDL), gen_vhdl(cfg)), (os.path.basename(OUT_C), gen_c(cfg))):
+                caminho = os.path.join(out, nome)
+                if not os.path.exists(caminho) or open(caminho, encoding='utf-8').read() != conteudo:
+                    with open(caminho, 'w', encoding='utf-8') as f:
+                        f.write(conteudo)
+            print(f"  perfil {args.perfil}: {out}")
+            return 0
+        except ConfigError as e:
+            print(f"soc_config.yml: {e}", file=sys.stderr)
+            return 2
 
     try:
         cfg = load_config(CONFIG)
