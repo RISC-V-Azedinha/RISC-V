@@ -127,6 +127,9 @@ nav:
       - UART: perifericos/uart.md
       - VGA: perifericos/vga.md
       - Cartão microSD: perifericos/sd.md
+      - SPI: perifericos/spi.md
+      - I²C: perifericos/i2c.md
+      - Temporizador e PWM: perifericos/timer.md
       - NPU: perifericos/npu.md
   - Software:
       - Compilação e build: software/build.md

@@ -21,16 +21,16 @@ package soc_map_pkg is
     constant C_CLK_FREQ : integer := 100000000;
 
     -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)
-    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00030000";
-    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"00001FFF";
+    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"00030100";
+    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"0000FFFF";
     -- Bits de FEATURES que dependem da placa ("board: true"): o soc_top os zera se a placa não tiver o bloco
     constant C_SOC_FEATURES_BOARD : std_logic_vector(31 downto 0) := x"00001000";
 
     -- Subordinados da interconexão (SUB_NONE = endereço não mapeado)
-    type subordinate_t is (SUB_NONE, SUB_ROM, SUB_RAM, SUB_UART, SUB_GPIO, SUB_VGA, SUB_NPU, SUB_DMA, SUB_CLINT, SUB_PLIC, SUB_SD, SUB_UART2, SUB_SYSID, SUB_DDR2);
+    type subordinate_t is (SUB_NONE, SUB_ROM, SUB_RAM, SUB_UART, SUB_GPIO, SUB_VGA, SUB_NPU, SUB_DMA, SUB_CLINT, SUB_PLIC, SUB_SD, SUB_UART2, SUB_SYSID, SUB_DDR2, SUB_SPI, SUB_I2C, SUB_TIMER);
 
     -- Subtipo usado como índice dos arrays do barramento
-    subtype valid_subordinate_t is subordinate_t range SUB_ROM to SUB_DDR2;
+    subtype valid_subordinate_t is subordinate_t range SUB_ROM to SUB_TIMER;
 
     -- Endereços base
     constant C_BASE_ROM   : std_logic_vector(31 downto 0) := x"00000000";
@@ -46,6 +46,9 @@ package soc_map_pkg is
     constant C_BASE_UART2 : std_logic_vector(31 downto 0) := x"10001000";
     constant C_BASE_SYSID : std_logic_vector(31 downto 0) := x"10006000";
     constant C_BASE_DDR2  : std_logic_vector(31 downto 0) := x"C0000000";
+    constant C_BASE_SPI   : std_logic_vector(31 downto 0) := x"10007000";
+    constant C_BASE_I2C   : std_logic_vector(31 downto 0) := x"10008000";
+    constant C_BASE_TIMER : std_logic_vector(31 downto 0) := x"10009000";
 
     -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação). Os de
     -- "board: true" dependem também da placa (generic do soc_top).
@@ -62,6 +65,9 @@ package soc_map_pkg is
     constant C_EN_UART2 : boolean := true;
     constant C_EN_SYSID : boolean := true;
     constant C_EN_DDR2  : boolean := true;
+    constant C_EN_SPI   : boolean := true;
+    constant C_EN_I2C   : boolean := true;
+    constant C_EN_TIMER : boolean := true;
 
     -- Fontes de interrupção da PLIC (0 = sem interrupção)
     constant C_IRQ_UART  : natural := 1;
@@ -69,6 +75,9 @@ package soc_map_pkg is
     constant C_IRQ_NPU   : natural := 3;
     constant C_IRQ_DMA   : natural := 2;
     constant C_IRQ_UART2 : natural := 5;
+    constant C_IRQ_SPI   : natural := 6;
+    constant C_IRQ_I2C   : natural := 7;
+    constant C_IRQ_TIMER : natural := 8;
 
     -- Parâmetros dos periféricos
     constant C_UART_BAUD  : integer := 921600;
@@ -80,8 +89,8 @@ package soc_map_pkg is
     subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_RAM to AXS_APB;
 
     -- Subordinados do APB, atrás da ponte (APS_NONE = DECERR na ponte)
-    type apb_subordinate_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID);
-    subtype valid_apb_subordinate_t is apb_subordinate_t range APS_UART to APS_SYSID;
+    type apb_subordinate_t is (APS_NONE, APS_UART, APS_GPIO, APS_DMA, APS_CLINT, APS_PLIC, APS_SD, APS_UART2, APS_SYSID, APS_SPI, APS_I2C, APS_TIMER);
+    subtype valid_apb_subordinate_t is apb_subordinate_t range APS_UART to APS_TIMER;
 
     -- Subordinado que atende um endereço
     function decodifica(addr : std_logic_vector(31 downto 0)) return subordinate_t;
@@ -113,6 +122,9 @@ package body soc_map_pkg is
                 if addr(27 downto 12) = "0000000000000100" then return SUB_DMA; end if;   -- dma
                 if addr(27 downto 12) = "0000000000000101" then return SUB_CLINT; end if;   -- clint
                 if addr(27 downto 12) = "0000000000000110" then return SUB_SYSID; end if;   -- sysid
+                if addr(27 downto 12) = "0000000000000111" then return SUB_SPI; end if;   -- spi
+                if addr(27 downto 12) = "0000000000001000" then return SUB_I2C; end if;   -- i2c
+                if addr(27 downto 12) = "0000000000001001" then return SUB_TIMER; end if;   -- timer
                 if addr(27 downto 22) = "000001" then return SUB_PLIC; end if;   -- plic
                 return SUB_NONE;
             when x"2" =>
@@ -150,6 +162,9 @@ package body soc_map_pkg is
                 if addr(27 downto 12) = "0000000000000100" then return APS_DMA; end if;   -- dma
                 if addr(27 downto 12) = "0000000000000101" then return APS_CLINT; end if;   -- clint
                 if addr(27 downto 12) = "0000000000000110" then return APS_SYSID; end if;   -- sysid
+                if addr(27 downto 12) = "0000000000000111" then return APS_SPI; end if;   -- spi
+                if addr(27 downto 12) = "0000000000001000" then return APS_I2C; end if;   -- i2c
+                if addr(27 downto 12) = "0000000000001001" then return APS_TIMER; end if;   -- timer
                 if addr(27 downto 22) = "000001" then return APS_PLIC; end if;   -- plic
                 return APS_NONE;
             when others => return APS_NONE;

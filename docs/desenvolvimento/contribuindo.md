@@ -554,13 +554,13 @@ python3 scripts/gera_deps.py        # registra o teste novo no soc_deps.yml
 
 ### 3. A configuração
 
-Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma janela livre da região dos periféricos de controle (`0x1000_7000` a `0x1000_F000` estão livres) e uma IRQ livre, e regenere:
+Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma janela livre da região dos periféricos de controle (`0x1000_A000` a `0x1000_F000` estão livres) e uma IRQ livre, e regenere:
 
 ```yaml
   - name: countdown
     description: Contador regressivo com interrupção
-    base: 0x10007000
-    irq: 6
+    base: 0x1000A000
+    irq: 9
     enabled: true
 ```
 
@@ -568,7 +568,7 @@ Acrescente o subordinado ao fim da lista em `soc_config.yml`, com uma janela liv
 make soc-config
 ```
 
-Sem o campo `bus`, o subordinado vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0x1` inteira para a ponte, e a ponte, comparando os bits 27 a 12, manda a janela `0x1000_7000` para `APS_COUNTDOWN`.
+Sem o campo `bus`, o subordinado vai para o APB. Passam a existir `APS_COUNTDOWN`, `C_BASE_COUNTDOWN`, `C_EN_COUNTDOWN` e `C_IRQ_COUNTDOWN` no VHDL, `SOC_COUNTDOWN_BASE`, `SOC_HAS_COUNTDOWN` e `SOC_COUNTDOWN_IRQ` no C, e uma linha nova na tabela do mapa de memória. A decodificação de endereços vale automaticamente: o *crossbar* manda a região `0x1` inteira para a ponte, e a ponte, comparando os bits 27 a 12, manda a janela `0x1000_A000` para `APS_COUNTDOWN`.
 
 ### 4. A ligação no topo
 

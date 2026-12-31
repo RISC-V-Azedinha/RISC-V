@@ -157,8 +157,8 @@ set_property -dict { PACKAGE_PIN H16   IOSTANDARD LVCMOS33 } [get_ports { PMOD_J
 
 set_property -dict { PACKAGE_PIN K1    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[0] }];
 set_property -dict { PACKAGE_PIN F6    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[1] }];
-set_property -dict { PACKAGE_PIN J2    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[2] }];
-set_property -dict { PACKAGE_PIN G6    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[3] }];
+set_property -dict { PACKAGE_PIN J2    IOSTANDARD LVCMOS33 PULLUP true } [get_ports { PMOD_JC_io[2] }];
+set_property -dict { PACKAGE_PIN G6    IOSTANDARD LVCMOS33 PULLUP true } [get_ports { PMOD_JC_io[3] }];
 set_property -dict { PACKAGE_PIN E7    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[4] }];
 set_property -dict { PACKAGE_PIN J3    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[5] }];
 set_property -dict { PACKAGE_PIN J4    IOSTANDARD LVCMOS33 } [get_ports { PMOD_JC_io[6] }];
@@ -189,3 +189,16 @@ set_property -dict { PACKAGE_PIN C2    IOSTANDARD LVCMOS33 PULLUP true } [get_po
 set_property -dict { PACKAGE_PIN E1    IOSTANDARD LVCMOS33 } [get_ports { SD_DAT_o[1] }];
 set_property -dict { PACKAGE_PIN F1    IOSTANDARD LVCMOS33 } [get_ports { SD_DAT_o[2] }];
 set_property -dict { PACKAGE_PIN D2    IOSTANDARD LVCMOS33 } [get_ports { SD_DAT_o[3] }];
+
+## =========================================================================================================================
+## Acelerômetro ADXL362 (SPI, chip select 0), sensor de temperatura ADT7420 (I²C) e saída de áudio mono (Nexys A7)
+## =========================================================================================================================
+
+set_property -dict { PACKAGE_PIN E15   IOSTANDARD LVCMOS33 PULLUP true } [get_ports { ACL_MISO_i }];
+set_property -dict { PACKAGE_PIN F14   IOSTANDARD LVCMOS33 } [get_ports { ACL_MOSI_o }];
+set_property -dict { PACKAGE_PIN F15   IOSTANDARD LVCMOS33 } [get_ports { ACL_SCLK_o }];
+set_property -dict { PACKAGE_PIN D15   IOSTANDARD LVCMOS33 } [get_ports { ACL_CSN_o }];
+set_property -dict { PACKAGE_PIN C14   IOSTANDARD LVCMOS33 PULLUP true } [get_ports { TMP_SCL_io }];
+set_property -dict { PACKAGE_PIN C15   IOSTANDARD LVCMOS33 PULLUP true } [get_ports { TMP_SDA_io }];
+set_property -dict { PACKAGE_PIN A11   IOSTANDARD LVCMOS33 } [get_ports { AUD_PWM_o }];
+set_property -dict { PACKAGE_PIN D12   IOSTANDARD LVCMOS33 } [get_ports { AUD_SD_o }];

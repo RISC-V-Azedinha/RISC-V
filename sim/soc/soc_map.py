@@ -8,9 +8,9 @@ Mapa de memória e interrupções do SoC para os testes Cocotb.
 """
 
 CLK_HZ = 100000000
-VERSION = (3, 0, 0)
-VERSION_WORD = 0x030000
-FEATURES = 0x00001FFF
+VERSION = (3, 1, 0)
+VERSION_WORD = 0x030100
+FEATURES = 0x0000FFFF
 FEATURES_BOARD = 0x00001000
 
 ROM_BASE   = 0x00000000
@@ -26,12 +26,18 @@ SD_BASE    = 0x10003000
 UART2_BASE = 0x10001000
 SYSID_BASE = 0x10006000
 DDR2_BASE  = 0xC0000000
+SPI_BASE   = 0x10007000
+I2C_BASE   = 0x10008000
+TIMER_BASE = 0x10009000
 
 UART_IRQ   = 1
 GPIO_IRQ   = 4
 NPU_IRQ    = 3
 DMA_IRQ    = 2
 UART2_IRQ  = 5
+SPI_IRQ    = 6
+I2C_IRQ    = 7
+TIMER_IRQ  = 8
 
 WINDOW = {
     'rom': 0x10000000,
@@ -47,6 +53,9 @@ WINDOW = {
     'uart2': 0x1000,
     'sysid': 0x1000,
     'ddr2': 0x10000000,
+    'spi': 0x1000,
+    'i2c': 0x1000,
+    'timer': 0x1000,
 }
 
 ENABLED = {
@@ -63,6 +72,9 @@ ENABLED = {
     'uart2': True,
     'sysid': True,
     'ddr2': True,
+    'spi': True,
+    'i2c': True,
+    'timer': True,
 }
 
 BUS = {
@@ -79,6 +91,9 @@ BUS = {
     'uart2': 'apb',
     'sysid': 'apb',
     'ddr2': 'axi',
+    'spi': 'apb',
+    'i2c': 'apb',
+    'timer': 'apb',
 }
 
 PMA = {
@@ -95,4 +110,7 @@ PMA = {
     'uart2': (),
     'sysid': (),
     'ddr2': ('exec', 'cacheable', 'idempotent'),
+    'spi': (),
+    'i2c': (),
+    'timer': (),
 }
