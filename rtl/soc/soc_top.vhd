@@ -209,6 +209,8 @@ architecture rtl of soc_top is
         return C_SOC_FEATURES and not C_SOC_FEATURES_BOARD;
     end function;
     signal s_ddr_req                  : axi4_req_t;
+    signal s_ddr_cpu_req              : bus_req_t;
+    signal s_ddr_cpu_rsp              : bus_rsp_t;
     signal s_ddr_rsp                  : axi4_rsp_t;
     signal s_sysid_status             : std_logic_vector(31 downto 0);
 
@@ -420,7 +422,7 @@ begin
     -- ROTEADOR DAS PORTAS DO NÚCLEO
     -- ============================================================================================================
     U_ROUTER: entity work.cpu_mem_router
-        generic map (PIPE_IF => C_PIPE)
+        generic map (PIPE_IF => C_PIPE, G_DDR2 => C_HAS_DDR2)
         port map (
             clk_i       => CLK_i,
             rst_i       => s_sys_rst,
@@ -444,6 +446,8 @@ begin
             rom_b_rsp_i => s_rom_b_rsp,
             ram_b_req_o => s_ram_d_req,
             ram_b_rsp_i => s_ram_d_rsp,
+            ddr_req_o   => s_ddr_cpu_req,
+            ddr_rsp_i   => s_ddr_cpu_rsp,
             m_axil_o    => s_axm_req(C_M_CPU),
             m_axil_i    => s_axm_rsp(C_M_CPU)
         );
@@ -709,13 +713,16 @@ begin
     end generate;
 
     -- ============================================================================================================
-    -- DDR2 (etapa 2a: cada acesso vira uma transação AXI4 de uma batida; a cache vem na etapa 2b)
+    -- DDR2: a cache do controlador, com a porta da CPU (dados da região 0xC, direto do roteador) e a do DMA (no
+    -- crossbar); as faltas vão ao MIG pela porta AXI4 de 128 bits
     -- ============================================================================================================
     GEN_DDR2: if C_HAS_DDR2 generate
-        U_DDR2: entity work.ddr2_ctrl
+        U_DDR2: entity work.ddr2_cache
             port map (
                 clk_i    => CLK_i,
                 rst_i    => s_sys_rst,
+                cpu_req_i => s_ddr_cpu_req,
+                cpu_rsp_o => s_ddr_cpu_rsp,
                 s_axil_i => s_axs_req(AXS_DDR2),
                 s_axil_o => s_axs_rsp(AXS_DDR2),
                 m_axi_o  => s_ddr_req,
@@ -739,6 +746,7 @@ begin
                       arlen => (others => '0'), arsize => (others => '0'), arburst => (others => '0'),
                       arcache => (others => '0'), arprot => (others => '0'), arvalid => '0', rready => '0');
         s_sysid_status <= (others => '0');
+        s_ddr_cpu_rsp  <= C_BUS_RSP_NONE;
     end generate;
 
     -- Porta AXI4 da DDR2 (sinais soltos: o simulador e o topo da placa não enxergam records)

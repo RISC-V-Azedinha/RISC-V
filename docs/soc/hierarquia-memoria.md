@@ -179,7 +179,7 @@ Por dentro, o controlador tem duas partes:
 
 ### Estado da etapa 2a
 
-Feita: o controlador sem *cache* (`ddr2_ctrl`), os topos das placas, o MIG e o conversor de relógio, o `STATUS` no `sysid` e o `ddr2_test`. Na Nexys A7, a calibração termina em 229 µs, e os 128 MB passam no teste: linhas de endereço, bytes e meias palavras e a varredura inteira. Sem *cache*, cada acesso é uma transação AXI4 de uma batida e atravessa o conversor de relógio duas vezes:
+Feita: o controlador sem *cache* (`ddr2_ctrl`, trocado na 2b pela *cache*), os topos das placas, o MIG e o conversor de relógio, o `STATUS` no `sysid` e o `ddr2_test`. Na Nexys A7, a calibração termina em 229 µs, e os 128 MB passam no teste: linhas de endereço, bytes e meias palavras e a varredura inteira. Sem *cache*, cada acesso é uma transação AXI4 de uma batida e atravessa o conversor de relógio duas vezes:
 
 | Medida (Nexys A7, CPU *pipeline*) | Sem *cache* (2a) |
 |---|---|
@@ -189,6 +189,34 @@ Feita: o controlador sem *cache* (`ddr2_ctrl`), os topos das placas, o MIG e o c
 
 O DMA não ganha com as transações pendentes, porque o controlador atende uma leitura por vez. A *cache* da 2b, com linhas inteiras por rajada e o *buffer* de linha do DMA, é o que deve aproximar a banda da DDR2 da banda da BRAM.
 
+### Estado da etapa 2b
+
+Feita: a *cache* (`ddr2_cache.vhd`) no lugar do `ddr2_ctrl`, com a porta da CPU ligada direto ao roteador (dados da região `0xC`), a porta do DMA no *crossbar* e a porta AXI4 de 128 bits até o conversor de relógio. O que ficou diferente do desenho abaixo, e por quê:
+
+- **Uma linha são 2 batidas de 128 bits.** A rajada é `INCR` de 2 batidas, e a palavra pedida sai quando a linha inteira chega: com 2 batidas, a `WRAP` e a "palavra pedida primeiro" não ganham quase nada.
+- **Dados em 4 BRAM36 de 512 × 32**, uma por faixa de 32 bits da batida, com as duas portas lendo e escrevendo 128 bits. A porta A atende a CPU, a escrita de volta e o preenchimento; a porta B, os acertos do DMA. As *tags* ficam numa LUTRAM com duas leituras; os bits de suja, em *flip-flops*.
+- **O *buffer* de linha do DMA não busca a linha seguinte.** As leituras sequenciais pagam uma rajada a cada 8 palavras; a pré-busca fica para quando a medida pedir.
+- **A escrita do DMA que erra** vai direto à DDR2, uma batida com `WSTRB`, sem *buffer* de escrita.
+- **Coerência entre as portas** (tudo no *hardware*, o *software* não faz nada): o DMA só escreve direto na DDR2 com a máquina da CPU parada, e a CPU só começa uma falta com o DMA fora de uma escrita. Assim o preenchimento nunca lê a DDR2 antes de uma escrita do DMA que veio antes. A linha em troca fica inválida durante o preenchimento, o *buffer* do DMA é descartado quando alguém escreve na linha dele, e as duas portas não usam o mesmo endereço da BRAM no mesmo ciclo (a CPU espera um).
+- **Erros:** a DDR2 não devolve erros (o MIG sempre responde `OKAY`), então a porta da CPU não tem um. Um endereço além dos 128 MB dá `DECERR` na porta do DMA, e o roteador manda os da CPU pelo *crossbar*, que também responde `DECERR`. A fonte de interrupção para erro na escrita de volta não foi feita.
+
+Verificação: `test_ddr2_cache.py` (latência dos acertos, escrita de volta, DMA com acerto, falta, *buffer* e `DECERR`, acerto durante uma falta nas duas direções e tráfego aleatório nas duas portas contra um modelo) e o `ddr2_test` no SoC, que agora também mede os acertos e confere a coerência com o DMA escrevendo por cima de linhas sujas da CPU.
+
+Medidas na Nexys A7 (CPU *pipeline*, mesmo `ddr2_test` da 2a):
+
+| Medida | Sem *cache* (2a) | Com *cache* (2b) |
+|---|---|---|
+| Escrita sequencial da CPU, por palavra (com o laço) | 40,6 ciclos | 24,2 ciclos |
+| Leitura sequencial da CPU, por palavra (com o laço) | 69,0 ciclos | 22,8 ciclos |
+| DMA DDR2 → RAM, 4.096 palavras | 203.580 ciclos (49,7 por palavra) | 38.292 ciclos (9,3 por palavra) |
+| Soma de 1.024 palavras já na *cache* | — | 6.149 ciclos (na RAM: 5.124) |
+
+Na varredura sequencial, cada linha de 8 palavras custa uma falta, e a vítima suja volta para a DDR2 antes: é o pior caso da *cache*. Um acerto custa 2 ciclos, leitura ou escrita, e o laço da soma fica só 1 ciclo por palavra atrás da RAM, que tem a pré-busca da porta D. O DMA, com uma rajada por linha no *buffer*, ficou 5,3 vezes mais rápido.
+
+**A escrita que acerta responde no ciclo seguinte**, e não no mesmo ciclo como na RAM. Com a resposta no mesmo ciclo, o `rdy` passava pela leitura da LUTRAM das *tags* e pela comparação antes de chegar ao núcleo, que decide o PC com ele: WNS de −0,471 ns. Com o `rdy` registrado, a escrita na DDR2 custa um ciclo a mais e a temporização fecha.
+
+**Custo e temporização:** a *cache* ocupa 1.458 LUTs (160 delas de LUTRAM), 1.053 *flip-flops* e 4 BRAM36; o MIG, 3.917 LUTs e 3.600 *flip-flops*; o conversor de relógio, 417 LUTs e 1.146 *flip-flops*. O SoC da Nexys A7 inteiro tem 18.734 LUTs e 17.236 *flip-flops*, com WNS de +0,246 ns. O *script* de implementação tenta estratégias até chegar a +0,2 ns ([Síntese e implementação](../desenvolvimento/sintese.md)); nesta síntese, a primeira bastou.
+
 ### A cache
 
 | Parâmetro | Valor |
@@ -196,7 +224,7 @@ O DMA não ganha com as transações pendentes, porque o controlador atende uma 
 | Tamanho | 8 KB, mapeamento direto (2 vias com LRU de 1 bit, se a medida justificar) |
 | Linha | 32 bytes (8 palavras), 256 linhas |
 | Divisão do endereço | palavra `[4:2]`, índice `[12:5]`, *tag* `[26:13]` (14 bits) |
-| Dados | 2 BRAM36 (2048 × 32), com escrita por byte. Uma porta atende os acessos, a outra o preenchimento e a escrita de volta |
+| Dados | 4 BRAM36 (512 × 32 cada, uma por faixa da batida de 128 bits), com escrita por byte. A porta A atende a CPU, o preenchimento e a escrita de volta; a porta B, os acertos do DMA |
 | *Tags* | LUTRAM (256 × 14); bits de válida e suja em *flip-flops* |
 | Política | *write-back* com *write-allocate* |
 
@@ -247,10 +275,10 @@ Cada busca na DDR2 custa 2 ciclos num acerto, então o código que roda da DDR2 
 | Bloco | BRAM36 hoje | BRAM36 depois |
 |---|---:|---:|
 | RAM principal (256 KB) | 64 | 64 |
-| *Cache* da DDR2 (dados) | — | 2 |
-| FIFOs dos conversores da DDR2 | — | ~2 |
+| *Cache* da DDR2 (dados) | — | 4 |
+| FIFOs do conversor de relógio da DDR2 | — | 0 (em LUTRAM) |
 | Memória de vídeo, NPU, DMA e Boot ROM | 43,5 | 43,5 |
-| **Total (de 135)** | **107,5 (79,6%)** | **~111,5 (~83%)** |
+| **Total (de 135)** | **107,5 (79,6%)** | **111,5 (82,6%)** |
 
 Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 1. dimensionar a memória de vídeo pelas 76.800 posições que ela usa;
@@ -260,7 +288,7 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 
 | Arquivo | Mudança |
 |---|---|
-| `rtl/soc/ddr2_ctrl.vhd` | 2a: o subordinado AXI4-Lite traduzido para AXI4 de 128 bits, uma batida por acesso; na 2b, a *cache*, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas |
+| `rtl/soc/ddr2_cache.vhd` | A *cache* (2b), com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas; na 2a, o `ddr2_ctrl`, uma batida por acesso |
 | `rtl/fpga/nexys_a7_top.vhd`, `nexys4_top.vhd` | novos, só na síntese: o topo de cada placa; o da Nexys A7 tem o MMCM de 200 MHz, o MIG e o conversor de relógio (os pinos da DDR2 vêm do MIG) |
 | `fpga/ip/ddr2_mig.prj`, `fpga/scripts/ip_ddr2.tcl` | novos: a configuração do MIG (adaptada da Digilent) e a geração dos IPs |
 | `rtl/soc/cpu_mem_router.vhd` | a busca e os dados da região `0xC` vão à porta da CPU no controlador |

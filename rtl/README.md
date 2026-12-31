@@ -28,7 +28,7 @@ O que liga o núcleo às memórias e aos periféricos.
 | `dma_controller.vhd` | DMA: dois gerenciadores AXI4-Lite e configuração pelo APB |
 | `clint.vhd`, `plic.vhd` | Controladores de interrupção |
 | `debug_controller.vhd` | Depurador pela UART |
-| `ddr2_ctrl.vhd` | Controlador da DDR2, lado do SoC: o subordinado AXI4-Lite da região `0xC` traduzido para a porta AXI4 de 128 bits do MIG |
+| `ddr2_cache.vhd` | *Cache* da DDR2 (8 KB, *write-back*), lado do SoC: a porta da CPU (dados da região `0xC`, direto do roteador), a porta AXI4-Lite do DMA, que não aloca linhas, e a porta AXI4 de 128 bits até o MIG |
 | `axil_decerr.vhd` | Subordinado que responde DECERR a tudo: ocupa a porta de um bloco que a placa não tem (a DDR2 na Nexys 4) |
 
 ## Topos das placas (`rtl/fpga/`)

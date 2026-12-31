@@ -1,10 +1,10 @@
 ------------------------------------------------------------------------------------------------------------------
 --
--- File: ddr2_ctrl_wrapper.vhd
+-- File: ddr2_cache_wrapper.vhd
 --
--- Descrição : Wrapper de simulação do ddr2_ctrl com portas planas, no padrão de nomes do cocotbext-axi: o
---             subordinado AXI4-Lite (s_axil_*) e o gerenciador AXI4 de 128 bits (m_axi_*), atendido no teste
---             pelo modelo AxiRam.
+-- Descrição : Wrapper de simulação do ddr2_cache com portas planas: a porta da CPU (vld/rdy), o subordinado
+--             AXI4-Lite do DMA (s_axil_*) e o gerenciador AXI4 de 128 bits (m_axi_*), atendido no teste pelo modelo
+--             AxiRam do cocotbext-axi.
 --
 ------------------------------------------------------------------------------------------------------------------
 
@@ -12,13 +12,16 @@ library ieee;
 use ieee.std_logic_1164.all;
 use work.bus_pkg.all;
 
-entity ddr2_ctrl_wrapper is
-    generic (
-        G_ADDR_WIDTH : integer := 16
-    );
+entity ddr2_cache_wrapper is
     port (
         clk_i                 : in  std_logic;
         rst_i                 : in  std_logic;
+        cpu_vld               : in  std_logic;
+        cpu_addr              : in  std_logic_vector(31 downto 0);
+        cpu_wdata             : in  std_logic_vector(31 downto 0);
+        cpu_we                : in  std_logic_vector(3 downto 0);
+        cpu_rdata             : out std_logic_vector(31 downto 0);
+        cpu_rdy               : out std_logic;
         s_axil_awaddr        : in  std_logic_vector(31 downto 0);
         s_axil_awprot        : in  std_logic_vector(2 downto 0);
         s_axil_awvalid       : in  std_logic;
@@ -74,16 +77,24 @@ entity ddr2_ctrl_wrapper is
     );
 end entity;
 
-architecture sim of ddr2_ctrl_wrapper is
-    signal s_req : axil_req_t;
-    signal s_rsp : axil_rsp_t;
-    signal m_req : axi4_req_t;
-    signal m_rsp : axi4_rsp_t;
+architecture sim of ddr2_cache_wrapper is
+    signal s_creq : bus_req_t;
+    signal s_crsp : bus_rsp_t;
+    signal s_req  : axil_req_t;
+    signal s_rsp  : axil_rsp_t;
+    signal m_req  : axi4_req_t;
+    signal m_rsp  : axi4_rsp_t;
 begin
-    U_DUT: entity work.ddr2_ctrl
-        generic map (G_ADDR_WIDTH => G_ADDR_WIDTH)
-        port map (clk_i => clk_i, rst_i => rst_i, s_axil_i => s_req, s_axil_o => s_rsp, m_axi_o => m_req, m_axi_i => m_rsp);
+    U_DUT: entity work.ddr2_cache
+        port map (clk_i => clk_i, rst_i => rst_i, cpu_req_i => s_creq, cpu_rsp_o => s_crsp,
+                  s_axil_i => s_req, s_axil_o => s_rsp, m_axi_o => m_req, m_axi_i => m_rsp);
 
+    s_creq.vld  <= cpu_vld;
+    s_creq.addr <= cpu_addr;
+    s_creq.data <= cpu_wdata;
+    s_creq.we   <= cpu_we;
+    cpu_rdata   <= s_crsp.data;
+    cpu_rdy     <= s_crsp.rdy;
     s_req.awaddr <= s_axil_awaddr;
     s_req.awprot <= s_axil_awprot;
     s_req.awvalid <= s_axil_awvalid;

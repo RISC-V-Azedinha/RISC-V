@@ -270,15 +270,15 @@ targets:
       - sim/soc/unit/test_banked_ram.py
       wrapper_top: banked_ram_wrapper
       wrapper_src: sim/soc/wrappers/banked_ram_wrapper.vhd
-    ddr2_ctrl:
+    ddr2_cache:
       deps:
       - rtl/soc/soc_map_pkg.vhd
       - rtl/soc/bus_pkg.vhd
-      - rtl/soc/ddr2_ctrl.vhd
-      - sim/soc/wrappers/ddr2_ctrl_wrapper.vhd
-      - sim/soc/unit/test_ddr2_ctrl.py
-      wrapper_top: ddr2_ctrl_wrapper
-      wrapper_src: sim/soc/wrappers/ddr2_ctrl_wrapper.vhd
+      - rtl/soc/ddr2_cache.vhd
+      - sim/soc/wrappers/ddr2_cache_wrapper.vhd
+      - sim/soc/unit/test_ddr2_cache.py
+      wrapper_top: ddr2_cache_wrapper
+      wrapper_src: sim/soc/wrappers/ddr2_cache_wrapper.vhd
     soc_top:
     - rtl/soc/axil_slice.vhd
     - rtl/soc/soc_map_pkg.vhd
@@ -290,7 +290,7 @@ targets:
     - rtl/soc/boot_rom.vhd
     - rtl/soc/clint.vhd
     - rtl/soc/cpu_mem_router.vhd
-    - rtl/soc/ddr2_ctrl.vhd
+    - rtl/soc/ddr2_cache.vhd
     - rtl/soc/debug_controller.vhd
     - rtl/soc/dma_controller.vhd
     - rtl/soc/plic.vhd

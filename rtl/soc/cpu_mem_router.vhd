@@ -10,7 +10,9 @@
 --             Dados: os da RAM (região 0x8) vão à porta D dela, direto, com a latência de hoje (memória local,
 --             como uma TCM). Os da Boot ROM (região 0x0, só leitura) vão à porta B dela, também direto: só a CPU usa
 --             essa porta, e a ROM fica fora do crossbar. A ROM responde no ciclo seguinte; uma escrita termina sem
---             efeito. Os demais viram transações AXI4-Lite no gerenciador da CPU: um acesso por vez, com o
+--             efeito. Os da DDR2 (região 0xC, com G_DDR2) vão à porta da CPU na cache do controlador, direto,
+--             com a latência da RAM nos acertos; um endereço além dos 128 MB segue pelo crossbar (DECERR).
+--             Os demais viram transações AXI4-Lite no gerenciador da CPU: um acesso por vez, com o
 --             RRESP/BRESP de erro virando load/store access fault no núcleo.
 --
 --             Interface de dados do núcleo: o pedido (vld, endereço, dado e máscara de bytes) fica estável até
@@ -29,7 +31,8 @@ use work.bus_pkg.all;
 
 entity cpu_mem_router is
     generic (
-        PIPE_IF : boolean := false             -- Busca em pipeline (resposta das instruções no ciclo seguinte)
+        PIPE_IF : boolean := false;            -- Busca em pipeline (resposta das instruções no ciclo seguinte)
+        G_DDR2  : boolean := false             -- Há DDR2: os dados da região 0xC vão à porta da CPU na cache
     );
     port (
         clk_i        : in  std_logic;
@@ -63,6 +66,10 @@ entity cpu_mem_router is
         ram_b_req_o  : out bus_req_t;
         ram_b_rsp_i  : in  bus_rsp_t;
 
+        -- Porta da CPU na cache da DDR2 (dados da região 0xC)
+        ddr_req_o    : out bus_req_t;
+        ddr_rsp_i    : in  bus_rsp_t := C_BUS_RSP_NONE;
+
         -- Gerenciador AXI4-Lite da CPU
         m_axil_o     : out axil_req_t;
         m_axil_i     : in  axil_rsp_t
@@ -81,6 +88,7 @@ architecture rtl of cpu_mem_router is
     signal s_if_ok   : boolean;
     signal s_d_ram   : std_logic;
     signal s_d_rom   : std_logic;
+    signal s_d_ddr   : std_logic;
     signal r_rom_rsp : std_logic := '0';  -- Ciclo da resposta da ROM (o pedido atendido ainda está na porta)
     signal s_axi_rd  : std_logic;          -- Pedido de leitura para o AXI, em repouso
     signal s_axi_wr  : std_logic;          -- Pedido de escrita para o AXI, em repouso
@@ -153,6 +161,13 @@ begin
 
     s_d_ram <= '1' when decodifica(dmem_addr_i) = SUB_RAM else '0';
     s_d_rom <= '1' when decodifica(dmem_addr_i) = SUB_ROM else '0';
+    s_d_ddr <= '1' when G_DDR2 and decodifica(dmem_addr_i) = SUB_DDR2 and dmem_addr_i(27) = '0' else '0';
+
+    -- DDR2: como a porta D da RAM (a cache guarda o pedido que acabou de responder)
+    ddr_req_o.addr <= dmem_addr_i;
+    ddr_req_o.data <= dmem_data_i;
+    ddr_req_o.we   <= dmem_we_i;
+    ddr_req_o.vld  <= dmem_vld_i and s_d_ddr;
 
     -- ROM: o rdy dela é o vld do ciclo anterior. A guarda (r_rom_rsp) não deixa o pedido que acabou de ser
     -- respondido, ainda na porta, virar um acesso novo.
@@ -177,8 +192,8 @@ begin
     ram_b_req_o.we   <= dmem_we_i;
     ram_b_req_o.vld  <= dmem_vld_i and s_d_ram;
 
-    s_axi_rd <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and s_d_rom = '0' and dmem_we_i = "0000" else '0';
-    s_axi_wr <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and s_d_rom = '0' and dmem_we_i /= "0000" else '0';
+    s_axi_rd <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and s_d_rom = '0' and s_d_ddr = '0' and dmem_we_i = "0000" else '0';
+    s_axi_wr <= '1' when r_state = S_IDLE and dmem_vld_i = '1' and s_d_ram = '0' and s_d_rom = '0' and s_d_ddr = '0' and dmem_we_i /= "0000" else '0';
 
     m_axil_o.araddr  <= dmem_addr_i;
     m_axil_o.arprot  <= "000";                 -- Acesso de dados, privilegiado não, seguro
@@ -197,14 +212,16 @@ begin
 
     dmem_data_o <= ram_b_rsp_i.data when s_d_ram = '1' else
                    rom_b_rsp_i.data when s_d_rom = '1' else
+                   ddr_rsp_i.data   when s_d_ddr = '1' else
                    m_axil_i.rdata;
     dmem_rdy_o  <= ram_b_rsp_i.rdy  when s_d_ram = '1' else
                    r_rom_rsp        when s_d_rom = '1' else
+                   ddr_rsp_i.rdy    when s_d_ddr = '1' else
                    m_axil_i.rvalid  when r_state = S_WAIT_R else
                    m_axil_i.bvalid  when r_state = S_WAIT_B else
                    '0';
-    dmem_err_o  <= m_axil_i.rresp(1) when r_state = S_WAIT_R and s_d_ram = '0' and s_d_rom = '0' else
-                   m_axil_i.bresp(1) when r_state = S_WAIT_B and s_d_ram = '0' and s_d_rom = '0' else
+    dmem_err_o  <= m_axil_i.rresp(1) when r_state = S_WAIT_R and s_d_ram = '0' and s_d_rom = '0' and s_d_ddr = '0' else
+                   m_axil_i.bresp(1) when r_state = S_WAIT_B and s_d_ram = '0' and s_d_rom = '0' and s_d_ddr = '0' else
                    '0';
 
     process(clk_i)

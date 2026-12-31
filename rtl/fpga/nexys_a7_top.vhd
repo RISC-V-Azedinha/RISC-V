@@ -9,7 +9,7 @@
 --
 --     soc_top ── AXI4 128 bits (relógio do SoC) ──► ddr2_cdc ── AXI4 (ui_clk, 81,25 MHz) ──► ddr2_mig ──► DDR2
 --
--- O controlador do lado do SoC (ddr2_ctrl, e a cache nas etapas seguintes) fica dentro do soc_top, no relógio
+-- O controlador do lado do SoC (a cache, ddr2_cache) fica dentro do soc_top, no relógio
 -- dele; aqui ficam só o MIG, o conversor de relógio (axi_clock_converter) e os resets. O fim da calibração do
 -- MIG passa por dois flip-flops para o relógio do SoC e vai ao sysid.
 ------------------------------------------------------------------------------------------------------------------

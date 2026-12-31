@@ -1,5 +1,5 @@
 /*
- * ddr2_test.c - Teste da DDR2 de 128 MB (etapa 2a do plano da memória, #106).
+ * ddr2_test.c - Teste da DDR2 de 128 MB e da cache dela (etapas 2a e 2b do plano da memória, #106).
  *
  * Na Nexys A7:
  *   1. espera a calibração do controlador (bit DDR2_OK do sysid);
@@ -7,7 +7,9 @@
  *      confere que nenhum sobrescreveu outro (linha de endereço presa ou trocada);
  *   3. bytes e meias palavras: escritas parciais numa palavra e nas vizinhas;
  *   4. os 128 MB inteiros: escreve uma sequência que depende do endereço e confere, medindo os ciclos por palavra;
- *   5. vazão do DMA: copia 16 KB da DDR2 para a RAM e confere.
+ *   5. vazão do DMA: copia 16 KB da DDR2 para a RAM e confere;
+ *   6. acertos da cache (etapa 2b): soma 4 KB já na cache e compara com a mesma soma na RAM;
+ *   7. coerência: a CPU suja linhas na cache, o DMA copia da RAM por cima (acertos e faltas) e a CPU confere.
  *
  * Na Nexys 4 (sem DDR2): o bit da DDR2 no sysid está em 0, e um acesso à região 0xC gera exceção de acesso.
  *
@@ -34,6 +36,7 @@
 #endif
 #define PALAVRAS  (SOC_DDR2_SIZE / 4u)
 #define RAM_DST   0x80020000u
+#define ACERTO_PAL 1024u                 /* 4 KB: cabem na cache de 8 KB */
 
 static volatile uint32_t g_mcause;
 
@@ -151,6 +154,33 @@ int main(void) {
     for (uint32_t i = 0; i < DMA_PAL; i++) if (dst[i] != padrao(i, semente)) falha("DMA");
     hal_uart_puts("DMA DDR2 -> RAM: "); putdec(DMA_PAL); hal_uart_puts(" palavras em "); putdec(c_dma);
     hal_uart_puts(" ciclos\r\n");
+
+    /* 6. Acertos: 4 KB lidos uma vez (vêm para a cache) e somados de novo; a mesma soma na RAM */
+    volatile uint32_t *ram = (volatile uint32_t *)RAM_DST;
+    uint32_t soma = 0, soma_r = 0;
+    for (uint32_t i = 0; i < ACERTO_PAL; i++) soma += DDR2[i];
+    c0 = ciclos();
+    for (uint32_t i = 0; i < ACERTO_PAL; i++) soma_r += DDR2[i];
+    uint32_t c_hit = ciclos() - c0;
+    if (soma_r != soma) falha("acertos");
+    c0 = ciclos();
+    for (uint32_t i = 0; i < ACERTO_PAL; i++) soma_r += ram[i];
+    uint32_t c_ram = ciclos() - c0;
+    hal_uart_puts("acertos: "); putdec(ACERTO_PAL); hal_uart_puts(" leituras em "); putdec(c_hit);
+    hal_uart_puts(" ciclos (na RAM: "); putdec(c_ram); hal_uart_puts(")\r\n");
+
+    /* 7. Coerência: a CPU suja a primeira metade da região (linhas na cache), e o DMA copia por cima a região
+     * inteira, vinda da RAM: escritas que acertam (metade suja) e que faltam (direto na DDR2) */
+    for (uint32_t i = 0; i < DMA_PAL / 2; i++) DDR2[i] = ~padrao(i, semente);
+    for (uint32_t i = 0; i < DMA_PAL; i++) ram[i] = padrao(i, semente ^ 0xA5A5A5A5u);
+    dma->SRC = RAM_DST;
+    dma->DST = SOC_DDR2_BASE;
+    dma->CNT = DMA_PAL;
+    dma->CTRL = DMA_CTRL_START;
+    while (dma->CTRL & DMA_CTRL_BUSY) { }
+    if (dma->CTRL & DMA_CTRL_ERROR) falha("DMA RAM -> DDR2 com erro");
+    for (uint32_t i = 0; i < DMA_PAL; i++) if (DDR2[i] != padrao(i, semente ^ 0xA5A5A5A5u)) falha("coerencia");
+    hal_uart_puts("coerencia CPU/DMA: ok\r\n");
 
     hal_uart_puts("TESTE PASS\r\n");
     for (;;) { }

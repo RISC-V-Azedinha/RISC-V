@@ -130,44 +130,84 @@ report_utilization -file $rptDir/utilization_synth.rpt
 puts "\n--------------------------------------------------------------------------------------------------------------------------------"
 puts ">>> [4/6] Opt, Place & Route...\n"
 
-# Incerteza extra da implementação, em ns (veja abaixo); pode ser mudada por OVERCONSTRAINT no ambiente
-set overconstraint [expr {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne "" ? $::env(OVERCONSTRAINT) : 0.5}]
+# Meta de folga do projeto: +0,2 ns, para absorver a variação entre placas, temperatura e sínteses
+set wnsMeta 0.2
+
+# Estratégias de implementação: {incerteza extra (ns), diretiva do placement}. O resultado varia muito com o
+# posicionamento inicial (a mesma síntese vai de +0,02 a +0,39 ns conforme a estratégia), então o build tenta uma
+# por vez, do mesmo checkpoint, e para na primeira que chega à meta; se nenhuma chega, fica com a melhor.
+# OVERCONSTRAINT no ambiente troca a incerteza da primeira; FPGA_TENTATIVAS limita quantas são tentadas.
+set estrategias {
+    {0.5 ExtraTimingOpt}
+    {0.7 ExtraTimingOpt}
+    {0.5 ExtraPostPlacementOpt}
+    {0.6 ExtraNetDelay_high}
+}
+if {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne ""} {
+    lset estrategias 0 0 $::env(OVERCONSTRAINT)
+}
+if {[info exists ::env(FPGA_TENTATIVAS)] && $::env(FPGA_TENTATIVAS) ne ""} {
+    set estrategias [lrange $estrategias 0 [expr {$::env(FPGA_TENTATIVAS) - 1}]]
+}
 
 if {[catch {
-    # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre as BRAMs,
-    # o barramento e o núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
-    # Super-restrição: 0,5 ns de incerteza a mais em toda a implementação (placement, otimização física e
-    # roteamento). As ferramentas trabalham para um relógio de 9,5 ns, e a folga sobra no fim. Tirar a incerteza
-    # antes do roteamento, como era antes, deixava o roteador parar em WNS = 0; mantendo-a, a mesma síntese fechou
-    # com +0,475 ns. A meta do projeto é WNS >= +0,2 ns (veja o aviso abaixo).
-    set_clock_uncertainty -setup $overconstraint [get_clocks]
-    place_design -directive ExtraTimingOpt -quiet
-    # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
-    phys_opt_design -directive AggressiveExplore -quiet
-    route_design -directive Explore -quiet
-    # Uma passada pós-roteamento ainda melhora os piores caminhos
-    phys_opt_design -directive AggressiveExplore -quiet
-    # A restrição volta ao normal: o WNS abaixo e os relatórios são os do relógio real de 10 ns
-    set_clock_uncertainty -setup 0.0 [get_clocks]
+    write_checkpoint -force $dcpDir/post_opt.dcp
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
     puts "$err"
     exit 1
 }
 
-write_checkpoint -force $dcpDir/post_route.dcp
+set melhor ""
+set melhorWns -1e9
+set n 0
+foreach e $estrategias {
+    lassign $e incerteza diretiva
+    incr n
+    puts ">>> Tentativa $n/[llength $estrategias]: incerteza extra de $incerteza ns, placement $diretiva"
+    if {[catch {
+        if {$n > 1} { open_checkpoint $dcpDir/post_opt.dcp }
+        # Super-restrição: a incerteza extra vale em toda a implementação (placement, otimização física e
+        # roteamento). As ferramentas trabalham para um relógio mais curto, e a folga sobra no fim; tirá-la antes do
+        # roteamento deixava o roteador parar em WNS = 0.
+        set_clock_uncertainty -setup $incerteza [get_clocks]
+        place_design -directive $diretiva -quiet
+        # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
+        phys_opt_design -directive AggressiveExplore -quiet
+        route_design -directive Explore -quiet
+        # Uma passada pós-roteamento ainda melhora os piores caminhos
+        phys_opt_design -directive AggressiveExplore -quiet
+        # A restrição volta ao normal: o WNS e os relatórios são os do relógio real
+        set_clock_uncertainty -setup 0.0 [get_clocks]
+    } err]} {
+        puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
+        puts "$err"
+        exit 1
+    }
+    set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
+    puts ">>> Tentativa $n: WNS = $wns ns"
+    if {$wns > $melhorWns} {
+        set melhorWns $wns
+        set melhor $n
+        write_checkpoint -force $dcpDir/post_route.dcp
+    }
+    if {$wns >= $wnsMeta} { break }
+}
+
+# Segue com a melhor tentativa (a última, se foi ela)
+if {$melhor != $n} {
+    open_checkpoint $dcpDir/post_route.dcp
+}
+set wns $melhorWns
 
 # Avisa se o timing não fechou: o bitstream é gerado mesmo assim, mas pode falhar na placa
-set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
-# Meta de folga do projeto: +0,2 ns, para absorver a variação entre placas, temperatura e sínteses
-set wnsMeta 0.2
 if {$wns < 0} {
     puts "\n!!! ATENCAO: TIMING NAO FECHOU (WNS = $wns ns). Veja $rptDir/timing_summary.rpt !!!\n"
 } elseif {$wns < $wnsMeta} {
     puts "\n!!! ATENCAO: timing fechado com pouca folga (WNS = $wns ns, meta >= $wnsMeta ns). Veja $rptDir/timing_summary.rpt !!!\n"
 } else {
-    puts ">>> Timing fechado: WNS = $wns ns (meta >= $wnsMeta ns)"
+    puts ">>> Timing fechado: WNS = $wns ns (meta >= $wnsMeta ns, tentativa $melhor)"
 }
 report_utilization -file $rptDir/utilization_route.rpt
 report_timing_summary -file $rptDir/timing_summary.rpt
