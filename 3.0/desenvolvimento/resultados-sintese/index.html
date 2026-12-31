@@ -1,0 +1,2794 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="SoC RISC-V didático em VHDL — núcleo RV32I_Zicsr multiciclo, interconexão crossbar, DMA, periféricos e NPU, validado em FPGA.">
+      
+      
+      
+        <link rel="canonical" href="https://RISC-V-Azedinha.github.io/RISC-V/3.0/desenvolvimento/resultados-sintese/">
+      
+      
+        <link rel="prev" href="../sintese/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>Resultados da síntese - SoC RISC-V</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=IBM+Plex+Sans:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"IBM Plex Sans";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#resultados-da-sintese" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../.." title="SoC RISC-V" class="md-header__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SoC RISC-V
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Resultados da síntese
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Mudar para modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Mudar para modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../.." class="md-tabs__link">
+          
+  
+  
+  Início
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../processador/monociclo/" class="md-tabs__link">
+          
+  
+  
+  Processador
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../soc/interconexao/" class="md-tabs__link">
+          
+  
+  
+  SoC
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../perifericos/gpio/" class="md-tabs__link">
+          
+  
+  
+  Periféricos
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../software/build/" class="md-tabs__link">
+          
+  
+  
+  Software
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../aplicacoes/programas/" class="md-tabs__link">
+          
+  
+  
+  Aplicações
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../contribuindo/" class="md-tabs__link">
+          
+  
+  
+  Desenvolvimento
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="SoC RISC-V" class="md-nav__button md-logo" aria-label="SoC RISC-V" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="logo">
+
+    </a>
+    SoC RISC-V
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/RISC-V-Azedinha/RISC-V" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    RISC-V
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Início
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introdução
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../primeiros-passos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Primeiros passos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processador
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Processador
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/monociclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura monociclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/multiciclo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura multiciclo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/pipeline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microarquitetura pipeline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/extensao-m/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extensão M
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/csrs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSRs (Zicsr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../processador/interrupcoes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exceções e interrupções
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SoC
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    SoC
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/interconexao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Interconexão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/axi4-lite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Barramentos AXI4-Lite e APB
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/hierarquia/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/memoria-dma/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memória e DMA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/depuracao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Controlador de depuração
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/identificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identificação do SoC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../soc/hierarquia-memoria/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hierarquia de memória e armazenamento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Periféricos
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Periféricos
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/gpio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    GPIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/vga/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    VGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/sd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cartão microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Software
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/build/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compilação e build
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/boot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Boot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/linker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linker scripts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/freertos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FreeRTOS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/armazenamento/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Armazenamento no cartão
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/platformio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PlatformIO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../software/hal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HAL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Aplicações
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Aplicações
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/programas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Programas e testes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/servidores-npu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Servidores da NPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../aplicacoes/ferramentas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ferramentas do hospedeiro
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desenvolvimento
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Desenvolvimento
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contribuindo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Como contribuir
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verificacao/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verificação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sintese/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Síntese em FPGA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resultados da síntese
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Resultados da síntese
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#utilizacao-de-recursos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Utilização de recursos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recursos-por-bloco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recursos por bloco
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#temporizacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Temporização
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Temporização">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#perfis-e-nucleos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Perfis e núcleos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#caminho-critico" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caminho crítico
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frequencia-maxima-teste-a-125-mhz-v21-multiciclo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequência máxima: teste a 125 MHz (v2.1, multiciclo)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensao-m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#potencia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Potência
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#como-reproduzir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como reproduzir
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="Nesta página">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Nesta página
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#utilizacao-de-recursos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Utilização de recursos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recursos-por-bloco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recursos por bloco
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#temporizacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Temporização
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Temporização">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#perfis-e-nucleos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Perfis e núcleos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#caminho-critico" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caminho crítico
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#frequencia-maxima-teste-a-125-mhz-v21-multiciclo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frequência máxima: teste a 125 MHz (v2.1, multiciclo)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extensao-m" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extensão M
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#potencia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Potência
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#como-reproduzir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como reproduzir
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="resultados-da-sintese">Resultados da síntese<a class="headerlink" href="#resultados-da-sintese" title="Permanent link">&para;</a></h1>
+<p>Esta página resume os relatórios gerados pelo <code>make fpga-build</code> para a <strong>Nexys A7-100T</strong> (dispositivo <code>xc7a100tcsg324-1</code>), com o SoC completo da versão 3.0:
+- núcleo <em>pipeline</em> RV32IM;
+- <em>crossbar</em> AXI4-Lite e ponte APB;
+- Boot ROM de 8 KB e RAM em 4 bancos;
+- controlador DDR2, com a <em>cache</em> de 8 KB, o MIG e o conversor de relógio;
+- DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB.</p>
+<p>Os relatórios ficam em <code>build/fpga/&lt;placa&gt;/reports/</code> e são refeitos a cada síntese. Os números abaixo são dos <em>bitstreams</em> da release v3.0.0 (31/12/2026, Vivado 2025.2), depois do roteamento e da otimização física.</p>
+<table>
+<thead>
+<tr>
+<th>Relatório</th>
+<th>Conteúdo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>utilization_synth.rpt</code></td>
+<td>Recursos estimados após a síntese</td>
+</tr>
+<tr>
+<td><code>utilization_route.rpt</code></td>
+<td>Recursos após o roteamento (os números desta página)</td>
+</tr>
+<tr>
+<td><code>timing_summary.rpt</code></td>
+<td>Folgas de <em>setup</em> e <em>hold</em> e os caminhos mais lentos</td>
+</tr>
+<tr>
+<td><code>power.rpt</code></td>
+<td>Estimativa de consumo</td>
+</tr>
+</tbody>
+</table>
+<h2 id="utilizacao-de-recursos">Utilização de recursos<a class="headerlink" href="#utilizacao-de-recursos" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th style="text-align: right;">Nexys A7 (com DDR2)</th>
+<th style="text-align: right;">Utilização</th>
+<th style="text-align: right;">Nexys 4 (sem DDR2)</th>
+<th style="text-align: right;">Disponível</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LUTs</td>
+<td style="text-align: right;">18.862</td>
+<td style="text-align: right;">29,8%</td>
+<td style="text-align: right;">12.461</td>
+<td style="text-align: right;">63.400</td>
+</tr>
+<tr>
+<td>— como lógica</td>
+<td style="text-align: right;">17.612</td>
+<td style="text-align: right;">27,8%</td>
+<td style="text-align: right;">12.096</td>
+<td style="text-align: right;">63.400</td>
+</tr>
+<tr>
+<td>— como memória (RAM distribuída e registradores de deslocamento)</td>
+<td style="text-align: right;">1.250</td>
+<td style="text-align: right;">6,6%</td>
+<td style="text-align: right;">365</td>
+<td style="text-align: right;">19.000</td>
+</tr>
+<tr>
+<td>Registradores (<em>flip-flops</em>)</td>
+<td style="text-align: right;">17.352</td>
+<td style="text-align: right;">13,7%</td>
+<td style="text-align: right;">11.166</td>
+<td style="text-align: right;">126.800</td>
+</tr>
+<tr>
+<td>Blocos de RAM (BRAM36 equivalentes)</td>
+<td style="text-align: right;">112,5</td>
+<td style="text-align: right;"><strong>83,3%</strong></td>
+<td style="text-align: right;">108,5</td>
+<td style="text-align: right;">135</td>
+</tr>
+<tr>
+<td>DSPs (DSP48E1)</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">15,0%</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">240</td>
+</tr>
+<tr>
+<td>Pinos de E/S</td>
+<td style="text-align: right;">163</td>
+<td style="text-align: right;">77,6%</td>
+<td style="text-align: right;">117</td>
+<td style="text-align: right;">210</td>
+</tr>
+</tbody>
+</table>
+<p>Na Nexys A7, um terço das LUTs a mais vem da DDR2, e quase tudo é da Xilinx: o MIG ocupa 3.920 LUTs e o conversor de relógio AXI, 419. A <em>cache</em> do controlador, escrita no projeto, ocupa 1.667. Sem a DDR2, o SoC da Nexys 4 fica praticamente do tamanho da v2.4.1 (12.207 LUTs). O mapa compacto da v3.0 quase não mudou a área: a decodificação ficou mais simples no <em>crossbar</em> e ganhou um estado na ponte APB. Os 46 pinos a mais são os da DDR2.</p>
+<p>O recurso que limita o projeto continua sendo a <strong>memória em bloco</strong>, com 83% ocupados:
+- a RAM principal de 256 KB ocupa 64 blocos;
+- a memória de vídeo, declarada com <span class="arithmatex">\(2^{17}\)</span> posições de 1 byte (128 KB), ocupa 32 blocos, embora a imagem use só 76.800 bytes;
+- a NPU ocupa 10;
+- a <em>cache</em> da DDR2, 4;
+- a Boot ROM de 8 KB, 2;
+- o DMA, meio.</p>
+<p>Dos 36 DSPs, 32 são da NPU (o produto e a acumulação dos 16 PEs do arranjo sistólico) e 4 são do multiplicador da extensão M.</p>
+<div class="admonition note">
+<p class="admonition-title">O que isso significa para o projeto</p>
+<p>Aumentar as memórias internas esbarraria primeiro na BRAM, e não na lógica. É por isso que a memória grande do SoC é a DDR2, atrás de uma <em>cache</em> pequena. Dimensionar a memória de vídeo pelas 76.800 posições realmente usadas é a forma mais simples de liberar blocos. Há espaço de sobra em LUTs e DSPs para lógica nova.</p>
+</div>
+<h2 id="recursos-por-bloco">Recursos por bloco<a class="headerlink" href="#recursos-por-bloco" title="Permanent link">&para;</a></h2>
+<p>Extraído com <code>report_utilization -hierarchical</code> do <em>checkpoint</em> pós-roteamento da Nexys A7 (<code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>). As colunas BRAM somam blocos de 36 Kb e meios blocos de 18 Kb. A última coluna indica se o bloco pode sair da síntese pelo <code>soc_config.yml</code> (ver <a href="../../soc/memoria-dma/#configuracao-do-soc">Configuração do SoC</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Bloco</th>
+<th style="text-align: right;">LUTs</th>
+<th style="text-align: right;">FFs</th>
+<th style="text-align: right;">BRAM36</th>
+<th style="text-align: right;">DSPs</th>
+<th style="text-align: center;">Opcional</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NPU (<code>npu_axil</code>)</td>
+<td style="text-align: right;">4.808 (25,5%)</td>
+<td style="text-align: right;">4.789</td>
+<td style="text-align: right;">10 (4 + 12 × ½)</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>MIG da DDR2 (IP da Xilinx)</td>
+<td style="text-align: right;">3.920 (20,8%)</td>
+<td style="text-align: right;">3.600</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">pela placa</td>
+</tr>
+<tr>
+<td>Núcleo RV32IM <em>pipeline</em></td>
+<td style="text-align: right;">3.444 (18,3%)</td>
+<td style="text-align: right;">2.316</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td><em>Cache</em> da DDR2 (<code>ddr2_cache</code>)</td>
+<td style="text-align: right;">1.667 (8,8%)</td>
+<td style="text-align: right;">1.128</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">pela placa</td>
+</tr>
+<tr>
+<td><em>Crossbar</em> AXI4-Lite (com os <em>register slices</em>)</td>
+<td style="text-align: right;">1.644 (8,7%)</td>
+<td style="text-align: right;">1.605</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>Depurador (UART e GDB)</td>
+<td style="text-align: right;">883</td>
+<td style="text-align: right;">592</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>Ponte AXI4-Lite → APB (com a decodificação dos periféricos)</td>
+<td style="text-align: right;">787</td>
+<td style="text-align: right;">115</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>Conversor de relógio AXI (100 ↔ 81,25 MHz, IP da Xilinx)</td>
+<td style="text-align: right;">419</td>
+<td style="text-align: right;">1.146</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">pela placa</td>
+</tr>
+<tr>
+<td>RAM principal em 4 bancos (256 KB)</td>
+<td style="text-align: right;">328</td>
+<td style="text-align: right;">83</td>
+<td style="text-align: right;"><strong>64</strong></td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>GPIO (portas, <em>displays</em>, LEDs RGB)</td>
+<td style="text-align: right;">302</td>
+<td style="text-align: right;">827</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>DMA</td>
+<td style="text-align: right;">235</td>
+<td style="text-align: right;">296</td>
+<td style="text-align: right;">0,5</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>UART2</td>
+<td style="text-align: right;">91</td>
+<td style="text-align: right;">88</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>VGA</td>
+<td style="text-align: right;">81</td>
+<td style="text-align: right;">137</td>
+<td style="text-align: right;"><strong>32</strong></td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>UART</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">82</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>PLIC</td>
+<td style="text-align: right;">68</td>
+<td style="text-align: right;">174</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>CLINT</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">162</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td>Cartão SD (SPI)</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td>Roteador do núcleo, Boot ROM (8 KB), <code>sysid</code> e topo</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">162</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: center;">não</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>18.862</strong></td>
+<td style="text-align: right;"><strong>17.352</strong></td>
+<td style="text-align: right;"><strong>112,5</strong></td>
+<td style="text-align: right;"><strong>36</strong></td>
+<td style="text-align: center;"></td>
+</tr>
+</tbody>
+</table>
+<p>O que a tabela mostra:</p>
+<ul>
+<li><strong>A DDR2 custa cerca de 6.000 LUTs, e dois terços são do MIG.</strong> A <em>cache</em> (1.639 LUTs) é a maior parte do que o projeto escreveu para a DDR2: as <em>tags</em>, as três portas (dados, busca e DMA), as duas máquinas de falta, o <em>buffer</em> de linha e o rodízio dos canais AXI4. O MIG e o conversor só entram na Nexys A7. Na Nexys 4, o <code>soc_top</code> é sintetizado com <code>G_DDR2 = false</code>, e a região <code>0xC</code> responde com erro.</li>
+<li><strong>A RAM em bancos custa 95 LUTs a mais que a RAM antiga</strong> (328 contra 233), pelos quatro árbitros e pela escolha do dado de leitura. Ela ocupa os mesmos 64 blocos.</li>
+<li><strong>A NPU continua o maior bloco escrito no projeto,</strong> com 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para cerca de 4.700 LUTs e saiu da lista de caminhos críticos.</li>
+<li><strong>O núcleo <em>pipeline</em> custa cerca de 750 LUTs e 650 <em>flip-flops</em> a mais que o multiciclo</strong> (3.444 contra 2.679 LUTs): os registradores de <em>pipeline</em>, a fila de busca, o encaminhamento e a detecção de <em>hazards</em>.</li>
+<li><strong>A ponte APB não é tão grande quanto parece.</strong> Das 787 LUTs da linha, só umas 130 são da ponte: a FSM, o endereço, o dado de leitura e a escolha da janela do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (<code>-flatten_hierarchy rebuilt</code>): os multiplexadores de leitura, as prioridades da PLIC, a escrita no <code>mtime</code> do CLINT e as decodificações de escrita.</li>
+<li><strong>Os periféricos de controle são baratos:</strong> mesmo somando a parte deles que aparece na ponte, a UART, o SD e o CLINT ficam perto de 100 LUTs cada, e a PLIC, de 250.</li>
+<li><strong>A memória está em dois blocos grandes:</strong> a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.</li>
+</ul>
+<h2 id="temporizacao">Temporização<a class="headerlink" href="#temporizacao" title="Permanent link">&para;</a></h2>
+<p>O relógio do sistema é o oscilador de 100 MHz da placa (<code>sys_clk_pin</code>, período de 10 ns). O MIG gera os relógios dele a partir do mesmo oscilador: 325 MHz na memória e 81,25 MHz no lado do usuário. O projeto <strong>fecha a temporização</strong> sem nenhuma violação:</p>
+<table>
+<thead>
+<tr>
+<th>Verificação</th>
+<th style="text-align: right;">Nexys A7</th>
+<th style="text-align: right;">Caminhos</th>
+<th style="text-align: right;">Nexys 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>Setup</em> (WNS)</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">56.895</td>
+<td style="text-align: right;">+0,262 ns</td>
+</tr>
+<tr>
+<td><em>Hold</em> (WHS)</td>
+<td style="text-align: right;">+0,026 ns</td>
+<td style="text-align: right;">56.893</td>
+<td style="text-align: right;">+0,019 ns</td>
+</tr>
+<tr>
+<td>Largura de pulso (WPWS)</td>
+<td style="text-align: right;">+0,206 ns</td>
+<td style="text-align: right;">19.676</td>
+<td style="text-align: right;">+3,750 ns</td>
+</tr>
+</tbody>
+</table>
+<p>Os números são os dos <em>bitstreams</em> da release v3.0.0. A Nexys 4 fechou na primeira tentativa do <code>build.tcl</code>. A Nexys A7 só passou da meta com uma incerteza extra de 0,9 ns no posicionamento (a sétima estratégia): as seis primeiras pararam entre −0,17 e +0,16 ns.</p>
+<p>Na v3.0, o primeiro caminho crítico da Nexys A7 foi um fio sem lógica nenhuma: o contador horizontal da VGA ia direto ao endereço dos 32 BRAMs da memória de vídeo, espalhados pelo chip (8,6 ns só de roteamento, WNS de +0,18 ns). O endereço passou a ser registrado; como um <em>pixel</em> dura 4 ciclos do relógio, a imagem não muda.</p>
+<p>O projeto mantém uma folga de <em>setup</em> de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. Ela absorve a variação entre sínteses: o posicionamento muda com qualquer detalhe, e o mesmo RTL da v2.4.1 já deu +0,014 ns e +0,168 ns em duas sínteses. Para chegar lá com a DDR2, o <code>build.tcl</code> tenta até sete estratégias de implementação e fica com a primeira que passa da folga pedida (<a href="../sintese/">Síntese em FPGA</a>). O RTL também ajudou:
+- a comparação de <em>tag</em> do DMA na <em>cache</em> passou a ser registrada;
+- uma falta da CPU passou a ser decidida no ciclo seguinte;
+- os multiplexadores do roteador viraram AND-OR com seleção registrada.</p>
+<p>O histórico: na v1.5, a folga era de 18 ps (0 ps com a extensão M); os <em>register slices</em> do <em>crossbar</em> a levaram a 164 ps na v2.0, e ela ficou em 118 ps na v2.1, com o depurador novo. Com o núcleo <em>pipeline</em> (v2.4), ela ficou entre 0 e 170 ps, conforme a síntese. As comparações dos <em>breakpoints</em> e <em>watchpoints</em> são registradas para ficar fora do caminho que congela o núcleo; sem isso, a v2.1 não fechava (WNS de −0,55 ns).</p>
+<h3 id="perfis-e-nucleos">Perfis e núcleos<a class="headerlink" href="#perfis-e-nucleos" title="Permanent link">&para;</a></h3>
+<p>Os cinco <em>bitstreams</em> da release v3.0.0. O perfil <code>tudo</code> é igual ao da Nexys A7. O <code>minimo</code> deixa só o núcleo, as memórias, a UART, o CLINT, o <code>sysid</code> e o depurador (<a href="../../soc/memoria-dma/#perfis-de-sintese">Perfis de síntese</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Síntese</th>
+<th style="text-align: right;">LUTs</th>
+<th style="text-align: right;">FFs</th>
+<th style="text-align: right;">BRAM36</th>
+<th style="text-align: right;">DSPs</th>
+<th style="text-align: right;">WNS</th>
+<th style="text-align: right;">WHS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nexys A7, <em>pipeline</em> (<code>nexys_a7</code>, <code>tudo</code>)</td>
+<td style="text-align: right;">18.862</td>
+<td style="text-align: right;">17.352</td>
+<td style="text-align: right;">112,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">+0,026 ns</td>
+</tr>
+<tr>
+<td>Nexys 4, <em>pipeline</em> (<code>nexys4</code>)</td>
+<td style="text-align: right;">12.461</td>
+<td style="text-align: right;">11.166</td>
+<td style="text-align: right;">108,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,262 ns</td>
+<td style="text-align: right;">+0,019 ns</td>
+</tr>
+<tr>
+<td>Nexys A7, <em>pipeline</em>, perfil <code>minimo</code></td>
+<td style="text-align: right;">9.474</td>
+<td style="text-align: right;">8.163</td>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">+0,461 ns</td>
+<td style="text-align: right;">+0,052 ns</td>
+</tr>
+<tr>
+<td>Nexys A7, multiciclo</td>
+<td style="text-align: right;">17.845</td>
+<td style="text-align: right;">16.850</td>
+<td style="text-align: right;">112,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,503 ns</td>
+<td style="text-align: right;">+0,008 ns</td>
+</tr>
+<tr>
+<td>Nexys 4, multiciclo</td>
+<td style="text-align: right;">11.465</td>
+<td style="text-align: right;">10.600</td>
+<td style="text-align: right;">108,5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">+0,513 ns</td>
+<td style="text-align: right;">+0,034 ns</td>
+</tr>
+</tbody>
+</table>
+<p>O perfil mínimo tem metade das LUTs e menos da metade dos blocos de RAM: os 66 blocos são a RAM (64) e a Boot ROM (2). O multiciclo custa cerca de 1.000 LUTs a menos que o <em>pipeline</em> e fecha com o dobro da folga.</p>
+<h3 id="caminho-critico">Caminho crítico<a class="headerlink" href="#caminho-critico" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Origem</td>
+<td><code>U_DDR2/GEN_LANES[1].ram_reg</code> (uma via da <em>cache</em> da DDR2: a instrução buscada)</td>
+</tr>
+<tr>
+<td>Destino</td>
+<td><code>U_CORE/r_pc_reg[6]_rep</code> (o PC)</td>
+</tr>
+<tr>
+<td>Atraso total</td>
+<td>10,169 ns (o relógio chega 0,44 ns mais tarde ao destino)</td>
+</tr>
+<tr>
+<td>Lógica</td>
+<td>3,818 ns (38%), em 11 níveis (inclui os ~2 ns de leitura da BRAM)</td>
+</tr>
+<tr>
+<td>Roteamento</td>
+<td>6,351 ns (62%)</td>
+</tr>
+</tbody>
+</table>
+<p>O caminho é o mesmo das versões anteriores, com a instrução vindo da <em>cache</em> da DDR2 em vez de um banco da RAM (os dois passam pelo roteador do núcleo e chegam ao PC pela mesma lógica). A instrução sai da BRAM no início do ciclo e é decodificada em ID. Se for um <code>jal</code> ou um desvio para trás (previsão BTFN), o alvo carrega o PC no mesmo ciclo. Como nas versões anteriores, o atraso é dominado pelo <strong>roteamento</strong>: os fios entre as LUTs custam mais que as LUTs. Na v2.1, com o multiciclo, o caminho crítico era a resposta de um acesso fora da RAM, do <em>crossbar</em> até o PC.</p>
+<h3 id="frequencia-maxima-teste-a-125-mhz-v21-multiciclo">Frequência máxima: teste a 125 MHz (v2.1, multiciclo)<a class="headerlink" href="#frequencia-maxima-teste-a-125-mhz-v21-multiciclo" title="Permanent link">&para;</a></h3>
+<p>Uma síntese de teste com período de 8 ns (125 MHz) termina com WNS de −0,898 ns e 2.822 caminhos violando, o que dá uma frequência máxima perto de <strong>112 MHz</strong>. Os caminhos que falham se dividem em quatro grupos de tamanho parecido, com piores folgas entre −0,85 e −0,90 ns:</p>
+<table>
+<thead>
+<tr>
+<th>Grupo</th>
+<th style="text-align: right;">Caminhos</th>
+<th style="text-align: right;">Pior folga</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Barramento → núcleo</td>
+<td style="text-align: right;">643</td>
+<td style="text-align: right;">−0,898 ns</td>
+<td>Resposta do barramento até os CSRs de <em>trap</em>, o <code>minstret</code> e o PC</td>
+</tr>
+<tr>
+<td>NPU</td>
+<td style="text-align: right;">795</td>
+<td style="text-align: right;">−0,892 ns</td>
+<td>Acumuladores do arranjo sistólico e endereços do im2col</td>
+</tr>
+<tr>
+<td>Núcleo</td>
+<td style="text-align: right;">1.012</td>
+<td style="text-align: right;">−0,873 ns</td>
+<td>Do registrador de instrução à escrita no banco de registradores</td>
+</tr>
+<tr>
+<td><em>Crossbar</em></td>
+<td style="text-align: right;">263</td>
+<td style="text-align: right;">−0,851 ns</td>
+<td>Do contador de transações pendentes à aceitação nos <em>slices</em></td>
+</tr>
+</tbody>
+</table>
+<p>Chegar a 125 MHz exigiria mexer nos quatro: registrar a resposta do gerenciador da CPU no roteador (um ciclo a mais nos acessos fora da RAM), um estágio a mais no im2col da NPU, dividir o estado de execução do núcleo (ou o <a href="../../processador/pipeline/">núcleo <em>pipeline</em></a>) e pré-calcular a aceitação do <em>crossbar</em>. Além disso, um MMCM para gerar o relógio, com <code>clock_hz</code> atualizado no <code>soc_config.yml</code>.</p>
+<h2 id="extensao-m">Extensão M<a class="headerlink" href="#extensao-m" title="Permanent link">&para;</a></h2>
+<p>Comparação feita na v1.5, antes da interconexão nova: síntese de 01/12/2026 com o núcleo RV32I (12.034 LUTs, 7.537 <em>flip-flops</em>). A <a href="../../processador/extensao-m/">extensão M</a> foi sintetizada em 28/12/2026 (Vivado 2025.2, Nexys A7-100T), com o restante do SoC igual:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th style="text-align: right;">Sem a extensão M</th>
+<th style="text-align: right;">Com a extensão M</th>
+<th style="text-align: right;">Diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Núcleo multiciclo (LUTs)</td>
+<td style="text-align: right;">2.037</td>
+<td style="text-align: right;">2.452</td>
+<td style="text-align: right;">+415</td>
+</tr>
+<tr>
+<td>Núcleo multiciclo (FFs)</td>
+<td style="text-align: right;">1.409</td>
+<td style="text-align: right;">1.661</td>
+<td style="text-align: right;">+252</td>
+</tr>
+<tr>
+<td>Núcleo multiciclo (DSPs)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">+4</td>
+</tr>
+<tr>
+<td>SoC (LUTs)</td>
+<td style="text-align: right;">12.034</td>
+<td style="text-align: right;">12.677</td>
+<td style="text-align: right;">+643</td>
+</tr>
+<tr>
+<td>SoC (DSPs)</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">+4</td>
+</tr>
+<tr>
+<td>WNS (<em>setup</em>)</td>
+<td style="text-align: right;">0,018 ns</td>
+<td style="text-align: right;">0,000 ns</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p>A unidade <code>muldiv_unit</code> sozinha ocupa 418 LUTs, 240 <em>flip-flops</em> e 4 DSPs (o multiplicador de 33 × 33 bits). Os caminhos que passam por ela têm folga de pelo menos 2,7 ns (4,3 ns nos DSPs), graças aos registradores antes e depois do multiplicador e ao divisor de um bit por ciclo.</p>
+<p>A folga total caiu para zero, mas não por causa da unidade: o pior caminho era o do barramento antigo para a fila do DMA (<code>r_PC</code> → <code>r_fifo_count</code>), que variava de uma síntese para outra conforme o posicionamento. A interconexão da versão 2.0, com <em>register slices</em>, resolveu esse caminho.</p>
+<h2 id="potencia">Potência<a class="headerlink" href="#potencia" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Componente</th>
+<th style="text-align: right;">Potência (W)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E/S (sobretudo os pinos da DDR2)</td>
+<td style="text-align: right;">0,544</td>
+</tr>
+<tr>
+<td>MMCMs e PLL (relógios do sistema e do MIG)</td>
+<td style="text-align: right;">0,334</td>
+</tr>
+<tr>
+<td>Sinais e lógica</td>
+<td style="text-align: right;">0,165</td>
+</tr>
+<tr>
+<td>PHASERs do MIG</td>
+<td style="text-align: right;">0,110</td>
+</tr>
+<tr>
+<td>Relógios</td>
+<td style="text-align: right;">0,087</td>
+</tr>
+<tr>
+<td>Blocos de RAM</td>
+<td style="text-align: right;">0,062</td>
+</tr>
+<tr>
+<td>DSPs e XADC</td>
+<td style="text-align: right;">0,023</td>
+</tr>
+<tr>
+<td><strong>Dinâmica</strong></td>
+<td style="text-align: right;"><strong>1,324</strong></td>
+</tr>
+<tr>
+<td>Estática do dispositivo</td>
+<td style="text-align: right;">0,115</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>1,439</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Na Nexys A7, o SoC consome cerca de 1,44 W, com a junção a 31,6 °C. Na v2.4.1, sem a DDR2, eram 0,43 W. A diferença é quase toda da interface da DDR2: os pinos de E/S com terminação, os PHASERs, o PLL e o MMCM do MIG. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia entre sínteses). Para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.</p>
+<h2 id="como-reproduzir">Como reproduzir<a class="headerlink" href="#como-reproduzir" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>make<span class="w"> </span>fpga-build<span class="w"> </span><span class="nv">BOARD</span><span class="o">=</span>nexys_a7
+</span></code></pre></div>
+<p>A tabela por bloco sai de <code>report_utilization -hierarchical -hierarchical_depth 3</code>, executado no Vivado sobre o <em>checkpoint</em> <code>build/fpga/nexys_a7/checkpoints/post_route.dcp</code>. Os relatórios saem em <code>build/fpga/nexys_a7/reports/</code>, e o registro completo do Vivado, em <code>build/fpga/nexys_a7/logs/build.log</code>. Para a Nexys 4, use <code>BOARD=nexys4</code>: o dispositivo é o mesmo, mas a síntese sai sem a DDR2 (12.461 LUTs, 108,5 blocos de RAM e WNS de +0,262 ns na v3.0). O fluxo está descrito em <a href="../sintese/">Síntese em FPGA</a>.</p>
+
+
+
+
+
+
+
+  
+    
+  
+  
+
+
+  <aside class="md-source-file">
+    
+      
+  <span class="md-source-file__fact">
+    <span class="md-icon" title="Última atualização">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
+    </span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 22:51:58 UTC">31 de dezembro de 2026 22:51:58</span>
+  </span>
+
+    
+    
+    
+    
+  </aside>
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Voltar para o topo
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Rodapé" >
+        
+          
+          <a href="../sintese/" class="md-footer__link md-footer__link--prev" aria-label="Anterior: Síntese em FPGA">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Anterior
+              </span>
+              <div class="md-ellipsis">
+                Síntese em FPGA
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; RISC-V-Azedinha
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/RISC-V-Azedinha/RISC-V" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tabs", "navigation.tabs.sticky", "navigation.tracking", "navigation.sections", "navigation.top", "navigation.footer", "toc.follow", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"default": "latest", "provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../javascript/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

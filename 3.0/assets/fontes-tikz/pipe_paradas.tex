@@ -1,0 +1,43 @@
+% Hazards estruturais: DMem lenta (periférico AXI) congela até MEM; unidade M congela até EX.
+% Gerado com o mesmo cabeçalho dos demais pipe_*.tex: uma célula por estágio e ciclo; repetição tracejada = stall;
+% cinza = bolha; hachurado = instrução descartada (flush).
+\definecolor{cIF}{HTML}{DBE7FB}
+\definecolor{cID}{HTML}{DDF3DF}
+\definecolor{cEX}{HTML}{FBDADA}
+\definecolor{cMEM}{HTML}{EADCF5}
+\definecolor{cWB}{HTML}{FBF1C8}
+\definecolor{cFwd}{HTML}{D9730D}
+\definecolor{cCtl}{HTML}{2F6DB5}
+\definecolor{cBol}{HTML}{E6E6E6}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontfamily{ptm}\selectfont\footnotesize,>={Stealth[length=1.6mm]},
+  cel/.style={draw,rounded corners=2pt,minimum width=0.86cm,minimum height=0.46cm,inner sep=0pt,font=\fontfamily{ptm}\selectfont\scriptsize},
+  ins/.style={anchor=west,font=\ttfamily\scriptsize},
+  nota/.style={font=\fontfamily{ptm}\selectfont\scriptsize,align=left},
+  fwd/.style={cFwd,line width=0.9pt,->,preaction={draw=white,line width=2.6pt,-}},
+  ctl/.style={cCtl,line width=0.7pt,->,preaction={draw=white,line width=2.4pt,-}}]
+  \newcommand{\cw}{0.95}\newcommand{\rh}{0.6}
+  \newcommand{\cel}[3]{\node[cel,fill=c#3] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\stl}[3]{\node[cel,fill=c#3!45,dashed] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\bol}[2]{\node[cel,fill=cBol,draw=black!40,text=black!55] (c#1-#2) at (#1*\cw,-#2*\rh) {bolha};}
+  \newcommand{\des}[3]{\node[cel,draw=black!45,text=black!45,pattern=north east lines,pattern color=black!22] (c#1-#2) at (#1*\cw,-#2*\rh) {#3};}
+  \newcommand{\ins}[2]{\node[ins] at (-4.3,-#1*\rh) {#2};}
+  \newcommand{\ciclos}[1]{\foreach \c in {1,...,#1} \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60] at (\c*\cw,-0.05) {\c};
+    \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!60,anchor=east] at (0.45,-0.05) {ciclo};}
+  \newcommand{\linha}[3]{\foreach \c/\e in {#3} \cel{\c}{#1}{\e} }
+
+  \ciclos{11}
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-1.0*0.6) {(a) load de um periférico AXI (3 ciclos em MEM)};
+  \ins{2}{lw  x1, 0(a0)}  \cel{1}{2}{IF}\cel{2}{2}{ID}\cel{3}{2}{EX}\cel{4}{2}{MEM}\stl{5}{2}{MEM}\stl{6}{2}{MEM}\cel{7}{2}{WB}
+  \ins{3}{addi x2, x2, 1} \cel{2}{3}{IF}\cel{3}{3}{ID}\cel{4}{3}{EX}\stl{5}{3}{EX}\stl{6}{3}{EX}\cel{7}{3}{MEM}\cel{8}{3}{WB}
+  \ins{4}{sw  x2, 4(a0)}  \cel{3}{4}{IF}\cel{4}{4}{ID}\stl{5}{4}{ID}\stl{6}{4}{ID}\cel{7}{4}{EX}\cel{8}{4}{MEM}\cel{9}{4}{WB}
+  \bol{5}{5}\bol{6}{5}
+  \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!55,anchor=west] at (-4.3,-5*0.6) {(bolhas em WB)};
+  \node[nota,text=cCtl,anchor=west] at (11.9,-3.5*0.6) {sem \texttt{rdy}, MEM segura e congela\\IF, ID e EX; WB recebe bolhas};
+  \node[font=\fontfamily{ptm}\selectfont\small\bfseries,anchor=west] at (-4.3,-7.0*0.6) {(b) mul (4 ciclos em EX)};
+  \ins{8}{mul x3, x4, x5}  \cel{1}{8}{IF}\cel{2}{8}{ID}\cel{3}{8}{EX}\stl{4}{8}{EX}\stl{5}{8}{EX}\stl{6}{8}{EX}\cel{7}{8}{MEM}\cel{8}{8}{WB}
+  \ins{9}{add x6, x3, x7}  \cel{2}{9}{IF}\cel{3}{9}{ID}\stl{4}{9}{ID}\stl{5}{9}{ID}\stl{6}{9}{ID}\cel{7}{9}{EX}\cel{8}{9}{MEM}\cel{9}{9}{WB}
+  \bol{4}{10}\bol{5}{10}\bol{6}{10}
+  \node[font=\fontfamily{ptm}\selectfont\scriptsize,text=black!55,anchor=west] at (-4.3,-10*0.6) {(bolhas em MEM)};
+  \draw[fwd] (c7-8.south) -- (c7-9.north);
+  \node[nota,text=cCtl,anchor=west] at (11.9,-9.0*0.6) {a unidade ocupada congela IF, ID e EX;\\MEM recebe bolhas; o produto segue\\pelo EX/MEM (div: 34 ciclos)};
+\end{tikzpicture}
