@@ -11,7 +11,7 @@ O **SoC RISC-V** é um sistema-em-chip didático escrito em **VHDL-2008**: um n�
 
 ![Diagrama de blocos do SoC](docs/assets/figuras/soc_v2.svg)
 
-*O SoC na versão 2.5: a CPU e o DMA, a memória local (Boot ROM e RAM em 4 bancos), o controlador DDR2 com a cache de 8 KB, o crossbar AXI4-Lite com a NPU e a VGA, e os periféricos de controle no APB.*
+*O SoC na versão 3.1: a CPU e o DMA, a memória local (Boot ROM e RAM em 4 bancos), o controlador DDR2 com a cache de 8 KB, o crossbar AXI4-Lite com a NPU e a VGA, e os periféricos de controle no APB, em janelas de 4 KB.*
 
 Para a microarquitetura do processador, a interconexão, a hierarquia de memória, os periféricos, o software e as aplicações, veja a [documentação](https://risc-v-azedinha.github.io/RISC-V/).
 
@@ -25,7 +25,7 @@ Para a microarquitetura do processador, a interconexão, a hierarquia de memóri
 - Interconexão em dois níveis: *crossbar* AXI4-Lite com rodízio, transações pendentes e *register slices* para a CPU, o DMA, a RAM, a DDR2, a NPU e a VGA, e barramento APB, atrás de uma ponte, para os periféricos de controle. A CPU acessa a ROM, a RAM e a DDR2 por caminhos diretos, e um acesso inválido vira exceção (*access fault*);
 - Hierarquia de memória: Boot ROM de 8 KB, RAM de 256 KB em 4 bancos entrelaçados, com um árbitro por banco entre a CPU e o DMA, e, na Nexys A7, DDR2 de 128 MB com uma *cache* de 8 KB *write-back* dentro do controlador. Um programa que não cabe na RAM é dividido sozinho pelo *linker*: o que precisa de latência fixa fica na RAM, e o resto vai para a DDR2;
 - DMA com FIFO, perto de uma palavra por ciclo;
-- Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, VGA 320×240 e cartão microSD;
+- Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, SPI (acelerômetro da placa e Pmod) com DMA, I²C (sensor de temperatura da placa e Pmod), temporizador com 4 saídas PWM (Pmod e saída de áudio), VGA 320×240 e cartão microSD;
 - Armazenamento: FAT e LittleFS no cartão microSD, com chave-valor e relógio, e boot em dois estágios a partir de `/boot/app.img`, sem o computador;
 - NPU sistólica 4×4 INT8: executa uma CNN para o MNIST em 1.293 ciclos (13 µs) por imagem;
 - FreeRTOS: o *port* oficial para RISC-V roda sem modificações, com o *tick* no CLINT e as interrupções da PLIC;
@@ -86,7 +86,7 @@ RISC-V/
 ├── rtl/
 │   ├── core/        # Núcleos pipeline e multiciclo (RV32IM) e monociclo (RV32I)
 │   ├── soc/         # soc_top, interconexão AXI4-Lite/APB, Boot ROM, RAM em bancos, cache da DDR2, DMA, CLINT, PLIC e depuração
-│   └── perips/      # GPIO, UART, VGA, cartão SD e NPU (submódulo)
+│   └── perips/      # GPIO, UART, SPI, I²C, temporizador, VGA, cartão SD e NPU (submódulo)
 ├── sim/             # Testes Cocotb e suíte de conformidade (sim/compliance)
 ├── sw/              # Software do SoC: bootloader e estágio 2, HAL, linker scripts, armazenamento, programas e FreeRTOS
 ├── fpga/            # Síntese no Vivado: constraints das placas, MIG da DDR2 e scripts TCL
