@@ -29,7 +29,7 @@ use ieee.std_logic_textio.all;
 entity boot_rom is
     generic (
         INIT_FILE  : string  := "build/boot/bootloader.hex";     -- Arquivo HEX de inicialização (bootloader)
-        ADDR_WIDTH : integer := 10 -- Total de 4 KB              -- Largura do endereço (em palavras de 4 bytes) 
+        ADDR_WIDTH : integer := 11 -- Total de 8 KB              -- Largura do endereço (em palavras de 4 bytes) 
     );
     port (
         -- Sinal de controle de clock (sincronização da leitura)

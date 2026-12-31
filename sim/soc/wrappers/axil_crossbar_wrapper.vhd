@@ -17,7 +17,7 @@ entity axil_crossbar_wrapper is
         G_SLICE_REQ   : boolean := true;
         G_SLICE_RSP   : boolean := true;
         G_SLICE_SUB   : boolean := true;          -- Como no soc_top
-        G_ROUND_ROBIN : boolean := false
+        G_ROUND_ROBIN : boolean := true           -- Como no soc_top
     );
     port (
         clk_i                 : in  std_logic;
@@ -79,25 +79,6 @@ entity axil_crossbar_wrapper is
         s2_axil_rresp         : out std_logic_vector(1 downto 0);
         s2_axil_rvalid        : out std_logic;
         s2_axil_rready        : in  std_logic;
-        m_rom_axil_awaddr     : out std_logic_vector(31 downto 0);
-        m_rom_axil_awprot     : out std_logic_vector(2 downto 0);
-        m_rom_axil_awvalid    : out std_logic;
-        m_rom_axil_awready    : in  std_logic;
-        m_rom_axil_wdata      : out std_logic_vector(31 downto 0);
-        m_rom_axil_wstrb      : out std_logic_vector(3 downto 0);
-        m_rom_axil_wvalid     : out std_logic;
-        m_rom_axil_wready     : in  std_logic;
-        m_rom_axil_bresp      : in  std_logic_vector(1 downto 0);
-        m_rom_axil_bvalid     : in  std_logic;
-        m_rom_axil_bready     : out std_logic;
-        m_rom_axil_araddr     : out std_logic_vector(31 downto 0);
-        m_rom_axil_arprot     : out std_logic_vector(2 downto 0);
-        m_rom_axil_arvalid    : out std_logic;
-        m_rom_axil_arready    : in  std_logic;
-        m_rom_axil_rdata      : in  std_logic_vector(31 downto 0);
-        m_rom_axil_rresp      : in  std_logic_vector(1 downto 0);
-        m_rom_axil_rvalid     : in  std_logic;
-        m_rom_axil_rready     : out std_logic;
         m_ram_axil_awaddr     : out std_logic_vector(31 downto 0);
         m_ram_axil_awprot     : out std_logic_vector(2 downto 0);
         m_ram_axil_awvalid    : out std_logic;
@@ -248,25 +229,6 @@ begin
     s2_axil_rresp <= s_mrsp(2).rresp;
     s2_axil_rvalid <= s_mrsp(2).rvalid;
 
-    m_rom_axil_awaddr <= s_sreq(AXS_ROM).awaddr;
-    m_rom_axil_awprot <= s_sreq(AXS_ROM).awprot;
-    m_rom_axil_awvalid <= s_sreq(AXS_ROM).awvalid;
-    m_rom_axil_wdata <= s_sreq(AXS_ROM).wdata;
-    m_rom_axil_wstrb <= s_sreq(AXS_ROM).wstrb;
-    m_rom_axil_wvalid <= s_sreq(AXS_ROM).wvalid;
-    m_rom_axil_bready <= s_sreq(AXS_ROM).bready;
-    m_rom_axil_araddr <= s_sreq(AXS_ROM).araddr;
-    m_rom_axil_arprot <= s_sreq(AXS_ROM).arprot;
-    m_rom_axil_arvalid <= s_sreq(AXS_ROM).arvalid;
-    m_rom_axil_rready <= s_sreq(AXS_ROM).rready;
-    s_srsp(AXS_ROM).awready <= m_rom_axil_awready;
-    s_srsp(AXS_ROM).wready <= m_rom_axil_wready;
-    s_srsp(AXS_ROM).bresp <= m_rom_axil_bresp;
-    s_srsp(AXS_ROM).bvalid <= m_rom_axil_bvalid;
-    s_srsp(AXS_ROM).arready <= m_rom_axil_arready;
-    s_srsp(AXS_ROM).rdata <= m_rom_axil_rdata;
-    s_srsp(AXS_ROM).rresp <= m_rom_axil_rresp;
-    s_srsp(AXS_ROM).rvalid <= m_rom_axil_rvalid;
 
     m_ram_axil_awaddr <= s_sreq(AXS_RAM).awaddr;
     m_ram_axil_awprot <= s_sreq(AXS_RAM).awprot;

@@ -65,6 +65,14 @@ FREERTOS_INC    := -I$(FPGA_SW_DIR)/platform/freertos -I$(FREERTOS_DIR)/include 
 FREERTOS_SRCS   := $(addprefix $(FREERTOS_DIR)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
                    portable/MemMang/heap_4.c) $(FREERTOS_PORT)/port.c $(FREERTOS_PORT)/portASM.S \
                    $(wildcard $(FPGA_SW_DIR)/platform/freertos/*.c)
+# Armazenamento no cartão (sw/platform/fs/): FatFs e LittleFS (sw/third_party/), o chave-valor e o relógio.
+# Entra num programa que inclui fs.h, fs_exemplo.h, kv.h, relogio.h, ff.h ou lfs.h. O LittleFS sem malloc e com o lock da
+# HAL; a libc (picolibc) e a libgcc só completam o que as bibliotecas usam (strlen, __clzsi2, divisão de 64 bits).
+FS_INC          := -I$(FPGA_SW_DIR)/platform/fs -I$(FPGA_SW_DIR)/third_party/fatfs -I$(FPGA_SW_DIR)/third_party/littlefs
+FS_DEFS         := -DLFS_NO_MALLOC -DLFS_NO_DEBUG -DLFS_NO_WARN -DLFS_NO_ERROR -DLFS_NO_ASSERT -DLFS_THREADSAFE
+FS_SRCS         := $(addprefix $(FPGA_SW_DIR)/third_party/,fatfs/ff.c fatfs/ffunicode.c littlefs/lfs.c \
+                   littlefs/lfs_util.c) $(wildcard $(FPGA_SW_DIR)/platform/fs/*.c)
+FS_INCLUDES_RE  := '^\s*\#\s*include\s*"(fs|fs_exemplo|kv|relogio|ff|lfs)\.h"'
 BUILD_FPGA      := $(PWD)/build/fpga
 BUILD_FPGA_BIN  := $(BUILD_FPGA)/bin
 BUILD_FPGA_BOOT := $(BUILD_FPGA)/boot
@@ -81,11 +89,18 @@ ISA         ?= rv32im
 
 BASE_CFLAGS := -march=$(ISA)$(ZICSR_EXT) -mabi=ilp32 -nostdlib -nostartfiles -g --specs=picolibc.specs
 
-# Otimização do bootloader: tamanho (a ROM tem 4 KB) e sem as funções do BSP que ele não usa
+# Otimização do bootloader: tamanho (a ROM tem 8 KB) e sem as funções do BSP que ele não usa
 BOOT_OPT    := -Os -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Wl,--gc-sections
 
 # Otimização dos apps da FPGA
 APP_OPT     ?= -O2 -fno-tree-loop-distribute-patterns  # sem libc: impede o GCC de gerar chamadas a memset/memcpy
+# Onde fica o programa: ram (link.ld, tudo na RAM, roda nas duas placas) ou ddr2 (link_ddr2.ld, dividido entre a
+# RAM e a DDR2, só na Nexys A7). Uma seção por função e por variável: é por elas que o link_ddr2.ld separa o
+# núcleo do FreeRTOS e os dados pequenos (-msmall-data-limit) do resto.
+MEM         ?= ram
+APP_MEM     := -ffunction-sections -fdata-sections -msmall-data-limit=64
+APP_LD      := $(if $(filter ddr2,$(MEM)),link_ddr2.ld,link.ld)
+APP_DEFS    ?=                                         # definições extras do programa (ex.: -DDDR2_SIM)
 
 VIVADO_TCLARGS := -tclargs $(BOARD)
 
@@ -126,6 +141,7 @@ help:
 	@echo "   make upload SW=<app>       Compila o C e envia via UART (ex: COM=/dev/ttyUSB0)"
 	@echo "   make upload SW=<app> SAVE=1  Envia e grava também no cartão microSD (boot sem PC)"
 	@echo "   make sd-erase              Apaga o programa do cartão microSD (volta a esperar a UART)"
+	@echo "   make boot2-sd              Grava o estágio 2 do boot no cartão (carrega /boot/app.img da FAT)"
 	@echo "   make list-apps             Lista todos os apps em C/Assembly disponíveis"
 	@echo "   make sw-all                Compila o bootloader e todos os programas da FPGA (verificação)"
 	@echo "   make pio-pacote            Gera o pacote framework-azedinha do PlatformIO (build/pio/)"
@@ -143,7 +159,7 @@ help:
 	@echo "   make clean                 Apaga a pasta build/ e arquivos temporários"
 	@echo " "
 
-.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all test-sw-soc
+.PHONY: pio-pacote clean list-tests fpga upload sd-erase boot2 boot2-sd boot-fpga sw-fpga check-board fpga-build fpga-prog fpga-flash sw-all soc-config soc-config-check docs-serve docs-deploy-dev docs-release test-rtos test-rtos-all test-sw-soc
 
 # ---------------------------------------------------------
 # 📋 Regra 0: LISTAR TESTES ("make list-tests")
@@ -287,7 +303,7 @@ test-rtos: boot-fpga
 	@echo "================================================="
 	@echo "🕒 FreeRTOS no SoC: $(RTOS_APP) (simulação, tick de $(RTOS_SIM_TICK_HZ) Hz)"
 	@echo "================================================="
-	@RTOS_BIN=$(RTOS_SIM_DIR)/$(RTOS_APP).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) \
+	@RTOS_BIN=$(RTOS_SIM_DIR)/$(RTOS_APP).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) DDR2_AXIRAM=$(DDR2) \
 	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
 		SIM=ghdl \
 		TOPLEVEL_LANG=vhdl \
@@ -297,18 +313,21 @@ test-rtos: boot-fpga
 		COCOTB_TEST_MODULES=test_freertos \
 		COCOTB_RESULTS_FILE=$(RTOS_SIM_DIR)/results.xml \
 		SIM_BUILD=$(RTOS_SIM_DIR) \
-		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
+		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS))) $(if $(filter 1,$(DDR2)),-gG_DDR2=true)"
 
 
 # Um programa autoverificável de sw/ (sem FreeRTOS) no SoC simulado, pelo mesmo testbench: bootloader, upload
 # pela UART e "TESTE PASS"/"TESTE FAIL" na saída. Ex.: make test-sw-soc SW=npu_desc_test
+# Com DDR2=1, o SoC tem a DDR2 (G_DDR2), simulada pelo AxiRam. Ex.: make test-sw-soc SW=ddr2_test DDR2=1 APP_DEFS=-DDDR2_SIM
+# Com MEM=ddr2, o programa é dividido entre a RAM e a DDR2 (precisa de DDR2=1); vale também no test-rtos.
+DDR2 ?= 0
 SW_SOC_DIR := $(PWD)/build/$(PKG_ARCH)/sw_soc
 
 test-sw-soc: boot-fpga
 	@if [ -z "$(SW)" ]; then echo "❌ Defina SW=<programa> (ex: make test-sw-soc SW=npu_desc_test)"; exit 1; fi
 	@mkdir -p $(SW_SOC_DIR)
 	@$(MAKE) --no-print-directory sw-fpga SW=$(SW) BUILD_FPGA_BIN=$(SW_SOC_DIR)
-	@RTOS_BIN=$(SW_SOC_DIR)/$(SW).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) MARCA=TESTE \
+	@RTOS_BIN=$(SW_SOC_DIR)/$(SW).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) MARCA=TESTE DDR2_AXIRAM=$(DDR2) \
 	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
 		SIM=ghdl \
 		TOPLEVEL_LANG=vhdl \
@@ -318,7 +337,7 @@ test-sw-soc: boot-fpga
 		COCOTB_TEST_MODULES=test_freertos \
 		COCOTB_RESULTS_FILE=$(SW_SOC_DIR)/results.xml \
 		SIM_BUILD=$(SW_SOC_DIR) \
-		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
+		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS))) $(if $(filter 1,$(DDR2)),-gG_DDR2=true)"
 
 # Os dois programas autoverificáveis do FreeRTOS, em sequência (o mesmo SIM_BUILD é reaproveitado)
 test-rtos-all:
@@ -349,11 +368,14 @@ sw-fpga:
 			echo "❌ FreeRTOS ausente: rode 'git submodule update --init sw/third_party/FreeRTOS-Kernel'"; exit 1; fi; \
 		rtos="-DHAL_OS_FREERTOS $(FREERTOS_INC) $(FREERTOS_SRCS)";; \
 	esac; \
+	fs=""; fslibs=""; \
+	if grep -qE $(FS_INCLUDES_RE) $$src_file; then fs="$(FS_INC) $(FS_DEFS) $(FS_SRCS)"; fslibs="-lc -lgcc"; fi; \
 	mkdir -p $(BUILD_FPGA_BIN); \
-	$(CC) $(BASE_CFLAGS) $(APP_OPT) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/link.ld \
+	$(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/$(APP_LD) \
 		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
-		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$src_file || exit 1; \
-	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$fs $$src_file $$fslibs || exit 1; \
+	$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin > /dev/null || exit 1; \
+	$(PYTHON_BIN) tools/mkimage.py --segmentada $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).img > /dev/null || exit 1; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
 
@@ -386,9 +408,9 @@ soc-config:
 soc-config-check:
 	@$(PYTHON_BIN) scripts/gen_soc_config.py --check
 
-# Compila o bootloader e todos os programas de sw (apps, testes e servidores).
+# Compila o bootloader, o estágio 2 do boot e todos os programas de sw (apps, testes e servidores).
 # Usado pela CI para detectar quebras na HAL/BSP; falha no primeiro programa que não compilar.
-sw-all: boot-fpga
+sw-all: boot-fpga boot2
 	@progs=$$(find $(FPGA_APP_DIRS) -type f \( -name "*.c" -o -name "*.s" \) \
 		| awk -F/ '{print $$NF}' | sed -E 's/\.(c|s)$$//' | sort -u); \
 	for p in $$progs; do $(MAKE) --no-print-directory sw-fpga SW=$$p || exit 1; done; \
@@ -425,6 +447,21 @@ upload: sw-fpga
 
 sd-erase:
 	@$(PYTHON_BIN) tools/upload.py -p $(COM) --erase-sd
+
+# Estágio 2 do boot (sw/platform/boot2/): roda no último 1 MB da DDR2, carrega /boot/app.img da FAT do cartão.
+# make boot2 compila; make boot2-sd o grava nos blocos fixos do cartão, pelo estágio 1 (só na Nexys A7).
+boot2:
+	@mkdir -p $(BUILD_FPGA_BOOT)
+	@echo ">>> 🔨 [BOOT2] Compilando o estágio 2 do boot..."
+	@$(CC) $(BASE_CFLAGS) $(BOOT_OPT) $(APP_DEFS) $(FS_INC) $(FS_DEFS) -I$(FPGA_SW_DIR)/platform/bsp \
+		-T $(FPGA_SW_DIR)/platform/linker/boot2.ld -o $(BUILD_FPGA_BOOT)/boot2.elf \
+		$(FPGA_SW_DIR)/platform/startup/start.s $(FPGA_SW_DIR)/platform/boot2/boot2.c \
+		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $(FS_SRCS) -lc -lgcc
+	@$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BOOT)/boot2.elf $(BUILD_FPGA_BOOT)/boot2.bin
+	@echo ">>> ✅ Estágio 2: $(BUILD_FPGA_BOOT)/boot2.bin"
+
+boot2-sd: boot2
+	@$(PYTHON_BIN) tools/upload.py -p $(COM) -f $(BUILD_FPGA_BOOT)/boot2.bin --save-boot --no-monitor
 
 # ---------------------------------------------------------
 # 🏆 SUÍTE DE COMPLIANCE OFICIAL RISC-V

@@ -2,11 +2,10 @@
 #                             CONFIGURACOES DO PROJETO
 # ==========================================================================================
 
-# Nome do Top Level
-set topEntity "soc_top"
-
-# Placa alvo (define targetPart, xdcFiles e outputDir)
+# Placa alvo (define targetPart, xdcFiles, hasDdr2, topEntity e outputDir). O topo é o da placa
+# (rtl/fpga/<placa>_top.vhd), em volta do soc_top; o bitstream continua soc_top.bit (program.tcl, flash.tcl).
 source [file join [file dirname [info script]] board.tcl]
+set bitName "soc_top"
 
 # Arquitetura do Core: pipeline (padrão) ou multi_cycle, pela variável SOC_CORE (make fpga-build CORE_ARCH=multi_cycle)
 set coreArch [expr {[info exists ::env(SOC_CORE)] && $::env(SOC_CORE) ne "" ? $::env(SOC_CORE) : "pipeline"}]
@@ -88,6 +87,15 @@ read_dir "./rtl/perips" "*.vhd"
 # SoC Top Level
 read_dir "./rtl/soc" "*.vhd"
 
+# Topo da placa (só o dela: o da Nexys A7 usa os IPs da DDR2)
+read_vhdl -vhdl2008 "./rtl/fpga/${topEntity}.vhd"
+
+# IPs da DDR2 (MIG e conversor de relógio), só nas placas que a têm
+if {$hasDdr2} {
+    set_part $targetPart
+    source [file join [file dirname [info script]] ip_ddr2.tcl]
+}
+
 # Constraints (comuns + pinagem da placa)
 foreach xdc_file $xdcFiles {
     if {[file exists $xdc_file]} {
@@ -122,35 +130,86 @@ report_utilization -file $rptDir/utilization_synth.rpt
 puts "\n--------------------------------------------------------------------------------------------------------------------------------"
 puts ">>> [4/6] Opt, Place & Route...\n"
 
+# Meta de folga do projeto: +0,2 ns, para absorver a variação entre placas, temperatura e sínteses
+set wnsMeta 0.2
+
+# Estratégias de implementação: {incerteza extra (ns), diretiva do placement}. O resultado varia muito com o
+# posicionamento inicial (a mesma síntese vai de +0,02 a +0,39 ns conforme a estratégia), então o build tenta uma
+# por vez, do mesmo checkpoint, e para na primeira que chega à meta; se nenhuma chega, fica com a melhor.
+# OVERCONSTRAINT no ambiente troca a incerteza da primeira; FPGA_TENTATIVAS limita quantas são tentadas.
+set estrategias {
+    {0.5 ExtraTimingOpt}
+    {0.5 ExtraPostPlacementOpt}
+    {0.7 ExtraTimingOpt}
+    {0.6 AltSpreadLogic_high}
+    {0.6 ExtraPostPlacementOpt}
+    {0.4 Explore}
+}
+if {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne ""} {
+    lset estrategias 0 0 $::env(OVERCONSTRAINT)
+}
+if {[info exists ::env(FPGA_TENTATIVAS)] && $::env(FPGA_TENTATIVAS) ne ""} {
+    set estrategias [lrange $estrategias 0 [expr {$::env(FPGA_TENTATIVAS) - 1}]]
+}
+
 if {[catch {
-    # Diretivas de timing: o SoC fecha a 100 MHz com pouca folga (caminhos longos de roteamento entre DMA,
-    # barramento e núcleo), e as diretivas padrão variam de +0,0 a -0,3 ns conforme o posicionamento
     opt_design -quiet
-    # Placement e otimização física com 0,2 ns de incerteza a mais (super-restrição): o roteamento real
-    # costuma custar mais que a estimativa do placement, e a folga extra sobra no fim. A restrição volta ao
-    # normal antes do roteamento.
-    set_clock_uncertainty -setup 0.2 [get_clocks]
-    place_design -directive ExtraTimingOpt -quiet
-    # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
-    phys_opt_design -directive AggressiveExplore -quiet
-    set_clock_uncertainty -setup 0.0 [get_clocks]
-    route_design -directive Explore -quiet
-    # Uma passada pós-roteamento ainda melhora os piores caminhos (e fecha folgas pequenas negativas)
-    phys_opt_design -directive AggressiveExplore -quiet
+    write_checkpoint -force $dcpDir/post_opt.dcp
 } err]} {
     puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
     puts "$err"
     exit 1
 }
 
-write_checkpoint -force $dcpDir/post_route.dcp
+set melhor ""
+set melhorWns -1e9
+set n 0
+foreach e $estrategias {
+    lassign $e incerteza diretiva
+    incr n
+    puts ">>> Tentativa $n/[llength $estrategias]: incerteza extra de $incerteza ns, placement $diretiva"
+    if {[catch {
+        if {$n > 1} { open_checkpoint $dcpDir/post_opt.dcp }
+        # Super-restrição: a incerteza extra vale em toda a implementação (placement, otimização física e
+        # roteamento). As ferramentas trabalham para um relógio mais curto, e a folga sobra no fim; tirá-la antes do
+        # roteamento deixava o roteador parar em WNS = 0.
+        set_clock_uncertainty -setup $incerteza [get_clocks]
+        place_design -directive $diretiva -quiet
+        # Otimização física pós-placement: replica drivers de alto fanout e refaz caminhos críticos
+        phys_opt_design -directive AggressiveExplore -quiet
+        route_design -directive Explore -quiet
+        # Uma passada pós-roteamento ainda melhora os piores caminhos
+        phys_opt_design -directive AggressiveExplore -quiet
+        # A restrição volta ao normal: o WNS e os relatórios são os do relógio real
+        set_clock_uncertainty -setup 0.0 [get_clocks]
+    } err]} {
+        puts "\n!!! FALHA NA IMPLEMENTACAO !!!"
+        puts "$err"
+        exit 1
+    }
+    set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
+    puts ">>> Tentativa $n: WNS = $wns ns"
+    if {$wns > $melhorWns} {
+        set melhorWns $wns
+        set melhor $n
+        write_checkpoint -force $dcpDir/post_route.dcp
+    }
+    if {$wns >= $wnsMeta} { break }
+}
+
+# Segue com a melhor tentativa (a última, se foi ela)
+if {$melhor != $n} {
+    open_checkpoint $dcpDir/post_route.dcp
+}
+set wns $melhorWns
 
 # Avisa se o timing não fechou: o bitstream é gerado mesmo assim, mas pode falhar na placa
-set wns [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
 if {$wns < 0} {
     puts "\n!!! ATENCAO: TIMING NAO FECHOU (WNS = $wns ns). Veja $rptDir/timing_summary.rpt !!!\n"
+} elseif {$wns < $wnsMeta} {
+    puts "\n!!! ATENCAO: timing fechado com pouca folga (WNS = $wns ns, meta >= $wnsMeta ns). Veja $rptDir/timing_summary.rpt !!!\n"
 } else {
-    puts ">>> Timing fechado: WNS = $wns ns"
+    puts ">>> Timing fechado: WNS = $wns ns (meta >= $wnsMeta ns, tentativa $melhor)"
 }
 report_utilization -file $rptDir/utilization_route.rpt
 report_timing_summary -file $rptDir/timing_summary.rpt
@@ -169,16 +228,16 @@ set_property CONFIG_MODE SPIx4 [current_design]
 set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
 
 # Gera o bitstream tradicional (volátil)
-write_bitstream -force $bitDir/${topEntity}.bit -quiet
+write_bitstream -force $bitDir/${bitName}.bit -quiet
 
 # Gera o arquivo MCS para a memória Flash (não volátil)
-write_cfgmem -force -format mcs -size 16 -interface SPIx4 -loadbit "up 0x0 $bitDir/${topEntity}.bit" -quiet $bitDir/${topEntity}.mcs
+write_cfgmem -force -format mcs -size 16 -interface SPIx4 -loadbit "up 0x0 $bitDir/${bitName}.bit" -quiet $bitDir/${bitName}.mcs
 
 puts " "
 puts "================================================================"
 puts "   SUCESSO! Arquivos gerados:"
-puts "   Bitstream: $bitDir/${topEntity}.bit"
-puts "   Flash MCS: $bitDir/${topEntity}.mcs"
+puts "   Bitstream: $bitDir/${bitName}.bit"
+puts "   Flash MCS: $bitDir/${bitName}.mcs"
 puts "================================================================"
 
 if {[file exists "clockInfo.txt"]} {

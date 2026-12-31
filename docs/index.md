@@ -34,7 +34,7 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 |---|---|
 | Núcleo | RV32IM_Zicsr_Zifencei em pipeline de 5 estágios (CPI 1,36 medido na placa), modo de máquina, com multiplicação e divisão em hardware, exceções e interrupções (CLINT e PLIC); o multiciclo continua disponível |
 | Interconexão | *Crossbar* com arbitragem por subordinado: gerenciadores que acessam subordinados diferentes são atendidos no mesmo ciclo |
-| Memórias | Boot ROM de 4 KB (bootloader) e RAM de 256 KB de porta dupla |
+| Memórias | Boot ROM de 8 KB (bootloader), RAM de 256 KB em 4 bancos e, na Nexys A7, DDR2 de 128 MB com *cache* de 8 KB |
 | DMA | Controlador de acesso direto à memória, gerenciador do barramento ao lado da CPU |
 | Periféricos | GPIO (LEDs, chaves, botões, *displays* de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD |
 | NPU | Arranjo sistólico 4×4 INT8 para inferência de redes neurais ([documentação própria](https://risc-v-azedinha.github.io/NPU/)) |
@@ -45,7 +45,7 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 
 | Região | Endereço base | Tamanho |
 |---|---|---|
-| Boot ROM | `0x0000_0000` | 4 KB |
+| Boot ROM | `0x0000_0000` | 8 KB |
 | UART | `0x1000_0000` | 64 KB |
 | GPIO | `0x2000_0000` | 64 KB |
 | VGA | `0x3000_0000` | 128 KB |

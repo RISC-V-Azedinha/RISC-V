@@ -55,7 +55,7 @@ OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 MEMORY {
-  rom (rx) : ORIGIN = 0x00000000, LENGTH = 4K
+  rom (rx) : ORIGIN = 0x00000000, LENGTH = 8K
   ram (rwx) : ORIGIN = 0x80000000, LENGTH = 256K 
 }
 
@@ -77,7 +77,7 @@ SECTIONS {
 
 | Região | Endereço Base | Tamanho | Propriedades |
 |--------|---------------|---------|---------------|
-| `rom` | `0x00000000` | 4 KB | Somente leitura e executável (rx) |
+| `rom` | `0x00000000` | 8 KB | Somente leitura e executável (rx) |
 | `ram` | `0x80000000` | 256 KB | Leitura, escrita e executável (rwx) |
 
 A escolha de `0x00000000` para a ROM segue o padrão RISC-V, onde o processador começa a executar a partir deste endereço após o reset. O endereço `0x80000000` para a RAM é a região designada pela especificação RISC-V para memória acessível via instruções regulares (endereços abaixo de `0x80000000` têm comportamento especial para internamente mapeado e CSR).
@@ -87,7 +87,7 @@ A escolha de `0x00000000` para a ROM segue o padrão RISC-V, onde o processador 
 O bootloader coloca `.text` e `.rodata` em ROM porque:
 
 1. O código do bootloader não precisa ser modificado após a fabricação
-2. Há apenas 4KB de ROM disponível, suficiente para o bootloader
+2. Há apenas 8KB de ROM disponível, suficiente para o bootloader
 3. O bootloader deve executar imediatamente após reset, sem precisar copiar código da RAM
 
 As seções `.data` e `.bss` vão para RAM porque variáveis precisam de memória de leitura-escrita:
@@ -102,7 +102,7 @@ _stack_start = ORIGIN(ram) + 0x800;  // 0x80000000 + 2K = 0x80000800
 
 Este símbolo é consumido pelo código de startup (crt0.s/start.s) para inicializar o registrador `sp` (Stack Pointer). A pilha cresce para baixo, a partir de `0x80000800`, dividindo os 2 KB com o `.bss` do bootloader (o bloco de 512 bytes usado com o cartão microSD). Assim, carregar um app grande na RAM, pela UART ou pelo cartão, nunca sobrescreve a pilha do bootloader enquanto ele ainda está executando.
 
-Como esses 2 KB são pequenos, o bootloader é compilado com `-Os -ffunction-sections -fdata-sections -Wl,--gc-sections` (`BOOT_OPT` no makefile): o código cabe nos 4 KB da ROM, e as funções do BSP que ele não usa são descartadas. Ele também não usa variáveis globais inicializadas, porque o startup não copia `.data` da ROM para a RAM.
+Como esses 2 KB são pequenos, o bootloader é compilado com `-Os -ffunction-sections -fdata-sections -Wl,--gc-sections` (`BOOT_OPT` no makefile): o código cabe nos 8 KB da ROM, e as funções do BSP que ele não usa são descartadas. Ele também não usa variáveis globais inicializadas, porque o startup não copia `.data` da ROM para a RAM.
 
 ### Análise do link.ld (Aplicação do Usuário)
 
@@ -197,11 +197,28 @@ O bootloader termina sua execução gravando a aplicação em `0x80000800` e sal
 
 ---
 
+## Programa dividido entre a RAM e a DDR2
+
+Na Nexys A7, um programa pode passar dos 254 KB da RAM: com `make sw-fpga SW=<programa> MEM=ddr2`, ele é ligado com o `link_ddr2.ld`, que divide o programa entre a RAM (`0x8000_0800`, BRAM de latência fixa) e a DDR2 (`0xC000_0000`, 127 MB com *cache*; o último 1 MB fica para o estágio 2 do boot). A divisão é automática:
+
+| Na RAM | Na DDR2 |
+|---|---|
+| `_start`, os tratadores de *trap* e de interrupção | o resto do código (`.text`) |
+| o núcleo do FreeRTOS: funções e variáveis com os nomes do *kernel* (`x*`, `v*`, `pv*`, `ux*`, `ul*`, `prv*`, `uc*`), o que inclui o `ucHeap` e as pilhas do *kernel* | as constantes (`.rodata`), como os pesos de uma rede |
+| os dados pequenos (`.sdata`, `.sbss`, `.srodata`, até 64 bytes) | os dados e as variáveis grandes (`.data`, `.bss`) |
+| `FAST_CODE`, `FAST_DATA` e `DMA_BUFFER` | `BIG_DATA` |
+
+O *kernel* é reconhecido pelos nomes porque o `makefile` compila com `-ffunction-sections` e `-fdata-sections`: cada função e variável tem uma seção própria (`.text.xTaskCreate`, `.bss.ucHeap`). Algo do programa com um nome desses (`vTarefa`, `xFila`) também vai para a RAM, o que não faz mal. As macros de `mem_attrs.h` mudam a escolha caso a caso; com `MEM=ram`, elas não mudam nada, e o mesmo código liga dos dois jeitos.
+
+O `start.s` zera as duas `.bss`: a da RAM (`__bss_start` a `__bss_end`) e a da DDR2 (`__bss2_start` a `__bss2_end`, vazia no `link.ld`). Como o programa tem segmentos nas duas regiões, o `.bin` é uma [imagem segmentada](boot.md#imagem-segmentada-programas-com-partes-na-ddr2), que o bootloader grava segmento a segmento. O padrão continua `MEM=ram`: o programa inteiro na RAM roda nas duas placas, e um teste que escreve na DDR2 inteira (o `ddr2_test`) não apaga o próprio código.
+
+---
+
 ## Resumo Comparativo
 
 | Aspecto | boot.ld (Bootloader) | link.ld (Aplicação) |
 |---------|----------------------|---------------------|
-| Regiões de memória | ROM (4KB) + RAM (256KB) | Apenas RAM (256KB) |
+| Regiões de memória | ROM (8KB) + RAM (256KB) | Apenas RAM (256KB) |
 | Endereço de execução | ROM: 0x00000000 | RAM: 0x80000800 |
 | .text + .rodata | ROM | RAM |
 | .data + .bss | RAM | RAM |

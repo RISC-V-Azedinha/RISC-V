@@ -33,7 +33,7 @@ O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordina
 
 | Região | Antes | Depois |
 |---|---|---|
-| `0x0` Boot ROM | 4 KB | 4 KB (8 KB se o estágio 1 do boot crescer) |
+| `0x0` Boot ROM | 4 KB | 8 KB (o carregador de segmentos não coube em 4 KB) |
 | `0x8` RAM (BRAM) | 256 KB | 256 KB (configurável no `soc_config.yml`) |
 | `0xC` DDR2 | — | 128 MB, executável e cacheável |
 | Periféricos | `0x1`–`0x7`, `0x9`–`0xB` | sem mudança |
@@ -92,10 +92,10 @@ A RAM continua uma entidade só, que substitui o `dual_port_ram`, o `bus_mux2` e
 | AXI-E | escrita pelo *crossbar* (AW, W, B) | escrita, com máscara de bytes | uma por ciclo |
 
 ***Generics*:**
-- `G_SIZE`: o tamanho, vindo do `soc_config.yml`;
-- `G_BANKS`: o número de bancos, 4;
-- `G_INTERLEAVE`: `WORD` (padrão) ou `BLOCK`, a saída se a temporização não fechar (veja abaixo);
-- o arquivo de inicialização, como hoje.
+- `G_ADDR_WIDTH`: o número de palavras, em bits (16 = 256 KB);
+- `G_PIPE_A`: a busca em *pipeline* (núcleo *pipeline*) ou com o pedido estável até o `rdy` (multiciclo).
+
+**Pré-busca na porta D**, como no `dual_port_ram`: no ciclo da resposta de uma leitura em A, a porta lê A+1 no banco seguinte, se ele estiver livre (prioridade mais baixa, fora do rodízio). Uma leitura de A+1 logo em seguida responde na hora. A comparação do endereço com a pré-busca decide só o `rdy`; ela não entra no caminho do endereço das BRAMs, que é o caminho crítico.
 
 ### Arbitragem na porta B de cada banco
 
@@ -151,9 +151,9 @@ A correção: quando outro gerenciador está esperando pelo mesmo subordinado, o
 - a banda do DMA com a CPU rodando;
 - WNS ≥ 0 a 100 MHz.
 
-**Risco:** o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Se esse caminho não fechar, há duas saídas:
+**Risco:** o árbitro fica no caminho do endereço da porta B, e o endereço vem do registrador EX/MEM. Na primeira síntese, a comparação da pré-busca estava nesse caminho, e a folga ficou em −0,191 ns; tirá-la de lá foi a primeira correção. Se ainda não fechar, há duas saídas:
 - registrar a decisão do árbitro, ao custo de um ciclo só para a porta AXI;
-- entrelaçar por bloco (`G_INTERLEAVE = BLOCK`, banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
+- entrelaçar por bloco (banco pelos bits altos): menos lógica, e a disputa passa a depender de onde o `link.ld` põe cada coisa.
 
 ## Etapa 2: DDR2 com cache no controlador
 
@@ -168,7 +168,7 @@ A porta própria da CPU é o que permite que um não espere o outro. Numa porta 
 Por dentro, o controlador tem duas partes:
 
 1. **A *cache*** (`ddr2_cache.vhd`, em VHDL e simulável). Atende os acessos de 32 bits das duas portas. Numa falta, ela troca uma linha inteira com a memória por rajadas AXI4.
-2. **O subsistema da DDR2** (`ddr2_top.vhd`, só na placa). Tem os conversores de relógio e de largura AXI da Xilinx (100 → 81,25 MHz, 32 → 128 bits) e o MIG. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
+2. **O subsistema da DDR2** (no topo da placa, `rtl/fpga/nexys_a7_top.vhd`). Tem o conversor de relógio AXI4 da Xilinx (100 → 81,25 MHz) e o MIG; a largura de 128 bits já sai do controlador do lado do SoC. O Artix-7 não tem controlador de DDR no silício, e o IP MIG gera o controlador e a interface física. Na configuração de referência da Digilent para a Nexys A7 ([Projeto: AXI4-Lite e APB](axi4-lite.md#ddr2)):
     - o chip de 16 bits roda a 325 MHz;
     - o lado do usuário roda a 81,25 MHz, com 128 bits por ciclo;
     - o relógio de referência de 200 MHz vem do MMCM.
@@ -177,6 +177,46 @@ Por dentro, o controlador tem duas partes:
 
 **Calibração:** na energização, o MIG calibra a interface. Até terminar, o controlador segura os pedidos. Um bit de *status* (calibração concluída) vai para o `sysid`, e o boot espera esse bit antes de usar a DDR2.
 
+### Estado da etapa 2a
+
+Feita: o controlador sem *cache* (`ddr2_ctrl`, trocado na 2b pela *cache*), os topos das placas, o MIG e o conversor de relógio, o `STATUS` no `sysid` e o `ddr2_test`. Na Nexys A7, a calibração termina em 229 µs, e os 128 MB passam no teste: linhas de endereço, bytes e meias palavras e a varredura inteira. Sem *cache*, cada acesso é uma transação AXI4 de uma batida e atravessa o conversor de relógio duas vezes:
+
+| Medida (Nexys A7, CPU *pipeline*) | Sem *cache* (2a) |
+|---|---|
+| Escrita da CPU, por palavra (com o laço) | 40,6 ciclos |
+| Leitura da CPU, por palavra (com o laço) | 69,0 ciclos |
+| DMA DDR2 → RAM, 4.096 palavras | 203.580 ciclos (49,7 por palavra) |
+
+O DMA não ganha com as transações pendentes, porque o controlador atende uma leitura por vez. A *cache* da 2b, com linhas inteiras por rajada e o *buffer* de linha do DMA, é o que deve aproximar a banda da DDR2 da banda da BRAM.
+
+### Estado da etapa 2b
+
+Feita: a *cache* (`ddr2_cache.vhd`) no lugar do `ddr2_ctrl`, com a porta da CPU ligada direto ao roteador (dados da região `0xC`), a porta do DMA no *crossbar* e a porta AXI4 de 128 bits até o conversor de relógio. O que ficou diferente do desenho abaixo, e por quê:
+
+- **Uma linha são 2 batidas de 128 bits.** A rajada é `INCR` de 2 batidas, e a palavra pedida sai quando a linha inteira chega: com 2 batidas, a `WRAP` e a "palavra pedida primeiro" não ganham quase nada.
+- **Dados em 4 BRAM36 de 512 × 32**, uma por faixa de 32 bits da batida, com as duas portas lendo e escrevendo 128 bits. A porta A atende a CPU, a escrita de volta e o preenchimento; a porta B, os acertos do DMA. As *tags* ficam numa LUTRAM com duas leituras; os bits de suja, em *flip-flops*.
+- **O *buffer* de linha do DMA não busca a linha seguinte.** As leituras sequenciais pagam uma rajada a cada 8 palavras; a pré-busca fica para quando a medida pedir.
+- **A escrita do DMA que erra** vai direto à DDR2, uma batida com `WSTRB`, sem *buffer* de escrita.
+- **Coerência entre as portas** (tudo no *hardware*, o *software* não faz nada): o DMA só escreve direto na DDR2 com a máquina da CPU parada, e a CPU só começa uma falta com o DMA fora de uma escrita. Assim o preenchimento nunca lê a DDR2 antes de uma escrita do DMA que veio antes. A linha em troca fica inválida durante o preenchimento, o *buffer* do DMA é descartado quando alguém escreve na linha dele, e as duas portas não usam o mesmo endereço da BRAM no mesmo ciclo (a CPU espera um).
+- **Erros:** a DDR2 não devolve erros (o MIG sempre responde `OKAY`), então a porta da CPU não tem um. Um endereço além dos 128 MB dá `DECERR` na porta do DMA, e o roteador manda os da CPU pelo *crossbar*, que também responde `DECERR`. A fonte de interrupção para erro na escrita de volta não foi feita.
+
+Verificação: `test_ddr2_cache.py` (latência dos acertos, escrita de volta, DMA com acerto, falta, *buffer* e `DECERR`, acerto durante uma falta nas duas direções e tráfego aleatório nas duas portas contra um modelo) e o `ddr2_test` no SoC, que agora também mede os acertos e confere a coerência com o DMA escrevendo por cima de linhas sujas da CPU.
+
+Medidas na Nexys A7 (CPU *pipeline*, mesmo `ddr2_test` da 2a):
+
+| Medida | Sem *cache* (2a) | Com *cache* (2b) |
+|---|---|---|
+| Escrita sequencial da CPU, por palavra (com o laço) | 40,6 ciclos | 24,2 ciclos |
+| Leitura sequencial da CPU, por palavra (com o laço) | 69,0 ciclos | 22,8 ciclos |
+| DMA DDR2 → RAM, 4.096 palavras | 203.580 ciclos (49,7 por palavra) | 38.292 ciclos (9,3 por palavra) |
+| Soma de 1.024 palavras já na *cache* | — | 6.149 ciclos (na RAM: 5.124) |
+
+Na varredura sequencial, cada linha de 8 palavras custa uma falta, e a vítima suja volta para a DDR2 antes: é o pior caso da *cache*. Um acerto custa 2 ciclos, leitura ou escrita, e o laço da soma fica só 1 ciclo por palavra atrás da RAM, que tem a pré-busca da porta D. O DMA, com uma rajada por linha no *buffer*, ficou 5,3 vezes mais rápido.
+
+**A escrita que acerta responde no ciclo seguinte**, e não no mesmo ciclo como na RAM. Com a resposta no mesmo ciclo, o `rdy` passava pela leitura da LUTRAM das *tags* e pela comparação antes de chegar ao núcleo, que decide o PC com ele: WNS de −0,471 ns. Com o `rdy` registrado, a escrita na DDR2 custa um ciclo a mais e a temporização fecha.
+
+**Custo e temporização:** a *cache* ocupa 1.458 LUTs (160 delas de LUTRAM), 1.053 *flip-flops* e 4 BRAM36; o MIG, 3.917 LUTs e 3.600 *flip-flops*; o conversor de relógio, 417 LUTs e 1.146 *flip-flops*. O SoC da Nexys A7 inteiro tem 18.734 LUTs e 17.236 *flip-flops*, com WNS de +0,246 ns. O *script* de implementação tenta estratégias até chegar a +0,2 ns ([Síntese e implementação](../desenvolvimento/sintese.md)); nesta síntese, a primeira bastou.
+
 ### A cache
 
 | Parâmetro | Valor |
@@ -184,7 +224,7 @@ Por dentro, o controlador tem duas partes:
 | Tamanho | 8 KB, mapeamento direto (2 vias com LRU de 1 bit, se a medida justificar) |
 | Linha | 32 bytes (8 palavras), 256 linhas |
 | Divisão do endereço | palavra `[4:2]`, índice `[12:5]`, *tag* `[26:13]` (14 bits) |
-| Dados | 2 BRAM36 (2048 × 32), com escrita por byte. Uma porta atende os acessos, a outra o preenchimento e a escrita de volta |
+| Dados | 4 BRAM36 (512 × 32 cada, uma por faixa da batida de 128 bits), com escrita por byte. A porta A atende a CPU, o preenchimento e a escrita de volta; a porta B, os acertos do DMA |
 | *Tags* | LUTRAM (256 × 14); bits de válida e suja em *flip-flops* |
 | Política | *write-back* com *write-allocate* |
 
@@ -230,15 +270,47 @@ Cada busca na DDR2 custa 2 ciclos num acerto, então o código que roda da DDR2 
 1. **O `link.ld` mantém na BRAM o código que importa:** o FreeRTOS, as interrupções e o que tiver `FAST_CODE`. O laço quente de uma aplicação pode ir para lá com uma macro.
 2. **L1-I de 4 KB no roteador** (etapa 2d, só se as medidas pedirem). Cada acerto custa 1 ciclo, como na BRAM. É só leitura: sem escrita de volta e sem coerência, só o `fence.i` para invalidar tudo.
 
+### Estado da etapa 2c
+
+Feita. O que ficou diferente do desenho acima:
+
+- **A busca tem uma porta própria na *cache*,** só de leitura, além da porta de dados da CPU. As duas usam a porta A da BRAM e a mesma máquina de falta, e os dados têm prioridade. A busca aproveita o protocolo do núcleo *pipeline*: um pedido sem resposta no ciclo seguinte é refeito. Então a *cache* não precisa guardar pedidos de busca: um que não é atendido (falta, dado no mesmo ciclo) fica sem resposta e volta. **Num acerto, a busca responde no ciclo seguinte, um pedido por ciclo, como a BRAM:** um laço rodando da DDR2 leva o mesmo tempo que na RAM (4.012 contra 4.011 ciclos no `ddr2_test`, nos dois núcleos). A L1-I da etapa 2d deixa de ser necessária para o código que cabe na *cache*.
+- **Temporização:** a comparação da *tag* não pode chegar aos pinos da BRAM nem ao `rdy` que vai ao núcleo. Por isso:
+    - a escrita que acerta é registrada e grava a BRAM no ciclo seguinte, que já era o da resposta;
+    - a leitura da BRAM é feita sempre que a máquina está livre, e o acerto só decide se a resposta vale;
+    - a falta é registrada, e a máquina só sai do repouso no ciclo seguinte, já sabendo se a linha precisa ser escrita de volta (um ciclo a mais numa falta de ~40);
+    - os bits de sujeira são gravados um ciclo depois, de registradores.
+- **A imagem segmentada e o carregador** seguem o formato da seção [A imagem segmentada](#a-imagem-segmentada), com uma soma por segmento acumulada enquanto os dados chegam (reler a memória depois deixava o FIFO de 64 *bytes* da UART transbordar). O *bootloader* foi para 4,6 KB, e a Boot ROM, para 8 KB.
+- **O `link.ld` dividido é opcional, por *build*:** `make sw-fpga SW=<programa> MEM=ddr2` liga com o `link_ddr2.ld` ([Linker scripts](../software/linker.md#programa-dividido-entre-a-ram-e-a-ddr2)). O padrão continua o programa inteiro na RAM, que roda nas duas placas. O *heap* da `newlib` do desenho não se aplica: os programas são ligados sem a libc e não usam `malloc`. O que sobra da DDR2 fica marcado pelos símbolos `__ddr_livre_inicio` e `__ddr_livre_fim`.
+
+Medidas na Nexys A7 (CPU *pipeline*), com o mesmo programa ligado dos dois jeitos:
+
+| Medida | `MEM=ram` | `MEM=ddr2` |
+|---|---|---|
+| Laço de 3 instruções, 1.000 voltas (`ddr2_test`, código copiado para a DDR2) | 4.011 ciclos | 4.012 ciclos |
+| `cpi_bench`, CPI total | 1,33 | 1,43 |
+| CNN do MNIST no `bench_v2` (E5), melhor configuração | 1.293 ciclos | 2.009 ciclos |
+| `rtos_teste`, `rtos_hal`, `dma_test`, `npu_desc_test`, `sysid_test` | PASS | PASS |
+| Divergências da NPU contra a CPU (E1 e E5) | 0 | 0 |
+
+O código que roda da DDR2 não perde nada quando acerta na *cache*. O que custa é dado na DDR2: no `cpi_bench`, os vetores do teste foram para lá; na CNN, as entradas e os pesos que o DMA leva à NPU saem da DDR2 pelo *buffer* de linha, a uma rajada a cada 8 palavras. É o caso para o qual existe o `DMA_BUFFER`: os *buffers* que a NPU lê com latência fixa ficam na RAM.
+
+**Temporização:** a Nexys A7 fechou com WNS de +0,205 ns (tentativa 3 do `build.tcl`, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,491 ns. Para chegar lá, além do que está na lista acima:
+
+- o DMA também compara a *tag* num ciclo e usa o resultado no seguinte (estados `D_RD2` e `D_WR2`). Custa 1 ciclo por palavra que o DMA lê da DDR2: a cópia de 4.096 palavras passou de 38.292 para 42.432 ciclos, ainda 4,8 vezes mais rápida que a da etapa 2a;
+- os multiplexadores do roteador que devolvem o dado ao núcleo viraram AND-OR com seleção registrada ou exclusiva, sem cadeia de prioridade.
+
+O resto dos caminhos críticos é o de antes: da RAM ao PC do núcleo e a NPU.
+
 ### Orçamento de BRAM
 
 | Bloco | BRAM36 hoje | BRAM36 depois |
 |---|---:|---:|
 | RAM principal (256 KB) | 64 | 64 |
-| *Cache* da DDR2 (dados) | — | 2 |
-| FIFOs dos conversores da DDR2 | — | ~2 |
+| *Cache* da DDR2 (dados) | — | 4 |
+| FIFOs do conversor de relógio da DDR2 | — | 0 (em LUTRAM) |
 | Memória de vídeo, NPU, DMA e Boot ROM | 43,5 | 43,5 |
-| **Total (de 135)** | **107,5 (79,6%)** | **~111,5 (~83%)** |
+| **Total (de 135)** | **107,5 (79,6%)** | **111,5 (82,6%)** |
 
 Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 1. dimensionar a memória de vídeo pelas 76.800 posições que ela usa;
@@ -248,11 +320,13 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 
 | Arquivo | Mudança |
 |---|---|
-| `rtl/soc/ddr2_cache.vhd` | novo: a *cache*, com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas |
-| `rtl/fpga/ddr2_top.vhd` | novo, só na placa: o MIG e os conversores, com os pinos da DDR2 no XDC |
+| `rtl/soc/ddr2_cache.vhd` | A *cache* (2b), com a porta da CPU, a porta AXI4-Lite do DMA e a porta AXI4 de rajadas; na 2a, o `ddr2_ctrl`, uma batida por acesso |
+| `rtl/fpga/nexys_a7_top.vhd`, `nexys4_top.vhd` | novos, só na síntese: o topo de cada placa; o da Nexys A7 tem o MMCM de 200 MHz, o MIG e o conversor de relógio (os pinos da DDR2 vêm do MIG) |
+| `fpga/ip/ddr2_mig.prj`, `fpga/scripts/ip_ddr2.tcl` | novos: a configuração do MIG (adaptada da Digilent) e a geração dos IPs |
 | `rtl/soc/cpu_mem_router.vhd` | a busca e os dados da região `0xC` vão à porta da CPU no controlador |
-| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), desligável |
-| `sysid` | o bit de calibração da DDR2 |
+| `soc_config.yml` | o subordinado `ddr2` (`0xC000_0000`, 128 MB, `axi`, `exec` e `cacheable`), marcado como dependente da placa |
+| `fpga/scripts/board.tcl` | `hasDdr2` por placa (1 na Nexys A7, 0 na Nexys 4), passado à síntese como o *generic* `G_DDR2` |
+| `sysid` | o registrador `STATUS` (bit 0: DDR2 calibrada) e o `FEATURES` sem a DDR2 nas placas que não a têm |
 | `sim/soc/` | o modelo `AxiRam` atrás da *cache* |
 
 **Verificação:**
@@ -271,7 +345,12 @@ Cabe. Se um dia faltar BRAM, há duas saídas, nesta ordem:
 - a banda de cópia da DDR2 para a RAM, pelo DMA;
 - o tempo da CNN com os pesos na DDR2.
 
-**Nexys 4:** a memória externa dela é outra (Cellular RAM de 16 MB). Ela fica sem DDR2 (`ddr2` desligado no `soc_config.yml`), com tudo na BRAM.
+**Nexys 4: sem DDR2, decidido pela placa.** A memória externa dela é outra (Cellular RAM de 16 MB), e a DDR2 sai da síntese sem ninguém precisar mexer no `soc_config.yml`:
+
+- o `board.tcl` define `hasDdr2` para cada placa, e o `build.tcl` passa o valor ao `soc_top` como `G_DDR2`; com `G_DDR2 = false`, o controlador e o MIG não são gerados e o XDC da placa não tem os pinos;
+- a região `0xC` continua no mapa, mas sem subordinado: um acesso volta com erro (DECERR) e vira exceção de acesso, como qualquer região vazia;
+- o bit da DDR2 no `sysid` fica em 0, e o software descobre na partida se ela existe (o carregador de segmentos e o `link.ld` usam a RAM no lugar dela, veja [Divisão automática no `link.ld`](#divisao-automatica-no-linkld));
+- a simulação segue o mesmo *generic*, e o CI roda os testes com e sem DDR2.
 
 ## Como os dados chegam à RAM e à DDR2
 
@@ -358,22 +437,20 @@ SECTIONS
 
 ### Hoje
 
-O *bootloader* da Boot ROM (3,1 KB de 4 KB) espera ~1 s por um programa pela UART. Se não receber, carrega o programa gravado em blocos fixos do cartão, logo depois do MBR, sem sistema de arquivos ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)). O programa é um binário contíguo, a partir de `0x8000_0800`.
+O *bootloader* da Boot ROM espera ~1 s por um programa pela UART. Se não receber, carrega o programa gravado em blocos fixos do cartão, logo depois do MBR, sem sistema de arquivos ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)). Até a etapa 2c, o programa era sempre um binário contíguo, a partir de `0x8000_0800`, e o *bootloader* ocupava 3,1 KB de 4 KB.
 
 ### A imagem segmentada
 
-Com duas regiões (`0x8` e `0xC`), um binário contíguo não funciona mais: o espaço de `0x8000_0800` a `0xC000_0000` daria 1 GB de zeros. A imagem passa a ser uma lista de segmentos, gerada do ELF (os cabeçalhos `PT_LOAD`) por uma ferramenta nova, `tools/mkimage.py`:
+Com duas regiões (`0x8` e `0xC`), um binário contíguo não funciona mais: o espaço de `0x8000_0800` a `0xC000_0000` daria 1 GB de zeros. A imagem passa a ser uma lista de segmentos, gerada do ELF (os cabeçalhos `PT_LOAD`) por uma ferramenta nova, `tools/mkimage.py`. Feita na etapa 2c, assim:
 
 | Campo | Tamanho | Conteúdo |
 |---|---|---|
 | `magic` | 4 B | `"RVIM"` |
-| `version` | 4 B | versão do formato |
 | `entry` | 4 B | endereço de entrada (`_start`) |
-| `nseg` | 4 B | número de segmentos |
-| segmentos | 12 B cada | `addr`, `size`, `crc32` |
-| dados | — | o conteúdo dos segmentos, em sequência |
+| `nseg` | 4 B | número de segmentos (até 8) |
+| para cada segmento | 12 B + dados | `addr`, `size` e a soma, seguidos dos dados |
 
-Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartão.
+Cada segmento traz o próprio cabeçalho antes dos dados, e o *bootloader* grava enquanto recebe, sem guardar a imagem inteira. A soma é a mesma soma com rotação que o cartão já usava (mais barata que um CRC32 na ROM). Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartão, e um programa só na RAM continua saindo como o binário de sempre ([Boot](../software/boot.md#imagem-segmentada-programas-com-partes-na-ddr2)).
 
 ### Boot em dois estágios
 
@@ -381,9 +458,9 @@ Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartã
     - Continua aceitando o programa pela UART, para o desenvolvimento.
     - Se não receber nada, carrega o estágio 2 dos blocos fixos do cartão, como faz hoje com o programa. Confere o CRC e salta.
     - Com a DDR2, espera o bit de calibração e carrega o estágio 2 no último 1 MB dela, que o `link.ld` das aplicações deixa livre.
-    - Se o carregador de segmentos não couber nos 4 KB, a ROM vai para 8 KB (+1 BRAM36).
+    - O carregador de segmentos não coube nos 4 KB (o *bootloader* foi para 4,6 KB), e a ROM foi para 8 KB (+1 BRAM36) na etapa 2c.
 2. **Estágio 2, no cartão.**
-    1. Inicializa o cartão a 25 MHz e monta a partição FAT32.
+    1. Inicializa o cartão e monta a partição FAT.
     2. Lê `/boot/app.img` e grava cada segmento no endereço dele, conferindo o CRC.
     3. Executa `fence.i` e salta para a entrada.
     4. Sem cartão, sem FAT ou sem programa, espera pela UART. Um programa recebido com `--save` é gravado como `/boot/app.img`.
@@ -411,7 +488,7 @@ O cartão já tem o próprio controlador de desgaste (FTL), então o nivelamento
 | Camada | Componente |
 |---|---|
 | Aplicação | arquivos (`f_open`/`lfs_file_open`) e um armazenamento chave-valor |
-| Sistemas de arquivos | FatFs (licença BSD de 1 cláusula) e LittleFS (BSD de 3 cláusulas), em `sw/lib/` |
+| Sistemas de arquivos | FatFs (licença BSD de 1 cláusula) e LittleFS (BSD de 3 cláusulas), em `sw/third_party/` |
 | Dispositivo de blocos | `hal_sd`: ler e escrever blocos de 512 bytes, com comandos de múltiplos blocos (CMD18 e CMD25) e endereçamento SDHC |
 | *Hardware* | o controlador SPI do cartão (`sd_spi`), que já existe |
 
@@ -421,9 +498,44 @@ O cartão já tem o próprio controlador de desgaste (FTL), então o nivelamento
     - `block_cycles` de 500;
     - o número de blocos tirado do tamanho da partição.
 - **Armazenamento chave-valor:** `kv_set` e `kv_get` guardam cada registro num arquivo do LittleFS. A troca é atômica: a função escreve num arquivo novo e renomeia por cima do antigo. Equivale ao NVS do ESP32.
-- **Desempenho:** o SPI vai até 25 MHz (`DIV = 1`), o que dá algo entre 1,5 e 2 MB/s efetivos. Um programa de 1 MB carrega em menos de 1 s. As evoluções possíveis:
+- **Desempenho:** medido a 12,5 MHz (`DIV = 3`): 841 KB/s na leitura e 786 KB/s na escrita, e um programa de 1 MB carrega em ~1,2 s. A 25 MHz, o controlador amostra o MISO cedo demais, e as leituras falham ([Cartão microSD](../perifericos/sd.md#o-driver-dos-programas-hal_sd)). As evoluções possíveis:
     - FIFO e DMA no controlador do cartão, para liberar a CPU durante as transferências;
     - um controlador SD nativo de 4 bits, se o slot da placa tiver as quatro linhas de dados ligadas.
+
+### Estado da etapa 3a
+
+Feita, toda em *software* ([Armazenamento no cartão](../software/armazenamento.md)):
+
+- **`hal_sd`:** vários blocos por comando, CRC16 nos dois sentidos e o estado do cartão (`CMD13`) conferido depois de cada comando. Medido: 841 KB/s na leitura e 786 KB/s na escrita.
+- **FatFs R0.16 e LittleFS v2.11.3** em `sw/third_party/`, sem modificações, ligados por `sw/platform/fs/`: tabela de partições, montagem e formatação, um *mutex* da HAL em cada camada.
+- **Chave-valor** (`kv.h`) e **relógio por software** (`relogio.h`), guardados no LittleFS.
+- **Preparar o cartão:** `sd_formatar`, pela placa, ou `tools/sd_image.py --formatar`, pelo computador.
+- **Exemplos:** `sd_arquivos`, `sd_kv`, `sd_relogio` e `rtos_sd`.
+
+Critérios de aceitação, conferidos num disco na DDR2 (o mesmo código, com `fs_usar(fs_disco_ram(...))`), sem apagar o cartão do slot:
+
+- **Arquivos dos dois lados:** a partição FAT gravada pela placa, baixada pela UART, passa no `fsck.fat`, e o conteúdo e as datas conferem; um arquivo gravado no computador é lido pela placa. A placa também monta a imagem que o `sd_image.py --formatar` cria.
+- **O LittleFS sobrevive a resets no meio das escritas:** 24 resets da CPU em momentos aleatórios, sem perder nada do que já tinha sido gravado (`lfs_queda_test`).
+
+Dois achados no caminho:
+
+- **O cartão do slot é falsificado:** anuncia 32 GB e só lê ~250 MB. O `hal_sd` agora detecta o acesso além do que existe, e a formatação pela placa usa só o que o cartão lê de verdade.
+- **O SPI não chega a 25 MHz** com a amostragem atual do controlador. O SPI fica em 12,5 MHz, a velocidade do *bootloader*.
+
+Falta formatar um cartão de verdade e conferi-lo no computador. Os testes acima evitaram isso para não apagar o cartão que está no slot.
+
+### Estado da etapa 3b
+
+Feita, também só em *software* ([Boot](../software/boot.md#boot-em-dois-estagios-programa-na-fat-do-cartao)). A Boot ROM não mudou: ela já carregava uma imagem segmentada na DDR2, e o estágio 2 é uma imagem assim, ligada no último 1 MB da DDR2 (`boot2.ld`). Ele monta a FAT, carrega `/boot/app.img` e salta.
+
+O que ficou diferente do desenho:
+
+- **O estágio 2 também fala o protocolo da UART.** É por ele que o `upload.py --save` grava o programa como `/boot/app.img`: o `upload.py` espera o `[BOOT2]` aparecer e só então manda o programa. Sem o estágio 2, o `--save` continua gravando nos blocos fixos.
+- **A soma por segmento** da imagem segmentada faz o papel do CRC. O `make sw-fpga` gera o `.img` de cada programa.
+
+Conferido na placa, primeiro com a FAT no disco da DDR2 e depois no cartão: a volta completa (Boot ROM → estágio 2 dos blocos fixos → `/boot/app.img`) funciona com um programa só na RAM e com um dividido entre a RAM e a DDR2, em 2,2 s do reset ao programa.
+
+O PlatformIO (repositório `PlatformIO-Azedinha`) ainda não gera o `.img`. O pacote já leva o `mkimage.py` com a opção `--segmentada`.
 
 ### Relógio
 
@@ -436,7 +548,7 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 | Arquivo | Mudança |
 |---|---|
-| `sw/lib/fatfs/`, `sw/lib/littlefs/` | bibliotecas externas, com as licenças |
+| `sw/third_party/fatfs/`, `sw/third_party/littlefs/` | bibliotecas externas, com as licenças |
 | `sw/platform/bsp/hal/hal_sd.*` | novo: o dispositivo de blocos, a partir do código do *bootloader* |
 | `sw/platform/bootloader/` | o estágio 1 com a imagem segmentada; o estágio 2 novo (`boot2/`) |
 | `tools/mkimage.py`, `upload.py`, `sd_image.py` | a imagem segmentada e a gravação em `/boot/app.img` |
@@ -447,9 +559,9 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 | Etapa | Conteúdo | Depende de | Critério de aceitação |
 |---|---|---|---|
-| 1 | RAM em bancos, com árbitro por banco; Boot ROM direto ao roteador; rodízio no *crossbar* (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ 0 |
-| 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106) | — | o teste de memória passa na placa |
-| 2b | A *cache* dentro do controlador, com a porta da CPU, o acerto durante uma falta e o *buffer* de linha do DMA | 2a | taxa de acerto e banda medidas, WNS ≥ 0 |
+| 1 | RAM em bancos, com árbitro por banco; Boot ROM direto ao roteador; rodízio no *crossbar* (#107) | — | CPI sem regressão, banda CPU + DMA medida, WNS ≥ +0,2 ns |
+| 2a | Controlador DDR2 no *crossbar*, ainda sem *cache*, e o teste dos 128 MB (#106); desligado sozinho na Nexys 4 | — | o teste de memória passa na Nexys A7; a Nexys 4 sintetiza sem DDR2 |
+| 2b | A *cache* dentro do controlador, com a porta da CPU, o acerto durante uma falta e o *buffer* de linha do DMA | 2a | taxa de acerto e banda medidas, WNS ≥ +0,2 ns |
 | 2c | Busca na DDR2 pelo roteador, `link.ld` com a divisão automática, `mkimage.py` e o carregador de segmentos | 2b | o FreeRTOS e a CNN rodando com a divisão |
 | 2d | L1-I no roteador, se as medidas pedirem | 2c | CPI do código na DDR2 com o DMA rodando |
 | 3a | `hal_sd`, FatFs e LittleFS, com os exemplos (#118) | — (só software) | arquivos lidos e escritos dos dois lados; o LittleFS sobrevive a resets no meio de escritas |
@@ -457,11 +569,13 @@ A Nexys A7 não tem relógio de tempo real com bateria. Há duas opções:
 
 A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 
+**Margem de temporização:** cada etapa fecha com WNS de pelo menos +0,2 ns a 100 MHz, e não só ≥ 0. A folga absorve a variação entre placas, temperatura e sínteses, e evita que uma mudança pequena em outro bloco derrube o relógio.
+
 ## Pontos em aberto
 
 - **Entrelaçamento:** por palavra, como planejado, ou por bloco, se o árbitro não fechar a temporização.
 - **Cache da DDR2:** 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.
-- **L1-I no roteador (2d):** só se o código que roda da DDR2 ficar lento demais.
+- **L1-I no roteador (2d):** não foi feita. A busca na *cache* da DDR2 já responde no ciclo seguinte num acerto, como a BRAM; só valeria para código que não cabe nos 8 KB da *cache*.
 - **Relógio da DDR2:** o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.
-- **Boot ROM:** fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.
+- **Boot ROM:** cresceu para 8 KB com o carregador de segmentos (etapa 2c).
 - **Relógio:** por software ou com o Pmod RTCC.

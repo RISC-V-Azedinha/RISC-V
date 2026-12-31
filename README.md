@@ -19,7 +19,7 @@ Para a microarquitetura do processador, a interconexão, os periféricos, o soft
 
 - Núcleo RV32IM_Zicsr multiciclo em modo de máquina, com multiplicação e divisão em hardware (extensão M), exceções e interrupções; também há uma versão monociclo RV32I, usada para estudo;
 - Interconexão em dois níveis (v2.0): *crossbar* AXI4-Lite com transações pendentes e *register slices* para a CPU, o DMA, as memórias, a NPU e a VGA, e barramento APB, atrás de uma ponte, para os periféricos de controle. A CPU acessa a RAM por um caminho direto, e um acesso inválido vira exceção (*access fault*);
-- Boot ROM de 4 KB com bootloader, RAM de 256 KB e DMA com FIFO, perto de uma palavra por ciclo;
+- Boot ROM de 8 KB com bootloader, RAM de 256 KB e DMA com FIFO, perto de uma palavra por ciclo;
 - Periféricos: GPIO (LEDs, chaves, botões, *displays*, LEDs RGB e Pmods), duas UARTs, VGA 320×240 e cartão microSD, com boot sem o computador;
 - NPU sistólica 4×4 INT8: executa uma CNN para o MNIST em cerca de 1.500 ciclos (15 µs) por imagem;
 - FreeRTOS: o *port* oficial para RISC-V roda sem modificações, com o *tick* no CLINT e as interrupções da PLIC;

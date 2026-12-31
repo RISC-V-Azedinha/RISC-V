@@ -183,6 +183,35 @@ def wait_for_bootloader(ser, timeout=None):
 
 SAVE_FLAG = 0x80000000   # Bit 31 do tamanho: o bootloader grava o programa no cartão microSD
 
+
+def espera_boot2(ser, timeout=3.0):
+    """Depois do [BOOT] do estágio 1, sem mandar nada: se o cartão tem o estágio 2 do boot (make boot2-sd), o
+    estágio 1 o carrega em ~1 s, e ele escreve "[BOOT2]" e espera pela UART. Devolve True se ele apareceu."""
+    texto = ""
+    limite = time.time() + timeout
+    while time.time() < limite:
+        if ser.in_waiting:
+            texto += ser.read(ser.in_waiting).decode('utf-8', errors='ignore')
+            if "BOOT2" in texto:
+                Log.success("Estágio 2 do boot detectado: o programa vai para /boot/app.img na FAT do cartão")
+                return True
+        else:
+            time.sleep(0.01)
+    return False
+
+
+def conecta_para_gravar(ser, no_monitor):
+    """Reseta e deixa a placa esperando um programa que será gravado no cartão: pelo estágio 2, se houver (grava
+    /boot/app.img), ou pelo estágio 1 (grava nos blocos fixos). Devolve True se é o estágio 2."""
+    auto_reset(ser)
+    wait_for_bootloader(ser, timeout=10 if no_monitor else None)
+    if espera_boot2(ser):
+        return True
+    Log.info("Sem o estágio 2 no cartão: o programa vai para os blocos fixos, pelo estágio 1")
+    auto_reset(ser)
+    wait_for_bootloader(ser, timeout=10 if no_monitor else None)
+    return False
+
 def perform_handshake(ser, file_size, save=False):
     time.sleep(0.1) 
     ser.reset_input_buffer()
@@ -249,7 +278,7 @@ def wait_confirmation(ser):
     while True:
         if ser.in_waiting:
             c = ser.read(1).decode('utf-8', errors='ignore')
-            if c == '.': continue 
+            if c == '.' and (not line.strip() or line.endswith(('.', ' '))): continue  # Progresso; o de "app.img" fica
             if c == '>':
                 Log.success("FPGA confirmou!")
                 break
@@ -314,9 +343,15 @@ def main():
                         help='Termina depois do envio, sem abrir o monitor serial (usado pelo PlatformIO)')
     parser.add_argument('--erase-sd', action='store_true',
                         help='Apaga o programa gravado no cartão microSD (a placa volta a esperar pela UART)')
+    parser.add_argument('--save-boot', action='store_true',
+                        help='Grava nos blocos fixos do cartão, pelo estágio 1, mesmo com o estágio 2 '
+                             '(é assim que o estágio 2 é instalado: make boot2-sd)')
+    parser.add_argument('--erase-boot', action='store_true',
+                        help='Apaga os blocos fixos do cartão, pelo estágio 1 (remove o estágio 2 do boot)')
     args = parser.parse_args()
+    apagar = args.erase_sd or args.erase_boot
 
-    if not args.erase_sd and not os.path.exists(args.file):
+    if not apagar and not os.path.exists(args.file):
         Log.error(f"Arquivo '{args.file}' não encontrado.")
         sys.exit(1)
 
@@ -330,18 +365,22 @@ def main():
             ser = serial.Serial(args.port, args.baud, rtscts=False, dsrdtr=False, timeout=2)
             ser.rts = True 
             
-            # Executa a nova sincronia de reset
-            auto_reset(ser)
-            wait_for_bootloader(ser, timeout=10 if args.no_monitor else None)
+            # Executa a nova sincronia de reset. Para gravar ou apagar no cartão (sem --save-boot/--erase-boot),
+            # o estágio 2 do boot, se existir, tem a vez: o programa vai para /boot/app.img
+            if (args.save or args.erase_sd) and not (args.save_boot or args.erase_boot):
+                conecta_para_gravar(ser, args.no_monitor)
+            else:
+                auto_reset(ser)
+                wait_for_bootloader(ser, timeout=10 if args.no_monitor else None)
             
-            if args.erase_sd:
+            if apagar:
                 perform_handshake(ser, 0, True)
                 wait_confirmation(ser)
                 Log.info("A placa continua no bootloader, esperando um programa pela UART.")
                 return
 
             file_size = os.path.getsize(args.file)
-            perform_handshake(ser, file_size, args.save)
+            perform_handshake(ser, file_size, args.save or args.save_boot)
             upload_file(ser, args.file)
             if args.no_monitor:
                 Log.success("Programa enviado; a placa já o está executando.")

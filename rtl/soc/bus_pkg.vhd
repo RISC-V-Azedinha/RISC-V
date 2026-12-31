@@ -9,12 +9,14 @@
 --             AXI4 (AMBA IHI 0022), em minúsculas. Cada canal transfere na borda em que VALID e READY valem 1;
 --             VALID não pode depender de READY, e o conteúdo do canal fica estável enquanto VALID = 1 sem READY.
 --
+--             AXI4 (axi4_req_t e axi4_rsp_t): a porta de 128 bits com rajadas entre o controlador da DDR2 e o MIG.
+--
 --             APB (periféricos de controle, atrás da ponte): apb_req_t e apb_rsp_t, com os sinais do APB4
 --             (AMBA IHI 0024). Uma transação tem a fase de preparação (PSEL = 1, PENABLE = 0) e a de acesso
 --             (PSEL = PENABLE = 1), que dura até PREADY = 1.
 --
---             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM, do
---             roteador do núcleo e do adaptador axil_to_bus (portas B da ROM e da RAM no crossbar):
+--             Barramento local (vld/rdy): bus_req_t e bus_rsp_t, o protocolo das portas da ROM e da RAM e do
+--             roteador do núcleo:
 --               - vld = '1' marca um pedido; we /= "0000" indica escrita (máscara de bytes) e "0000", leitura;
 --               - o subordinado responde com rdy = '1' no ciclo em que o pedido termina (dado de leitura em data);
 --               - enquanto rdy = '0', o pedido é mantido estável.
@@ -83,6 +85,53 @@ package bus_pkg is
     -- Subordinados do crossbar (índice = axi_subordinate_t, do soc_map_pkg)
     type axil_req_arr_t is array (valid_axi_subordinate_t) of axil_req_t;
     type axil_rsp_arr_t is array (valid_axi_subordinate_t) of axil_rsp_t;
+
+    -- =============================================================================================================
+    -- AXI4 (só entre o controlador da DDR2 e o MIG: 128 bits, rajadas e IDs)
+    -- =============================================================================================================
+
+    constant C_AXI4_ADDR_W : natural := 27;                         -- 128 MB
+    constant C_AXI4_DATA_W : natural := 128;                        -- Largura da porta do MIG (16 bits × 8, 4:1)
+    constant C_AXI4_ID_W   : natural := 4;
+
+    type axi4_req_t is record
+        awid    : std_logic_vector(C_AXI4_ID_W - 1 downto 0);
+        awaddr  : std_logic_vector(C_AXI4_ADDR_W - 1 downto 0);
+        awlen   : std_logic_vector( 7 downto 0);
+        awsize  : std_logic_vector( 2 downto 0);
+        awburst : std_logic_vector( 1 downto 0);
+        awcache : std_logic_vector( 3 downto 0);
+        awprot  : std_logic_vector( 2 downto 0);
+        awvalid : std_logic;
+        wdata   : std_logic_vector(C_AXI4_DATA_W - 1 downto 0);
+        wstrb   : std_logic_vector(C_AXI4_DATA_W / 8 - 1 downto 0);
+        wlast   : std_logic;
+        wvalid  : std_logic;
+        bready  : std_logic;
+        arid    : std_logic_vector(C_AXI4_ID_W - 1 downto 0);
+        araddr  : std_logic_vector(C_AXI4_ADDR_W - 1 downto 0);
+        arlen   : std_logic_vector( 7 downto 0);
+        arsize  : std_logic_vector( 2 downto 0);
+        arburst : std_logic_vector( 1 downto 0);
+        arcache : std_logic_vector( 3 downto 0);
+        arprot  : std_logic_vector( 2 downto 0);
+        arvalid : std_logic;
+        rready  : std_logic;
+    end record;
+
+    type axi4_rsp_t is record
+        awready : std_logic;
+        wready  : std_logic;
+        bid     : std_logic_vector(C_AXI4_ID_W - 1 downto 0);
+        bresp   : std_logic_vector( 1 downto 0);
+        bvalid  : std_logic;
+        arready : std_logic;
+        rid     : std_logic_vector(C_AXI4_ID_W - 1 downto 0);
+        rdata   : std_logic_vector(C_AXI4_DATA_W - 1 downto 0);
+        rresp   : std_logic_vector( 1 downto 0);
+        rlast   : std_logic;
+        rvalid  : std_logic;
+    end record;
 
     -- =============================================================================================================
     -- APB

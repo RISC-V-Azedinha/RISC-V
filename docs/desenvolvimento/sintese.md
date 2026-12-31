@@ -13,7 +13,7 @@ A **síntese lógica** é o processo de traduzir a descrição comportamental do
 No contexto deste projeto, a síntese é invocada pelo script `build.tcl` com os seguintes parâmetros críticos:
 
 ```tcl
-synth_design -top soc_top -part xc7a100tcsg324-1 \
+synth_design -top nexys_a7_top -part xc7a100tcsg324-1 \
     -generic "INIT_FILE=build/fpga/boot/bootloader.hex" \
     -flatten_hierarchy rebuilt -retiming -quiet
 ```
@@ -105,10 +105,16 @@ Após a implementação, o script gera os seguintes relatórios:
 
 O `fpga/scripts/build.tcl` implementa o fluxo completo, sem a interface gráfica do Vivado, em seis etapas:
 
-1. **Configuração:** o `board.tcl` escolhe, a partir de `BOARD`, o dispositivo (`xc7a100tcsg324-1` nas duas placas), a memória flash e os arquivos de restrições (`common.xdc` e o XDC da placa); as saídas vão para `build/fpga/<placa>/`.
-2. **Leitura das fontes:** os pacotes e o RTL do núcleo (o pipeline por padrão, ou o multiciclo com `CORE_ARCH=multi_cycle`), o RTL do SoC e dos periféricos e o da NPU, em VHDL-2008.
+1. **Configuração:** o `board.tcl` escolhe, a partir de `BOARD`:
+    - o dispositivo (`xc7a100tcsg324-1` nas duas placas) e a memória flash;
+    - se a placa tem DDR2 (`hasDdr2`: 1 na Nexys A7, 0 na Nexys 4);
+    - a entidade de topo, `rtl/fpga/<placa>_top.vhd`;
+    - os arquivos de restrições: `common.xdc`, o XDC da placa e, com DDR2, o `ddr2.xdc`.
+
+    As saídas vão para `build/fpga/<placa>/`, e o *bitstream* continua se chamando `soc_top.bit`.
+2. **Leitura das fontes:** os pacotes e o RTL do núcleo (o pipeline por padrão, ou o multiciclo com `CORE_ARCH=multi_cycle`), o RTL do SoC e dos periféricos, o da NPU e o topo da placa, em VHDL-2008. Com DDR2, o `ip_ddr2.tcl` gera uma vez, em `build/fpga/ip/`, o controlador da Xilinx (MIG 7 Series, configurado por `fpga/ip/ddr2_mig.prj`) e o conversor de relógio AXI4, que são sintetizados junto com o resto.
 3. **Síntese:** `synth_design` com o bootloader injetado na Boot ROM pelo *generic* `INIT_FILE`.
-4. **Implementação:** `opt_design`, `place_design` e `phys_opt_design` com 0,2 ns de incerteza a mais no relógio (super-restrição: o roteamento real costuma custar mais que a estimativa do posicionamento), `route_design` com a restrição normal e uma passada de `phys_opt_design` depois do roteamento. Os relatórios de utilização, temporização e potência ficam em `reports/`.
+4. **Implementação:** `opt_design`, `place_design`, `phys_opt_design`, `route_design` e uma passada de `phys_opt_design` depois do roteamento, todos com uma incerteza a mais no relógio (super-restrição: com 0,5 ns as ferramentas trabalham para 9,5 ns, e a folga sobra no fim). O resultado varia muito com o posicionamento inicial (a mesma síntese vai de +0,02 a +0,39 ns conforme a estratégia), então o *script* tenta até seis estratégias (incerteza de 0,4 a 0,7 ns e diretivas de *placement* diferentes), a partir do mesmo *checkpoint*, e para na primeira que chega à meta de WNS ≥ +0,2 ns; se nenhuma chega, fica com a melhor e avisa. `OVERCONSTRAINT` troca a incerteza da primeira tentativa e `FPGA_TENTATIVAS` limita o número delas. A incerteza volta a zero antes dos relatórios, que são os do relógio real. Os relatórios de utilização, temporização e potência ficam em `reports/`.
 5. ***Bitstream* e flash:** `write_bitstream` gera o `.bit` (volátil, carregado pelo JTAG) e `write_cfgmem` gera o `.mcs` para a flash Quad-SPI, com o *bitstream* comprimido para um *boot* mais rápido.
 6. **Resumo:** utilização de recursos e folga de temporização.
 
@@ -117,6 +123,19 @@ make fpga-build BOARD=nexys_a7   # equivale a: vivado -mode batch -source fpga/s
 ```
 
 O `program.tcl` carrega o `.bit` pelo JTAG (`make fpga-prog`), e o `flash.tcl` grava o `.mcs` na flash (`make fpga-flash`), para que a placa inicie com o SoC sempre que for ligada.
+
+### O topo de cada placa
+
+O `soc_top` é o SoC inteiro, o mesmo da simulação. Em volta dele, cada placa tem uma entidade de topo em `rtl/fpga/`:
+
+- **`nexys4_top`:** só o SoC, com `G_DDR2 = false`. A Nexys 4 não tem DDR2 (a memória externa dela é uma Cellular RAM). A região `0xC` responde com erro (DECERR), e o bit da DDR2 no `FEATURES` do `sysid` fica em 0.
+- **`nexys_a7_top`:** o SoC com `G_DDR2 = true` e, fora dele, o que só existe na placa:
+    - um MMCM que gera 200 MHz a partir dos 100 MHz da placa;
+    - o MIG, que leva a DDR2 a 325 MHz, com a interface AXI4 de 128 bits no relógio dele (`ui_clk`, 81,25 MHz);
+    - o conversor de relógio AXI4 entre o relógio do SoC e o `ui_clk`;
+    - dois *flip-flops* que trazem o fim da calibração para o relógio do SoC.
+
+Assim, a escolha da placa decide sozinha se a DDR2 existe. O `soc_config.yml` marca a DDR2 com `board: true`, e nenhum arquivo precisa mudar ao trocar de placa. Os pinos da DDR2 vêm do próprio MIG, sem entrar no `nexys_a7.xdc`.
 
 ---
 

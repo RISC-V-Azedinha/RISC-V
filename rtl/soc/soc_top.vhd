@@ -13,13 +13,14 @@
 --             Integra o núcleo processador com memórias e periféricos reais.
 --
 --             Interconexão (v2.0, docs/soc/axi4-lite.md):
---               - o roteador leva as buscas à porta A da ROM ou da RAM e os dados da RAM à porta B dela, direto;
+--               - o roteador leva as buscas à porta A da ROM ou da RAM, e os dados da ROM e da RAM às portas de dados
+--                 delas, direto (a ROM fica fora do crossbar);
+--               - a RAM tem 4 bancos (banked_ram): os dados da CPU e a leitura e a escrita do DMA disputam cada banco
+--                 em rodízio, e só se esperam quando pedem o mesmo banco;
 --               - os demais dados da CPU e o DMA passam pelo crossbar AXI4-Lite (gerenciadores: DMA leitura, DMA
---                 escrita e CPU, nessa ordem de prioridade);
---               - no crossbar: porta B da ROM, porta B da RAM (para o DMA), VGA, NPU e a ponte para o APB;
+--                 escrita e CPU), com arbitragem em rodízio por subordinado;
+--               - no crossbar: a porta AXI da RAM (para o DMA), VGA, NPU e a ponte para o APB;
 --               - no APB: os periféricos de controle (UART, UART2, GPIO, cartão SD, DMA, CLINT, PLIC e sysid).
---             Os periféricos são subordinados nativos (AXI4-Lite ou APB); só a ROM e a RAM entram no crossbar
---             pelo adaptador axil_to_bus, que mantém a pré-busca das portas B.
 -- 
 ------------------------------------------------------------------------------------------------------------------
 
@@ -38,7 +39,10 @@ entity soc_top is
         CLK_FREQ  : integer := C_CLK_FREQ;
         BAUD_RATE : integer := C_UART_BAUD;
         BAUD_RATE_UART2 : integer := C_UART2_BAUD;  -- UART2 no Pmod JA (ex.: ponte Bluetooth com um ESP32)
-        BUILD_ID  : std_logic_vector(31 downto 0) := x"00000000"   -- Commit do bitstream (build.tcl), lido no sysid
+        BUILD_ID  : std_logic_vector(31 downto 0) := x"00000000";  -- Commit do bitstream (build.tcl), lido no sysid
+        -- A placa tem DDR2 (definido pelo board.tcl, pelo topo da placa). Sem ela, a região 0xC responde DECERR e
+        -- o bit da DDR2 no FEATURES do sysid fica em 0.
+        G_DDR2    : boolean := false
     );
     port (
         CLK_i       : in  std_logic;         
@@ -79,7 +83,44 @@ entity soc_top is
         SD_DAT0_i   : in  std_logic := '1';                                   -- MISO
         SD_DAT_o    : out std_logic_vector(3 downto 1);                       -- DAT3 = CS; DAT1 e DAT2 em 1
         SD_RESET_o  : out std_logic;                                          -- 1 = cartão sem alimentação
-        SD_CD_i     : in  std_logic := '1'                                    -- 0 = cartão no slot
+        SD_CD_i     : in  std_logic := '1';                                   -- 0 = cartão no slot
+
+        -- DDR2: porta AXI4 de 128 bits para o MIG, que fica no topo da placa (nexys_a7_top), e o fim da
+        -- calibração dele, já no relógio do SoC. Sem DDR2 (G_DDR2 = false), as saídas ficam em repouso.
+        ddr_awid      : out std_logic_vector(3 downto 0);
+        ddr_awaddr    : out std_logic_vector(26 downto 0);
+        ddr_awlen     : out std_logic_vector(7 downto 0);
+        ddr_awsize    : out std_logic_vector(2 downto 0);
+        ddr_awburst   : out std_logic_vector(1 downto 0);
+        ddr_awcache   : out std_logic_vector(3 downto 0);
+        ddr_awprot    : out std_logic_vector(2 downto 0);
+        ddr_awvalid   : out std_logic;
+        ddr_awready   : in  std_logic := '0';
+        ddr_wdata     : out std_logic_vector(127 downto 0);
+        ddr_wstrb     : out std_logic_vector(15 downto 0);
+        ddr_wlast     : out std_logic;
+        ddr_wvalid    : out std_logic;
+        ddr_wready    : in  std_logic := '0';
+        ddr_bid       : in  std_logic_vector(3 downto 0) := (others => '0');
+        ddr_bresp     : in  std_logic_vector(1 downto 0) := (others => '0');
+        ddr_bvalid    : in  std_logic := '0';
+        ddr_bready    : out std_logic;
+        ddr_arid      : out std_logic_vector(3 downto 0);
+        ddr_araddr    : out std_logic_vector(26 downto 0);
+        ddr_arlen     : out std_logic_vector(7 downto 0);
+        ddr_arsize    : out std_logic_vector(2 downto 0);
+        ddr_arburst   : out std_logic_vector(1 downto 0);
+        ddr_arcache   : out std_logic_vector(3 downto 0);
+        ddr_arprot    : out std_logic_vector(2 downto 0);
+        ddr_arvalid   : out std_logic;
+        ddr_arready   : in  std_logic := '0';
+        ddr_rid       : in  std_logic_vector(3 downto 0) := (others => '0');
+        ddr_rdata     : in  std_logic_vector(127 downto 0) := (others => '0');
+        ddr_rresp     : in  std_logic_vector(1 downto 0) := (others => '0');
+        ddr_rlast     : in  std_logic := '0';
+        ddr_rvalid    : in  std_logic := '0';
+        ddr_rready    : out std_logic;
+        ddr_calib_i   : in  std_logic := '0'
     );
 end entity;
 
@@ -100,13 +141,11 @@ architecture rtl of soc_top is
     signal s_cpu_dmem_rdy    : std_logic;
     signal s_cpu_dmem_err    : std_logic;
 
-    -- === Memórias: porta A (instruções) e porta B da RAM (CPU direta × adaptador AXI) =========================
+    -- === Memórias: instruções (porta A) e dados da CPU, direto do roteador ======================================
     signal s_rom_a_req, s_ram_a_req   : bus_req_t;
     signal s_rom_a_rsp, s_ram_a_rsp   : bus_rsp_t;
-    signal s_ram_b_cpu_req            : bus_req_t;
-    signal s_ram_b_cpu_rsp            : bus_rsp_t;
-    signal s_ram_b_axi_req            : bus_req_t;
-    signal s_ram_b_axi_rsp            : bus_rsp_t;
+    signal s_rom_b_req, s_ram_d_req   : bus_req_t;
+    signal s_rom_b_rsp, s_ram_d_rsp   : bus_rsp_t;
 
     -- === AXI4-Lite: gerenciadores (0 = DMA leitura, 1 = DMA escrita, 2 = CPU) e subordinados =============================
     constant C_M_DMA_RD               : natural := 0;
@@ -122,10 +161,6 @@ architecture rtl of soc_top is
     signal s_apb_rsp                  : apb_rsp_arr_t;
 
     -- === Barramento legado: um pedido e uma resposta por subordinado (saída dos adaptadores) ======================
-    signal s_rom_b_req                : bus_req_t;       -- Porta B da ROM, pelo adaptador AXI4-Lite
-    signal s_rom_b_rsp                : bus_rsp_t;
-    signal s_ram_b_req                : bus_req_t;       -- Porta B da RAM, depois do mux DMA/CPU
-    signal s_ram_b_rsp                : bus_rsp_t;
 
     signal s_npu_rst_n                : std_logic;
 
@@ -162,6 +197,24 @@ architecture rtl of soc_top is
     signal s_dbg_wake                 : std_logic;
     signal s_debug_rst                : std_logic;
     signal s_sys_rst                  : std_logic;
+
+    -- === DDR2 ===================================================================================================
+    constant C_HAS_DDR2 : boolean := C_EN_DDR2 and G_DDR2;
+    -- Blocos que dependem da placa ("board: true") e que ela não tem saem do FEATURES
+    function features_da_placa return std_logic_vector is
+    begin
+        if C_HAS_DDR2 then
+            return C_SOC_FEATURES;
+        end if;
+        return C_SOC_FEATURES and not C_SOC_FEATURES_BOARD;
+    end function;
+    signal s_ddr_req                  : axi4_req_t;
+    signal s_ddr_cpu_req              : bus_req_t;
+    signal s_ddr_cpu_rsp              : bus_rsp_t;
+    signal s_ddr_if_req               : bus_req_t;
+    signal s_ddr_if_rsp               : bus_rsp_t;
+    signal s_ddr_rsp                  : axi4_rsp_t;
+    signal s_sysid_status             : std_logic_vector(31 downto 0);
 
     signal s_uart_rx_soc              : std_logic;
     signal s_uart_rx_debug            : std_logic;
@@ -371,7 +424,7 @@ begin
     -- ROTEADOR DAS PORTAS DO NÚCLEO
     -- ============================================================================================================
     U_ROUTER: entity work.cpu_mem_router
-        generic map (PIPE_IF => C_PIPE)
+        generic map (PIPE_IF => C_PIPE, G_DDR2 => C_HAS_DDR2)
         port map (
             clk_i       => CLK_i,
             rst_i       => s_sys_rst,
@@ -391,8 +444,14 @@ begin
             rom_a_rsp_i => s_rom_a_rsp,
             ram_a_req_o => s_ram_a_req,
             ram_a_rsp_i => s_ram_a_rsp,
-            ram_b_req_o => s_ram_b_cpu_req,
-            ram_b_rsp_i => s_ram_b_cpu_rsp,
+            rom_b_req_o => s_rom_b_req,
+            rom_b_rsp_i => s_rom_b_rsp,
+            ram_b_req_o => s_ram_d_req,
+            ram_b_rsp_i => s_ram_d_rsp,
+            ddr_req_o   => s_ddr_cpu_req,
+            ddr_rsp_i   => s_ddr_cpu_rsp,
+            ddr_if_req_o => s_ddr_if_req,
+            ddr_if_rsp_i => s_ddr_if_rsp,
             m_axil_o    => s_axm_req(C_M_CPU),
             m_axil_i    => s_axm_rsp(C_M_CPU)
         );
@@ -402,8 +461,9 @@ begin
     -- ============================================================================================================
     -- Slices também nos subordinados: sem eles, a arbitragem do crossbar chegava em lógica combinacional ao
     -- multiplexador da porta B da RAM e dali ao rdy da CPU (caminho crítico de 16 níveis, WNS -1,989 ns).
+    -- Rodízio: nenhum gerenciador tem prioridade fixa, e um subordinado ocupado troca de dono quando outro espera.
     U_XBAR: entity work.axil_crossbar
-        generic map (G_NM => 3, G_SLICE_SUB => true)
+        generic map (G_NM => 3, G_SLICE_SUB => true, G_ROUND_ROBIN => true)
         port map (
             clk_i   => CLK_i,
             rst_i   => s_sys_rst,
@@ -428,30 +488,7 @@ begin
 
     -- Os periféricos de controle são subordinados APB nativos, ligados direto às saídas da ponte (abaixo).
 
-    -- Boot ROM e RAM: AXI4-Lite → porta B (vld/rdy), com a pré-busca da porta B. A NPU e a VGA são subordinados
-    -- AXI4-Lite nativos, ligados direto ao crossbar.
-    U_AXI_ROM: entity work.axil_to_bus
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_ROM), s_axil_o => s_axs_rsp(AXS_ROM),
-                  bus_req_o => s_rom_b_req, bus_rsp_i => s_rom_b_rsp);
-
-    -- RAM: sem a pausa entre acessos, para a pré-busca da porta B sustentar uma palavra por ciclo
-    U_AXI_RAM: entity work.axil_to_bus
-        generic map (G_BUBBLE => false)
-        port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_RAM), s_axil_o => s_axs_rsp(AXS_RAM),
-                  bus_req_o => s_ram_b_axi_req, bus_rsp_i => s_ram_b_axi_rsp);
-
-    -- Porta B da RAM: o adaptador AXI (DMA) tem prioridade sobre a CPU, como antes
-    U_RAM_B_MUX: entity work.bus_mux2
-        port map (
-            clk_i   => CLK_i,
-            rst_i   => s_sys_rst,
-            a_req_i => s_ram_b_axi_req,
-            a_rsp_o => s_ram_b_axi_rsp,
-            b_req_i => s_ram_b_cpu_req,
-            b_rsp_o => s_ram_b_cpu_rsp,
-            s_req_o => s_ram_b_req,
-            s_rsp_i => s_ram_b_rsp
-        );
+    -- A NPU e a VGA são subordinados AXI4-Lite nativos, ligados direto ao crossbar; a RAM também (banked_ram).
 
     -- ============================================================================================================
     -- COMPONENTES DO SISTEMA
@@ -468,13 +505,18 @@ begin
             data_b_o => s_rom_b_rsp.data, rdy_b_o  => s_rom_b_rsp.rdy
         );
 
-    U_RAM: entity work.dual_port_ram
-        generic map (ADDR_WIDTH => 16, PIPE_A => C_PIPE)
+    -- RAM em 4 bancos: busca (porta A), dados da CPU e a porta AXI do DMA, com um árbitro por banco
+    U_RAM: entity work.banked_ram
+        generic map (G_ADDR_WIDTH => 16, G_PIPE_A => C_PIPE)
         port map (
-            clk_i      => CLK_i,
-            vld_a_i  => s_ram_a_req.vld, rdy_a_o => s_ram_a_rsp.rdy, we_a => (others => '0'), addr_a => s_ram_a_req.addr(17 downto 2), data_a_i => (others => '0'), data_a_o => s_ram_a_rsp.data,
-            vld_b_i  => s_ram_b_req.vld, we_b => s_ram_b_req.we, addr_b => s_ram_b_req.addr(17 downto 2),
-            data_b_i => s_ram_b_req.data, data_b_o => s_ram_b_rsp.data, rdy_b_o => s_ram_b_rsp.rdy
+            clk_i    => CLK_i,
+            rst_i    => s_sys_rst,
+            i_req_i  => s_ram_a_req,
+            i_rsp_o  => s_ram_a_rsp,
+            d_req_i  => s_ram_d_req,
+            d_rsp_o  => s_ram_d_rsp,
+            s_axil_i => s_axs_req(AXS_RAM),
+            s_axil_o => s_axs_rsp(AXS_RAM)
         );
 
     U_UART : entity work.uart_controller
@@ -627,8 +669,9 @@ begin
 
     -- Identificação do SoC (versão, relógio, periféricos, núcleo e commit), somente leitura
     U_SYSID: entity work.sysid
-        generic map (CLK_FREQ => CLK_FREQ, BUILD_ID => BUILD_ID)
+        generic map (CLK_FREQ => CLK_FREQ, BUILD_ID => BUILD_ID, FEATURES => features_da_placa)
         port map (
+            status_i => s_sysid_status,
             psel_i => s_apb_req(APS_SYSID).psel, penable_i => s_apb_req(APS_SYSID).penable, pwrite_i => s_apb_req(APS_SYSID).pwrite, paddr_i => s_apb_req(APS_SYSID).paddr(4 downto 0), pwdata_i => s_apb_req(APS_SYSID).pwdata, prdata_o => s_apb_rsp(APS_SYSID).prdata, pready_o => s_apb_rsp(APS_SYSID).pready, pslverr_o => s_apb_rsp(APS_SYSID).pslverr
         );
 
@@ -672,5 +715,81 @@ begin
         s_axs_rsp(AXS_NPU) <= C_AXIL_RSP_IDLE;          -- O decodificador já responde DECERR
         s_npu_irq <= '0';
     end generate;
+
+    -- ============================================================================================================
+    -- DDR2: a cache do controlador, com a porta da CPU (dados da região 0xC, direto do roteador) e a do DMA (no
+    -- crossbar); as faltas vão ao MIG pela porta AXI4 de 128 bits
+    -- ============================================================================================================
+    GEN_DDR2: if C_HAS_DDR2 generate
+        U_DDR2: entity work.ddr2_cache
+            generic map (G_PIPE_I => C_PIPE)
+            port map (
+                clk_i    => CLK_i,
+                rst_i    => s_sys_rst,
+                cpu_req_i => s_ddr_cpu_req,
+                cpu_rsp_o => s_ddr_cpu_rsp,
+                if_req_i  => s_ddr_if_req,
+                if_rsp_o  => s_ddr_if_rsp,
+                s_axil_i => s_axs_req(AXS_DDR2),
+                s_axil_o => s_axs_rsp(AXS_DDR2),
+                m_axi_o  => s_ddr_req,
+                m_axi_i  => s_ddr_rsp
+            );
+        s_sysid_status <= (0 => ddr_calib_i, others => '0');
+    end generate;
+    GEN_DDR2_OFF: if not C_HAS_DDR2 generate
+        -- A placa não tem DDR2: a região 0xC continua indo a esta porta do crossbar, que responde DECERR
+        GEN_DECERR: if C_EN_DDR2 generate
+            U_DDR2_DECERR: entity work.axil_decerr
+                port map (clk_i => CLK_i, rst_i => s_sys_rst, s_axil_i => s_axs_req(AXS_DDR2), s_axil_o => s_axs_rsp(AXS_DDR2));
+        end generate;
+        GEN_OFF: if not C_EN_DDR2 generate
+            s_axs_rsp(AXS_DDR2) <= C_AXIL_RSP_IDLE;     -- O decodificador já responde DECERR
+        end generate;
+        s_ddr_req <= (awid => (others => '0'), awaddr => (others => '0'), awlen => (others => '0'),
+                      awsize => (others => '0'), awburst => (others => '0'), awcache => (others => '0'),
+                      awprot => (others => '0'), awvalid => '0', wdata => (others => '0'), wstrb => (others => '0'),
+                      wlast => '0', wvalid => '0', bready => '0', arid => (others => '0'), araddr => (others => '0'),
+                      arlen => (others => '0'), arsize => (others => '0'), arburst => (others => '0'),
+                      arcache => (others => '0'), arprot => (others => '0'), arvalid => '0', rready => '0');
+        s_sysid_status <= (others => '0');
+        s_ddr_cpu_rsp  <= C_BUS_RSP_NONE;
+        s_ddr_if_rsp   <= C_BUS_RSP_NONE;
+    end generate;
+
+    -- Porta AXI4 da DDR2 (sinais soltos: o simulador e o topo da placa não enxergam records)
+    ddr_awid     <= s_ddr_req.awid;
+    ddr_awaddr   <= s_ddr_req.awaddr;
+    ddr_awlen    <= s_ddr_req.awlen;
+    ddr_awsize   <= s_ddr_req.awsize;
+    ddr_awburst  <= s_ddr_req.awburst;
+    ddr_awcache  <= s_ddr_req.awcache;
+    ddr_awprot   <= s_ddr_req.awprot;
+    ddr_awvalid  <= s_ddr_req.awvalid;
+    ddr_wdata    <= s_ddr_req.wdata;
+    ddr_wstrb    <= s_ddr_req.wstrb;
+    ddr_wlast    <= s_ddr_req.wlast;
+    ddr_wvalid   <= s_ddr_req.wvalid;
+    ddr_bready   <= s_ddr_req.bready;
+    ddr_arid     <= s_ddr_req.arid;
+    ddr_araddr   <= s_ddr_req.araddr;
+    ddr_arlen    <= s_ddr_req.arlen;
+    ddr_arsize   <= s_ddr_req.arsize;
+    ddr_arburst  <= s_ddr_req.arburst;
+    ddr_arcache  <= s_ddr_req.arcache;
+    ddr_arprot   <= s_ddr_req.arprot;
+    ddr_arvalid  <= s_ddr_req.arvalid;
+    ddr_rready   <= s_ddr_req.rready;
+    s_ddr_rsp.awready  <= ddr_awready;
+    s_ddr_rsp.wready   <= ddr_wready;
+    s_ddr_rsp.bid      <= ddr_bid;
+    s_ddr_rsp.bresp    <= ddr_bresp;
+    s_ddr_rsp.bvalid   <= ddr_bvalid;
+    s_ddr_rsp.arready  <= ddr_arready;
+    s_ddr_rsp.rid      <= ddr_rid;
+    s_ddr_rsp.rdata    <= ddr_rdata;
+    s_ddr_rsp.rresp    <= ddr_rresp;
+    s_ddr_rsp.rlast    <= ddr_rlast;
+    s_ddr_rsp.rvalid   <= ddr_rvalid;
 
 end architecture;

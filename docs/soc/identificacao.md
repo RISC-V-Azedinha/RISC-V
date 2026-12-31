@@ -52,10 +52,13 @@ Base `0xB000_0000`. Todos são somente leitura; uma escrita responde com erro (`
 | `0x0C` | `FEATURES` | Periféricos presentes: o bit *i* é o *i*-ésimo subordinado do `soc_config.yml` (`SOC_FEATURE_*`) |
 | `0x10` | `CORE` | Núcleo sintetizado: 1 monociclo, 2 multiciclo, 3 pipeline |
 | `0x14` | `BUILD` | Os 8 primeiros dígitos hexadecimais do commit do bitstream; 0 numa simulação |
+| `0x18` | `STATUS` | Estado do hardware. Bit 0: a DDR2 terminou a calibração e está pronta (0 numa placa sem DDR2) |
 
 De onde vem cada valor:
 
 - **`VERSION`, `CLK_HZ` e `FEATURES`** saem do `soc_config.yml` (`version`, `clock_hz` e o `enabled` de cada subordinado), pelas constantes `C_SOC_VERSION`, `C_CLK_FREQ` e `C_SOC_FEATURES` do `soc_map_pkg.vhd`. O mesmo gerador escreve `SOC_VERSION`, `SOC_FEATURES` e `SOC_FEATURE_<X>` no `soc_config.h`, então o software compara os dois lados com as mesmas máscaras.
+- **Blocos que dependem da placa** (`board: true` no `soc_config.yml`, hoje só a DDR2) ficam em `SOC_FEATURES_BOARD`. O `soc_top` zera o bit deles no `FEATURES` quando a placa não os tem (*generic* `G_DDR2`), e o software confere em tempo de execução com `hal_soc_has(SOC_FEATURE_DDR2)`. O `hal_soc_check()` não reclama da falta deles.
+- **`STATUS`** é o único registrador que muda com o tempo: o bit 0 vem do fim da calibração do MIG. `hal_soc_ddr2_ready(timeout_ms)` espera por ele.
 - **`CORE`** é a constante `C_CORE_ID` do `riscv_uarch_pkg` do núcleo. Cada núcleo tem a própria cópia desse pacote, então o valor acompanha o núcleo que entrou na síntese, sem configuração à parte.
 - **`BUILD`** é o *generic* `BUILD_ID` do `soc_top`. O `build.tcl` o preenche com `git rev-parse --short=8 HEAD`.
 

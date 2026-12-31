@@ -7,7 +7,9 @@ O SoC usa o slot de microSD da placa (Nexys A7 ou Nexys 4) para **guardar um pro
 | --- | --- | --- |
 | Controlador SPI | `rtl/perips/sd/sd_spi.vhd` | Transfere bytes com o cartão (modo SPI do cartão, SPI modo 0) |
 | Bootloader | `sw/platform/bootloader/boot.c` | Inicializa o cartão, grava e carrega o programa |
+| Driver | `sw/platform/bsp/hal/hal_sd.c` | Dispositivo de blocos para os programas: vários blocos por comando, CRC nos dois sentidos ([Armazenamento](../software/armazenamento.md)) |
 | Uploader | `tools/upload.py` | `--save` grava o programa no cartão; `--erase-sd` apaga |
+| Estágio 2 do boot | `sw/platform/boot2/boot2.c` | Opcional, na Nexys A7: fica nos blocos fixos e carrega `/boot/app.img` da FAT ([Boot](../software/boot.md#boot-em-dois-estagios-programa-na-fat-do-cartao)) |
 | Gravação pelo computador | `tools/sd_image.py` | Grava o mesmo formato com o cartão num leitor USB |
 
 **Nada muda para quem não usa o cartão.** Um upload normal (GUI-TCC, Eureka, `make upload`) só carrega na RAM, como antes; o cartão só é gravado quando o upload pede. Sem cartão no slot, a placa espera pela UART, como sempre.
@@ -38,6 +40,7 @@ O bootloader mostra o que aconteceu na UART:
 ```bash
 make upload SW=blink SAVE=1        # envia, grava no cartão e executa
 make sd-erase                      # apaga: a placa volta a esperar pela UART no boot
+make boot2-sd                      # grava o estágio 2 do boot: daí em diante, SAVE=1 grava /boot/app.img na FAT
 
 # Pelo computador, com o cartão num leitor (o dispositivo é o cartão inteiro, não a partição)
 sudo python3 tools/sd_image.py /dev/sdX build/fpga/bin/blink.bin
@@ -114,6 +117,19 @@ Leitura de bloco: `CMD17`, espera o token `0xFE`, 512 bytes e 2 de CRC. Gravaç�
 
 Medido na Nexys A7 com esse cartão: inicialização + gravação de 5 KB em 65 ms; inicialização + leitura em 51 ms (a inicialização inclui 40 ms de espera da alimentação).
 
+### O driver dos programas (`hal_sd`)
+
+O `hal_sd` parte do código do *bootloader* e acrescenta o que um sistema de arquivos precisa:
+
+- **Vários blocos por comando:** `CMD18` na leitura (com `CMD12` no fim) e `ACMD23` + `CMD25` na escrita. O último bloco do cartão é lido sempre com `CMD17`, porque o `CMD18` lê adiante.
+- **CRC16 também nas leituras:** um bloco com o CRC errado é lido de novo, até 3 vezes.
+- **Estado depois de cada comando (`CMD13`):** um erro de gravação, ou uma leitura além do que o cartão tem, vira erro em vez de dados errados. Sem isso, o erro "fora da faixa" fica guardado no cartão e faz o comando seguinte ser recusado (R1 `0x40`).
+- **Capacidade** pelo registrador CSD, e um *mutex* da HAL em cada operação.
+
+Medido no cartão do slot (`sd_test`): leitura de 841 KB/s e escrita de 786 KB/s em lotes de 32 KB.
+
+**SPI a 25 MHz (`DIV = 1`) não funciona.** O controlador amostra o MISO de um registrador, 10 ns antes da subida do SCK. A 25 MHz, isso fica a 10 ns da descida em que o cartão muda o MISO, menos que o atraso de saída do cartão (até 14 ns) somado aos dos pinos. A leitura do CSD já chega com o CRC errado. O `hal_sd` usa 12,5 MHz (`DIV = 3`), como o *bootloader*. Para chegar aos 25 MHz, o controlador teria de amostrar o MISO mais tarde, perto da subida seguinte.
+
 ## Verificação
 
 `make test-unit-sd_spi` usa um modelo de cartão (subordinado SPI modo 0) no testbench:
@@ -125,3 +141,5 @@ Medido na Nexys A7 com esse cartão: inicialização + gravação de 5 KB em 65 
 | `test_transfer` | Um byte em cada sentido, com o período do SCK programado |
 | `test_write_while_busy` | Escrita em `DATA` durante a transferência é ignorada |
 | `test_random_stream` | 64 bytes aleatórios nos dois sentidos, com `DIV` de 1 a 9 |
+
+Na placa, o `sd_test` confere o `hal_sd` no cartão do slot sem perder nada: lê o MBR, procura a capacidade real, mede a leitura de 1 MB e grava 32 KB nos últimos blocos legíveis, confere e restaura o conteúdo original.

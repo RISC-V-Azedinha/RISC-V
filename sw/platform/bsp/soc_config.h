@@ -33,12 +33,15 @@
 #define SOC_SD_BASE          0x70000000u
 #define SOC_UART2_BASE       0xA0000000u
 #define SOC_SYSID_BASE       0xB0000000u
+#define SOC_DDR2_BASE        0xC0000000u
 
 /* Tamanhos das memórias (bytes) */
-#define SOC_ROM_SIZE         4096u
+#define SOC_ROM_SIZE         8192u
 #define SOC_RAM_SIZE         262144u
+#define SOC_DDR2_SIZE        134217728u
 
-/* Periféricos presentes (1) ou fora da síntese (0) */
+/* Periféricos presentes (1) ou fora da síntese (0). Os de SOC_FEATURES_BOARD dependem também da placa:
+ * confira com hal_soc_has() (bit do FEATURES no sysid) antes de usá-los. */
 #define SOC_HAS_ROM          1
 #define SOC_HAS_RAM          1
 #define SOC_HAS_UART         1
@@ -51,6 +54,7 @@
 #define SOC_HAS_SD           1
 #define SOC_HAS_UART2        1
 #define SOC_HAS_SYSID        1
+#define SOC_HAS_DDR2         1
 
 /* Bits do registrador FEATURES do sysid (um por subordinado) e a máscara desta configuração */
 #define SOC_FEATURE_ROM      (1u << 0)
@@ -65,9 +69,11 @@
 #define SOC_FEATURE_SD       (1u << 9)
 #define SOC_FEATURE_UART2    (1u << 10)
 #define SOC_FEATURE_SYSID    (1u << 11)
-#define SOC_FEATURES        0x00000FFFu
-#define SOC_FEATURE_COUNT   12
-#define SOC_FEATURE_NAMES   { "rom", "ram", "uart", "gpio", "vga", "npu", "dma", "clint", "plic", "sd", "uart2", "sysid" }
+#define SOC_FEATURE_DDR2     (1u << 12)
+#define SOC_FEATURES        0x00001FFFu
+#define SOC_FEATURES_BOARD  0x00001000u   /* dependem da placa (ex.: DDR2 só na Nexys A7) */
+#define SOC_FEATURE_COUNT   13
+#define SOC_FEATURE_NAMES   { "rom", "ram", "uart", "gpio", "vga", "npu", "dma", "clint", "plic", "sd", "uart2", "sysid", "ddr2" }
 
 /* Fontes de interrupção da PLIC */
 #define SOC_UART_IRQ         1

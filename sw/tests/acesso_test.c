@@ -3,9 +3,9 @@
  *
  * Um acesso a uma região sem subordinado volta com DECERR do crossbar e vira exceção no núcleo. O programa define
  * o seu hal_irq_exception (o padrão da HAL informa e para), guarda a causa e continua. Confere:
- *   1. load  em 0xB0000000: load access fault (mcause 5), mtval = endereço, destino inalterado;
- *   2. store em 0xB0000004: store access fault (mcause 7);
- *   3. salto para 0xB0000100: instruction access fault (mcause 1), mepc = mtval = endereço;
+ *   1. load  em 0xE0000000: load access fault (mcause 5), mtval = endereço, destino inalterado;
+ *   2. store em 0xE0000004: store access fault (mcause 7);
+ *   3. salto para 0xE0000100: instruction access fault (mcause 1), mepc = mtval = endereço;
  *   4. os periféricos continuam respondendo depois das exceções.
  */
 
@@ -13,7 +13,7 @@
 #include "hal/hal_uart.h"
 #include "hal/hal_irq.h"
 
-#define REGIAO_VAZIA 0xB0000000u
+#define REGIAO_VAZIA 0xE0000000u
 
 volatile uint32_t g_traps, g_mcause, g_mepc, g_mtval;
 volatile uint32_t g_retorno;                 /* Onde continuar depois de uma falha de busca */

@@ -79,7 +79,7 @@ Os níveis acima dizem **o que** é testado; esta seção diz **como**. Cada tes
 O teste não traz respostas prontas: um modelo em Python, escrito a partir da especificação e sem olhar o VHDL, calcula o resultado esperado para cada estímulo, e o teste compara com a saída do RTL.
 
 - `test_alu.py` implementa a ULA em Python (soma, deslocamentos, comparações com e sem sinal) e confere cada operação.
-- `test_dual_port_ram.py` mantém uma memória espelho (`golden_mem`), atualizada a cada escrita, para conferir cada leitura.
+- `test_banked_ram.py` mantém uma memória espelho, atualizada a cada escrita (com a máscara de bytes), para conferir cada leitura das três portas.
 - `test_dma_controller.py` liga o DMA a uma memória AXI4-Lite do `cocotbext-axi` e confere o conteúdo depois de cada cópia; `test_axil_crossbar.py` compara o tráfego aleatório dos três gerenciadores com um modelo da memória de cada subordinado.
 - `test_gpio_controller.py` compara leituras e escritas aleatórias com um modelo das portas.
 
@@ -92,7 +92,7 @@ Em vez de poucos casos escolhidos, o teste sorteia muitos e confere todos com o 
 - `test_alu.py::test_randomized`: 1.000 operações com operandos aleatórios de 32 bits;
 - `test_axil_crossbar.py::test_trafego_aleatorio`: leituras e escritas sorteadas dos três gerenciadores, com máscara de bytes, em todos os subordinados;
 - `test_dma_controller.py::test_fuzzing`: 40 cópias com origem, destino e tamanho aleatórios, com o subordinado parando os canais AXI ao acaso;
-- `test_dual_port_ram.py::test_random_stress`, `test_gpio_controller.py::test_random_stress` e `test_sd_spi.py::test_random_stream` (bytes aleatórios com vários divisores de relógio).
+- `test_banked_ram.py::test_aleatorio` (as três portas ao mesmo tempo), `test_gpio_controller.py::test_random_stress` e `test_sd_spi.py::test_random_stream` (bytes aleatórios com vários divisores de relógio).
 
 Todos usam o gerador do Python, que o Cocotb inicializa com uma semente diferente a cada execução e registra no log (`Seeding Python random module with ...`) e no `results.xml`. Para reproduzir exatamente uma execução que falhou:
 
@@ -145,7 +145,7 @@ Quando o periférico conversa com algo de fora do chip, o teste imita esse algo:
 
 ### Teste de regressão de bug
 
-Quando um bug é encontrado, primeiro escreve-se um teste que o reproduz (e falha), depois corrige-se o RTL até o teste passar; o teste fica no repositório para o bug não voltar. Exemplo: `test_dual_port_ram.py::test_ram_double_write_bug`, que reproduz uma escrita duplicada na porta A da RAM causada pela falta de proteção de borda no `rdy`.
+Quando um bug é encontrado, primeiro escreve-se um teste que o reproduz (e falha), depois corrige-se o RTL até o teste passar; o teste fica no repositório para o bug não voltar. Exemplo: `test_axil_crossbar.py::test_troca_de_dono`, que reproduz um gerenciador em fluxo contínuo prendendo um subordinado: sem a troca de dono no rodízio do *crossbar*, o segundo gerenciador espera para sempre e o teste estoura o tempo.
 
 ### Ponta a ponta com *software* real
 

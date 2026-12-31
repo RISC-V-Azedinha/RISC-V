@@ -23,11 +23,22 @@ O que liga o núcleo às memórias e aos periféricos.
 | `cpu_mem_router.vhd` | Roteador do núcleo: caminhos diretos para a RAM e a ROM, o resto em AXI4-Lite |
 | `axil_crossbar.vhd`, `axil_slice.vhd` | *Crossbar* AXI4-Lite e *register slices* |
 | `axil_to_apb_bridge.vhd` | Ponte AXI4-Lite → APB para os periféricos de controle |
-| `axil_to_bus.vhd`, `bus_mux2.vhd` | Adaptador AXI4-Lite → protocolo local (ROM e RAM) e multiplexador das portas B |
-| `boot_rom.vhd`, `dual_port_ram.vhd` | Boot ROM (4 KB) e RAM principal (256 KB) |
+| `boot_rom.vhd` | Boot ROM (8 KB), ligada só ao roteador da CPU |
+| `banked_ram.vhd` | RAM principal (256 KB) em 4 bancos, com um árbitro em rodízio por banco entre a CPU e o AXI |
 | `dma_controller.vhd` | DMA: dois gerenciadores AXI4-Lite e configuração pelo APB |
 | `clint.vhd`, `plic.vhd` | Controladores de interrupção |
 | `debug_controller.vhd` | Depurador pela UART |
+| `ddr2_cache.vhd` | *Cache* da DDR2 (8 KB, *write-back*), lado do SoC: as portas da CPU (dados e busca de instruções da região `0xC`, direto do roteador), a porta AXI4-Lite do DMA, que não aloca linhas, e a porta AXI4 de 128 bits até o MIG |
+| `axil_decerr.vhd` | Subordinado que responde DECERR a tudo: ocupa a porta de um bloco que a placa não tem (a DDR2 na Nexys 4) |
+
+## Topos das placas (`rtl/fpga/`)
+
+Só na síntese: o `build.tcl` escolhe o topo pela placa, em volta do `soc_top`.
+
+| Arquivo | Função |
+|---|---|
+| `nexys4_top.vhd` | Nexys 4: só o SoC, sem DDR2 |
+| `nexys_a7_top.vhd` | Nexys A7: o SoC, o MMCM de 200 MHz, o MIG (DDR2 de 128 MB) e o conversor de relógio AXI4 |
 
 ## Periféricos (`rtl/perips/`)
 

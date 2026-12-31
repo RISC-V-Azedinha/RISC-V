@@ -96,13 +96,18 @@ def load_config(path):
             irqs[irq] = name
 
         bus = s.get('bus', 'apb')
-        if bus not in ('axi', 'apb'):
-            raise ConfigError(f"{name}: bus precisa ser 'axi' ou 'apb'")
+        if bus not in ('axi', 'apb', 'cpu'):
+            raise ConfigError(f"{name}: bus precisa ser 'axi', 'apb' ou 'cpu'")
+        if bus == 'cpu' and name != 'rom':
+            raise ConfigError(f"{name}: só a ROM pode ficar fora do crossbar ('bus: cpu')")
         pma = s.get('pma', []) or []
         if not isinstance(pma, list) or any(a not in PMA_ATTRS for a in pma):
             raise ConfigError(f"{name}: pma aceita só {', '.join(PMA_ATTRS)}")
-        if 'exec' in pma and bus != 'axi':
-            raise ConfigError(f"{name}: região executável precisa estar no AXI4-Lite (a busca usa a porta direta)")
+        if 'exec' in pma and bus == 'apb':
+            raise ConfigError(f"{name}: região executável não pode ficar no APB (a busca usa a porta direta)")
+        board = bool(s.get('board', False))
+        if board and (bus != 'axi' or required):
+            raise ConfigError(f"{name}: 'board: true' só vale para um subordinado AXI opcional")
 
         subordinates.append({
             'name': name,
@@ -114,6 +119,7 @@ def load_config(path):
             'irq': irq,
             'enabled': enabled,
             'required': required,
+            'board': board,
             'params': s.get('params', {}) or {},
         })
 
@@ -123,8 +129,12 @@ def load_config(path):
         if must not in names:
             raise ConfigError(f"o subordinado '{must}' é obrigatório na lista")
     for s in subordinates:
-        if s['name'] in ('rom', 'ram') and (s['bus'] != 'axi' or 'exec' not in s['pma']):
-            raise ConfigError(f"{s['name']}: precisa de 'bus: axi' e 'pma: [exec, ...]' (as instruções vêm dela)")
+        if s['name'] == 'ram' and s['bus'] != 'axi':
+            raise ConfigError("ram: precisa de 'bus: axi' (o DMA a acessa pelo crossbar)")
+        if s['name'] == 'rom' and s['bus'] not in ('axi', 'cpu'):
+            raise ConfigError("rom: precisa de 'bus: axi' ou 'bus: cpu'")
+        if s['name'] in ('rom', 'ram') and 'exec' not in s['pma']:
+            raise ConfigError(f"{s['name']}: precisa de 'pma: [exec, ...]' (as instruções vêm dela)")
 
     return {'clock_hz': clock, 'version': version, 'subordinates': subordinates}
 
@@ -132,6 +142,11 @@ def load_config(path):
 def features(cfg):
     """Máscara de periféricos presentes: bit i = i-ésimo subordinado da lista, 1 se está na síntese."""
     return sum(1 << i for i, s in enumerate(cfg['subordinates']) if s['enabled'])
+
+
+def board_features(cfg):
+    """Bits de FEATURES que dependem da placa ("board: true"): o SoC os zera quando a placa não tem o bloco."""
+    return sum(1 << i for i, s in enumerate(cfg['subordinates']) if s['enabled'] and s['board'])
 
 
 def version_word(cfg):
@@ -177,6 +192,8 @@ def gen_vhdl(cfg):
     w('    -- Versão do SoC (maior << 16 | menor << 8 | correção) e periféricos presentes (bit i = i-ésimo subordinado)')
     w(f'    constant C_SOC_VERSION : std_logic_vector(31 downto 0) := x"{version_word(cfg):08X}";')
     w(f'    constant C_SOC_FEATURES : std_logic_vector(31 downto 0) := x"{features(cfg):08X}";')
+    w('    -- Bits de FEATURES que dependem da placa ("board: true"): o soc_top os zera se a placa não tiver o bloco')
+    w(f'    constant C_SOC_FEATURES_BOARD : std_logic_vector(31 downto 0) := x"{board_features(cfg):08X}";')
     w('')
     w('    -- Subordinados da interconexão (SUB_NONE = endereço não mapeado)')
     w(f'    type subordinate_t is ({enum});')
@@ -188,7 +205,8 @@ def gen_vhdl(cfg):
     for s in subordinates:
         w(f"    constant C_BASE_{s['name'].upper():<{nw}} : std_logic_vector(31 downto 0) := x\"{s['base']:08X}\";")
     w('')
-    w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação)')
+    w('    -- Periféricos presentes na síntese (false = fora do SoC; o acesso responde com erro de decodificação). Os de')
+    w('    -- "board: true" dependem também da placa (generic do soc_top).')
     for s in subordinates:
         w(f"    constant C_EN_{s['name'].upper():<{nw}} : boolean := {'true' if s['enabled'] else 'false'};")
     w('')
@@ -205,7 +223,8 @@ def gen_vhdl(cfg):
     w('')
     axi = [s for s in subordinates if s['bus'] == 'axi']
     apb = [s for s in subordinates if s['bus'] == 'apb']
-    w('    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar)')
+    w('    -- Subordinados do crossbar AXI4-Lite (AXS_APB = ponte para o APB; AXS_NONE = DECERR no crossbar). Os de')
+    w('    -- "bus: cpu" ficam fora: só o roteador da CPU os acessa, e o crossbar responde DECERR na região deles.')
     w(f"    type axi_subordinate_t is ({', '.join(['AXS_NONE'] + ['AXS_' + s['name'].upper() for s in axi] + ['AXS_APB'])});")
     w(f"    subtype valid_axi_subordinate_t is axi_subordinate_t range AXS_{axi[0]['name'].upper()} to AXS_APB;")
     w('')
@@ -246,6 +265,8 @@ def gen_vhdl(cfg):
     for s in sorted(subordinates, key=lambda s: s['base']):
         if s['bus'] == 'apb':
             dest = 'AXS_APB'
+        elif s['bus'] == 'cpu':
+            continue
         elif s['enabled']:
             dest = 'AXS_' + s['name'].upper()
         else:
@@ -317,7 +338,8 @@ def gen_c(cfg):
         if s['size'] is not None:
             w(f"#define SOC_{s['name'].upper() + '_SIZE':<{cw}}{int(s['size'])}u")
     w('')
-    w('/* Periféricos presentes (1) ou fora da síntese (0) */')
+    w('/* Periféricos presentes (1) ou fora da síntese (0). Os de SOC_FEATURES_BOARD dependem também da placa:')
+    w(' * confira com hal_soc_has() (bit do FEATURES no sysid) antes de usá-los. */')
     for s in subordinates:
         w(f"#define SOC_HAS_{s['name'].upper():<{cw - 4}}{1 if s['enabled'] else 0}")
     w('')
@@ -325,6 +347,7 @@ def gen_c(cfg):
     for i, s in enumerate(subordinates):
         w(f"#define SOC_FEATURE_{s['name'].upper():<{cw - 8}}(1u << {i})")
     w(f"#define SOC_FEATURES        0x{features(cfg):08X}u")
+    w(f"#define SOC_FEATURES_BOARD  0x{board_features(cfg):08X}u   /* dependem da placa (ex.: DDR2 só na Nexys A7) */")
     w(f"#define SOC_FEATURE_COUNT   {len(subordinates)}")
     w('#define SOC_FEATURE_NAMES   { ' + ', '.join(f'"{s["name"]}"' for s in subordinates) + ' }')
     w('')
@@ -360,6 +383,7 @@ def gen_py(cfg):
     w(f"VERSION = {cfg['version']!r}")
     w(f"VERSION_WORD = 0x{version_word(cfg):06X}")
     w(f"FEATURES = 0x{features(cfg):08X}")
+    w(f"FEATURES_BOARD = 0x{board_features(cfg):08X}")
     w('')
     for s in subordinates:
         w(f"{s['name'].upper() + '_BASE':<{len(max(subordinates, key=lambda x: len(x['name']))['name']) + 6}}= 0x{s['base']:08X}")
@@ -393,9 +417,11 @@ def gen_doc_table(cfg):
         irq = str(s['irq']) if s['irq'] is not None else '—'
         if s['required']:
             en = 'sempre'
+        elif s['enabled'] and s['board']:
+            en = 'se a placa tiver'
         else:
             en = 'sim' if s['enabled'] else 'não'
-        bus = 'AXI4-Lite' if s['bus'] == 'axi' else 'APB'
+        bus = {'axi': 'AXI4-Lite', 'apb': 'APB', 'cpu': 'CPU (direto)'}[s['bus']]
         pma = ', '.join(s['pma']) if s['pma'] else '—'
         L.append(f"| {base} | `{s['name']}` | {s['description']} | {bus} | {pma} | {irq} | {en} |")
     return '\n'.join(L)

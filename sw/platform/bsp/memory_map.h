@@ -234,6 +234,9 @@
 #define SYSID_REG_FEATURES  MMIO32(SYSID_BASE_ADDR + 0x0C)      // Bit i = i-ésimo subordinado (SOC_FEATURE_*)
 #define SYSID_REG_CORE      MMIO32(SYSID_BASE_ADDR + 0x10)      // 1 monociclo, 2 multiciclo, 3 pipeline
 #define SYSID_REG_BUILD     MMIO32(SYSID_BASE_ADDR + 0x14)      // Commit do bitstream (0 sem build.tcl)
+#define SYSID_REG_STATUS    MMIO32(SYSID_BASE_ADDR + 0x18)      // Estado do hardware (SYSID_STATUS_*)
+
+#define SYSID_STATUS_DDR2_OK (1u << 0)                          // DDR2 calibrada e pronta (0 sem DDR2)
 
 #define SYSID_MAGIC         0x44455A41u
 
