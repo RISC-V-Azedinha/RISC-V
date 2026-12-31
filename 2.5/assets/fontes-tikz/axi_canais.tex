@@ -1,0 +1,56 @@
+% Os cinco canais do AXI4-Lite entre um gerenciador e um subordinado, e a regra do handshake VALID/READY.
+% Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.4mm,width=1.9mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  cmd/.style    = {draw,fill=yellow!22,align=center},
+  ppu/.style    = {draw,fill=orange!20,align=center},
+  can/.style    = {->,thick},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt,fill=white},
+  sinais/.style = {font=\footnotesize,anchor=west,text=gray!35!black}
+]
+
+\node[blk,minimum width=2.40cm,minimum height=6.20cm] (m) at (0.00,-3.10) {};
+\node[align=center] at (0.00,-3.10) {\textbf{Gerenciador}\\ \footnotesize (CPU, DMA)};
+\node[ppu,minimum width=2.40cm,minimum height=6.20cm] (s) at (10.00,-3.10) {};
+\node[align=center] at (10.00,-3.10) {\textbf{Subordinado}\\ \footnotesize (memória,\\ \footnotesize periférico)};
+
+% canais de escrita
+\node[font=\footnotesize\bfseries,anchor=west,text=gray!50!black] at (1.40,0.30) {Escrita};
+\draw[can] (1.20,-0.50) -- (8.80,-0.50);
+\node[lbl,above] at (5.00,-0.45) {\textbf{AW}: endereço de escrita};
+\node[sinais] at (1.35,-0.82) {\texttt{AWADDR}, \texttt{AWPROT}};
+
+\draw[can] (1.20,-1.55) -- (8.80,-1.55);
+\node[lbl,above] at (5.00,-1.50) {\textbf{W}: dado de escrita};
+\node[sinais] at (1.35,-1.87) {\texttt{WDATA}, \texttt{WSTRB} (um bit por byte)};
+
+\draw[can] (8.80,-2.60) -- (1.20,-2.60);
+\node[lbl,above] at (5.00,-2.55) {\textbf{B}: resposta da escrita};
+\node[sinais] at (1.35,-2.92) {\texttt{BRESP} (\texttt{OKAY}, \texttt{SLVERR}, \texttt{DECERR})};
+
+% canais de leitura
+\node[font=\footnotesize\bfseries,anchor=west,text=gray!50!black] at (1.40,-3.55) {Leitura};
+\draw[can] (1.20,-4.35) -- (8.80,-4.35);
+\node[lbl,above] at (5.00,-4.30) {\textbf{AR}: endereço de leitura};
+\node[sinais] at (1.35,-4.67) {\texttt{ARADDR}, \texttt{ARPROT}};
+
+\draw[can] (8.80,-5.40) -- (1.20,-5.40);
+\node[lbl,above] at (5.00,-5.35) {\textbf{R}: dado lido e resposta};
+\node[sinais] at (1.35,-5.72) {\texttt{RDATA}, \texttt{RRESP}};
+
+% regra do handshake
+\node[cmd,minimum width=5.20cm,minimum height=6.20cm] (h) at (15.10,-3.10) {};
+\node[anchor=north] at (15.10,-0.20) {\textbf{Em todo canal}};
+\draw[->,thick] (13.10,-1.30) -- (17.10,-1.30);
+\node[above,font=\footnotesize] at (15.10,-1.25) {\texttt{VALID}: quem envia};
+\draw[<-,thick] (13.10,-2.10) -- (17.10,-2.10);
+\node[above,font=\footnotesize] at (15.10,-2.05) {\texttt{READY}: quem recebe};
+\node[anchor=north,align=left,font=\footnotesize,text width=4.70cm] at (15.10,-2.55)
+  {A transferência acontece na borda do relógio em que \texttt{VALID} e \texttt{READY} valem~1.\\[4pt]
+   Quem envia mantém \texttt{VALID} e os dados até a transferência e não pode esperar pelo \texttt{READY} para subir o \texttt{VALID}.\\[4pt]
+   Os cinco canais são independentes: leitura e escrita andam em paralelo.};
+
+\end{tikzpicture}
