@@ -289,6 +289,8 @@ O estágio 2 grava `/boot/app.new` e o renomeia por cima de `app.img`: um corte 
 
 Depois, no cartão formatado pelo `sd_formatar`, a volta inteira também funcionou: `make boot2-sd`, depois `upload.py --save` (o programa foi para `/boot/app.img`) e um reset sem nada pela UART. A placa passou pela Boot ROM e pelo estágio 2 e executou o programa, com os mesmos dois programas. Do reset ao programa, foram 2,2 s, quase todos nas duas esperas de ~1 s pela UART. O `make sd-erase` apagou `/boot/app.img`, e o estágio 2 passou a esperar pela UART.
 
+A cópia pelo computador também foi conferida. Como a máquina de teste não tem leitor de cartão, um programa na placa expôs os blocos do cartão pela UART. No computador, o pyfatfs, uma implementação de FAT independente do FatFs, copiou o `rtos_teste.img` (ligado com `MEM=ddr2`) como `/boot/app.img`, gravando só os 50 blocos que mudaram. No reset seguinte, o estágio 2 carregou o arquivo, o `rtos_teste` passou, e o FatFs da placa continuou lendo e escrevendo na FAT.
+
 ---
 
 ## Resumo do Fluxo de Boot
