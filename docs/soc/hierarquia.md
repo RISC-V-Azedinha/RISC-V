@@ -1,6 +1,6 @@
 # Hierarquia de memória
 
-Esta página descreve como a memória do SoC funciona na versão 2.5: as memórias e seus caminhos, a *cache* da DDR2, como o *linker* distribui um programa entre elas e como o boot o carrega. As decisões de projeto e a ordem em que tudo foi feito estão em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
+Esta página descreve como a memória do SoC funciona na versão 2.5: as memórias e seus caminhos, a *cache* da DDR2, como o *linker* distribui um programa entre elas e como o boot o carrega. Os motivos de cada decisão, com as alternativas descartadas, a verificação e os custos, estão em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.5](../assets/figuras/soc_v2.svg){ width="100%" }

@@ -201,7 +201,7 @@ Na energização, o controlador calibra a interface. O *bootloader* espera o sin
 3. ***Write-back*:** as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da *cache*. Sem isso, cada *store* seria um acesso à DDR2.
 4. **Dois relógios:** o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
 5. **DMA:** várias transações pendentes; na sequência, a *cache* atende uma palavra por ciclo.
-6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo `link.ld` ([plano](hierarquia-memoria.md#divisao-automatica-no-linkld)).
+6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo `link.ld` ([plano](hierarquia-memoria.md#divisao-automatica-entre-a-ram-e-a-ddr2)).
 
 **Dois cuidados:**
 - **Simulação:** o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do `cocotbext-axi` (`AxiRam`) com latência configurável, e o MIG real só roda na placa.
