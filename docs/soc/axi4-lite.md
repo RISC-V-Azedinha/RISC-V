@@ -1,4 +1,4 @@
-# Projeto: barramentos AXI4-Lite e APB
+# Barramentos AXI4-Lite e APB
 
 !!! abstract "Situação"
     Documento de projeto da versão 2.0, escrito **antes** do RTL. As decisões abaixo orientaram a implementação em quatro etapas: a interconexão e a ponte, os caminhos de alto desempenho, os periféricos e a medição. A interconexão, as transações pendentes do DMA e as interfaces nativas dos periféricos estão implementadas: veja [Interconexão](interconexao.md).
@@ -159,7 +159,7 @@ A porta B da RAM passa a ter dois usuários: a CPU (direto) e o adaptador AXI da
 
 ### 5. Preparação para a hierarquia de memória
 
-*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma *cache* dentro do controlador, como a figura do começo da página mostra. O funcionamento está em [Hierarquia de memória](hierarquia.md), e as decisões, em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+*Caches* não entram na v2.0, mas a arquitetura reserva o lugar delas. Na v2.5, a RAM foi dividida em bancos e a DDR2 entrou com uma *cache* dentro do controlador, como a figura do começo da página mostra. O funcionamento está em [Hierarquia de memória](hierarquia.md), e as decisões, em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
 
 O que precisa estar certo desde já:
 
@@ -201,7 +201,7 @@ Na energização, o controlador calibra a interface. O *bootloader* espera o sin
 3. ***Write-back*:** as escritas se acumulam na linha e só vão para a DDR2 quando ela sai da *cache*. Sem isso, cada *store* seria um acesso à DDR2.
 4. **Dois relógios:** o SoC fica em 100 MHz e o MIG em 81,25 MHz, com um conversor de relógio AXI (FIFOs assíncronas) entre os dois. Configurar a memória a 400 MHz deixaria o lado do usuário em 100 MHz e eliminaria o conversor; precisa ser validado na placa.
 5. **DMA:** várias transações pendentes; na sequência, a *cache* atende uma palavra por ciclo.
-6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo `link.ld` ([plano](hierarquia-memoria.md#divisao-automatica-no-linkld)).
+6. **Cada memória no seu papel:** código e dados críticos (o *kernel* do RTOS, as pilhas, as rotinas de interrupção) ficam na RAM local; programas e dados grandes vão para a DDR2. A divisão é automática, pelo `link.ld` ([plano](hierarquia-memoria.md#divisao-automatica-entre-a-ram-e-a-ddr2)).
 
 **Dois cuidados:**
 - **Simulação:** o MIG é gerado em Verilog, e o GHDL só simula VHDL. Nos testes, a DDR2 vira o modelo AXI4 do `cocotbext-axi` (`AxiRam`) com latência configurável, e o MIG real só roda na placa.
@@ -305,7 +305,7 @@ Os testes usam a biblioteca [`cocotbext-axi`](https://github.com/alexforencich/c
 
 ## Fora do escopo da v2.0
 
-- **Caches, DDR2 e rajadas AXI4:** a decisão 5 deixa o lugar pronto, e o plano está em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md). MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.
+- **Caches, DDR2 e rajadas AXI4:** a decisão 5 deixa o lugar pronto, e o plano está em [Hierarquia de memória e armazenamento](hierarquia-memoria.md). MMU e modos supervisor e usuário ficaram fora do escopo, porque o projeto não vai rodar o Linux.
 - **Núcleo como gerenciador AXI na busca de instruções:** a busca continua direta na porta A. Com a I\$, ela passa a reabastecer linhas pela DDR2.
 - **Domínios de relógio:** tudo continua no relógio único de 100 MHz, inclusive o APB.
 

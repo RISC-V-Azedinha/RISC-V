@@ -52,6 +52,20 @@ make upload SW=fibonacci COM=/dev/ttyUSB0
 
 Sem argumentos, `make` lista todos os alvos disponíveis.
 
+### Firmware com o PlatformIO
+
+Para escrever firmware sem clonar este repositório, use a plataforma do PlatformIO: **[PlatformIO-Azedinha](https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha)**. Ela compila, envia e depura programas com a HAL e o FreeRTOS, no VS Code ou no terminal. Só é preciso gravar na placa o *bitstream* de uma [release](https://github.com/RISC-V-Azedinha/RISC-V/releases) e criar um `platformio.ini`:
+
+```ini
+[env:nexys_a7]
+platform  = https://github.com/RISC-V-Azedinha/PlatformIO-Azedinha.git
+board     = azedinha_nexys_a7
+framework = azedinha-freertos        ; ou azedinha-baremetal
+monitor_speed = 921600
+```
+
+A instalação, o primeiro projeto e a HAL de cada periférico estão na [documentação da plataforma](https://risc-v-azedinha.github.io/PlatformIO-Azedinha/).
+
 ## Documentação
 
 A documentação completa do projeto — processador, SoC, periféricos, software, aplicações e verificação — está em [`docs/`](docs/) e é servida com [MkDocs](https://www.mkdocs.org/) + [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/). É acessível em: [Documentação](https://risc-v-azedinha.github.io/RISC-V/)

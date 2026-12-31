@@ -9,7 +9,7 @@ A interconexão liga os gerenciadores (a CPU e o DMA) aos subordinados (as memó
 !!! note "Nomenclatura"
     O projeto segue os termos que a Arm adotou a partir da AMBA 5: **gerenciador** (*manager*) é quem inicia as transações, e **subordinado** (*subordinate*) é quem as atende. Eles substituem os antigos "mestre" e "escravo", inclusive nos nomes do código (`subordinate_t`, `SUB_RAM`, `ApbManager`). Os prefixos `m_` e `s_` das portas AXI continuam valendo, e os nomes definidos pelas especificações (`PSLVERR`, a resposta `SLVERR`) não mudam. No SPI, segue-se o termo atual da área: **controlador**.
 
-Os motivos da divisão e as decisões de projeto estão em [Projeto: AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
+Os motivos da divisão e as decisões de projeto estão em [Barramentos AXI4-Lite e APB](axi4-lite.md); esta página descreve o que foi implementado.
 
 <figure class="ax-figura" markdown>
   ![Arquitetura do SoC na versão 2.5](../assets/figuras/soc_v2.svg){ width="100%" }
@@ -227,4 +227,4 @@ Os *flip-flops* a mais são os *register slices* e os contadores de transações
 
 ## A hierarquia de memória
 
-Na v2.5, a RAM foi dividida em 4 bancos, com um árbitro por banco no lugar do antigo multiplexador da porta B; a porta B da Boot ROM saiu do *crossbar* e foi direto ao roteador; o *crossbar* passou a fazer rodízio entre os gerenciadores; e a DDR2 entrou na região `0xC`, com a *cache* dentro do controlador, uma porta para a CPU (direto do roteador) e outra para o DMA (no *crossbar*). Como essas peças funcionam juntas, e como os programas são divididos entre a RAM e a DDR2, está em [Hierarquia de memória](hierarquia.md). As decisões e as medidas de cada etapa estão em [Projeto: hierarquia de memória e armazenamento](hierarquia-memoria.md).
+Na v2.5, a RAM foi dividida em 4 bancos, com um árbitro por banco no lugar do antigo multiplexador da porta B; a porta B da Boot ROM saiu do *crossbar* e foi direto ao roteador; o *crossbar* passou a fazer rodízio entre os gerenciadores; e a DDR2 entrou na região `0xC`, com a *cache* dentro do controlador, uma porta para a CPU (direto do roteador) e outra para o DMA (no *crossbar*). Como essas peças funcionam juntas, e como os programas são divididos entre a RAM e a DDR2, está em [Hierarquia de memória](hierarquia.md). As decisões e as medidas de cada etapa estão em [Hierarquia de memória e armazenamento](hierarquia-memoria.md).
