@@ -3,7 +3,7 @@
 -- File: ddr2_cache_wrapper.vhd
 --
 -- Descrição : Wrapper de simulação do ddr2_cache com portas planas: a porta da CPU (vld/rdy), o subordinado
---             AXI4-Lite do DMA (s_axil_*) e o gerenciador AXI4 de 128 bits (m_axi_*), atendido no teste pelo modelo
+--             AXI4-Lite do DMA (s_axil_*), a busca de instruções (if_*) e o gerenciador AXI4 de 128 bits (m_axi_*), atendido no teste pelo modelo
 --             AxiRam do cocotbext-axi.
 --
 ------------------------------------------------------------------------------------------------------------------
@@ -22,6 +22,10 @@ entity ddr2_cache_wrapper is
         cpu_we                : in  std_logic_vector(3 downto 0);
         cpu_rdata             : out std_logic_vector(31 downto 0);
         cpu_rdy               : out std_logic;
+        if_vld                : in  std_logic;
+        if_addr               : in  std_logic_vector(31 downto 0);
+        if_rdata              : out std_logic_vector(31 downto 0);
+        if_rdy                : out std_logic;
         s_axil_awaddr        : in  std_logic_vector(31 downto 0);
         s_axil_awprot        : in  std_logic_vector(2 downto 0);
         s_axil_awvalid       : in  std_logic;
@@ -80,6 +84,8 @@ end entity;
 architecture sim of ddr2_cache_wrapper is
     signal s_creq : bus_req_t;
     signal s_crsp : bus_rsp_t;
+    signal s_ireq : bus_req_t;
+    signal s_irsp : bus_rsp_t;
     signal s_req  : axil_req_t;
     signal s_rsp  : axil_rsp_t;
     signal m_req  : axi4_req_t;
@@ -87,6 +93,7 @@ architecture sim of ddr2_cache_wrapper is
 begin
     U_DUT: entity work.ddr2_cache
         port map (clk_i => clk_i, rst_i => rst_i, cpu_req_i => s_creq, cpu_rsp_o => s_crsp,
+                  if_req_i => s_ireq, if_rsp_o => s_irsp,
                   s_axil_i => s_req, s_axil_o => s_rsp, m_axi_o => m_req, m_axi_i => m_rsp);
 
     s_creq.vld  <= cpu_vld;
@@ -95,6 +102,12 @@ begin
     s_creq.we   <= cpu_we;
     cpu_rdata   <= s_crsp.data;
     cpu_rdy     <= s_crsp.rdy;
+    s_ireq.vld  <= if_vld;
+    s_ireq.addr <= if_addr;
+    s_ireq.data <= (others => '0');
+    s_ireq.we   <= "0000";
+    if_rdata    <= s_irsp.data;
+    if_rdy      <= s_irsp.rdy;
     s_req.awaddr <= s_axil_awaddr;
     s_req.awprot <= s_axil_awprot;
     s_req.awvalid <= s_axil_awvalid;

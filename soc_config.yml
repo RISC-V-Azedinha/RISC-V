@@ -42,7 +42,7 @@ subordinates:
     base: 0x00000000
     bus: cpu
     pma: [exec, cacheable, idempotent]
-    size: 4096
+    size: 8192
     required: true
 
   - name: ram
@@ -126,7 +126,7 @@ subordinates:
     description: DDR2 externa (só nas placas que têm; na Nexys 4, DECERR)
     base: 0xC0000000
     bus: axi
-    pma: [cacheable, idempotent]
+    pma: [exec, cacheable, idempotent]
     size: 134217728
     enabled: true
     board: true

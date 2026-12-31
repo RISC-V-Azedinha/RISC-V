@@ -25,7 +25,7 @@ Cada subordinado ocupa uma região de 256 MB, escolhida pelo nibble superior do 
 | `0x9000_0000` | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
 | `0xA000_0000` | `uart2` | UART2 no Pmod JA | APB | — | 5 | sim |
 | `0xB000_0000` | `sysid` | Identificação do SoC (versão, relógio, núcleo e periféricos) | APB | — | — | sempre |
-| `0xC000_0000` | `ddr2` | DDR2 externa (só nas placas que têm; na Nexys 4, DECERR) | AXI4-Lite | cacheable, idempotent | — | se a placa tiver |
+| `0xC000_0000` | `ddr2` | DDR2 externa (só nas placas que têm; na Nexys 4, DECERR) | AXI4-Lite | exec, cacheable, idempotent | — | se a placa tiver |
 <!-- END soc_config -->
 
 ### Decodificação de Endereços

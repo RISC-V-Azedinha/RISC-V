@@ -157,7 +157,7 @@ package body soc_map_pkg is
     function regiao_exec(addr : std_logic_vector(31 downto 0)) return boolean is
     begin
         case addr(31 downto 28) is
-            when x"0" | x"8" => return true;
+            when x"0" | x"8" | x"C" => return true;
             when others => return false;
         end case;
     end function;

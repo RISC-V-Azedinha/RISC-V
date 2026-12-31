@@ -33,7 +33,7 @@ O SoC continua com dois gerenciadores, a CPU e o DMA. A NPU segue como subordina
 
 | Região | Antes | Depois |
 |---|---|---|
-| `0x0` Boot ROM | 4 KB | 4 KB (8 KB se o estágio 1 do boot crescer) |
+| `0x0` Boot ROM | 4 KB | 8 KB (o carregador de segmentos não coube em 4 KB) |
 | `0x8` RAM (BRAM) | 256 KB | 256 KB (configurável no `soc_config.yml`) |
 | `0xC` DDR2 | — | 128 MB, executável e cacheável |
 | Periféricos | `0x1`–`0x7`, `0x9`–`0xB` | sem mudança |
@@ -270,6 +270,38 @@ Cada busca na DDR2 custa 2 ciclos num acerto, então o código que roda da DDR2 
 1. **O `link.ld` mantém na BRAM o código que importa:** o FreeRTOS, as interrupções e o que tiver `FAST_CODE`. O laço quente de uma aplicação pode ir para lá com uma macro.
 2. **L1-I de 4 KB no roteador** (etapa 2d, só se as medidas pedirem). Cada acerto custa 1 ciclo, como na BRAM. É só leitura: sem escrita de volta e sem coerência, só o `fence.i` para invalidar tudo.
 
+### Estado da etapa 2c
+
+Feita. O que ficou diferente do desenho acima:
+
+- **A busca tem uma porta própria na *cache*,** só de leitura, além da porta de dados da CPU. As duas usam a porta A da BRAM e a mesma máquina de falta, e os dados têm prioridade. A busca aproveita o protocolo do núcleo *pipeline*: um pedido sem resposta no ciclo seguinte é refeito. Então a *cache* não precisa guardar pedidos de busca: um que não é atendido (falta, dado no mesmo ciclo) fica sem resposta e volta. **Num acerto, a busca responde no ciclo seguinte, um pedido por ciclo, como a BRAM:** um laço rodando da DDR2 leva o mesmo tempo que na RAM (4.012 contra 4.011 ciclos no `ddr2_test`, nos dois núcleos). A L1-I da etapa 2d deixa de ser necessária para o código que cabe na *cache*.
+- **Temporização:** a comparação da *tag* não pode chegar aos pinos da BRAM nem ao `rdy` que vai ao núcleo. Por isso:
+    - a escrita que acerta é registrada e grava a BRAM no ciclo seguinte, que já era o da resposta;
+    - a leitura da BRAM é feita sempre que a máquina está livre, e o acerto só decide se a resposta vale;
+    - a falta é registrada, e a máquina só sai do repouso no ciclo seguinte, já sabendo se a linha precisa ser escrita de volta (um ciclo a mais numa falta de ~40);
+    - os bits de sujeira são gravados um ciclo depois, de registradores.
+- **A imagem segmentada e o carregador** seguem o formato da seção [A imagem segmentada](#a-imagem-segmentada), com uma soma por segmento acumulada enquanto os dados chegam (reler a memória depois deixava o FIFO de 64 *bytes* da UART transbordar). O *bootloader* foi para 4,6 KB, e a Boot ROM, para 8 KB.
+- **O `link.ld` dividido é opcional, por *build*:** `make sw-fpga SW=<programa> MEM=ddr2` liga com o `link_ddr2.ld` ([Linker scripts](../software/linker.md#programa-dividido-entre-a-ram-e-a-ddr2)). O padrão continua o programa inteiro na RAM, que roda nas duas placas. O *heap* da `newlib` do desenho não se aplica: os programas são ligados sem a libc e não usam `malloc`. O que sobra da DDR2 fica marcado pelos símbolos `__ddr_livre_inicio` e `__ddr_livre_fim`.
+
+Medidas na Nexys A7 (CPU *pipeline*), com o mesmo programa ligado dos dois jeitos:
+
+| Medida | `MEM=ram` | `MEM=ddr2` |
+|---|---|---|
+| Laço de 3 instruções, 1.000 voltas (`ddr2_test`, código copiado para a DDR2) | 4.011 ciclos | 4.012 ciclos |
+| `cpi_bench`, CPI total | 1,33 | 1,43 |
+| CNN do MNIST no `bench_v2` (E5), melhor configuração | 1.293 ciclos | 2.009 ciclos |
+| `rtos_teste`, `rtos_hal`, `dma_test`, `npu_desc_test`, `sysid_test` | PASS | PASS |
+| Divergências da NPU contra a CPU (E1 e E5) | 0 | 0 |
+
+O código que roda da DDR2 não perde nada quando acerta na *cache*. O que custa é dado na DDR2: no `cpi_bench`, os vetores do teste foram para lá; na CNN, as entradas e os pesos que o DMA leva à NPU saem da DDR2 pelo *buffer* de linha, a uma rajada a cada 8 palavras. É o caso para o qual existe o `DMA_BUFFER`: os *buffers* que a NPU lê com latência fixa ficam na RAM.
+
+**Temporização:** a Nexys A7 fechou com WNS de +0,205 ns (tentativa 3 do `build.tcl`, que agora tem seis estratégias), e a Nexys 4, sem DDR2, com +0,491 ns. Para chegar lá, além do que está na lista acima:
+
+- o DMA também compara a *tag* num ciclo e usa o resultado no seguinte (estados `D_RD2` e `D_WR2`). Custa 1 ciclo por palavra que o DMA lê da DDR2: a cópia de 4.096 palavras passou de 38.292 para 42.432 ciclos, ainda 4,8 vezes mais rápida que a da etapa 2a;
+- os multiplexadores do roteador que devolvem o dado ao núcleo viraram AND-OR com seleção registrada ou exclusiva, sem cadeia de prioridade.
+
+O resto dos caminhos críticos é o de antes: da RAM ao PC do núcleo e a NPU.
+
 ### Orçamento de BRAM
 
 | Bloco | BRAM36 hoje | BRAM36 depois |
@@ -405,22 +437,20 @@ SECTIONS
 
 ### Hoje
 
-O *bootloader* da Boot ROM (3,1 KB de 4 KB) espera ~1 s por um programa pela UART. Se não receber, carrega o programa gravado em blocos fixos do cartão, logo depois do MBR, sem sistema de arquivos ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)). O programa é um binário contíguo, a partir de `0x8000_0800`.
+O *bootloader* da Boot ROM espera ~1 s por um programa pela UART. Se não receber, carrega o programa gravado em blocos fixos do cartão, logo depois do MBR, sem sistema de arquivos ([Cartão microSD](../perifericos/sd.md#formato-no-cartao)). Até a etapa 2c, o programa era sempre um binário contíguo, a partir de `0x8000_0800`, e o *bootloader* ocupava 3,1 KB de 4 KB.
 
 ### A imagem segmentada
 
-Com duas regiões (`0x8` e `0xC`), um binário contíguo não funciona mais: o espaço de `0x8000_0800` a `0xC000_0000` daria 1 GB de zeros. A imagem passa a ser uma lista de segmentos, gerada do ELF (os cabeçalhos `PT_LOAD`) por uma ferramenta nova, `tools/mkimage.py`:
+Com duas regiões (`0x8` e `0xC`), um binário contíguo não funciona mais: o espaço de `0x8000_0800` a `0xC000_0000` daria 1 GB de zeros. A imagem passa a ser uma lista de segmentos, gerada do ELF (os cabeçalhos `PT_LOAD`) por uma ferramenta nova, `tools/mkimage.py`. Feita na etapa 2c, assim:
 
 | Campo | Tamanho | Conteúdo |
 |---|---|---|
 | `magic` | 4 B | `"RVIM"` |
-| `version` | 4 B | versão do formato |
 | `entry` | 4 B | endereço de entrada (`_start`) |
-| `nseg` | 4 B | número de segmentos |
-| segmentos | 12 B cada | `addr`, `size`, `crc32` |
-| dados | — | o conteúdo dos segmentos, em sequência |
+| `nseg` | 4 B | número de segmentos (até 8) |
+| para cada segmento | 12 B + dados | `addr`, `size` e a soma, seguidos dos dados |
 
-Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartão.
+Cada segmento traz o próprio cabeçalho antes dos dados, e o *bootloader* grava enquanto recebe, sem guardar a imagem inteira. A soma é a mesma soma com rotação que o cartão já usava (mais barata que um CRC32 na ROM). Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartão, e um programa só na RAM continua saindo como o binário de sempre ([Boot](../software/boot.md#imagem-segmentada-programas-com-partes-na-ddr2)).
 
 ### Boot em dois estágios
 
@@ -428,7 +458,7 @@ Os `.bss` não vão na imagem. O mesmo formato serve para a UART e para o cartã
     - Continua aceitando o programa pela UART, para o desenvolvimento.
     - Se não receber nada, carrega o estágio 2 dos blocos fixos do cartão, como faz hoje com o programa. Confere o CRC e salta.
     - Com a DDR2, espera o bit de calibração e carrega o estágio 2 no último 1 MB dela, que o `link.ld` das aplicações deixa livre.
-    - Se o carregador de segmentos não couber nos 4 KB, a ROM vai para 8 KB (+1 BRAM36).
+    - O carregador de segmentos não coube nos 4 KB (o *bootloader* foi para 4,6 KB), e a ROM foi para 8 KB (+1 BRAM36) na etapa 2c.
 2. **Estágio 2, no cartão.**
     1. Inicializa o cartão a 25 MHz e monta a partição FAT32.
     2. Lê `/boot/app.img` e grava cada segmento no endereço dele, conferindo o CRC.
@@ -512,5 +542,5 @@ A etapa 3a não depende de *hardware* novo e pode correr em paralelo com a 1.
 - **Cache da DDR2:** 8 ou 16 KB, mapeamento direto ou 2 vias, e se vale a pré-busca da linha seguinte.
 - **L1-I no roteador (2d):** só se o código que roda da DDR2 ficar lento demais.
 - **Relógio da DDR2:** o MIG a 400 MHz, sem conversor de relógio, precisa ser validado na placa.
-- **Boot ROM:** fica em 4 KB ou cresce para 8 KB com o carregador de segmentos.
+- **Boot ROM:** cresceu para 8 KB com o carregador de segmentos (etapa 2c).
 - **Relógio:** por software ou com o Pmod RTCC.

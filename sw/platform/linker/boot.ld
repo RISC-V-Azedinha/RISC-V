@@ -2,7 +2,7 @@ OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 MEMORY {
-  rom (rx) : ORIGIN = 0x00000000, LENGTH = 4K
+  rom (rx) : ORIGIN = 0x00000000, LENGTH = 8K
   ram (rwx) : ORIGIN = 0x80000000, LENGTH = 256K 
 }
 
@@ -32,6 +32,10 @@ SECTIONS {
         __bss_end = .;
     } > ram :data
     
+    /* Sem segunda .bss (a da DDR2 nos programas com link_ddr2.ld) */
+    __bss2_start = __bss_end;
+    __bss2_end   = __bss_end;
+
     /* Stack nos 2 KB abaixo do app (0x80000800): carregar um app grande não sobrescreve a pilha */
     _stack_start = ORIGIN(ram) + 0x800;
 }

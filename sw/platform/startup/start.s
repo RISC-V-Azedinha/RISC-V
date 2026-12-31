@@ -16,6 +16,14 @@ _start:
     addi t0, t0, 4
     j 1b
 2:
+    # A .bss da DDR2 (link_ddr2.ld); no link.ld, ela é vazia
+    la t0, __bss2_start
+    la t1, __bss2_end
+3:  bgeu t0, t1, 4f
+    sw zero, 0(t0)
+    addi t0, t0, 4
+    j 3b
+4:
 
     # Salta para a função main em C
     call main

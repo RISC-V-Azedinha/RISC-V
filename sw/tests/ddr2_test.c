@@ -9,7 +9,9 @@
  *   4. os 128 MB inteiros: escreve uma sequência que depende do endereço e confere, medindo os ciclos por palavra;
  *   5. vazão do DMA: copia 16 KB da DDR2 para a RAM e confere;
  *   6. acertos da cache (etapa 2b): soma 4 KB já na cache e compara com a mesma soma na RAM;
- *   7. coerência: a CPU suja linhas na cache, o DMA copia da RAM por cima (acertos e faltas) e a CPU confere.
+ *   7. coerência: a CPU suja linhas na cache, o DMA copia da RAM por cima (acertos e faltas) e a CPU confere;
+ *   8. código na DDR2 (etapa 2c): uma rotina escrita pela CPU (pelos dados) é executada de lá, e o tempo é
+ *      comparado com o da mesma rotina na RAM.
  *
  * Na Nexys 4 (sem DDR2): o bit da DDR2 no sysid está em 0, e um acesso à região 0xC gera exceção de acesso.
  *
@@ -36,6 +38,8 @@
 #endif
 #define PALAVRAS  (SOC_DDR2_SIZE / 4u)
 #define RAM_DST   0x80020000u
+#define CODIGO_DDR (SOC_DDR2_BASE + 0x100000u)   /* 1 MB adiante: fora das regiões das etapas anteriores */
+#define CODIGO_RAM 0x80028000u                   /* depois do destino do DMA */
 #define ACERTO_PAL 1024u                 /* 4 KB: cabem na cache de 8 KB */
 
 static volatile uint32_t g_mcause;
@@ -181,6 +185,30 @@ int main(void) {
     if (dma->CTRL & DMA_CTRL_ERROR) falha("DMA RAM -> DDR2 com erro");
     for (uint32_t i = 0; i < DMA_PAL; i++) if (DDR2[i] != padrao(i, semente ^ 0xA5A5A5A5u)) falha("coerencia");
     hal_uart_puts("coerencia CPU/DMA: ok\r\n");
+
+    /* 8. Código na DDR2: soma de n a 1, num laço de 3 instruções (codificação conferida com o montador) */
+    static const uint32_t rotina[] = {
+        0x00000293u,    /* li   t0, 0       */
+        0x00a282b3u,    /* add  t0, t0, a0  */
+        0xfff50513u,    /* addi a0, a0, -1  */
+        0xfe051ce3u,    /* bnez a0, -8      */
+        0x00028513u,    /* mv   a0, t0      */
+        0x00008067u,    /* ret              */
+    };
+    typedef uint32_t (*soma_t)(uint32_t);
+    volatile uint32_t *cd = (volatile uint32_t *)CODIGO_DDR, *cr = (volatile uint32_t *)CODIGO_RAM;
+    for (uint32_t i = 0; i < sizeof rotina / 4; i++) { cd[i] = rotina[i]; cr[i] = rotina[i]; }
+    asm volatile (".word 0x0000100f" ::: "memory");   /* fence.i, sem depender do Zifencei no -march */
+    const uint32_t n = 1000u, esperado = n * (n + 1u) / 2u;
+    c0 = ciclos();
+    uint32_t r1 = ((soma_t)CODIGO_DDR)(n);
+    uint32_t c_ddr = ciclos() - c0;
+    c0 = ciclos();
+    uint32_t r2 = ((soma_t)CODIGO_RAM)(n);
+    uint32_t c_cr = ciclos() - c0;
+    if (r1 != esperado || r2 != esperado) falha("codigo na DDR2");
+    hal_uart_puts("codigo na DDR2: ok; laco de "); putdec(n); hal_uart_puts(" voltas em "); putdec(c_ddr);
+    hal_uart_puts(" ciclos (na RAM: "); putdec(c_cr); hal_uart_puts(")\r\n");
 
     hal_uart_puts("TESTE PASS\r\n");
     for (;;) { }

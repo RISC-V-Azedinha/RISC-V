@@ -4,7 +4,8 @@
 --
 -- Descrição : Roteador das duas portas de memória do núcleo (instruções e dados).
 --
---             Instruções: vão à porta A da Boot ROM ou da RAM, direto. Uma busca fora de região executável
+--             Instruções: vão à porta A da Boot ROM ou da RAM, ou à porta de busca da cache da DDR2, direto.
+--             Na DDR2, uma busca que falta fica sem resposta, e o núcleo pipeline a refaz. Uma busca fora de região executável
 --             (atributo "exec" do soc_config.yml) termina na hora com erro: instruction access fault.
 --
 --             Dados: os da RAM (região 0x8) vão à porta D dela, direto, com a latência de hoje (memória local,
@@ -66,9 +67,11 @@ entity cpu_mem_router is
         ram_b_req_o  : out bus_req_t;
         ram_b_rsp_i  : in  bus_rsp_t;
 
-        -- Porta da CPU na cache da DDR2 (dados da região 0xC)
+        -- Portas da CPU na cache da DDR2 (região 0xC): dados e busca de instruções
         ddr_req_o    : out bus_req_t;
         ddr_rsp_i    : in  bus_rsp_t := C_BUS_RSP_NONE;
+        ddr_if_req_o : out bus_req_t;
+        ddr_if_rsp_i : in  bus_rsp_t := C_BUS_RSP_NONE;
 
         -- Gerenciador AXI4-Lite da CPU
         m_axil_o     : out axil_req_t;
@@ -86,9 +89,12 @@ architecture rtl of cpu_mem_router is
 
     signal s_if_sub  : subordinate_t;
     signal s_if_ok   : boolean;
+    signal s_if_ddr  : boolean;            -- Busca na DDR2 (há DDR2 e o endereço cabe nos 128 MB)
+    signal s_if_mem  : boolean;            -- Busca numa memória que existe (ROM, RAM ou DDR2)
     signal s_d_ram   : std_logic;
     signal s_d_rom   : std_logic;
     signal s_d_ddr   : std_logic;
+    signal s_d_axi   : std_logic;          -- Nenhum dos diretos: o dado vem do AXI4-Lite
     signal r_rom_rsp : std_logic := '0';  -- Ciclo da resposta da ROM (o pedido atendido ainda está na porta)
     signal s_axi_rd  : std_logic;          -- Pedido de leitura para o AXI, em repouso
     signal s_axi_wr  : std_logic;          -- Pedido de escrita para o AXI, em repouso
@@ -97,6 +103,7 @@ architecture rtl of cpu_mem_router is
     -- Busca em pipeline: de onde vem a resposta deste ciclo e se ela é um erro
     signal r_if_rom  : std_logic := '0';
     signal r_if_ram  : std_logic := '0';
+    signal r_if_ddr  : std_logic := '0';
     signal r_if_err  : std_logic := '0';
 
 begin
@@ -107,6 +114,8 @@ begin
 
     s_if_sub <= decodifica(imem_addr_i);
     s_if_ok  <= regiao_exec(imem_addr_i);
+    s_if_ddr <= G_DDR2 and s_if_sub = SUB_DDR2 and imem_addr_i(27) = '0';
+    s_if_mem <= s_if_ok and (s_if_sub = SUB_ROM or s_if_sub = SUB_RAM or s_if_ddr);
 
     rom_a_req_o.addr <= imem_addr_i;
     rom_a_req_o.data <= (others => '0');
@@ -118,15 +127,21 @@ begin
     ram_a_req_o.we   <= "0000";
     ram_a_req_o.vld  <= imem_vld_i when s_if_sub = SUB_RAM and s_if_ok else '0';
 
+    ddr_if_req_o.addr <= imem_addr_i;
+    ddr_if_req_o.data <= (others => '0');
+    ddr_if_req_o.we   <= "0000";
+    ddr_if_req_o.vld  <= imem_vld_i when s_if_ddr and s_if_ok else '0';
+
     GEN_IF_MULTI: if not PIPE_IF generate
-        imem_data_o <= rom_a_rsp_i.data when s_if_sub = SUB_ROM else
-                       ram_a_rsp_i.data when s_if_sub = SUB_RAM else
+        imem_data_o <= rom_a_rsp_i.data  when s_if_sub = SUB_ROM else
+                       ram_a_rsp_i.data  when s_if_sub = SUB_RAM else
+                       ddr_if_rsp_i.data when s_if_ddr else
                        (others => '0');
-        imem_rdy_o  <= imem_vld_i       when not s_if_ok    else
-                       rom_a_rsp_i.rdy  when s_if_sub = SUB_ROM else
-                       ram_a_rsp_i.rdy  when s_if_sub = SUB_RAM else
-                       imem_vld_i;
-        imem_err_o  <= '0' when s_if_ok and (s_if_sub = SUB_ROM or s_if_sub = SUB_RAM) else imem_vld_i;
+        imem_rdy_o  <= imem_vld_i        when not s_if_mem else
+                       rom_a_rsp_i.rdy   when s_if_sub = SUB_ROM else
+                       ram_a_rsp_i.rdy   when s_if_sub = SUB_RAM else
+                       ddr_if_rsp_i.rdy;
+        imem_err_o  <= '0' when s_if_mem else imem_vld_i;
     end generate;
 
     GEN_IF_PIPE: if PIPE_IF generate
@@ -135,12 +150,15 @@ begin
             if rising_edge(clk_i) then
                 r_if_rom <= '0';
                 r_if_ram <= '0';
+                r_if_ddr <= '0';
                 r_if_err <= '0';
                 if rst_i = '0' and imem_vld_i = '1' then
                     if s_if_ok and s_if_sub = SUB_ROM then
                         r_if_rom <= '1';
                     elsif s_if_ok and s_if_sub = SUB_RAM then
                         r_if_ram <= '1';
+                    elsif s_if_ok and s_if_ddr then
+                        r_if_ddr <= '1';
                     else
                         r_if_err <= '1';
                     end if;
@@ -148,10 +166,12 @@ begin
             end if;
         end process;
 
-        imem_data_o <= rom_a_rsp_i.data when r_if_rom = '1' else
-                       ram_a_rsp_i.data when r_if_ram = '1' else
-                       (others => '0');
-        imem_rdy_o  <= (r_if_rom and rom_a_rsp_i.rdy) or (r_if_ram and ram_a_rsp_i.rdy) or r_if_err;
+        -- AND-OR com as escolhas registradas (só uma ligada): um nível de lógica até o núcleo
+        imem_data_o <= (rom_a_rsp_i.data  and (31 downto 0 => r_if_rom)) or
+                       (ram_a_rsp_i.data  and (31 downto 0 => r_if_ram)) or
+                       (ddr_if_rsp_i.data and (31 downto 0 => r_if_ddr));
+        imem_rdy_o  <= (r_if_rom and rom_a_rsp_i.rdy) or (r_if_ram and ram_a_rsp_i.rdy) or
+                       (r_if_ddr and ddr_if_rsp_i.rdy) or r_if_err;
         imem_err_o  <= r_if_err;
     end generate;
 
@@ -210,10 +230,12 @@ begin
     s_aw_hs <= s_axi_wr and not r_aw_done and m_axil_i.awready;
     s_w_hs  <= s_axi_wr and not r_w_done  and m_axil_i.wready;
 
-    dmem_data_o <= ram_b_rsp_i.data when s_d_ram = '1' else
-                   rom_b_rsp_i.data when s_d_rom = '1' else
-                   ddr_rsp_i.data   when s_d_ddr = '1' else
-                   m_axil_i.rdata;
+    -- AND-OR (os destinos são exclusivos), sem a cadeia de prioridade entre eles
+    s_d_axi     <= not (s_d_ram or s_d_rom or s_d_ddr);
+    dmem_data_o <= (ram_b_rsp_i.data and (31 downto 0 => s_d_ram)) or
+                   (rom_b_rsp_i.data and (31 downto 0 => s_d_rom)) or
+                   (ddr_rsp_i.data   and (31 downto 0 => s_d_ddr)) or
+                   (m_axil_i.rdata   and (31 downto 0 => s_d_axi));
     dmem_rdy_o  <= ram_b_rsp_i.rdy  when s_d_ram = '1' else
                    r_rom_rsp        when s_d_rom = '1' else
                    ddr_rsp_i.rdy    when s_d_ddr = '1' else

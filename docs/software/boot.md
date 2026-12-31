@@ -240,7 +240,27 @@ Desde a v1.4.0, o bootloader também guarda um programa no cartão microSD, como
 - Um upload de **tamanho 0 com o bit 31** apaga o programa do cartão (`make sd-erase`); o bootloader volta a esperar um programa.
 - As mensagens do cartão (`SD: gravado`, `SD: sem cartao`...) saem antes do `>`, e o `upload.py` as mostra.
 
-A pilha do bootloader fica nos 2 KB abaixo do app (`_stack_start = 0x80000800` em `boot.ld`), junto do bloco de trabalho do cartão: carregar um programa grande não sobrescreve a pilha. O bootloader é compilado com `-Os` e `--gc-sections` para caber nos 4 KB da ROM.
+A pilha do bootloader fica nos 2 KB abaixo do app (`_stack_start = 0x80000800` em `boot.ld`), junto do bloco de trabalho do cartão: carregar um programa grande não sobrescreve a pilha. O bootloader é compilado com `-Os` e `--gc-sections`; desde a imagem segmentada ele tem 4,6 KB, e a Boot ROM passou de 4 para 8 KB (+1 BRAM36).
+
+### Imagem segmentada (programas com partes na DDR2)
+
+Um programa ligado com `MEM=ddr2` tem segmentos na RAM (`0x8000_0800`) e na DDR2 (`0xC000_0000`). Um binário contíguo das duas regiões teria 1 GB de zeros no meio, então o `make sw-fpga` gera o `.bin` com o `tools/mkimage.py`, que lê os segmentos do ELF (`PT_LOAD`):
+
+- **Programa só na RAM:** o binário de sempre, igual ao do `objcopy -O binary`.
+- **Programa com segmentos fora da RAM:** a imagem segmentada, com palavras de 32 bits em *little endian*:
+
+| Campo | Conteúdo |
+|---|---|
+| `"RVIM"` | identifica a imagem |
+| entrada | endereço de `_start` |
+| número de segmentos | até 8 |
+| para cada segmento | endereço, tamanho (múltiplo de 4), soma e os dados |
+
+O protocolo da UART não muda: a imagem vai como um programa qualquer, e o bootloader olha a primeira palavra. Se for `"RVIM"`, ele grava cada segmento direto no endereço dele e confere a soma (a mesma soma com rotação do cartão). Senão, carrega o binário em `0x8000_0800`, como sempre. Antes de gravar um segmento, ele confere o destino:
+- na RAM, só depois da área dele (`0x8000_0800` em diante);
+- na DDR2, só se a placa a tiver (bit da DDR2 no `FEATURES` do `sysid`) e depois da calibração (bit 0 do `STATUS`).
+
+Um segmento recusado (por exemplo, uma imagem da Nexys A7 enviada à Nexys 4) imprime `segmento invalido`, e o bootloader volta a esperar um programa. No cartão, a imagem é gravada como chegou (o bootloader a remonta a partir da memória), e o `sd_image.py` grava os dois tipos de arquivo.
 
 ---
 

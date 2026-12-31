@@ -11,8 +11,14 @@
 --
 --   CPU (vld/rdy do bus_pkg, direto do roteador): um acerto, leitura ou escrita, responde no ciclo seguinte. O rdy
 --   sai de um registrador: a comparação da tag não entra no caminho do rdy até o núcleo (que fecha o PC).
---   A escrita que acerta grava a BRAM no ciclo do pedido. Numa falta, a linha antiga, se suja, volta para a DDR2 (uma
+--   A escrita que acerta é registrada e grava a BRAM no ciclo seguinte (o da resposta), e a leitura da BRAM é
+--   feita sempre que a máquina está livre: a comparação da tag não chega aos pinos da BRAM. Numa falta, a linha antiga, se suja, volta para a DDR2 (uma
 --   rajada de 2 batidas), a nova vem numa rajada de 2 batidas, e o pedido, que continua na porta, acerta.
+--
+--   Busca de instruções (só leitura, direto do roteador), na mesma máquina de falta que os dados da CPU e com
+--   prioridade menor que eles. Um acerto responde no ciclo seguinte; com G_PIPE_I, um pedido por ciclo. Um pedido
+--   que não é atendido (falta, dado da CPU no mesmo ciclo) fica sem resposta, e o núcleo pipeline o refaz; o
+--   multiciclo segura o pedido até a resposta.
 --
 --   DMA (AXI4-Lite, no crossbar). Não aloca linhas: uma cópia grande não expulsa o que a CPU está usando.
 --     - leitura que acerta: da cache; que falta: a linha vem para um buffer de linha (uma rajada) e as leituras
@@ -24,7 +30,7 @@
 --
 -- Coerência entre as duas portas (as duas passam pela mesma cache, e o software não precisa de nada):
 --   - o DMA só escreve direto na DDR2 com a máquina da CPU parada, e a CPU só começa uma falta com o DMA fora de
---     uma escrita: o preenchimento de uma linha nunca lê a DDR2 antes de uma escrita do DMA que veio antes;
+--     uma escrita (D_WR, D_WR2, D_WMISS, D_WB): o preenchimento de uma linha nunca lê a DDR2 antes de uma escrita do DMA que veio antes;
 --   - enquanto a linha antiga volta para a DDR2, o DMA não escreve nela; durante o preenchimento, a linha fica
 --     inválida (o DMA erra e espera, se for escrita);
 --   - o buffer de linha do DMA é descartado quando alguém escreve na linha dele;
@@ -41,6 +47,9 @@ use ieee.numeric_std.all;
 use work.bus_pkg.all;
 
 entity ddr2_cache is
+    generic (
+        G_PIPE_I  : boolean := true        -- Busca em pipeline: um pedido por ciclo (sem a guarda do ciclo da resposta)
+    );
     port (
         clk_i     : in  std_logic;
         rst_i     : in  std_logic;
@@ -48,6 +57,10 @@ entity ddr2_cache is
         -- Porta da CPU (vld/rdy; o pedido fica estável até rdy)
         cpu_req_i : in  bus_req_t;
         cpu_rsp_o : out bus_rsp_t;
+
+        -- Busca de instruções (só leitura; um pedido sem resposta no ciclo seguinte é refeito pelo núcleo)
+        if_req_i  : in  bus_req_t := (addr => (others => '0'), data => (others => '0'), we => "0000", vld => '0');
+        if_rsp_o  : out bus_rsp_t;
 
         -- Porta do DMA (subordinado AXI4-Lite no crossbar)
         s_axil_i  : in  axil_req_t;
@@ -83,6 +96,11 @@ architecture rtl of ddr2_cache is
     function line_of(a : std_logic_vector) return line_t is
     begin
         return a(C_AXI4_ADDR_W - 1 downto 5);
+    end function;
+
+    function bool_to_sl(b : boolean) return std_logic is
+    begin
+        if b then return '1'; else return '0'; end if;
     end function;
 
     -- wstrb de 16 bytes com a máscara da palavra na faixa addr[3:2]
@@ -121,7 +139,6 @@ architecture rtl of ddr2_cache is
     type c_state_t is (C_IDLE, C_WB_RD0, C_WB_RD1, C_WB_AW, C_WB_B, C_RF_AR, C_RF_R);
     signal r_c_st     : c_state_t := C_IDLE;
     signal r_c_rsp    : std_logic := '0';                             -- Ciclo da resposta de um acerto
-    signal r_c_lane   : std_logic_vector(1 downto 0) := "00";
     signal r_c_idx    : idx_t := (others => '0');                     -- Linha da falta
     signal r_c_vtag   : tag_t := (others => '0');                     -- Tag da linha antiga (escrita de volta)
     signal r_c_ntag   : tag_t := (others => '0');                     -- Tag da linha nova
@@ -131,6 +148,23 @@ architecture rtl of ddr2_cache is
     signal s_c_tv     : std_logic_vector(C_TAG_W downto 0);
     signal s_c_hit    : std_logic;
     signal s_c_new    : std_logic;
+    signal s_c_dnew   : std_logic;                                    -- Pedido novo de dados
+    signal s_c_inew   : std_logic;                                    -- Pedido novo de busca (sem dado no ciclo)
+    signal s_c_addr   : std_logic_vector(31 downto 0);                -- Endereço do pedido atendido
+    signal s_c_if_hit : std_logic;
+    signal r_i_rsp    : std_logic := '0';
+    signal r_c_lsel   : std_logic_vector(3 downto 0) := "0001";       -- Palavra da resposta, em one-hot
+    signal r_i_lsel   : std_logic_vector(3 downto 0) := "0001";
+    signal r_c_wpend  : std_logic := '0';                             -- Escrita que acertou, a gravar neste ciclo
+    signal r_c_wrow   : unsigned(8 downto 0) := (others => '0');
+    signal r_c_wstrb  : std_logic_vector(15 downto 0) := (others => '0');
+    signal r_c_wdata  : std_logic_vector(31 downto 0) := (others => '0');
+    signal r_c_wline  : line_t := (others => '0');                    -- Linha da escrita (buffer do DMA)
+    signal r_c_vdirty : std_logic := '0';                             -- A linha da falta está válida e suja
+    signal r_c_missq  : std_logic := '0';                             -- Falta no ciclo anterior (a decidir agora)
+    signal r_d_dpend  : std_logic := '0';                             -- O DMA sujou uma linha no ciclo anterior
+    signal r_d_didx   : idx_t := (others => '0');
+    signal s_d_blk    : std_logic;                                    -- O DMA espera: a CPU grava a mesma batida
     signal s_c_conf   : std_logic;                                    -- Mesmo endereço da BRAM que o DMA
     signal s_c_rd_hit : std_logic;
     signal s_c_wr_hit : std_logic;
@@ -139,7 +173,7 @@ architecture rtl of ddr2_cache is
     -- ============================================================================================================
     -- Máquina do DMA
     -- ============================================================================================================
-    type d_state_t is (D_IDLE, D_RD, D_RD_Q, D_RMISS, D_RFILL, D_WR, D_WMISS, D_WB, D_RESP_R, D_RESP_B);
+    type d_state_t is (D_IDLE, D_RD, D_RD2, D_RD_Q, D_RMISS, D_RFILL, D_WR, D_WR2, D_WMISS, D_WB, D_RESP_R, D_RESP_B);
     signal r_d_st     : d_state_t := D_IDLE;
     signal r_d_addr   : std_logic_vector(31 downto 0) := (others => '0');
     signal r_d_wdata  : std_logic_vector(31 downto 0) := (others => '0');
@@ -149,6 +183,8 @@ architecture rtl of ddr2_cache is
     signal r_d_prio_w : std_logic := '0';                             -- Rodízio entre leitura e escrita aceitas
     signal s_d_tv     : std_logic_vector(C_TAG_W downto 0);
     signal s_d_hit    : std_logic;
+    signal r_d_hit    : std_logic := '0';                             -- s_d_hit do ciclo anterior (D_RD/D_WR)
+    signal s_d_tagw   : std_logic;                                    -- A CPU grava a tag da linha do DMA agora
     signal s_d_ar_hs  : std_logic;
     signal s_d_aw_hs  : std_logic;
 
@@ -238,38 +274,62 @@ begin
         end if;
     end process;
 
-    s_c_tv <= r_tagram(to_integer(idx_of(cpu_req_i.addr)));
+    s_c_tv <= r_tagram(to_integer(idx_of(s_c_addr)));
     s_d_tv <= r_tagram(to_integer(idx_of(r_d_addr)));
 
     -- ============================================================================================================
     -- Porta da CPU
     -- ============================================================================================================
-    s_c_hit  <= '1' when s_c_tv(C_TAG_W) = '1' and s_c_tv(C_TAG_W - 1 downto 0) = tag_of(cpu_req_i.addr) else '0';
-    s_c_new  <= cpu_req_i.vld and not r_c_rsp when r_c_st = C_IDLE else '0';
-    s_c_conf <= '1' when s_b_en = '1' and s_b_addr = unsigned(cpu_req_i.addr(12 downto 4)) else '0';
+    -- Dados primeiro (são de uma instrução mais antiga); a busca usa os ciclos livres
+    s_c_dnew <= cpu_req_i.vld and not r_c_rsp and not r_c_missq when r_c_st = C_IDLE else '0';
+    s_c_inew <= if_req_i.vld and (not r_i_rsp or bool_to_sl(G_PIPE_I)) and not s_c_dnew and not r_c_wpend and
+                not r_c_missq when r_c_st = C_IDLE else '0';
+    s_c_new  <= s_c_dnew or s_c_inew;
+    s_c_addr <= cpu_req_i.addr when s_c_dnew = '1' else if_req_i.addr;
 
-    s_c_rd_hit <= s_c_new and s_c_hit and not s_c_conf when cpu_req_i.we = "0000" else '0';
-    s_c_wr_hit <= s_c_new and s_c_hit and not s_c_conf when cpu_req_i.we /= "0000" else '0';
+    s_c_hit  <= '1' when s_c_tv(C_TAG_W) = '1' and s_c_tv(C_TAG_W - 1 downto 0) = tag_of(s_c_addr) else '0';
+    s_c_conf <= '1' when s_b_en = '1' and s_b_addr = unsigned(s_c_addr(12 downto 4)) else '0';
+
+    s_c_rd_hit <= s_c_dnew and s_c_hit and not s_c_conf when cpu_req_i.we = "0000" else '0';
+    s_c_wr_hit <= s_c_dnew and s_c_hit and not s_c_conf when cpu_req_i.we /= "0000" else '0';
+    s_c_if_hit <= s_c_inew and s_c_hit and not s_c_conf;
     -- Falta: só com o DMA fora de uma escrita (veja a coerência no cabeçalho)
-    s_c_miss   <= s_c_new and not s_c_hit when r_d_st /= D_WR and r_d_st /= D_WMISS and r_d_st /= D_WB else '0';
+    -- (e sem um bit de sujeira do DMA a gravar: a decisão de escrever a linha de volta o lê)
+    s_c_miss   <= s_c_new and not s_c_hit and not r_d_dpend
+                  when r_d_st /= D_WR and r_d_st /= D_WR2 and r_d_st /= D_WMISS and r_d_st /= D_WB else '0';
 
     cpu_rsp_o.rdy  <= r_c_rsp;
-    cpu_rsp_o.data <= s_a_q(32 * to_integer(unsigned(r_c_lane)) + 31 downto 32 * to_integer(unsigned(r_c_lane)));
+    if_rsp_o.rdy   <= r_i_rsp;
+    -- A palavra da batida por AND-OR com a seleção em one-hot: um nível de lógica entre a BRAM e o núcleo
+    process(all)
+        variable v_c, v_i : std_logic_vector(31 downto 0);
+    begin
+        v_c := (others => '0');
+        v_i := (others => '0');
+        for k in 0 to 3 loop
+            v_c := v_c or (s_a_q(32 * k + 31 downto 32 * k) and (31 downto 0 => r_c_lsel(k)));
+            v_i := v_i or (s_a_q(32 * k + 31 downto 32 * k) and (31 downto 0 => r_i_lsel(k)));
+        end loop;
+        cpu_rsp_o.data <= v_c;
+        if_rsp_o.data  <= v_i;
+    end process;
 
     -- Porta A da BRAM: acertos da CPU, leitura da linha antiga e preenchimento
     process(all)
     begin
         s_a_en   <= '0';
         s_a_we   <= (others => '0');
-        s_a_addr <= unsigned(cpu_req_i.addr(12 downto 4));
+        s_a_addr <= unsigned(s_c_addr(12 downto 4));
         s_a_wd   <= cpu_req_i.data & cpu_req_i.data & cpu_req_i.data & cpu_req_i.data;
         case r_c_st is
             when C_IDLE =>
-                if s_c_rd_hit = '1' then
-                    s_a_en <= '1';
-                elsif s_c_wr_hit = '1' then
-                    s_a_en <= '1';
-                    s_a_we <= strb16(cpu_req_i.addr(3 downto 2), cpu_req_i.we);
+                -- A escrita que acertou no ciclo anterior; senão, lê o endereço do pedido (o acerto decide depois
+                -- se a resposta vale)
+                s_a_en <= '1';
+                if r_c_wpend = '1' then
+                    s_a_addr <= r_c_wrow;
+                    s_a_we   <= r_c_wstrb;
+                    s_a_wd   <= r_c_wdata & r_c_wdata & r_c_wdata & r_c_wdata;
                 end if;
             when C_WB_RD0 =>
                 s_a_en   <= '1';
@@ -302,25 +362,43 @@ begin
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
-                r_c_st  <= C_IDLE;
-                r_c_rsp <= '0';
+                r_c_st    <= C_IDLE;
+                r_c_rsp   <= '0';
+                r_i_rsp   <= '0';
+                r_c_missq <= '0';
             else
-                r_c_rsp <= s_c_rd_hit or s_c_wr_hit;
-                if s_c_rd_hit = '1' then
-                    r_c_lane <= cpu_req_i.addr(3 downto 2);
-                end if;
+                r_c_rsp   <= s_c_rd_hit or s_c_wr_hit;
+                r_i_rsp   <= s_c_if_hit;
+                -- A escrita é guardada todo ciclo; só r_c_wpend depende do acerto
+                r_c_wpend <= s_c_wr_hit;
+                r_c_wline <= line_of(cpu_req_i.addr);
+                r_c_wrow  <= unsigned(cpu_req_i.addr(12 downto 4));
+                r_c_wstrb <= strb16(cpu_req_i.addr(3 downto 2), cpu_req_i.we);
+                r_c_wdata <= cpu_req_i.data;
+                -- A palavra da resposta, guardada todo ciclo (só vale no ciclo seguinte a um acerto)
+                for k in 0 to 3 loop
+                    r_c_lsel(k) <= bool_to_sl(to_integer(unsigned(cpu_req_i.addr(3 downto 2))) = k);
+                    r_i_lsel(k) <= bool_to_sl(to_integer(unsigned(if_req_i.addr(3 downto 2))) = k);
+                end loop;
 
                 case r_c_st is
                     when C_IDLE =>
-                        if s_c_miss = '1' then
-                            r_c_idx  <= idx_of(cpu_req_i.addr);
-                            r_c_vtag <= s_c_tv(C_TAG_W - 1 downto 0);
-                            r_c_ntag <= tag_of(cpu_req_i.addr);
-                            if s_c_tv(C_TAG_W) = '1' and r_dirty(to_integer(idx_of(cpu_req_i.addr))) = '1' then
+                        -- A falta é registrada (r_c_missq), e a máquina sai de C_IDLE no ciclo seguinte: nem a
+                        -- comparação da tag nem os dados da linha chegam ao registrador de estado no mesmo ciclo.
+                        -- Os dados da linha são guardados todo ciclo, menos no da decisão.
+                        r_c_missq <= '0';
+                        if r_c_missq = '1' then
+                            if r_c_vdirty = '1' then
                                 r_c_st <= C_WB_RD0;
                             else
                                 r_c_st <= C_RF_AR;
                             end if;
+                        else
+                            r_c_missq  <= s_c_miss;
+                            r_c_idx    <= idx_of(s_c_addr);
+                            r_c_vtag   <= s_c_tv(C_TAG_W - 1 downto 0);
+                            r_c_ntag   <= tag_of(s_c_addr);
+                            r_c_vdirty <= s_c_tv(C_TAG_W) and r_dirty(to_integer(idx_of(s_c_addr)));
                         end if;
                     when C_WB_RD0 =>
                         r_c_st <= C_WB_RD1;
@@ -379,17 +457,23 @@ begin
     -- Porta B da BRAM: acertos do DMA (o endereço vem de registradores: não depende da CPU)
     s_b_addr <= unsigned(r_d_addr(12 downto 4));
     s_b_wd   <= r_d_wdata & r_d_wdata & r_d_wdata & r_d_wdata;
-    s_b_en   <= '1' when (r_d_st = D_RD and s_d_hit = '1') or
-                         (r_d_st = D_WR and s_d_hit = '1' and not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr))) else '0';
+    -- O DMA compara a tag em D_RD/D_WR e usa o resultado registrado em D_RD2/D_WR2: a comparação não chega aos
+    -- pinos da BRAM. Se a CPU grava a tag dessa linha no ciclo da comparação, ela é refeita.
+    s_d_tagw <= '1' when s_tw_en = '1' and s_tw_idx = idx_of(r_d_addr) else '0';
+    s_d_blk  <= '1' when r_c_wpend = '1' and r_c_wrow = unsigned(r_d_addr(12 downto 4)) else '0';
+    s_b_en   <= '1' when (r_d_st = D_RD2 and r_d_hit = '1' and s_d_blk = '0') or
+                         (r_d_st = D_WR2 and r_d_hit = '1' and s_d_blk = '0' and
+                          not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr))) else '0';
     s_b_we   <= strb16(r_d_addr(3 downto 2), r_d_wstrb)
-                when r_d_st = D_WR and s_d_hit = '1' and not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr))
+                when r_d_st = D_WR2 and r_d_hit = '1' and s_d_blk = '0' and
+                     not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr))
                 else (others => '0');
 
     s_d_arreq <= '1' when r_d_st = D_RMISS else '0';
     s_d_wreq  <= '1' when r_d_st = D_WMISS else '0';
 
     -- Escrita na linha do buffer, pela CPU ou pelo DMA: o buffer fica velho
-    s_lb_inval <= '1' when (s_c_wr_hit = '1' and line_of(cpu_req_i.addr) = r_lb_line) or
+    s_lb_inval <= '1' when (r_c_wpend = '1' and r_c_wline = r_lb_line) or
                            (r_d_st = D_WR and line_of(r_d_addr) = r_lb_line) else '0';
 
     process(clk_i)
@@ -431,9 +515,18 @@ begin
                     -- ------------------------------------------------------------------ leitura
                     when D_RD =>
                         r_d_resp <= C_AXI_OKAY;
+                        r_d_hit  <= s_d_hit;
+                        if s_d_tagw = '0' then
+                            r_d_st <= D_RD2;
+                        end if;
+                    when D_RD2 =>
                         v_w := to_integer(unsigned(r_d_addr(4 downto 2)));
-                        if s_d_hit = '1' then
-                            r_d_st <= D_RD_Q;                             -- Dado da BRAM no ciclo seguinte
+                        if r_d_hit = '1' then
+                            if s_d_blk = '0' then
+                                r_d_st <= D_RD_Q;                         -- Dado da BRAM no ciclo seguinte
+                            else
+                                r_d_st <= D_RD;                           -- A CPU grava a batida: compara de novo
+                            end if;
                         elsif s_lb_hit = '1' then
                             r_d_rdata <= r_lb(32 * v_w + 31 downto 32 * v_w);
                             r_d_st    <= D_RESP_R;
@@ -485,8 +578,15 @@ begin
                     -- ------------------------------------------------------------------ escrita
                     when D_WR =>
                         r_d_resp <= C_AXI_OKAY;
-                        if s_d_hit = '1' then
-                            if not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr)) then
+                        r_d_hit  <= s_d_hit;
+                        if s_d_tagw = '0' then
+                            r_d_st <= D_WR2;
+                        end if;
+                    when D_WR2 =>
+                        -- Sem poder seguir agora, volta a D_WR e compara de novo (a tag pode mudar na espera)
+                        r_d_st <= D_WR;
+                        if r_d_hit = '1' then
+                            if s_d_blk = '0' and not (r_c_st /= C_IDLE and r_c_idx = idx_of(r_d_addr)) then
                                 r_d_st <= D_RESP_B;                       -- Escreveu na cache (s_b_we)
                             end if;
                         elsif r_c_st = C_IDLE then
@@ -521,11 +621,19 @@ begin
     process(clk_i)
     begin
         if rising_edge(clk_i) then
-            if s_c_wr_hit = '1' then
-                r_dirty(to_integer(idx_of(cpu_req_i.addr))) <= '1';
-            end if;
+            -- As duas escritas que acertam sujam a linha no ciclo seguinte, de registradores (a comparação da tag
+            -- não chega ao decodificador dos 256 bits). A CPU não começa uma falta nesse ciclo: na dela, a porta
+            -- está ocupada com a escrita; na do DMA, r_d_dpend a segura.
+            r_d_dpend <= '0';
             if s_b_we /= x"0000" then
-                r_dirty(to_integer(idx_of(r_d_addr))) <= '1';
+                r_d_dpend <= '1';
+                r_d_didx  <= idx_of(r_d_addr);
+            end if;
+            if r_c_wpend = '1' then
+                r_dirty(to_integer(r_c_wrow(8 downto 1))) <= '1';
+            end if;
+            if r_d_dpend = '1' then
+                r_dirty(to_integer(r_d_didx)) <= '1';
             end if;
             if r_c_st = C_RF_R and s_r_c = '1' and m_axi_i.rlast = '1' then
                 r_dirty(to_integer(r_c_idx)) <= '0';

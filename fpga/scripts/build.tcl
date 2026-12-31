@@ -139,9 +139,11 @@ set wnsMeta 0.2
 # OVERCONSTRAINT no ambiente troca a incerteza da primeira; FPGA_TENTATIVAS limita quantas são tentadas.
 set estrategias {
     {0.5 ExtraTimingOpt}
-    {0.7 ExtraTimingOpt}
     {0.5 ExtraPostPlacementOpt}
-    {0.6 ExtraNetDelay_high}
+    {0.7 ExtraTimingOpt}
+    {0.6 AltSpreadLogic_high}
+    {0.6 ExtraPostPlacementOpt}
+    {0.4 Explore}
 }
 if {[info exists ::env(OVERCONSTRAINT)] && $::env(OVERCONSTRAINT) ne ""} {
     lset estrategias 0 0 $::env(OVERCONSTRAINT)

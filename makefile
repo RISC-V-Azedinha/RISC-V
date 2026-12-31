@@ -81,11 +81,17 @@ ISA         ?= rv32im
 
 BASE_CFLAGS := -march=$(ISA)$(ZICSR_EXT) -mabi=ilp32 -nostdlib -nostartfiles -g --specs=picolibc.specs
 
-# Otimização do bootloader: tamanho (a ROM tem 4 KB) e sem as funções do BSP que ele não usa
+# Otimização do bootloader: tamanho (a ROM tem 8 KB) e sem as funções do BSP que ele não usa
 BOOT_OPT    := -Os -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections -Wl,--gc-sections
 
 # Otimização dos apps da FPGA
 APP_OPT     ?= -O2 -fno-tree-loop-distribute-patterns  # sem libc: impede o GCC de gerar chamadas a memset/memcpy
+# Onde fica o programa: ram (link.ld, tudo na RAM, roda nas duas placas) ou ddr2 (link_ddr2.ld, dividido entre a
+# RAM e a DDR2, só na Nexys A7). Uma seção por função e por variável: é por elas que o link_ddr2.ld separa o
+# núcleo do FreeRTOS e os dados pequenos (-msmall-data-limit) do resto.
+MEM         ?= ram
+APP_MEM     := -ffunction-sections -fdata-sections -msmall-data-limit=64
+APP_LD      := $(if $(filter ddr2,$(MEM)),link_ddr2.ld,link.ld)
 APP_DEFS    ?=                                         # definições extras do programa (ex.: -DDDR2_SIM)
 
 VIVADO_TCLARGS := -tclargs $(BOARD)
@@ -288,7 +294,7 @@ test-rtos: boot-fpga
 	@echo "================================================="
 	@echo "🕒 FreeRTOS no SoC: $(RTOS_APP) (simulação, tick de $(RTOS_SIM_TICK_HZ) Hz)"
 	@echo "================================================="
-	@RTOS_BIN=$(RTOS_SIM_DIR)/$(RTOS_APP).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) \
+	@RTOS_BIN=$(RTOS_SIM_DIR)/$(RTOS_APP).bin UART_BIT_NS=$(RTOS_SIM_BIT_NS) DDR2_AXIRAM=$(DDR2) \
 	$(MAKE) -s --no-print-directory -f $(shell cocotb-config --makefiles)/Makefile.sim \
 		SIM=ghdl \
 		TOPLEVEL_LANG=vhdl \
@@ -298,12 +304,13 @@ test-rtos: boot-fpga
 		COCOTB_TEST_MODULES=test_freertos \
 		COCOTB_RESULTS_FILE=$(RTOS_SIM_DIR)/results.xml \
 		SIM_BUILD=$(RTOS_SIM_DIR) \
-		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS)))"
+		SIM_ARGS="--ieee-asserts=disable -gINIT_FILE=$(BUILD_FPGA_BOOT)/bootloader.hex -gBAUD_RATE=$$((1000000000 / $(RTOS_SIM_BIT_NS))) $(if $(filter 1,$(DDR2)),-gG_DDR2=true)"
 
 
 # Um programa autoverificável de sw/ (sem FreeRTOS) no SoC simulado, pelo mesmo testbench: bootloader, upload
 # pela UART e "TESTE PASS"/"TESTE FAIL" na saída. Ex.: make test-sw-soc SW=npu_desc_test
 # Com DDR2=1, o SoC tem a DDR2 (G_DDR2), simulada pelo AxiRam. Ex.: make test-sw-soc SW=ddr2_test DDR2=1 APP_DEFS=-DDDR2_SIM
+# Com MEM=ddr2, o programa é dividido entre a RAM e a DDR2 (precisa de DDR2=1); vale também no test-rtos.
 DDR2 ?= 0
 SW_SOC_DIR := $(PWD)/build/$(PKG_ARCH)/sw_soc
 
@@ -353,10 +360,10 @@ sw-fpga:
 		rtos="-DHAL_OS_FREERTOS $(FREERTOS_INC) $(FREERTOS_SRCS)";; \
 	esac; \
 	mkdir -p $(BUILD_FPGA_BIN); \
-	$(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/link.ld \
+	$(CC) $(BASE_CFLAGS) $(APP_OPT) $(APP_MEM) $(APP_DEFS) -I$(FPGA_SW_DIR)/platform/bsp -T $(FPGA_SW_DIR)/platform/linker/$(APP_LD) \
 		-o $(BUILD_FPGA_BIN)/$(SW).elf $(FPGA_SW_DIR)/platform/startup/start.s \
 		$$(find $(FPGA_SW_DIR)/platform/bsp -name "*.c") $$rtos $$src_file || exit 1; \
-	$(OBJCOPY) -O binary $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin; \
+	$(PYTHON_BIN) tools/mkimage.py $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).bin > /dev/null || exit 1; \
 	$(OBJCOPY) -O verilog $(BUILD_FPGA_BIN)/$(SW).elf $(BUILD_FPGA_BIN)/$(SW).hex
 	@echo ">>> ✅ Binário pronto: $(BUILD_FPGA_BIN)/$(SW).bin"
 

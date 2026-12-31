@@ -9,6 +9,7 @@ endereços a 8 KB de distância caem na mesma linha. Confere:
   - DMA: leitura que acerta (vê o dado sujo da CPU), leitura que falta pelo buffer de linha (sem alocar),
     escrita que acerta (a CPU vê), escrita que falta (direto na memória) e DECERR além de 128 MB;
   - acerto durante uma falta: a CPU continua acertando enquanto o DMA espera a memória, e o contrário;
+  - busca de instruções como o núcleo pipeline faz: um pedido por ciclo, refeito quando fica sem resposta;
   - tráfego aleatório nas duas portas ao mesmo tempo, com conflitos de linha e pausas no AXI, contra um modelo.
 """
 
@@ -77,6 +78,8 @@ async def setup(dut, latencia=True, pausa=False):
         getattr(dut, 's_axil_' + n).value = 0
     for n in ('awready', 'wready', 'bid', 'bresp', 'bvalid', 'arready', 'rid', 'rdata', 'rresp', 'rlast', 'rvalid'):
         getattr(dut, 'm_axi_' + n).value = 0
+    dut.if_vld.value = 0
+    dut.if_addr.value = 0
     cpu = Cpu(dut)
     await Timer(1, unit="ns")
     cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
@@ -203,6 +206,67 @@ async def test_acerto_durante_falta(dut):
     await t
     assert n >= 2, f"só {n} acertos do DMA durante a falta da CPU"
     dut._log.info(f"durante uma falta: {acertos} acertos da CPU; {n} do DMA")
+
+
+async def busca(dut, inicio, n, log):
+    """Busca como o núcleo pipeline: um pedido por ciclo; sem resposta no ciclo seguinte, refaz o pedido."""
+    pc = inicio
+    pend = None
+    ciclos = 0
+    while len(log) < n:
+        dut.if_vld.value = 1
+        dut.if_addr.value = pc
+        await FallingEdge(dut.clk_i)
+        rdy = int(dut.if_rdy.value)
+        dado = int(dut.if_rdata.value)
+        await RisingEdge(dut.clk_i)
+        ciclos += 1
+        if pend is not None and rdy:
+            log.append((pend, dado))
+            pend = pc
+            pc += 4
+        elif pend is not None:
+            pc = pend                                            # perdido: refaz
+            pend = None
+        else:
+            pend = pc
+            pc += 4
+    dut.if_vld.value = 0
+    return ciclos
+
+
+@cocotb.test()
+async def test_busca(dut):
+    """Busca em sequência na DDR2: falta, depois uma instrução por ciclo; com dados da CPU, a busca espera."""
+    cpu, dma, ram = await setup(dut)
+    for k in range(64):
+        ram.write(0x2000 + 4 * k, (0x13 + (k << 20)).to_bytes(4, 'little'))
+    log = []
+    c = await busca(dut, BASE + 0x2000, 64, log)
+    for a, v in log:
+        assert v == 0x13 + (((a - BASE - 0x2000) // 4) << 20), f"busca em {a:#x} leu {v:#x}"
+    dut._log.info(f"64 instruções (8 linhas novas) em {c} ciclos")
+    for _ in range(60):                                          # o último pedido abriu a falta da linha seguinte
+        await RisingEdge(dut.clk_i)
+    log = []
+    c = await busca(dut, BASE + 0x2000, 64, log)
+    assert c <= 66, f"64 acertos em {c} ciclos"
+
+    # Dados e busca juntos: os dois chegam certos
+    log = []
+    t = cocotb.start_soon(busca(dut, BASE + 0x2000, 64, log))
+    for k in range(16):
+        await cpu.write(BASE + 0x6000 + 4 * k, k)
+        assert await cpu.read(BASE + 0x6000 + 4 * k) == k
+    await t
+    for a, v in log:
+        assert v == 0x13 + (((a - BASE - 0x2000) // 4) << 20)
+
+    # A CPU escreve código (via dados) e a busca o vê, sem passar pela memória
+    await cpu.write(BASE + 0x2100, 0xDEADBEEF)
+    log = []
+    await busca(dut, BASE + 0x2100, 1, log)
+    assert log[0][1] == 0xDEADBEEF
 
 
 @cocotb.test()

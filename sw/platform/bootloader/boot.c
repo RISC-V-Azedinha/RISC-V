@@ -5,8 +5,13 @@
  * Fluxo, como num microcontrolador:
  *
  *   1. Espera ~1 s pela magic word "CAFEBABE" na UART.
- *      Recebeu: recebe o tamanho e o binário direto na RAM. Se o bit 31 do tamanho estiver ligado
- *      (upload.py --save), grava também o programa no cartão. Depois executa.
+ *      Recebeu: recebe o tamanho e o programa. Se o bit 31 do tamanho estiver ligado (upload.py --save),
+ *      grava também o programa no cartão. Depois executa.
+ *      O programa é um binário (carregado em 0x80000800, como sempre) ou uma imagem segmentada
+ *      (tools/mkimage.py), reconhecida pela palavra "RVIM" no começo:
+ *          "RVIM", entrada, número de segmentos, e para cada segmento: endereço, tamanho, soma, dados
+ *      Cada segmento vai direto para o endereço dele, na RAM ou na DDR2 (é assim que um programa com código
+ *      ou constantes na DDR2 é carregado), e a soma das palavras recebidas é conferida no fim dele.
  *   2. Não recebeu: procura um programa válido no cartão (mágica + tamanho + checksum) e, se achar,
  *      copia para a RAM e executa.
  *   3. Sem cartão ou sem programa válido: continua esperando pela UART, como antes.
@@ -16,7 +21,8 @@
  *
  * Formato no cartão (blocos de 512 bytes, sem sistema de arquivos):
  *   bloco 1      cabeçalho { SD_MAGIC, tamanho, checksum, ~SD_MAGIC }
- *   bloco 2...   o programa
+ *   bloco 2...   o programa (o binário ou a imagem segmentada, como chegou pela UART; na imagem, o checksum
+ *                do cabeçalho é o da tabela de segmentos, e cada segmento tem a sua soma)
  * Fica no espaço livre entre o MBR e a primeira partição, então o cartão continua funcionando no
  * computador. Antes de gravar, o bootloader confere a tabela de partições e recusa se não couber.
  */
@@ -63,6 +69,16 @@
  */
 #define USER_APP_BASE   (SOC_RAM_BASE + 0x800)
 #define USER_APP_MAX    (SOC_RAM_SIZE - 0x800)
+
+#define IMG_MAGIC       0x4D495652 /**< "RVIM" em little endian: imagem segmentada. */
+#define IMG_MAX_SEG     8          /**< Segmentos por imagem (um programa tem 2 a 4). */
+
+#define SYSID_FEATURES  (*(volatile uint32_t *)(SOC_SYSID_BASE + 0x0C))
+#define SYSID_STATUS    (*(volatile uint32_t *)(SOC_SYSID_BASE + 0x18))
+
+/** Imagem segmentada carregada: entrada e tabela { endereço, tamanho, soma } (para gravar no cartão). */
+static uint32_t img_entry, img_nseg;
+static uint32_t img_seg[IMG_MAX_SEG][3];
 
 #if SOC_HAS_SD
 static uint32_t sd_block[128];     /**< Bloco de trabalho (cabeçalho e MBR), alinhado em palavras. */
@@ -146,10 +162,74 @@ static int wait_magic(uint32_t timeout_ms) {
 /**
  * @brief Checksum do programa: soma com rotação, palavra a palavra (o tamanho é arredondado para 4).
  */
-static inline uint32_t checksum(const uint32_t *p, uint32_t size) {
+static uint32_t checksum(const uint32_t *p, uint32_t size) {
     uint32_t sum = 0;
     for (uint32_t i = 0; i < (size + 3) / 4; i++) sum = ((sum << 1) | (sum >> 31)) + p[i];
     return sum;
+}
+
+// ============================================================================
+// IMAGEM SEGMENTADA
+// ============================================================================
+
+static uint32_t get32(uint8_t (*src)(void)) {
+    uint32_t v = src();
+    v |= (uint32_t)src() << 8;
+    v |= (uint32_t)src() << 16;
+    v |= (uint32_t)src() << 24;
+    return v;
+}
+
+/**
+ * @brief Um segmento pode ir para [addr, addr + size)? Na RAM, só depois da área do bootloader; na DDR2, só se a
+ *        placa tiver e ela estiver calibrada (a espera, se houver, é curta: a calibração leva ~0,2 ms).
+ */
+static int seg_ok(uint32_t addr, uint32_t size) {
+    uint32_t end = addr + size;
+    if (end < addr || (addr & 3) || (size & 3)) return 0;
+    if (addr >= USER_APP_BASE && end <= SOC_RAM_BASE + SOC_RAM_SIZE) return 1;
+#ifdef SOC_DDR2_BASE
+    if (addr >= SOC_DDR2_BASE && end <= SOC_DDR2_BASE + SOC_DDR2_SIZE && (SYSID_FEATURES & SOC_FEATURE_DDR2)) {
+        uint32_t start = MTIME_LO;
+        while (!(SYSID_STATUS & 1)) if ((MTIME_LO - start) >= 100 * TICKS_MS) return 0;
+        return 1;
+    }
+#endif
+    return 0;
+}
+
+/**
+ * @brief Carrega uma imagem segmentada de src (a palavra "RVIM" já foi lida).
+ * @return 1 se todos os segmentos foram gravados e conferidos.
+ */
+static int img_load(uint8_t (*src)(void)) {
+    img_entry = get32(src);
+    img_nseg  = get32(src);
+    if (img_nseg > IMG_MAX_SEG) return 0;
+    for (uint32_t k = 0; k < img_nseg; k++) {
+        uint32_t addr = get32(src), size = get32(src), sum = get32(src);
+        if (!seg_ok(addr, size)) { uart_puts("segmento invalido\r\n"); return 0; }
+        // A soma é acumulada sobre as palavras que chegam: relê-las da memória depois levaria tempo demais (a UART
+        // não para, e o FIFO de recepção transbordaria no segmento seguinte)
+        volatile uint32_t *p = (volatile uint32_t *)addr;
+        uint32_t acc = 0;
+        for (uint32_t i = 0; i < size / 4; i++) {
+            uint32_t w = get32(src);
+            p[i] = w;
+            acc  = ((acc << 1) | (acc >> 31)) + w;
+            if ((i & 0xFF) == 0) uart_putc('.');
+        }
+        if (acc != sum) { uart_puts("checksum invalido\r\n"); return 0; }
+        img_seg[k][0] = addr; img_seg[k][1] = size; img_seg[k][2] = sum;
+    }
+    return 1;
+}
+
+/** Tamanho em bytes e checksum (da tabela) da imagem carregada, como ela é gravada no cartão. */
+static uint32_t img_size(void) {
+    uint32_t n = 12 + 12 * img_nseg;
+    for (uint32_t k = 0; k < img_nseg; k++) n += img_seg[k][1];
+    return n;
 }
 
 static inline uint32_t get_le32(const uint8_t *p) {
@@ -289,11 +369,35 @@ static int sd_write(uint32_t block, const uint8_t *src) {
     return ok;
 }
 
+/* Escritor e leitor de blocos: o programa passa pelo cartão em blocos de 512 bytes, montados em sd_block */
+static uint32_t sd_blk, sd_pos;
+static int sd_err;
+
+static void sd_put32(uint32_t w) {
+    sd_block[sd_pos++] = w;
+    if (sd_pos == 128) {
+        if (!sd_write(sd_blk++, sd_buf)) sd_err = 1;
+        sd_pos = 0;
+        if ((sd_blk & 1) == 0) uart_putc('.');
+    }
+}
+
+static uint8_t sd_get(void) {
+    if (sd_pos == 512) {
+        if (!sd_read(sd_blk++, sd_buf)) sd_err = 1;
+        sd_pos = 0;
+    }
+    return sd_buf[sd_pos++];
+}
+
 /**
- * @brief Grava o programa que está na RAM no cartão (size = 0: só apaga o cabeçalho).
+ * @brief Grava no cartão o programa carregado (size = 0: só apaga o cabeçalho). O binário sai da RAM; a imagem
+ *        segmentada é remontada a partir da tabela e dos segmentos, já nos endereços deles.
  */
-static void sd_save(uint32_t size) {
-    uint32_t sum = checksum((const uint32_t *)USER_APP_BASE, size);
+static void sd_save(uint32_t size, int img) {
+    uint32_t sum = img ? checksum(&img_seg[0][0], 12 * img_nseg) ^ img_entry
+                       : checksum((const uint32_t *)USER_APP_BASE, size);
+    if (img) size = img_size();
     uint32_t blocks = (size + 511) / 512;
 
     uart_puts("SD: ");
@@ -324,45 +428,62 @@ static void sd_save(uint32_t size) {
     for (int i = 0; i < 512; i++) sd_buf[i] = 0;
     if (!sd_write(SD_HDR_BLOCK, sd_buf)) { uart_puts("erro\r\n"); return; }
     if (size == 0) { uart_puts("apagado\r\n"); return; }
-    for (uint32_t b = 0; b < blocks; b++) {
-        if (!sd_write(SD_HDR_BLOCK + 1 + b, (const uint8_t *)USER_APP_BASE + 512 * b)) {
-            uart_puts("erro\r\n");
-            return;
+
+    sd_blk = SD_HDR_BLOCK + 1;
+    sd_pos = 0;
+    sd_err = 0;
+    if (img) {
+        sd_put32(IMG_MAGIC); sd_put32(img_entry); sd_put32(img_nseg);
+        for (uint32_t k = 0; k < img_nseg; k++) {
+            const volatile uint32_t *p = (const volatile uint32_t *)img_seg[k][0];
+            sd_put32(img_seg[k][0]); sd_put32(img_seg[k][1]); sd_put32(img_seg[k][2]);
+            for (uint32_t i = 0; i < img_seg[k][1] / 4; i++) sd_put32(p[i]);
         }
-        if ((b & 1) == 0) uart_putc('.');
+    } else {
+        for (uint32_t i = 0; i < (size + 3) / 4; i++) sd_put32(((const uint32_t *)USER_APP_BASE)[i]);
     }
+    while (sd_pos) sd_put32(0);                                             // Completa o último bloco
+    if (sd_err) { uart_puts("erro\r\n"); return; }
+
     uint32_t *h = sd_block;
     h[0] = SD_MAGIC; h[1] = size; h[2] = sum; h[3] = ~SD_MAGIC;
     uart_puts(sd_write(SD_HDR_BLOCK, sd_buf) ? "gravado\r\n" : "erro\r\n");
 }
 
 /**
- * @brief Copia o programa do cartão para a RAM.
- * @return 1 se havia um programa válido e ele foi carregado.
+ * @brief Carrega o programa do cartão: o binário para a RAM, ou cada segmento da imagem para o seu endereço.
+ * @return 0 sem programa válido; 1 binário; 2 imagem segmentada.
  */
 static int sd_load(void) {
     uart_puts("SD: ");
     if (!sd_init() || !sd_read(SD_HDR_BLOCK, sd_buf)) { uart_puts("sem cartao\r\n"); return 0; }
-
     const uint32_t *h = sd_block;
     uint32_t size = h[1], sum = h[2];
-    if (h[0] != SD_MAGIC || h[3] != ~SD_MAGIC || size == 0 || size > USER_APP_MAX) {
+    if (h[0] != SD_MAGIC || h[3] != ~SD_MAGIC || size < 4) {
         uart_puts("sem programa\r\n");
         return 0;
     }
-
-    for (uint32_t b = 0; b < (size + 511) / 512; b++) {
-        if (!sd_read(SD_HDR_BLOCK + 1 + b, (uint8_t *)USER_APP_BASE + 512 * b)) { uart_puts("erro\r\n"); return 0; }
+    sd_blk = SD_HDR_BLOCK + 1;
+    sd_pos = 512;
+    sd_err = 0;
+    uint32_t w = get32(sd_get);
+    if (w == IMG_MAGIC) {
+        if (!img_load(sd_get) || sd_err) { uart_puts("erro\r\n"); return 0; }
+        uart_puts("carregado\r\n");
+        return 2;
     }
-    if (checksum((const uint32_t *)USER_APP_BASE, size) != sum) { uart_puts("checksum invalido\r\n"); return 0; }
-
+    if (size > USER_APP_MAX) { uart_puts("sem programa\r\n"); return 0; }
+    uint32_t *p = (uint32_t *)USER_APP_BASE;
+    p[0] = w;
+    for (uint32_t i = 1; i < (size + 3) / 4; i++) p[i] = get32(sd_get);
+    if (sd_err || checksum(p, size) != sum) { uart_puts("checksum invalido\r\n"); return 0; }
     uart_puts("carregado\r\n");
     return 1;
 }
 
 #else  /* !SOC_HAS_SD: SoC sem o controlador do cartão; o boot é sempre pela UART */
 
-static void sd_save(uint32_t size) { (void)size; uart_puts("sem cartao\r\n"); }
+static void sd_save(uint32_t size, int img) { (void)size; (void)img; uart_puts("sem cartao\r\n"); }
 static int  sd_load(void)          { return 0; }
 
 #endif /* SOC_HAS_SD */
@@ -389,48 +510,55 @@ void main() {
      * espera pela UART para sempre, como antes.
      */
     int uart = wait_magic(BOOT_WAIT_MS);
-    if (uart || !sd_load()) {
-        uint32_t program_size;
-        do {
-            if (!uart) wait_magic(0);
-            uart = 0;
+    int tipo = uart ? 0 : sd_load();                // 1 binário, 2 imagem segmentada
+    while (!tipo) {
+        if (!uart) wait_magic(0);
+        uart = 0;
 
-            // Envia ACK para notificar a ferramenta host (script Python)
-            uart_putc('!'); 
+        // Envia ACK para notificar a ferramenta host (script Python)
+        uart_putc('!');
 
-            // RECEBE O TAMANHO DO PROGRAMA (4 bytes; o bit 31 pede a gravação no cartão)
-            uint32_t word = uart_get_uint32();
-            program_size = word & ~SAVE_FLAG;
+        // RECEBE O TAMANHO DO PROGRAMA (4 bytes; o bit 31 pede a gravação no cartão)
+        uint32_t word = uart_get_uint32();
+        uint32_t program_size = word & ~SAVE_FLAG;
+        if (program_size == 0) {                    // Só apaga o cartão: volta a esperar um programa
+            if (word & SAVE_FLAG) { uart_puts("\r\n"); sd_save(0, 0); }
+            uart_puts(">\r\n");
+            continue;
+        }
 
-            // CARREGA O BINÁRIO DO USUÁRIO NA RAM
+        // A primeira palavra diz o formato: imagem segmentada ("RVIM") ou binário, carregado na RAM
+        uint32_t first = uart_get_uint32();
+        if (first == IMG_MAGIC) {
+            tipo = img_load(uart_get_byte) ? 2 : 0;
+        } else {
             volatile uint8_t *ram_ptr = (volatile uint8_t *)USER_APP_BASE;
-            for (uint32_t i = 0; i < program_size; i++) {
-                *ram_ptr = uart_get_byte();
-                ram_ptr++;
-
+            *(volatile uint32_t *)ram_ptr = first;
+            for (uint32_t i = 4; i < program_size; i++) {
+                ram_ptr[i] = uart_get_byte();
                 // Imprime um '.' a cada 1KB processado como feedback de progresso
                 if ((i & 0x3FF) == 0) uart_putc('.');
             }
+            tipo = 1;
+        }
 
-            if (word & SAVE_FLAG) {
-                uart_puts("\r\n");
-                sd_save(program_size);
-            }
-
-            uart_putc('>'); // Indica fim da transferência
-            uart_putc('\r'); uart_putc('\n');
-        } while (program_size == 0);              // Só apagou o cartão: volta a esperar um programa
+        if (tipo && (word & SAVE_FLAG)) {
+            uart_puts("\r\n");
+            sd_save(program_size, tipo == 2);
+        }
+        uart_putc('>'); // Indica fim da transferência
+        uart_putc('\r'); uart_putc('\n');
     }
 
-    // fence.i: o programa acabou de ser escrito na RAM pela porta de dados; antes de executá-lo, a busca de
-    // instruções precisa enxergar essas escritas. Hoje é um NOP (sem cache de instruções), mas a sequência
-    // fica certa para quando houver uma (docs/soc/axi4-lite.md, decisão 5). Codificado direto (0x0000100F)
+    // fence.i: o programa acabou de ser escrito pela porta de dados; antes de executá-lo, a busca de instruções
+    // precisa enxergar essas escritas. Hoje é um NOP (a cache da DDR2 é a mesma para busca e dados), mas a
+    // sequência fica certa para quando houver uma cache só de instruções (docs/soc/axi4-lite.md, decisão 5). Codificado direto (0x0000100F)
     // para não depender da extensão Zifencei no -march.
     asm volatile (".word 0x0000100f" ::: "memory");
 
     // JUMP PARA O APP DO USUÁRIO
     // Converte o endereço base em um ponteiro de função e o executa
-    void (*user_app)() = (void (*)())USER_APP_BASE;
+    void (*user_app)() = (void (*)())(tipo == 2 ? img_entry : USER_APP_BASE);
     user_app();
 
     /*

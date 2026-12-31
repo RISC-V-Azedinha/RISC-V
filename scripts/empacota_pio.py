@@ -12,9 +12,11 @@ Leiaute do pacote:
     bsp/                     memory_map.h, math_ops, hal/ e irq/
     startup/start.s          _start: pilha, .bss e main()
     linker/link.ld           programa em 0x80000800, carregado pelo bootloader
+    linker/link_ddr2.ld      programa dividido entre a RAM e a DDR2 (Nexys A7)
     freertos/                FreeRTOSConfig.h (substituível pelo projeto), tick no CLINT e PLIC
     FreeRTOS-Kernel/         kernel, port GCC/RISC-V e heap_4
     tools/upload.py          envio pela UART (upload_protocol = azedinha-uart)
+    tools/mkimage.py         ELF -> binário ou imagem segmentada (programas com segmentos na DDR2)
     tools/gdbserver.py       servidor do GDB (pio debug)
 
 Uso: python3 scripts/empacota_pio.py [--versao 2.1.0] [--saida build/pio]
@@ -64,10 +66,12 @@ def conteudo():
     yield os.path.join(SW, "platform", "bsp", "soc_config.h"), "config/soc_config.h"
     yield os.path.join(SW, "platform", "startup", "start.s"), "startup/start.s"
     yield os.path.join(SW, "platform", "linker", "link.ld"), "linker/link.ld"
+    yield os.path.join(SW, "platform", "linker", "link_ddr2.ld"), "linker/link_ddr2.ld"
     yield from arquivos(os.path.join(SW, "platform", "freertos"), "freertos")
     for a in KERNEL_ARQUIVOS:
         yield from arquivos(os.path.join(KERNEL, a), os.path.join("FreeRTOS-Kernel", a))
     yield os.path.join(RAIZ, "tools", "upload.py"), "tools/upload.py"
+    yield os.path.join(RAIZ, "tools", "mkimage.py"), "tools/mkimage.py"
     yield os.path.join(RAIZ, "tools", "gdbserver.py"), "tools/gdbserver.py"
     yield os.path.join(RAIZ, "soc_config.yml"), "soc_config.yml"
     yield os.path.join(RAIZ, "LICENSE"), "LICENSE"

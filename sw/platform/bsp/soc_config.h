@@ -36,7 +36,7 @@
 #define SOC_DDR2_BASE        0xC0000000u
 
 /* Tamanhos das memórias (bytes) */
-#define SOC_ROM_SIZE         4096u
+#define SOC_ROM_SIZE         8192u
 #define SOC_RAM_SIZE         262144u
 #define SOC_DDR2_SIZE        134217728u
 

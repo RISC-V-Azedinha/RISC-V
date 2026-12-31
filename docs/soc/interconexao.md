@@ -33,10 +33,10 @@ Os ciclos foram medidos na simulação do `soc_top` (do `vld` ao `rdy` da porta 
 
 O núcleo tem duas portas de memória independentes, uma de instruções e uma de dados, com a mesma interface: o pedido (`vld`, endereço, dado e máscara de bytes) fica estável até `rdy = 1`, e `err = 1` junto com o `rdy` marca um erro. O `cpu_mem_router.vhd` decide o caminho:
 
-- **Instruções:** vão à porta A da Boot ROM ou da RAM. Uma busca fora de região executável (atributo `exec` do `soc_config.yml`) termina na hora com erro: *instruction access fault*.
+- **Instruções:** vão à porta A da Boot ROM ou da RAM ou, na região `0xC`, à porta de busca da *cache* da DDR2. Na DDR2, um acerto responde no ciclo seguinte, como na BRAM, e uma falta fica sem resposta até a linha chegar (o núcleo refaz o pedido). Uma busca fora de região executável (atributo `exec` do `soc_config.yml`) termina na hora com erro: *instruction access fault*.
 - **Dados na RAM** (região `0x8`): vão à porta D da RAM, direto. É a organização de memória local de latência fixa (TCM) dos Cortex-M7 e de muitos núcleos RISC-V de microcontrolador.
 - **Dados na ROM** (região `0x0`): vão à porta B da ROM, direto. Só a CPU usa essa porta, para as constantes do *bootloader*, então a ROM fica fora do *crossbar* (`bus: cpu` no `soc_config.yml`). Uma escrita termina sem efeito.
-- **Dados na DDR2** (região `0xC`, na placa que tem DDR2): vão à porta da CPU na *cache* do controlador, direto, com a latência da RAM nos acertos (a escrita termina no ciclo do pedido, e a leitura no seguinte). Numa falta, o pedido espera a linha chegar. A busca de instruções na DDR2 vem na etapa 2c.
+- **Dados na DDR2** (região `0xC`, na placa que tem DDR2): vão à porta da CPU na *cache* do controlador, direto, com a latência da RAM nos acertos (a escrita termina no ciclo do pedido, e a leitura no seguinte). Numa falta, o pedido espera a linha chegar.
 - **Demais dados:** viram transações AXI4-Lite no gerenciador da CPU, um acesso por vez. A resposta de erro (`DECERR` ou `SLVERR`) volta como `err`.
 
 ## RAM em bancos
@@ -163,7 +163,7 @@ Como o Cocotb não acessa *records* pela VPI do GHDL, cada bloco tem um *wrapper
 |---|---|
 | `test_axil_crossbar.py` | Decodificação de todas as regiões, `DECERR` (inclusive na região da ROM), transações pendentes em ordem (inclusive trocando de subordinado), concorrência dos três gerenciadores, tráfego aleatório com máscara de bytes contra um modelo e a troca de dono: um gerenciador lendo sem parar não prende a RAM |
 | `test_banked_ram.py` | A porta AXI, a porta D (latências e pré-busca), a busca em *pipeline*, D e AXI em bancos diferentes no mesmo ciclo, o rodízio no mesmo banco e tráfego aleatório nas três portas contra um modelo, com a espera máxima da porta D |
-| `test_ddr2_cache.py` | A *cache* da DDR2 com o `AxiRam` no lugar do MIG: latência dos acertos da CPU e máscara de bytes, escrita de volta das linhas sujas, DMA com acerto, falta pelo *buffer* de linha e `DECERR`, acerto durante uma falta nas duas direções e tráfego aleatório nas duas portas, com pausas, contra um modelo |
+| `test_ddr2_cache.py` | A *cache* da DDR2 com o `AxiRam` no lugar do MIG: latência dos acertos da CPU e máscara de bytes, escrita de volta das linhas sujas, DMA com acerto, falta pelo *buffer* de linha e `DECERR`, acerto durante uma falta nas duas direções, busca de instruções como a do núcleo *pipeline* (com os dados no meio e código escrito pela CPU) e tráfego aleatório nas duas portas, com pausas, contra um modelo |
 | `ddr2_test.c` (SoC simulado) | `make test-sw-soc SW=ddr2_test DDR2=1 APP_DEFS=-DDDR2_SIM`: o SoC com `G_DDR2 = true` e o `AxiRam` na porta da DDR2 (linhas de endereço, bytes, varredura e DMA); sem `DDR2=1`, a exceção de acesso na região `0xC` |
 | `test_axil_to_apb_bridge.py` | Leitura e escrita em cada periférico, fases do APB, `PSTRB` byte a byte, estados de espera, `PSLVERR` → `SLVERR`, `DECERR` sem acesso ao APB e pedidos concorrentes |
 | Testes dos periféricos APB (`test_uart_controller.py`, `test_gpio_controller.py`, `test_sd_spi.py`, `test_clint.py`, `test_plic.py`) | Cada periférico pelo gerenciador APB de `sim/soc/apb.py` (`ApbManager`), que conduz as fases SETUP e ACCESS como a ponte; a UART confere as transações de 2 ciclos e uma transmissão por escrita |

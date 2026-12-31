@@ -78,5 +78,5 @@ PMA = {
     'sd': (),
     'uart2': (),
     'sysid': (),
-    'ddr2': ('cacheable', 'idempotent'),
+    'ddr2': ('exec', 'cacheable', 'idempotent'),
 }

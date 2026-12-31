@@ -211,6 +211,8 @@ architecture rtl of soc_top is
     signal s_ddr_req                  : axi4_req_t;
     signal s_ddr_cpu_req              : bus_req_t;
     signal s_ddr_cpu_rsp              : bus_rsp_t;
+    signal s_ddr_if_req               : bus_req_t;
+    signal s_ddr_if_rsp               : bus_rsp_t;
     signal s_ddr_rsp                  : axi4_rsp_t;
     signal s_sysid_status             : std_logic_vector(31 downto 0);
 
@@ -448,6 +450,8 @@ begin
             ram_b_rsp_i => s_ram_d_rsp,
             ddr_req_o   => s_ddr_cpu_req,
             ddr_rsp_i   => s_ddr_cpu_rsp,
+            ddr_if_req_o => s_ddr_if_req,
+            ddr_if_rsp_i => s_ddr_if_rsp,
             m_axil_o    => s_axm_req(C_M_CPU),
             m_axil_i    => s_axm_rsp(C_M_CPU)
         );
@@ -718,11 +722,14 @@ begin
     -- ============================================================================================================
     GEN_DDR2: if C_HAS_DDR2 generate
         U_DDR2: entity work.ddr2_cache
+            generic map (G_PIPE_I => C_PIPE)
             port map (
                 clk_i    => CLK_i,
                 rst_i    => s_sys_rst,
                 cpu_req_i => s_ddr_cpu_req,
                 cpu_rsp_o => s_ddr_cpu_rsp,
+                if_req_i  => s_ddr_if_req,
+                if_rsp_o  => s_ddr_if_rsp,
                 s_axil_i => s_axs_req(AXS_DDR2),
                 s_axil_o => s_axs_rsp(AXS_DDR2),
                 m_axi_o  => s_ddr_req,
@@ -747,6 +754,7 @@ begin
                       arcache => (others => '0'), arprot => (others => '0'), arvalid => '0', rready => '0');
         s_sysid_status <= (others => '0');
         s_ddr_cpu_rsp  <= C_BUS_RSP_NONE;
+        s_ddr_if_rsp   <= C_BUS_RSP_NONE;
     end generate;
 
     -- Porta AXI4 da DDR2 (sinais soltos: o simulador e o topo da placa não enxergam records)

@@ -1,3 +1,8 @@
+/*
+ * link.ld - Programa inteiro na RAM (o padrão; roda nas duas placas). Com MEM=ddr2, o makefile usa o
+ * link_ddr2.ld, que divide o programa entre a RAM e a DDR2. As seções das macros de mem_attrs.h (FAST_*, BIG_DATA,
+ * DMA_BUFFER) também vão para a RAM aqui, então o mesmo código liga dos dois jeitos.
+ */
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
@@ -22,15 +27,15 @@ SECTIONS
 {
     .text : {
         KEEP(*(.text.start))   /* _start (start.s) primeiro: o bootloader salta para o início do programa */
-        *(.text*)
+        *(.text*) *(.fast.text*)
     } > ram :text
 
     .rodata : {
-        *(.rodata*)
+        *(.rodata*) *(.srodata*)
     } > ram :text
 
     .data : {
-        *(.data*)
+        *(.data*) *(.big.data*) *(.fast.data*)
         *(.sdata*)
     } > ram :data
 
@@ -39,11 +44,15 @@ SECTIONS
         . = ALIGN(4);
         __bss_start = .;
         *(.sbss*)
-        *(.bss*)
+        *(.bss*) *(.big.bss*) *(.fast.bss*) *(.dma*)
         *(COMMON)
         . = ALIGN(4);
         __bss_end = .;
     } > ram :data
+
+    /* Sem DDR2: a segunda .bss do start.s fica vazia */
+    __bss2_start = __bss_end;
+    __bss2_end   = __bss_end;
 
     /* Define um símbolo no final da RAM. O topo da pilha começará aqui. */
     _stack_start = ORIGIN(ram) + LENGTH(ram);
