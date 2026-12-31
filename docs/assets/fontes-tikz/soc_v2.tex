@@ -29,8 +29,8 @@
 % ==================================================================== %
 %  GERENCIADORES E INTERRUPÇÕES
 % ==================================================================== %
-\draw[plane] (-0.70,0.45) rectangle (9.60,-13.45);
-\node[planelbl,rotate=90] at (-0.35,-6.50) {Gerenciadores e interrupções};
+\draw[plane] (-0.70,0.45) rectangle (9.60,-13.75);
+\node[planelbl,rotate=90] at (-0.35,-6.65) {Gerenciadores e interrupções};
 
 \node[cmd,minimum width=9.20cm,minimum height=2.10cm] (dbg) at (4.60,-1.35) {};
 \node[anchor=north] at (4.60,-0.55) {\textbf{Controlador de depuração} (\texttt{debug\_controller})};
@@ -65,9 +65,9 @@
 \node[align=center,font=\footnotesize,text=gray!40!black] at (1.30,-9.20)
       {interrupções por fios\\ diretos, fora do\\ barramento};
 
-\node[fifo,minimum width=5.00cm,minimum height=2.80cm] (dma) at (6.60,-11.55) {};
-\node[anchor=north,align=center] at (6.60,-10.30) {\textbf{DMA}\\ (\texttt{dma\_controller})};
-\node[anchor=north,align=center,font=\footnotesize] at (6.60,-11.45)
+\node[fifo,minimum width=5.00cm,minimum height=2.80cm] (dma) at (6.60,-11.85) {};
+\node[anchor=north,align=center] at (6.60,-10.60) {\textbf{DMA}\\ (\texttt{dma\_controller})};
+\node[anchor=north,align=center,font=\footnotesize] at (6.60,-11.75)
       {leitura e escrita em paralelo,\\ até 8 transações pendentes};
 
 % ==================================================================== %
@@ -126,18 +126,18 @@
 % ==================================================================== %
 %  INTERCONEXÃO AXI4-LITE
 % ==================================================================== %
-\draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-13.45);
-\node[rotate=90,align=center] at (20.025,-6.50)
+\draw[very thick,fill=gray!8] (19.40,0.45) rectangle (20.65,-13.75);
+\node[rotate=90,align=center] at (20.025,-6.65)
       {\textbf{Interconexão \emph{crossbar} AXI4-Lite} (árbitros por subordinado, em rodízio; \texttt{DECERR})};
 
 \node[anchor=south,font=\footnotesize] at (12.10,-8.90) {dados: AXI};
-\draw[sig] (12.10,-8.90) -- (12.10,-10.45) -- (19.40,-10.45);
-\node[lbl,above] at (16.40,-10.40) {gerenciador AXI da CPU};
-\draw[bus] (9.10,-11.45) -- (19.40,-11.45);
-\node[lbl,above] at (15.00,-11.40) {leitura (AR, R)};
-\draw[sig] (9.10,-12.45) -- (19.40,-12.45);
-\node[lbl,above] at (15.00,-12.40) {escrita (AW, W, B)};
-\foreach \y in {-10.45,-11.45,-12.45}
+\draw[sig] (12.10,-8.90) -- (12.10,-10.75) -- (19.40,-10.75);
+\node[lbl,above] at (16.40,-10.70) {gerenciador AXI da CPU};
+\draw[bus] (9.10,-11.75) -- (19.40,-11.75);
+\node[lbl,above] at (15.00,-11.70) {leitura (AR, R)};
+\draw[sig] (9.10,-12.75) -- (19.40,-12.75);
+\node[lbl,above] at (15.00,-12.70) {escrita (AW, W, B)};
+\foreach \y in {-10.75,-11.75,-12.75}
   \node[slice] at (18.90,\y) {};
 
 % subordinados à esquerda: as portas AXI da RAM (aos árbitros dos bancos) e da DDR2 (à cache)
@@ -149,7 +149,7 @@
 % ==================================================================== %
 %  SUBORDINADOS AXI4-LITE
 % ==================================================================== %
-\draw[plane] (21.10,0.45) rectangle (25.85,-13.45);
+\draw[plane] (21.10,0.45) rectangle (25.85,-13.75);
 \node[planelbl,anchor=north] at (23.475,0.35) {Subordinados AXI4-Lite};
 
 \node[arr,asub] (npu) at (23.60,-1.40) {\textbf{NPU}\\ \footnotesize arranjo sistólico $4\times4$};
@@ -166,13 +166,13 @@
 % ==================================================================== %
 %  PERIFÉRICOS (APB)
 % ==================================================================== %
-\draw[very thick,fill=gray!8] (26.35,0.45) rectangle (27.35,-13.45);
-\node[rotate=90,align=center] at (26.85,-6.50)
+\draw[very thick,fill=gray!8] (26.35,0.45) rectangle (27.35,-13.75);
+\node[rotate=90,align=center] at (26.85,-6.65)
       {\textbf{Barramento APB} (um acesso por vez; estados de espera com \texttt{PREADY})};
 \draw[bus] (ponte.east) -- (26.35,-6.50);
 
-\draw[plane] (27.85,0.45) rectangle (35.60,-13.45);
-\node[planelbl,rotate=-90] at (35.25,-6.50) {Periféricos (APB)};
+\draw[plane] (27.85,0.45) rectangle (35.60,-13.75);
+\node[planelbl,rotate=-90] at (35.25,-6.65) {Periféricos (APB)};
 
 \foreach \i/\addr/\sty/\name/\ext in {
     0/0x1/ppu/{\textbf{UART}}/{USB-UART},
@@ -193,9 +193,9 @@
 % ==================================================================== %
 %  LEGENDA
 % ==================================================================== %
-\node[slice] at (0.00,-14.70) {};
-\node[anchor=west,font=\footnotesize] at (0.30,-14.70) {registrador entre gerenciador e interconexão (\emph{register slice})};
-\node[anchor=west,font=\footnotesize] at (10.20,-14.70)
+\node[slice] at (0.00,-15.00) {};
+\node[anchor=west,font=\footnotesize] at (0.30,-15.00) {registrador entre gerenciador e interconexão (\emph{register slice})};
+\node[anchor=west,font=\footnotesize] at (10.20,-15.00)
       {\texttt{0x}$n$: região \texttt{addr[31:28]} do mapa de memória};
 
 \end{tikzpicture}
