@@ -1310,6 +1310,39 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spi-0x1000_7000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SPI (0x1000_7000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#i2c-0x1000_8000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        I²C (0x1000_8000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#temporizador-0x1000_9000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Temporizador (0x1000_9000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#npu-0x2002_0000" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1842,6 +1875,90 @@
     
   
     Cartão microSD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/spi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SPI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/i2c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I²C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/timer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Temporizador e PWM
   
 
     
@@ -2834,6 +2951,39 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#spi-0x1000_7000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SPI (0x1000_7000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#i2c-0x1000_8000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        I²C (0x1000_8000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#temporizador-0x1000_9000" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Temporizador (0x1000_9000)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#npu-0x2002_0000" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3237,6 +3387,36 @@
 <td style="text-align: center;">sempre</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>0x1000_7000</code></td>
+<td style="text-align: right;">4 KB</td>
+<td style="text-align: left;"><code>spi</code></td>
+<td style="text-align: left;">SPI de uso geral (acelerômetro da placa e Pmod JB)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: center;">6</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>0x1000_8000</code></td>
+<td style="text-align: right;">4 KB</td>
+<td style="text-align: left;"><code>i2c</code></td>
+<td style="text-align: left;">I²C de uso geral (sensor de temperatura da placa e Pmod JC)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: center;">7</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>0x1000_9000</code></td>
+<td style="text-align: right;">4 KB</td>
+<td style="text-align: left;"><code>timer</code></td>
+<td style="text-align: left;">Temporizador com 4 saídas PWM (Pmod JD e saída de áudio)</td>
+<td style="text-align: center;">APB</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: center;">8</td>
+<td style="text-align: center;">sim</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>0x1040_0000</code></td>
 <td style="text-align: right;">4 MB</td>
 <td style="text-align: left;"><code>plic</code></td>
@@ -3298,7 +3478,7 @@
 </ol>
 <p>No <em>crossbar</em>, a região <code>0x1</code> inteira vai à ponte APB, e é a ponte que escolhe a janela. Ela faz isso a partir do endereço já registrado, num estado próprio (<code>S_DECODE</code>), e por isso a comparação das janelas não fica no caminho que vem do <em>crossbar</em>; o custo é 1 ciclo a mais por acesso a um periférico de controle (ver <a href="../axi4-lite/">Barramentos AXI4-Lite e APB</a>).</p>
 <p>Um acesso a um endereço sem subordinado (uma região livre ou uma janela livre de uma região dividida) é respondido na hora com erro (<code>DECERR</code>), para que o gerenciador não fique esperando para sempre; a CPU recebe um <em>access fault</em>.</p>
-<p><strong>Espaço livre.</strong> Na região <code>0x1</code> há 9 janelas de 4 KB livres para periféricos de controle novos (<code>0x1000_7000</code> a <code>0x1000_F000</code>, e muito mais acima delas, antes da PLIC); na região <code>0x2</code>, todo o espaço depois da NPU; e as regiões <code>0x3</code> a <code>0x7</code>, <code>0x9</code> a <code>0xB</code> e <code>0xD</code> a <code>0xF</code> estão vazias. Os 128 MB de cima da região <code>0xC</code> (<code>0xC800_0000</code> em diante) respondem com erro, porque a DDR2 tem 128 MB.</p>
+<p><strong>Espaço livre.</strong> Na região <code>0x1</code> há 6 janelas de 4 KB livres para periféricos de controle novos (<code>0x1000_A000</code> a <code>0x1000_F000</code>, e muito mais acima delas, antes da PLIC); na região <code>0x2</code>, todo o espaço depois da NPU; e as regiões <code>0x3</code> a <code>0x7</code>, <code>0x9</code> a <code>0xB</code> e <code>0xD</code> a <code>0xF</code> estão vazias. Os 128 MB de cima da região <code>0xC</code> (<code>0xC800_0000</code> em diante) respondem com erro, porque a DDR2 tem 128 MB.</p>
 <p><strong>Por que não os endereços da SiFive para o CLINT e a PLIC.</strong> Nos SoCs da SiFive o CLINT fica em <code>0x0200_0000</code> e a PLIC em <code>0x0C00_0000</code>, ambos na região <code>0x0</code>, que aqui é da Boot ROM e decidida só pelo nibble superior. Colocá-los lá obrigaria o roteador a comparar mais bits no caminho da ROM. Os registradores internos dos dois seguem o layout padrão (a PLIC com o limiar e o <em>claim</em> em <code>+0x20_0000</code>, por isso a janela de 4 MB), e o software os encontra por <code>SOC_CLINT_BASE</code> e <code>SOC_PLIC_BASE</code>.</p>
 <h3 id="configuracao-do-soc">Configuração do SoC<a class="headerlink" href="#configuracao-do-soc" title="Permanent link">&para;</a></h3>
 <p>O arquivo <code>soc_config.yml</code>, na raiz do repositório, é a <strong>fonte única</strong> do mapa de memória: a frequência do relógio, a base de cada subordinado, a fonte de interrupção na PLIC, os parâmetros (como a taxa das UARTs) e se cada periférico entra ou não na síntese. Depois de editá-lo, <code>make soc-config</code> regenera os arquivos derivados:</p>
@@ -3812,6 +3992,180 @@
 </table>
 <p>Detalhes em <a href="../../perifericos/sd/">Cartão microSD</a>.</p>
 <hr />
+<h4 id="spi-0x1000_7000">SPI (<code>0x1000_7000</code>)<a class="headerlink" href="#spi-0x1000_7000" title="Permanent link">&para;</a></h4>
+<p><strong>SPI de uso geral</strong> - Modos 0 a 3, FIFOs de 16 bytes, 4 <em>chip selects</em> (o 0 é o acelerômetro da placa; os outros, o Pmod JB) e DMA pelo <code>DATA</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Nome</th>
+<th>Acesso</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td><code>DATA</code></td>
+<td>RW</td>
+<td>Escrita: byte na FIFO de transmissão; leitura: byte da FIFO de recepção (bit 8 = havia byte)</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><code>CTRL</code></td>
+<td>RW</td>
+<td><code>EN</code>, <code>CPOL</code>, <code>CPHA</code>, <code>LSB</code>, <code>RXOFF</code>, <code>PMOD</code> (bits 0 a 5), <code>FLUSH</code> (bit 8)</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td><code>DIV</code></td>
+<td>RW</td>
+<td><code>f_SCK = f_clk / (2 (DIV + 1))</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td><code>CS</code></td>
+<td>RW</td>
+<td>Bit <em>i</em>: <em>chip select</em> <em>i</em> ativo</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td><code>STATUS</code></td>
+<td>RW</td>
+<td><code>BUSY</code>, <code>TX_FULL</code>, <code>TX_EMPTY</code>, <code>RX_VALID</code>, <code>RX_FULL</code>, <code>RX_OVF</code> e as ocupações</td>
+</tr>
+<tr>
+<td><code>0x14</code></td>
+<td><code>IE</code></td>
+<td>RW</td>
+<td><code>DONE</code>, <code>TX_HALF</code>, <code>RX_HALF</code></td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td><code>COUNT</code></td>
+<td>RW</td>
+<td>Bytes de enchimento a enviar, para só receber</td>
+</tr>
+</tbody>
+</table>
+<p>Detalhes em <a href="../../perifericos/spi/">SPI</a>.</p>
+<hr />
+<h4 id="i2c-0x1000_8000">I²C (<code>0x1000_8000</code>)<a class="headerlink" href="#i2c-0x1000_8000" title="Permanent link">&para;</a></h4>
+<p><strong>I²C de uso geral</strong> - Comandos de um byte (<em>start</em>, escrita ou leitura, <em>stop</em>), <em>clock stretching</em> e arbitragem; ligado ao sensor de temperatura da placa e, com <code>PMOD</code>, ao Pmod JC.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Nome</th>
+<th>Acesso</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td><code>DATA</code></td>
+<td>RW</td>
+<td>Byte a enviar / último recebido</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><code>CTRL</code></td>
+<td>RW</td>
+<td><code>EN</code>, <code>PMOD</code></td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td><code>DIV</code></td>
+<td>RW</td>
+<td><code>f_SCL = f_clk / (4 (DIV + 1) + 4)</code></td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td><code>CMD</code></td>
+<td>W</td>
+<td><code>START</code>, <code>STOP</code>, <code>WRITE</code>, <code>READ</code>, <code>NACK</code></td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td><code>STATUS</code></td>
+<td>RW</td>
+<td><code>BUSY</code>, <code>NACK</code>, <code>ARB</code>, <code>BUS</code>, <code>DONE</code>, níveis do SCL e do SDA</td>
+</tr>
+<tr>
+<td><code>0x14</code></td>
+<td><code>IE</code></td>
+<td>RW</td>
+<td><code>DONE</code>, <code>ERRO</code></td>
+</tr>
+</tbody>
+</table>
+<p>Detalhes em <a href="../../perifericos/i2c/">I²C</a>.</p>
+<hr />
+<h4 id="temporizador-0x1000_9000">Temporizador (<code>0x1000_9000</code>)<a class="headerlink" href="#temporizador-0x1000_9000" title="Permanent link">&para;</a></h4>
+<p><strong>Temporizador com 4 saídas PWM</strong> - Contador de 32 bits com pré-escala; as saídas vão ao Pmod JD e, a 0, à saída de áudio.</p>
+<table>
+<thead>
+<tr>
+<th>Offset</th>
+<th>Nome</th>
+<th>Acesso</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x00</code></td>
+<td><code>CTRL</code></td>
+<td>RW</td>
+<td><code>EN</code>, <code>PMOD</code>, <code>AUDIO</code>, <code>ONESHOT</code></td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><code>PRESC</code></td>
+<td>RW</td>
+<td>Pré-escala</td>
+</tr>
+<tr>
+<td><code>0x08</code></td>
+<td><code>PERIOD</code></td>
+<td>RW</td>
+<td>Último valor do contador</td>
+</tr>
+<tr>
+<td><code>0x0C</code></td>
+<td><code>COUNT</code></td>
+<td>RW</td>
+<td>Contador</td>
+</tr>
+<tr>
+<td><code>0x10</code></td>
+<td><code>STATUS</code></td>
+<td>RW</td>
+<td><code>WRAP</code> e <code>CMP</code> de cada canal</td>
+</tr>
+<tr>
+<td><code>0x14</code></td>
+<td><code>IE</code></td>
+<td>RW</td>
+<td>Os mesmos bits</td>
+</tr>
+<tr>
+<td><code>0x18</code></td>
+<td><code>POL</code></td>
+<td>RW</td>
+<td>Inversão das saídas</td>
+</tr>
+<tr>
+<td><code>0x20</code>–<code>0x2C</code></td>
+<td><code>DUTY0</code>–<code>DUTY3</code></td>
+<td>RW</td>
+<td>Ciclo de trabalho de cada canal</td>
+</tr>
+</tbody>
+</table>
+<p>Detalhes em <a href="../../perifericos/timer/">Temporizador e PWM</a>.</p>
+<hr />
 <h4 id="npu-0x2002_0000">NPU (<code>0x2002_0000</code>)<a class="headerlink" href="#npu-0x2002_0000" title="Permanent link">&para;</a></h4>
 <p><strong>Neural Processing Unit</strong> - Acelerador de hardware para operações de redes neurais.</p>
 <table>
@@ -4303,7 +4657,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:22:29 UTC">31 de dezembro de 2026 19:22:29</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:42:55 UTC">31 de dezembro de 2026 19:42:55</span>
   </span>
 
     

@@ -1304,6 +1304,90 @@
   
   
     <li class="md-nav__item">
+      <a href="perifericos/spi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SPI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="perifericos/i2c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I²C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="perifericos/timer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Temporizador e PWM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="perifericos/npu/" class="md-nav__link">
         
   
@@ -2069,7 +2153,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 </tr>
 <tr>
 <td>Periféricos</td>
-<td>GPIO (LEDs, chaves, botões, <em>displays</em> de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD</td>
+<td>GPIO (LEDs, chaves, botões, <em>displays</em> de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, <a href="perifericos/spi/">SPI</a> (acelerômetro da placa e Pmod JB), <a href="perifericos/i2c/">I²C</a> (sensor de temperatura da placa e Pmod JC), <a href="perifericos/timer/">temporizador com 4 saídas PWM</a> (Pmod JD e saída de áudio), VGA 320×240 e cartão microSD</td>
 </tr>
 <tr>
 <td>Armazenamento</td>
@@ -2137,6 +2221,21 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
 <tr>
 <td>ID do SoC (<code>sysid</code>)</td>
 <td><code>0x1000_6000</code></td>
+<td>4 KB</td>
+</tr>
+<tr>
+<td>SPI</td>
+<td><code>0x1000_7000</code></td>
+<td>4 KB</td>
+</tr>
+<tr>
+<td>I²C</td>
+<td><code>0x1000_8000</code></td>
+<td>4 KB</td>
+</tr>
+<tr>
+<td>Temporizador (PWM)</td>
+<td><code>0x1000_9000</code></td>
 <td>4 KB</td>
 </tr>
 <tr>
@@ -2219,7 +2318,7 @@ T_{\text{execução}}=N_{\text{instruções}}\times \mathrm{CPI}\times T_{\text{
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:22:29 UTC">31 de dezembro de 2026 19:22:29</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 19:42:55 UTC">31 de dezembro de 2026 19:42:55</span>
   </span>
 
     

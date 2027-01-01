@@ -1450,6 +1450,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../perifericos/spi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SPI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/i2c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    I²C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../perifericos/timer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Temporizador e PWM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../perifericos/npu/" class="md-nav__link">
         
   
@@ -2446,7 +2530,7 @@
   </p>
 <figcaption>Caminho de dados planejado do núcleo pipeline, no mesmo padrão do multiciclo. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um tem <em>enable</em> (cai no <em>stall</em>) e <em>flush</em> (zera o bit <em>valid</em>: bolha ou descarte), e carrega, além dos dados, o <em>valid</em> e a exceção que a instrução já tiver. Os túneis (setas com nome) ligam sinais distantes: um túnel com o nome de um sinal recebe o valor do ponto do diagrama que tem o mesmo nome, como <code>dado<sub>WB</sub></code> e <code>result<sub>EX/MEM</sub></code>, as fontes do encaminhamento. Os sinais de controle que seguem pelos registradores e as unidades de detecção de hazards e de encaminhamento ficam nas figuras de hazards, mais abaixo.</figcaption>
 </figure>
-<p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. Uma <strong>fila de duas entradas</strong> guarda as instruções que chegam enquanto o ID está parado; o pedido de uma busca nova só depende de registradores (o espaço livre na fila), e não da lógica de <em>stall</em>, que passa pelo <code>rdy</code> da memória de dados. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
+<p><strong>IF.</strong> O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela <strong>é</strong> o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. Uma <strong>fila circular de duas entradas</strong> guarda as instruções que chegam enquanto o ID está parado; o pedido de uma busca nova só depende de registradores (o espaço livre na fila), e não da lógica de <em>stall</em>, que passa pelo <code>rdy</code> da memória de dados. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou <code>mret</code> (MEM), desvio tomado ou <code>jalr</code> (EX), <code>jal</code> (ID) e, por fim, PC + 4.</p>
 <p><strong>ID.</strong> A instrução é decodificada (sinais de controle e as exceções de ID: instrução ilegal, <code>ecall</code>, <code>ebreak</code>), o banco de registradores é lido e o imediato é estendido. Um somador calcula <code>PC + imm</code>: no <code>jal</code>, esse é o alvo e o PC é redirecionado já aqui; nos desvios, o alvo segue para EX, onde a condição é decidida. A unidade de detecção de hazards também fica em ID.</p>
 <p><strong>EX.</strong> Dois multiplexadores de encaminhamento escolhem cada operando entre o valor lido do banco, o resultado em EX/MEM e o dado em MEM/WB. Depois deles vêm os seletores de sempre (<code>rs1</code>, PC ou zero; <code>rs2</code> ou imediato), a ULA, o comparador de desvios e a unidade M. O resultado de EX é um só (<code>result</code>): o da ULA, o da unidade M ou o PC + 4 (endereço de retorno do <code>jal</code> e do <code>jalr</code>). Assim o encaminhamento tem uma única fonte por estágio.</p>
 <p><strong>MEM.</strong> A LSU acessa a memória de dados pela interface <code>vld</code>/<code>rdy</code>, que já existe. É também aqui que ficam o banco de CSRs e a lógica de traps, porque MEM é o <strong>ponto de <em>commit</em></strong>: a instrução que passa daqui não pode mais ser desfeita (ver <a href="#excecoes-precisas-interrupcoes-e-wfi">Exceções precisas</a>).</p>
@@ -2604,6 +2688,7 @@
 <li><strong><code>jalr</code></strong> soma <code>rs1 + imm</code> na ULA, também em EX, e sempre redireciona.</li>
 </ul>
 <p><strong>Previsão BTFN</strong> (<em>backward taken, forward not taken</em>). Um desvio para trás (imediato negativo, o bit 31 da instrução) quase sempre fecha um laço e quase sempre é tomado. Por isso, ID o trata como o <code>jal</code>: redireciona a busca para o alvo, perdendo 1 ciclo em vez de 2. Desvios para a frente continuam previstos "não tomados".</p>
+<p>Com um <em>load</em> ou CSR em EX, o desvio para trás não é previsto. Se ele depende do <em>load</em>, espera um ciclo em ID e é previsto no ciclo seguinte, como antes. Se não depende, segue como "não tomado", e EX corrige se ele for tomado (1 ciclo a mais, só nesse caso). Assim, o redirecionamento de ID não espera a comparação do <em>load-use</em>, que passa pelos campos <code>rs1</code> e <code>rs2</code> da instrução recém-chegada da BRAM (v3.1).</p>
 <p>EX confirma a decisão com o comparador. Se a previsão errou, EX redireciona para o outro caminho: o alvo, quando o desvio era previsto não tomado, ou <code>PC + 4</code>, quando era previsto tomado e não foi (a saída do laço). Esse endereço já vem pronto de ID, no campo <code>target</code> de ID/EX. A previsão errada custa os mesmos 2 ciclos de antes.</p>
 <p>Resolver os desvios já em ID economizaria um ciclo por desvio tomado, mas exigiria encaminhar os resultados até ID e comparar ali. O caminho EX/MEM → comparador → próximo PC → endereço da BRAM ficaria no caminho crítico do núcleo. A decisão em EX mantém esse caminho curto. Com cerca de 15% de desvios e dois terços deles tomados, o custo esperado é de 0,2 ciclo por instrução.</p>
 <p>O controle do PC segue uma regra de prioridade: <strong>o estágio mais avançado vence</strong>. Num mesmo ciclo podem coexistir um trap em MEM, um desvio em EX e um <code>jal</code> em ID, e só o mais velho conta, porque os mais novos estão no caminho errado e serão descartados. A outra regra é que <strong>um estágio só redireciona o PC no ciclo em que avança</strong>: um desvio em EX, com MEM parado esperando a memória, espera junto, e só redireciona quando sai de EX.</p>
@@ -2719,6 +2804,7 @@
 <p><strong><code>mret</code></strong> também é tratado no <em>commit</em>: o PC recebe <code>mepc</code>, <code>MIE</code> ← <code>MPIE</code>, e as três instruções mais novas são descartadas.</p>
 <p><strong>Interrupções.</strong> Uma interrupção pendente e habilitada (<code>mip &amp; mie ≠ 0</code> e <code>mstatus.MIE = 1</code>) é tratada como uma exceção da instrução que chega a MEM: essa instrução não executa (um <em>store</em> não escreve, um <em>load</em> não lê), <code>mepc</code> recebe o PC dela, e o resto é igual ao trap de uma exceção. Ela é aceita só no ciclo em que a instrução <strong>entra</strong> em MEM, e nunca no meio de um acesso que já começou (um <em>load</em> esperando o AXI termina antes). Depois de um <em>flush</em> o pipeline fica vazio por alguns ciclos; a interrupção espera a próxima instrução válida, o que custa no máximo três ciclos de latência.</p>
 <p>Na implementação, a decisão de tomar a interrupção usa valores registrados no ciclo anterior (<code>mip &amp; mie</code> e <code>MIE</code>), porque ela também decide se o pedido à memória de dados sai, e esse pedido não pode depender de lógica longa. Para que um <code>csrc mie</code>, um <code>csrc mstatus</code> ou o <em>claim</em> do PLIC (um <em>load</em>) valha para a instrução seguinte, a interrupção fica dois ciclos sem ser tomada depois do <em>commit</em> de um CSR, <em>load</em> ou <em>store</em>. O efeito é só alguns ciclos a mais de latência.</p>
+<p>Há um efeito colateral: num laço curto que religa e desliga <code>MIE</code> em seguida (<code>csrs mstatus; j; csrc mstatus</code>), a interrupção nunca entra. A espera em semáforo da HAL sem RTOS tem esse formato e põe quatro <code>nop</code> depois do <code>csrs</code> (v3.1). Para CSRs bastaria segurar no próprio ciclo do <em>commit</em>, e essa mudança no núcleo fica para uma versão seguinte.</p>
 <p><strong>Falha de acesso.</strong> Um acesso que termina com erro (<code>rdy</code> com <code>err</code>) fica mais um ciclo em MEM, com a falha registrada, e o trap é tomado no ciclo seguinte. Assim o <code>rdy</code> da memória não chega à lógica de trap, aos CSRs e ao PC.</p>
 <p><strong>WFI.</strong> O <code>wfi</code> espera em MEM, como um acesso à memória sem <code>rdy</code>: congela os estágios de trás, que não buscam nada, e deixa o barramento livre para o DMA. Ele termina quando alguma interrupção está pendente e habilitada em <code>mie</code> (com qualquer valor de <code>mstatus.MIE</code>) ou quando o depurador pede uma parada. Com <code>MIE = 1</code>, a interrupção é tomada na instrução seguinte, e o <code>mepc</code> aponta para ela, como no multiciclo (<a href="../interrupcoes/#espera-por-interrupcao-wfi">WFI</a>).</p>
 <p><strong>Contadores.</strong> O <code>minstret</code> conta as instruções que passam do <em>commit</em> sem exceção; o <code>mcycle</code> conta todos os ciclos. Os <em>loads</em> e <em>stores</em> são somados ao <code>minstret</code> um ciclo depois (pelo mesmo motivo: o <code>rdy</code> da memória fica fora do contador de 64 bits), e a leitura do contador soma o pendente, então o software sempre vê o valor exato.</p>
@@ -2996,7 +3082,9 @@
 <li>o desvio de MEM (trap, <code>mret</code>, <code>fence.i</code> e parada) descarta o pipeline no mesmo ciclo, mas carrega o PC no ciclo seguinte, a partir de registradores, já que esses eventos são raros (v2.4.1);</li>
 <li>os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de <code>r_exmem.result</code> serve só ao encaminhamento;</li>
 <li>o alvo do <code>jalr</code> tem somador próprio, e o do <code>jal</code> e dos desvios sai direto dos bits da instrução, sem o <code>imm_gen</code>; o <em>load-use</em> é detectado pelo <em>opcode</em>;</li>
-<li>o descarte da fila de busca zera só os bits <code>valid</code>, e não as ~130 entradas;</li>
+<li>o descarte da fila de busca zera só a contagem, e não as ~130 entradas;</li>
+<li>a fila de busca é circular: a resposta da memória é escrita na entrada livre com uma habilitação que não depende do <em>stall</em>, e a decisão de ID só move os ponteiros (v3.1);</li>
+<li>o <code>jal</code> e o desvio para trás são reconhecidos pelo <em>opcode</em> cru, sem o decodificador e a checagem de instrução ilegal; um desvio ilegal previsto só busca o alvo à toa, e a exceção em MEM descarta tudo (v3.1);</li>
 <li>na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).</li>
 </ul>
 <p>O que sobra são as decisões de desvio que carregam o PC no mesmo ciclo: a instrução que sai da BRAM e decide o <code>jal</code> ou o desvio para trás em ID, e o desvio decidido em EX. Atrasar essas decisões em um ciclo foi testado: o CPI subiu 10%, e a folga não melhorou, porque outros caminhos tomaram o lugar.</p>
@@ -3063,7 +3151,7 @@
     <span class="md-icon" title="Última atualização">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="31 de dezembro de 2026 05:45:50 UTC">31 de dezembro de 2026 05:45:50</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-datetime" title="1 de janeiro de 2027 04:43:15 UTC">1 de janeiro de 2027 04:43:15</span>
   </span>
 
     
