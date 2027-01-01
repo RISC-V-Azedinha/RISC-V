@@ -221,6 +221,10 @@ architecture rtl of soc_top is
     signal s_dbg_wake                 : std_logic;
     signal s_debug_rst                : std_logic;
     signal s_sys_rst                  : std_logic;
+    -- Reset dos periféricos APB, registrado e com um flip-flop por periférico (ver o processo abaixo)
+    signal r_per_rst                  : std_logic_vector(0 to 9) := (others => '1');
+    attribute keep : string;
+    attribute keep of r_per_rst : signal is "true";
 
     -- === DDR2 ===================================================================================================
     constant C_HAS_DDR2 : boolean := C_EN_DDR2 and G_DDR2;
@@ -287,6 +291,16 @@ begin
     -- CONTROLE DE RESET E INTERRUPÇÕES
     -- ============================================================================================================
     s_sys_rst <= Reset_i OR s_debug_rst;
+
+    -- O reset vai a milhares de flip-flops espalhados pelo chip: saindo de um único LUT, era um dos caminhos
+    -- críticos. Os periféricos APB recebem uma cópia registrada cada (1 ciclo a mais, antes de qualquer acesso do
+    -- núcleo), e o Vivado posiciona cada flip-flop perto do seu periférico.
+    process(CLK_i)
+    begin
+        if rising_edge(CLK_i) then
+            r_per_rst <= (others => s_sys_rst);
+        end if;
+    end process;
 
     -- Fontes da PLIC: os números vêm de soc_config.yml (C_IRQ_*); um periférico fora da síntese fica em '0'.
     -- Registradas: a lógica de interrupção dos periféricos não chega à PLIC no mesmo ciclo (1 ciclo de latência,
@@ -553,7 +567,7 @@ begin
     U_UART : entity work.uart_controller
         generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE )
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst,
+            clk_i => CLK_i, rst_i => r_per_rst(0),
             psel_i => s_apb_req(APS_UART).psel, penable_i => s_apb_req(APS_UART).penable, pwrite_i => s_apb_req(APS_UART).pwrite, paddr_i => s_apb_req(APS_UART).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART).pwdata, prdata_o => s_apb_rsp(APS_UART).prdata, pready_o => s_apb_rsp(APS_UART).pready, pslverr_o => s_apb_rsp(APS_UART).pslverr,
             uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq,
             tx_busy_o => s_uart_tx_busy
@@ -563,7 +577,7 @@ begin
         U_UART2 : entity work.uart_controller
             generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(1),
                 psel_i => s_apb_req(APS_UART2).psel, penable_i => s_apb_req(APS_UART2).penable, pwrite_i => s_apb_req(APS_UART2).pwrite, paddr_i => s_apb_req(APS_UART2).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART2).pwdata, prdata_o => s_apb_rsp(APS_UART2).prdata, pready_o => s_apb_rsp(APS_UART2).pready, pslverr_o => s_apb_rsp(APS_UART2).pslverr,
                 uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
             );
@@ -578,7 +592,7 @@ begin
     GEN_GPIO: if C_EN_GPIO generate
         U_GPIO: entity work.gpio_controller
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(2),
                 psel_i => s_apb_req(APS_GPIO).psel, penable_i => s_apb_req(APS_GPIO).penable, pwrite_i => s_apb_req(APS_GPIO).pwrite, paddr_i => s_apb_req(APS_GPIO).paddr(9 downto 0), pwdata_i => s_apb_req(APS_GPIO).pwdata, prdata_o => s_apb_rsp(APS_GPIO).prdata, pready_o => s_apb_rsp(APS_GPIO).pready, pslverr_o => s_apb_rsp(APS_GPIO).pslverr,
                 irq_o => s_gpio_irq,
                 ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
@@ -670,7 +684,7 @@ begin
         U_VGA: entity work.vga_peripheral
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(3),
                 s_axil_awaddr  => s_axs_req(AXS_VGA).awaddr,
                 s_axil_awprot  => s_axs_req(AXS_VGA).awprot,
                 s_axil_awvalid => s_axs_req(AXS_VGA).awvalid,
@@ -701,7 +715,7 @@ begin
 
     U_CLINT: entity work.clint
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys,
+            clk_i => CLK_i, rst_i => r_per_rst(4), soc_en_i => s_soc_en_sys,
             psel_i => s_apb_req(APS_CLINT).psel, penable_i => s_apb_req(APS_CLINT).penable, pwrite_i => s_apb_req(APS_CLINT).pwrite, paddr_i => s_apb_req(APS_CLINT).paddr(4 downto 0), pwdata_i => s_apb_req(APS_CLINT).pwdata, prdata_o => s_apb_rsp(APS_CLINT).prdata, pready_o => s_apb_rsp(APS_CLINT).pready, pslverr_o => s_apb_rsp(APS_CLINT).pslverr,
             irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft, mtime_o => s_mtime
         );
@@ -709,7 +723,7 @@ begin
     GEN_PLIC: if C_EN_PLIC generate
         U_PLIC: entity work.plic
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(5),
                 psel_i => s_apb_req(APS_PLIC).psel, penable_i => s_apb_req(APS_PLIC).penable, pwrite_i => s_apb_req(APS_PLIC).pwrite, paddr_i => "00" & s_apb_req(APS_PLIC).paddr(21 downto 0), pwdata_i => s_apb_req(APS_PLIC).pwdata, prdata_o => s_apb_rsp(APS_PLIC).prdata, pready_o => s_apb_rsp(APS_PLIC).pready, pslverr_o => s_apb_rsp(APS_PLIC).pslverr,
                 Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
             );
@@ -723,7 +737,7 @@ begin
         U_SD: entity work.sd_spi
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(6),
                 psel_i => s_apb_req(APS_SD).psel, penable_i => s_apb_req(APS_SD).penable, pwrite_i => s_apb_req(APS_SD).pwrite, paddr_i => s_apb_req(APS_SD).paddr(3 downto 0), pwdata_i => s_apb_req(APS_SD).pwdata, prdata_o => s_apb_rsp(APS_SD).prdata, pready_o => s_apb_rsp(APS_SD).pready, pslverr_o => s_apb_rsp(APS_SD).pslverr,
                 sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
             );
@@ -742,7 +756,7 @@ begin
         U_SPI: entity work.spi_controller
             generic map ( CLK_FREQ => CLK_FREQ, NUM_CS => 4 )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(7),
                 psel_i => s_apb_req(APS_SPI).psel, penable_i => s_apb_req(APS_SPI).penable, pwrite_i => s_apb_req(APS_SPI).pwrite, paddr_i => s_apb_req(APS_SPI).paddr(4 downto 0), pwdata_i => s_apb_req(APS_SPI).pwdata, prdata_o => s_apb_rsp(APS_SPI).prdata, pready_o => s_apb_rsp(APS_SPI).pready, pslverr_o => s_apb_rsp(APS_SPI).pslverr,
                 sck_o => s_spi_sck, mosi_o => s_spi_mosi, miso_i => s_spi_miso, cs_n_o => s_spi_cs_n,
                 irq_o => s_spi_irq, pmod_o => s_spi_pmod
@@ -757,7 +771,7 @@ begin
         U_I2C: entity work.i2c_controller
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(8),
                 psel_i => s_apb_req(APS_I2C).psel, penable_i => s_apb_req(APS_I2C).penable, pwrite_i => s_apb_req(APS_I2C).pwrite, paddr_i => s_apb_req(APS_I2C).paddr(4 downto 0), pwdata_i => s_apb_req(APS_I2C).pwdata, prdata_o => s_apb_rsp(APS_I2C).prdata, pready_o => s_apb_rsp(APS_I2C).pready, pslverr_o => s_apb_rsp(APS_I2C).pslverr,
                 scl_low_o => s_i2c_scl_low, sda_low_o => s_i2c_sda_low, scl_i => s_i2c_scl, sda_i => s_i2c_sda,
                 irq_o => s_i2c_irq, pmod_o => s_i2c_pmod
@@ -772,7 +786,7 @@ begin
         U_TIMER: entity work.timer_pwm
             generic map ( NUM_CH => 4 )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(9),
                 psel_i => s_apb_req(APS_TIMER).psel, penable_i => s_apb_req(APS_TIMER).penable, pwrite_i => s_apb_req(APS_TIMER).pwrite, paddr_i => s_apb_req(APS_TIMER).paddr(5 downto 0), pwdata_i => s_apb_req(APS_TIMER).pwdata, prdata_o => s_apb_rsp(APS_TIMER).prdata, pready_o => s_apb_rsp(APS_TIMER).pready, pslverr_o => s_apb_rsp(APS_TIMER).pslverr,
                 pwm_o => s_pwm, irq_o => s_timer_irq, pmod_o => s_pwm_pmod, audio_o => s_pwm_audio
             );
