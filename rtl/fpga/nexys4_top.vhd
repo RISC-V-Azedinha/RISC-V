@@ -43,7 +43,17 @@ entity nexys4_top is
         SD_DAT0_i   : in  std_logic;
         SD_DAT_o    : out std_logic_vector(3 downto 1);
         SD_RESET_o  : out std_logic;
-        SD_CD_i     : in  std_logic
+        SD_CD_i     : in  std_logic;
+
+        -- Acelerômetro (ADXL362), sensor de temperatura (ADT7420) e saída de áudio da placa
+        ACL_SCLK_o  : out std_logic;
+        ACL_MOSI_o  : out std_logic;
+        ACL_MISO_i  : in  std_logic;
+        ACL_CSN_o   : out std_logic;
+        TMP_SCL_io  : inout std_logic;
+        TMP_SDA_io  : inout std_logic;
+        AUD_PWM_o   : out std_logic;
+        AUD_SD_o    : out std_logic
     );
 end entity;
 
@@ -80,7 +90,15 @@ begin
             SD_DAT0_i   => SD_DAT0_i,
             SD_DAT_o    => SD_DAT_o,
             SD_RESET_o  => SD_RESET_o,
-            SD_CD_i     => SD_CD_i
+            SD_CD_i     => SD_CD_i,
+            ACL_SCLK_o  => ACL_SCLK_o,
+            ACL_MOSI_o  => ACL_MOSI_o,
+            ACL_MISO_i  => ACL_MISO_i,
+            ACL_CSN_o   => ACL_CSN_o,
+            TMP_SCL_io  => TMP_SCL_io,
+            TMP_SDA_io  => TMP_SDA_io,
+            AUD_PWM_o   => AUD_PWM_o,
+            AUD_SD_o    => AUD_SD_o
         );
 
 end architecture;

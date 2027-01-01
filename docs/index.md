@@ -36,7 +36,7 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 | Interconexão | *Crossbar* com arbitragem por subordinado: gerenciadores que acessam subordinados diferentes são atendidos no mesmo ciclo |
 | Memórias | Boot ROM de 8 KB (bootloader), RAM de 256 KB em 4 bancos e, na Nexys A7, DDR2 de 128 MB com *cache* de 8 KB; os programas grandes são divididos entre a RAM e a DDR2 pelo *linker* ([Hierarquia de memória](soc/hierarquia.md)) |
 | DMA | Controlador de acesso direto à memória, gerenciador do barramento ao lado da CPU |
-| Periféricos | GPIO (LEDs, chaves, botões, *displays* de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, VGA 320×240 e cartão microSD |
+| Periféricos | GPIO (LEDs, chaves, botões, *displays* de 7 segmentos, LEDs RGB e Pmods), UART pelo USB e UART2 no Pmod JA, [SPI](perifericos/spi.md) (acelerômetro da placa e Pmod JB), [I²C](perifericos/i2c.md) (sensor de temperatura da placa e Pmod JC), [temporizador com 4 saídas PWM](perifericos/timer.md) (Pmod JD e saída de áudio), VGA 320×240 e cartão microSD |
 | Armazenamento | Cartão microSD com FAT (troca de arquivos com o computador) e LittleFS (dados que sobrevivem a quedas de energia), e boot em dois estágios a partir de `/boot/app.img` ([Armazenamento](software/armazenamento.md)) |
 | NPU | Arranjo sistólico 4×4 INT8 para inferência de redes neurais ([documentação própria](https://risc-v-azedinha.github.io/NPU/)) |
 | Depuração | Controlador pela UART: pausa, passo a passo, *breakpoint* em hardware e leitura dos registradores |
@@ -54,6 +54,9 @@ em que $N_{\text{instruções}}$ depende do programa e da ISA, o CPI (ciclos por
 | DMA | `0x1000_4000` | 4 KB |
 | CLINT | `0x1000_5000` | 4 KB |
 | ID do SoC (`sysid`) | `0x1000_6000` | 4 KB |
+| SPI | `0x1000_7000` | 4 KB |
+| I²C | `0x1000_8000` | 4 KB |
+| Temporizador (PWM) | `0x1000_9000` | 4 KB |
 | PLIC | `0x1040_0000` | 4 MB |
 | VGA | `0x2000_0000` | 128 KB |
 | NPU | `0x2002_0000` | 4 KB |

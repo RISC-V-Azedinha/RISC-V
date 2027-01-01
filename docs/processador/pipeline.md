@@ -44,7 +44,7 @@ A meta é um **CPI de no máximo 1,5** no total do `cpi_bench`, ou seja, cerca d
   <figcaption>Caminho de dados planejado do núcleo pipeline, no mesmo padrão do multiciclo. Os quatro registradores de pipeline (barras azuis) separam os estágios; cada um tem <em>enable</em> (cai no <em>stall</em>) e <em>flush</em> (zera o bit <em>valid</em>: bolha ou descarte), e carrega, além dos dados, o <em>valid</em> e a exceção que a instrução já tiver. Os túneis (setas com nome) ligam sinais distantes: um túnel com o nome de um sinal recebe o valor do ponto do diagrama que tem o mesmo nome, como <code>dado<sub>WB</sub></code> e <code>result<sub>EX/MEM</sub></code>, as fontes do encaminhamento. Os sinais de controle que seguem pelos registradores e as unidades de detecção de hazards e de encaminhamento ficam nas figuras de hazards, mais abaixo.</figcaption>
 </figure>
 
-**IF.** O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela **é** o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. Uma **fila de duas entradas** guarda as instruções que chegam enquanto o ID está parado; o pedido de uma busca nova só depende de registradores (o espaço livre na fila), e não da lógica de *stall*, que passa pelo `rdy` da memória de dados. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou `mret` (MEM), desvio tomado ou `jalr` (EX), `jal` (ID) e, por fim, PC + 4.
+**IF.** O PC endereça a porta A da memória de instruções (BRAM). A saída da BRAM já é registrada, então ela **é** o campo de instrução do IF/ID: o endereço entra na borda que fecha o IF, e a instrução sai durante o ID. Uma **fila circular de duas entradas** guarda as instruções que chegam enquanto o ID está parado; o pedido de uma busca nova só depende de registradores (o espaço livre na fila), e não da lógica de *stall*, que passa pelo `rdy` da memória de dados. O próximo PC sai de um multiplexador de quatro entradas, comandado pelo controle do PC, com prioridade para o estágio mais avançado: trap ou `mret` (MEM), desvio tomado ou `jalr` (EX), `jal` (ID) e, por fim, PC + 4.
 
 **ID.** A instrução é decodificada (sinais de controle e as exceções de ID: instrução ilegal, `ecall`, `ebreak`), o banco de registradores é lido e o imediato é estendido. Um somador calcula `PC + imm`: no `jal`, esse é o alvo e o PC é redirecionado já aqui; nos desvios, o alvo segue para EX, onde a condição é decidida. A unidade de detecção de hazards também fica em ID.
 
@@ -149,6 +149,8 @@ O pipeline busca uma instrução por ciclo, mas só descobre que uma instrução
 
 **Previsão BTFN** (*backward taken, forward not taken*). Um desvio para trás (imediato negativo, o bit 31 da instrução) quase sempre fecha um laço e quase sempre é tomado. Por isso, ID o trata como o `jal`: redireciona a busca para o alvo, perdendo 1 ciclo em vez de 2. Desvios para a frente continuam previstos "não tomados".
 
+Com um *load* ou CSR em EX, o desvio para trás não é previsto. Se ele depende do *load*, espera um ciclo em ID e é previsto no ciclo seguinte, como antes. Se não depende, segue como "não tomado", e EX corrige se ele for tomado (1 ciclo a mais, só nesse caso). Assim, o redirecionamento de ID não espera a comparação do *load-use*, que passa pelos campos `rs1` e `rs2` da instrução recém-chegada da BRAM (v3.1).
+
 EX confirma a decisão com o comparador. Se a previsão errou, EX redireciona para o outro caminho: o alvo, quando o desvio era previsto não tomado, ou `PC + 4`, quando era previsto tomado e não foi (a saída do laço). Esse endereço já vem pronto de ID, no campo `target` de ID/EX. A previsão errada custa os mesmos 2 ciclos de antes.
 
 Resolver os desvios já em ID economizaria um ciclo por desvio tomado, mas exigiria encaminhar os resultados até ID e comparar ali. O caminho EX/MEM → comparador → próximo PC → endereço da BRAM ficaria no caminho crítico do núcleo. A decisão em EX mantém esse caminho curto. Com cerca de 15% de desvios e dois terços deles tomados, o custo esperado é de 0,2 ciclo por instrução.
@@ -210,6 +212,8 @@ Uma instrução buscada no caminho errado, atrás de um desvio tomado, pode ter 
 **Interrupções.** Uma interrupção pendente e habilitada (`mip & mie ≠ 0` e `mstatus.MIE = 1`) é tratada como uma exceção da instrução que chega a MEM: essa instrução não executa (um *store* não escreve, um *load* não lê), `mepc` recebe o PC dela, e o resto é igual ao trap de uma exceção. Ela é aceita só no ciclo em que a instrução **entra** em MEM, e nunca no meio de um acesso que já começou (um *load* esperando o AXI termina antes). Depois de um *flush* o pipeline fica vazio por alguns ciclos; a interrupção espera a próxima instrução válida, o que custa no máximo três ciclos de latência.
 
 Na implementação, a decisão de tomar a interrupção usa valores registrados no ciclo anterior (`mip & mie` e `MIE`), porque ela também decide se o pedido à memória de dados sai, e esse pedido não pode depender de lógica longa. Para que um `csrc mie`, um `csrc mstatus` ou o *claim* do PLIC (um *load*) valha para a instrução seguinte, a interrupção fica dois ciclos sem ser tomada depois do *commit* de um CSR, *load* ou *store*. O efeito é só alguns ciclos a mais de latência.
+
+Há um efeito colateral: num laço curto que religa e desliga `MIE` em seguida (`csrs mstatus; j; csrc mstatus`), a interrupção nunca entra. A espera em semáforo da HAL sem RTOS tem esse formato e põe quatro `nop` depois do `csrs` (v3.1). Para CSRs bastaria segurar no próprio ciclo do *commit*, e essa mudança no núcleo fica para uma versão seguinte.
 
 **Falha de acesso.** Um acesso que termina com erro (`rdy` com `err`) fica mais um ciclo em MEM, com a falha registrada, e o trap é tomado no ciclo seguinte. Assim o `rdy` da memória não chega à lógica de trap, aos CSRs e ao PC.
 
@@ -333,7 +337,9 @@ A folga fica entre 0 e 170 ps, conforme a síntese. O mesmo RTL da v2.4.1 deu +0
 - o desvio de MEM (trap, `mret`, `fence.i` e parada) descarta o pipeline no mesmo ciclo, mas carrega o PC no ciclo seguinte, a partir de registradores, já que esses eventos são raros (v2.4.1);
 - os seletores do encaminhamento são calculados em ID e chegam registrados a EX, e uma cópia de `r_exmem.result` serve só ao encaminhamento;
 - o alvo do `jalr` tem somador próprio, e o do `jal` e dos desvios sai direto dos bits da instrução, sem o `imm_gen`; o *load-use* é detectado pelo *opcode*;
-- o descarte da fila de busca zera só os bits `valid`, e não as ~130 entradas;
+- o descarte da fila de busca zera só a contagem, e não as ~130 entradas;
+- a fila de busca é circular: a resposta da memória é escrita na entrada livre com uma habilitação que não depende do *stall*, e a decisão de ID só move os ponteiros (v3.1);
+- o `jal` e o desvio para trás são reconhecidos pelo *opcode* cru, sem o decodificador e a checagem de instrução ilegal; um desvio ilegal previsto só busca o alvo à toa, e a exceção em MEM descarta tudo (v3.1);
 - na NPU, o produto e a acumulação dos PEs foram para os DSP48 (o produto 8×8 e a soma de 32 bits em LUTs tinham 16 níveis de lógica).
 
 O que sobra são as decisões de desvio que carregam o PC no mesmo ciclo: a instrução que sai da BRAM e decide o `jal` ou o desvio para trás em ID, e o desvio decidido em EX. Atrasar essas decisões em um ciclo foi testado: o CPI subiu 10%, e a folga não melhorou, porque outros caminhos tomaram o lugar.

@@ -16,9 +16,9 @@
 
 /* Versão do SoC para a qual o software é compilado (o sysid da placa diz a do bitstream) */
 #define SOC_VERSION_MAJOR   3
-#define SOC_VERSION_MINOR   0
+#define SOC_VERSION_MINOR   1
 #define SOC_VERSION_PATCH   0
-#define SOC_VERSION         0x030000u
+#define SOC_VERSION         0x030100u
 
 /* Endereços base */
 #define SOC_ROM_BASE         0x00000000u
@@ -34,6 +34,9 @@
 #define SOC_UART2_BASE       0x10001000u
 #define SOC_SYSID_BASE       0x10006000u
 #define SOC_DDR2_BASE        0xC0000000u
+#define SOC_SPI_BASE         0x10007000u
+#define SOC_I2C_BASE         0x10008000u
+#define SOC_TIMER_BASE       0x10009000u
 
 /* Tamanhos das memórias (bytes) */
 #define SOC_ROM_SIZE         8192u
@@ -56,6 +59,9 @@
 #define SOC_HAS_UART2        1
 #define SOC_HAS_SYSID        1
 #define SOC_HAS_DDR2         1
+#define SOC_HAS_SPI          1
+#define SOC_HAS_I2C          1
+#define SOC_HAS_TIMER        1
 
 /* Bits do registrador FEATURES do sysid (um por subordinado) e a máscara desta configuração */
 #define SOC_FEATURE_ROM      (1u << 0)
@@ -71,10 +77,13 @@
 #define SOC_FEATURE_UART2    (1u << 10)
 #define SOC_FEATURE_SYSID    (1u << 11)
 #define SOC_FEATURE_DDR2     (1u << 12)
-#define SOC_FEATURES        0x00001FFFu
+#define SOC_FEATURE_SPI      (1u << 13)
+#define SOC_FEATURE_I2C      (1u << 14)
+#define SOC_FEATURE_TIMER    (1u << 15)
+#define SOC_FEATURES        0x0000FFFFu
 #define SOC_FEATURES_BOARD  0x00001000u   /* dependem da placa (ex.: DDR2 só na Nexys A7) */
-#define SOC_FEATURE_COUNT   13
-#define SOC_FEATURE_NAMES   { "rom", "ram", "uart", "gpio", "vga", "npu", "dma", "clint", "plic", "sd", "uart2", "sysid", "ddr2" }
+#define SOC_FEATURE_COUNT   16
+#define SOC_FEATURE_NAMES   { "rom", "ram", "uart", "gpio", "vga", "npu", "dma", "clint", "plic", "sd", "uart2", "sysid", "ddr2", "spi", "i2c", "timer" }
 
 /* Fontes de interrupção da PLIC */
 #define SOC_UART_IRQ         1
@@ -82,6 +91,9 @@
 #define SOC_NPU_IRQ          3
 #define SOC_DMA_IRQ          2
 #define SOC_UART2_IRQ        5
+#define SOC_SPI_IRQ          6
+#define SOC_I2C_IRQ          7
+#define SOC_TIMER_IRQ        8
 
 /* Parâmetros dos periféricos */
 #define SOC_UART_BAUD        921600u

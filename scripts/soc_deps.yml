@@ -211,6 +211,18 @@ targets:
     - sim/core/single_cycle/include/test_utils.py
     - sim/soc/apb.py
     - sim/perips/unit/test_sd_spi.py
+    spi_controller:
+    - rtl/perips/spi/spi_controller.vhd
+    - sim/soc/apb.py
+    - sim/perips/unit/test_spi_controller.py
+    i2c_controller:
+    - rtl/perips/i2c/i2c_controller.vhd
+    - sim/soc/apb.py
+    - sim/perips/unit/test_i2c_controller.py
+    timer_pwm:
+    - rtl/perips/timer/timer_pwm.vhd
+    - sim/soc/apb.py
+    - sim/perips/unit/test_timer_pwm.py
   soc:
     axil_to_apb_bridge:
       deps:
