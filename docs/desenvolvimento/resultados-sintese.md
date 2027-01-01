@@ -1,13 +1,13 @@
 # Resultados da síntese
 
-Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 3.0:
+Esta página resume os relatórios gerados pelo `make fpga-build` para a **Nexys A7-100T** (dispositivo `xc7a100tcsg324-1`), com o SoC completo da versão 3.1:
 - núcleo *pipeline* RV32IM;
 - *crossbar* AXI4-Lite e ponte APB;
 - Boot ROM de 8 KB e RAM em 4 bancos;
 - controlador DDR2, com a *cache* de 8 KB, o MIG e o conversor de relógio;
-- DMA, controladores de interrupção, periféricos, UART2, NPU e o depurador para o GDB.
+- DMA, controladores de interrupção, periféricos (incluindo SPI, I²C e o temporizador com PWM), UART2, NPU e o depurador para o GDB.
 
-Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese. Os números abaixo são dos *bitstreams* da release v3.0.0 (31/12/2026, Vivado 2025.2), depois do roteamento e da otimização física.
+Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada síntese. Os números abaixo são dos *bitstreams* da release v3.1.0 (01/01/2027, Vivado 2025.2), depois do roteamento e da otimização física.
 
 | Relatório | Conteúdo |
 |---|---|
@@ -20,15 +20,15 @@ Os relatórios ficam em `build/fpga/<placa>/reports/` e são refeitos a cada sí
 
 | Recurso | Nexys A7 (com DDR2) | Utilização | Nexys 4 (sem DDR2) | Disponível |
 |---|---:|---:|---:|---:|
-| LUTs | 18.862 | 29,8% | 12.461 | 63.400 |
-| — como lógica | 17.612 | 27,8% | 12.096 | 63.400 |
-| — como memória (RAM distribuída e registradores de deslocamento) | 1.250 | 6,6% | 365 | 19.000 |
-| Registradores (*flip-flops*) | 17.352 | 13,7% | 11.166 | 126.800 |
+| LUTs | 19.505 | 30,8% | 13.072 | 63.400 |
+| — como lógica | 18.242 | 28,8% | | 63.400 |
+| — como memória (RAM distribuída e registradores de deslocamento) | 1.263 | 6,6% | | 19.000 |
+| Registradores (*flip-flops*) | 18.032 | 14,2% | 11.900 | 126.800 |
 | Blocos de RAM (BRAM36 equivalentes) | 112,5 | **83,3%** | 108,5 | 135 |
 | DSPs (DSP48E1) | 36 | 15,0% | 36 | 240 |
-| Pinos de E/S | 163 | 77,6% | 117 | 210 |
+| Pinos de E/S | 171 | 81,4% | 125 | 210 |
 
-Na Nexys A7, um terço das LUTs a mais vem da DDR2, e quase tudo é da Xilinx: o MIG ocupa 3.920 LUTs e o conversor de relógio AXI, 419. A *cache* do controlador, escrita no projeto, ocupa 1.667. Sem a DDR2, o SoC da Nexys 4 fica praticamente do tamanho da v2.4.1 (12.207 LUTs). O mapa compacto da v3.0 quase não mudou a área: a decodificação ficou mais simples no *crossbar* e ganhou um estado na ponte APB. Os 46 pinos a mais são os da DDR2.
+Na Nexys A7, um terço das LUTs a mais vem da DDR2, e quase tudo é da Xilinx: o MIG ocupa 3.920 LUTs e o conversor de relógio AXI, 419. A *cache* do controlador, escrita no projeto, ocupa 1.667. Os periféricos da v3.1 (SPI, I²C e temporizador com PWM) somam cerca de 640 LUTs e 8 pinos: os do acelerômetro, do sensor de temperatura e da saída de áudio. Os 46 pinos a mais da Nexys A7 são os da DDR2.
 
 O recurso que limita o projeto continua sendo a **memória em bloco**, com 83% ocupados:
 - a RAM principal de 256 KB ocupa 64 blocos;
@@ -49,34 +49,37 @@ Extraído com `report_utilization -hierarchical` do *checkpoint* pós-roteamento
 
 | Bloco | LUTs | FFs | BRAM36 | DSPs | Opcional |
 |---|---:|---:|---:|---:|:---:|
-| NPU (`npu_axil`) | 4.808 (25,5%) | 4.789 | 10 (4 + 12 × ½) | 32 | sim |
-| MIG da DDR2 (IP da Xilinx) | 3.920 (20,8%) | 3.600 | — | — | pela placa |
-| Núcleo RV32IM *pipeline* | 3.444 (18,3%) | 2.316 | — | 4 | não |
-| *Cache* da DDR2 (`ddr2_cache`) | 1.667 (8,8%) | 1.128 | 4 | — | pela placa |
-| *Crossbar* AXI4-Lite (com os *register slices*) | 1.644 (8,7%) | 1.605 | — | — | não |
-| Depurador (UART e GDB) | 883 | 592 | — | — | não |
-| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 787 | 115 | — | — | não |
-| Conversor de relógio AXI (100 ↔ 81,25 MHz, IP da Xilinx) | 419 | 1.146 | — | — | pela placa |
-| RAM principal em 4 bancos (256 KB) | 328 | 83 | **64** | — | não |
-| GPIO (portas, *displays*, LEDs RGB) | 302 | 827 | — | — | sim |
+| NPU (`npu_axil`) | 4.819 (24,7%) | 4.819 | 10 (4 + 12 × ½) | 32 | sim |
+| MIG da DDR2 (IP da Xilinx) | 3.917 (20,1%) | 3.600 | — | — | pela placa |
+| Núcleo RV32IM *pipeline* | 3.388 (17,4%) | 2.291 | — | 4 | não |
+| *Cache* da DDR2 (`ddr2_cache`) | 1.638 (8,4%) | 1.103 | 4 | — | pela placa |
+| *Crossbar* AXI4-Lite (com os *register slices*) | 1.606 (8,2%) | 1.605 | — | — | não |
+| Depurador (UART e GDB) | 987 | 594 | — | — | não |
+| Ponte AXI4-Lite → APB (com a decodificação dos periféricos) | 955 | 123 | — | — | não |
+| Conversor de relógio AXI (100 ↔ 81,25 MHz, IP da Xilinx) | 416 | 1.146 | — | — | pela placa |
+| GPIO (portas, *displays*, LEDs RGB) | 322 | 827 | — | — | sim |
+| RAM principal em 4 bancos (256 KB) | 300 | 83 | **64** | — | não |
 | DMA | 235 | 296 | 0,5 | — | sim |
+| Temporizador com 4 saídas PWM | 227 | 442 | — | — | sim |
+| SPI | 148 | 128 | — | — | sim |
+| PLIC | 123 | 180 | — | — | sim |
 | UART2 | 91 | 88 | — | — | sim |
+| I²C | 82 | 103 | — | — | sim |
 | VGA | 81 | 137 | **32** | — | sim |
-| UART | 75 | 82 | — | — | não |
-| PLIC | 68 | 174 | — | — | sim |
+| UART | 76 | 82 | — | — | não |
 | CLINT | 32 | 162 | — | — | não |
 | Cartão SD (SPI) | 25 | 50 | — | — | sim |
-| Roteador do núcleo, Boot ROM (8 KB), `sysid` e topo | 53 | 162 | 2 | — | não |
-| **Total** | **18.862** | **17.352** | **112,5** | **36** | |
+| Roteador do núcleo, Boot ROM (8 KB), `sysid` e topo | 37 | 38 | 2 | — | não |
+| **Total** | **19.505** | **18.032** | **112,5** | **36** | |
 
 O que a tabela mostra:
 
 * **A DDR2 custa cerca de 6.000 LUTs, e dois terços são do MIG.** A *cache* (1.639 LUTs) é a maior parte do que o projeto escreveu para a DDR2: as *tags*, as três portas (dados, busca e DMA), as duas máquinas de falta, o *buffer* de linha e o rodízio dos canais AXI4. O MIG e o conversor só entram na Nexys A7. Na Nexys 4, o `soc_top` é sintetizado com `G_DDR2 = false`, e a região `0xC` responde com erro.
 * **A RAM em bancos custa 95 LUTs a mais que a RAM antiga** (328 contra 233), pelos quatro árbitros e pela escolha do dado de leitura. Ela ocupa os mesmos 64 blocos.
 * **A NPU continua o maior bloco escrito no projeto,** com 32 dos 36 DSPs. Na v2.4, o produto e a soma dos PEs passaram das LUTs para os DSP48: a NPU caiu de 6.408 para cerca de 4.700 LUTs e saiu da lista de caminhos críticos.
-* **O núcleo *pipeline* custa cerca de 750 LUTs e 650 *flip-flops* a mais que o multiciclo** (3.444 contra 2.679 LUTs): os registradores de *pipeline*, a fila de busca, o encaminhamento e a detecção de *hazards*.
-* **A ponte APB não é tão grande quanto parece.** Das 787 LUTs da linha, só umas 130 são da ponte: a FSM, o endereço, o dado de leitura e a escolha da janela do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura, as prioridades da PLIC, a escrita no `mtime` do CLINT e as decodificações de escrita.
-* **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, a UART, o SD e o CLINT ficam perto de 100 LUTs cada, e a PLIC, de 250.
+* **O núcleo *pipeline* custa cerca de 800 LUTs e 640 *flip-flops* a mais que o multiciclo** (18.690 LUTs no SoC multiciclo, contra 19.505): os registradores de *pipeline*, a fila de busca, o encaminhamento e a detecção de *hazards*.
+* **A ponte APB não é tão grande quanto parece.** Das 955 LUTs da linha, só umas 130 são da ponte: a FSM, o endereço, o dado de leitura e a escolha da janela do periférico. O resto é lógica dos periféricos que o Vivado põe na hierarquia da ponte, porque depende dos registradores de endereço e de dado que ficam nela (`-flatten_hierarchy rebuilt`): os multiplexadores de leitura, as prioridades da PLIC, a escrita no `mtime` do CLINT e as decodificações de escrita.
+* **Os periféricos de controle são baratos:** mesmo somando a parte deles que aparece na ponte, a UART, o SD e o CLINT ficam perto de 100 LUTs cada, e a PLIC, de 250. O I²C e o SPI, com as FIFOs de 16 bytes, ficam entre 100 e 200 LUTs; o temporizador, com 4 comparadores de 32 bits, em 227.
 * **A memória está em dois blocos grandes:** a RAM principal (64 BRAM36) e a memória de vídeo (32). Tirar o VGA da síntese libera 32 blocos.
 
 ## Temporização
@@ -85,11 +88,17 @@ O relógio do sistema é o oscilador de 100 MHz da placa (`sys_clk_pin`, períod
 
 | Verificação | Nexys A7 | Caminhos | Nexys 4 |
 |---|---:|---:|---:|
-| *Setup* (WNS) | +0,262 ns | 56.895 | +0,262 ns |
-| *Hold* (WHS) | +0,026 ns | 56.893 | +0,019 ns |
-| Largura de pulso (WPWS) | +0,206 ns | 19.676 | +3,750 ns |
+| *Setup* (WNS) | +0,138 ns | 58.889 | +0,506 ns |
+| *Hold* (WHS) | +0,011 ns | 58.887 | +0,031 ns |
+| Largura de pulso (WPWS) | +0,206 ns | 20.382 | +3,750 ns |
 
-Os números são os dos *bitstreams* da release v3.0.0. A Nexys 4 fechou na primeira tentativa do `build.tcl`. A Nexys A7 só passou da meta com uma incerteza extra de 0,9 ns no posicionamento (a sétima estratégia): as seis primeiras pararam entre −0,17 e +0,16 ns.
+Os números são os dos *bitstreams* da release v3.1.0. A Nexys 4 fechou na primeira tentativa do `build.tcl`. **A Nexys A7 ficou abaixo da meta de +0,2 ns**: sem nenhum caminho violando, mas com 138 ps de folga. A release saiu assim, e recuperar a folga fica para a próxima versão.
+
+Com os periféricos novos, a mesma síntese da v3.0 passou a ficar entre −0,05 e −0,7 ns nas sete estratégias. O problema não era um caminho só: cerca de 400 caminhos, de blocos diferentes, ficavam abaixo de +0,2 ns. Os grupos maiores eram a BRAM de instruções até o PC e a fila de busca (cerca de 200), a NPU (109), o reset dos periféricos (119) e o encaminhamento do núcleo. O que foi mudado, sem custo de CPI (o `cpi_bench` continua em 1,33):
+- a fila de busca do núcleo passou a ser circular: a resposta da memória é escrita com uma habilitação que não depende do *stall*;
+- o `jal` e o desvio para trás são reconhecidos pelo *opcode* cru, e com um *load* ou CSR em EX o desvio para trás não é previsto, para que o redirecionamento de ID não espere o *load-use*;
+- cada periférico APB recebe uma cópia registrada do reset, em vez de um único LUT ligado a milhares de *flip-flops*;
+- no im2col da NPU, o endereço do tap corrente fica em registrador, fora da comparação do *streaming*.
 
 Na v3.0, o primeiro caminho crítico da Nexys A7 foi um fio sem lógica nenhuma: o contador horizontal da VGA ia direto ao endereço dos 32 BRAMs da memória de vídeo, espalhados pelo chip (8,6 ns só de roteamento, WNS de +0,18 ns). O endereço passou a ser registrado; como um *pixel* dura 4 ciclos do relógio, a imagem não muda.
 
@@ -102,29 +111,29 @@ O histórico: na v1.5, a folga era de 18 ps (0 ps com a extensão M); os *regist
 
 ### Perfis e núcleos
 
-Os cinco *bitstreams* da release v3.0.0. O perfil `tudo` é igual ao da Nexys A7. O `minimo` deixa só o núcleo, as memórias, a UART, o CLINT, o `sysid` e o depurador ([Perfis de síntese](../soc/memoria-dma.md#perfis-de-sintese)).
+Os *bitstreams* da release v3.1.0 e, para comparação, o perfil mínimo da v3.0.0 (o perfil não mudou). O perfil `tudo` é igual ao da Nexys A7. O `minimo` deixa só o núcleo, as memórias, a UART, o CLINT, o `sysid` e o depurador ([Perfis de síntese](../soc/memoria-dma.md#perfis-de-sintese)).
 
 | Síntese | LUTs | FFs | BRAM36 | DSPs | WNS | WHS |
 |---|---:|---:|---:|---:|---:|---:|
-| Nexys A7, *pipeline* (`nexys_a7`, `tudo`) | 18.862 | 17.352 | 112,5 | 36 | +0,262 ns | +0,026 ns |
-| Nexys 4, *pipeline* (`nexys4`) | 12.461 | 11.166 | 108,5 | 36 | +0,262 ns | +0,019 ns |
-| Nexys A7, *pipeline*, perfil `minimo` | 9.474 | 8.163 | 66 | 4 | +0,461 ns | +0,052 ns |
-| Nexys A7, multiciclo | 17.845 | 16.850 | 112,5 | 36 | +0,503 ns | +0,008 ns |
-| Nexys 4, multiciclo | 11.465 | 10.600 | 108,5 | 36 | +0,513 ns | +0,034 ns |
+| Nexys A7, *pipeline* (`nexys_a7`, `tudo`) | 19.505 | 18.032 | 112,5 | 36 | +0,138 ns | +0,011 ns |
+| Nexys 4, *pipeline* (`nexys4`) | 13.072 | 11.900 | 108,5 | 36 | +0,506 ns | +0,031 ns |
+| Nexys A7, *pipeline*, perfil `minimo` (v3.0.0) | 9.474 | 8.163 | 66 | 4 | +0,461 ns | +0,052 ns |
+| Nexys A7, multiciclo | 18.690 | 17.396 | 112,5 | 36 | +0,507 ns | +0,021 ns |
+| Nexys 4, multiciclo | 12.323 | 11.368 | 108,5 | 36 | +0,591 ns | +0,029 ns |
 
-O perfil mínimo tem metade das LUTs e menos da metade dos blocos de RAM: os 66 blocos são a RAM (64) e a Boot ROM (2). O multiciclo custa cerca de 1.000 LUTs a menos que o *pipeline* e fecha com o dobro da folga.
+O perfil mínimo tem metade das LUTs e menos da metade dos blocos de RAM: os 66 blocos são a RAM (64) e a Boot ROM (2). O multiciclo custa cerca de 800 LUTs a menos que o *pipeline* e fecha com bem mais folga.
 
 ### Caminho crítico
 
 | Item | Valor |
 |---|---|
-| Origem | `U_DDR2/GEN_LANES[1].ram_reg` (uma via da *cache* da DDR2: a instrução buscada) |
-| Destino | `U_CORE/r_pc_reg[6]_rep` (o PC) |
-| Atraso total | 10,169 ns (o relógio chega 0,44 ns mais tarde ao destino) |
-| Lógica | 3,818 ns (38%), em 11 níveis (inclui os ~2 ns de leitura da BRAM) |
-| Roteamento | 6,351 ns (62%) |
+| Origem | `U_CORE/r_idex_reg[rs1v]` (o operando do desvio em EX) |
+| Destino | `U_CORE/r_pc_reg[1]` (o PC) |
+| Atraso total | 9,973 ns |
+| Lógica | 2,699 ns (27%), em 12 níveis (3 CARRY4 da comparação) |
+| Roteamento | 7,274 ns (73%) |
 
-O caminho é o mesmo das versões anteriores, com a instrução vindo da *cache* da DDR2 em vez de um banco da RAM (os dois passam pelo roteador do núcleo e chegam ao PC pela mesma lógica). A instrução sai da BRAM no início do ciclo e é decodificada em ID. Se for um `jal` ou um desvio para trás (previsão BTFN), o alvo carrega o PC no mesmo ciclo. Como nas versões anteriores, o atraso é dominado pelo **roteamento**: os fios entre as LUTs custam mais que as LUTs. Na v2.1, com o multiciclo, o caminho crítico era a resposta de um acesso fora da RAM, do *crossbar* até o PC.
+Com a busca e a previsão de ID fora do caminho crítico, o pior caminho passou a ser o desvio decidido em EX: o operando encaminhado vai à comparação e, se o desvio é tomado (ou a previsão errou), o alvo carrega o PC no mesmo ciclo. Como nas versões anteriores, o atraso é dominado pelo **roteamento**. Na v3.0, o caminho crítico era a instrução vinda da *cache* da DDR2 até o PC, pela previsão em ID; na v2.1, com o multiciclo, a resposta de um acesso fora da RAM, do *crossbar* até o PC.
 
 ### Frequência máxima: teste a 125 MHz (v2.1, multiciclo)
 
@@ -160,18 +169,18 @@ A folga total caiu para zero, mas não por causa da unidade: o pior caminho era 
 
 | Componente | Potência (W) |
 |---|---:|
-| E/S (sobretudo os pinos da DDR2) | 0,544 |
+| E/S (sobretudo os pinos da DDR2) | 0,547 |
 | MMCMs e PLL (relógios do sistema e do MIG) | 0,334 |
-| Sinais e lógica | 0,165 |
+| Sinais e lógica | 0,109 |
 | PHASERs do MIG | 0,110 |
-| Relógios | 0,087 |
-| Blocos de RAM | 0,062 |
-| DSPs e XADC | 0,023 |
-| **Dinâmica** | **1,324** |
+| Relógios | 0,081 |
+| Blocos de RAM | 0,064 |
+| DSPs e XADC | 0,016 |
+| **Dinâmica** | **1,260** |
 | Estática do dispositivo | 0,115 |
-| **Total** | **1,439** |
+| **Total** | **1,375** |
 
-Na Nexys A7, o SoC consome cerca de 1,44 W, com a junção a 31,6 °C. Na v2.4.1, sem a DDR2, eram 0,43 W. A diferença é quase toda da interface da DDR2: os pinos de E/S com terminação, os PHASERs, o PLL e o MMCM do MIG. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia entre sínteses). Para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
+Na Nexys A7, o SoC consome cerca de 1,38 W, com a junção a 31,3 °C. Na v2.4.1, sem a DDR2, eram 0,43 W. A diferença é quase toda da interface da DDR2: os pinos de E/S com terminação, os PHASERs, o PLL e o MMCM do MIG. A estimativa tem confiança baixa, porque foi feita sem dados de atividade dos sinais (o Vivado supõe taxas de chaveamento padrão, e por isso o número varia entre sínteses). Para um número mais preciso, seria preciso alimentar o estimador com a atividade obtida em simulação.
 
 ## Como reproduzir
 
@@ -179,4 +188,4 @@ Na Nexys A7, o SoC consome cerca de 1,44 W, com a junção a 31,6 °C. Na v2.4.1
 make fpga-build BOARD=nexys_a7
 ```
 
-A tabela por bloco sai de `report_utilization -hierarchical -hierarchical_depth 3`, executado no Vivado sobre o *checkpoint* `build/fpga/nexys_a7/checkpoints/post_route.dcp`. Os relatórios saem em `build/fpga/nexys_a7/reports/`, e o registro completo do Vivado, em `build/fpga/nexys_a7/logs/build.log`. Para a Nexys 4, use `BOARD=nexys4`: o dispositivo é o mesmo, mas a síntese sai sem a DDR2 (12.461 LUTs, 108,5 blocos de RAM e WNS de +0,262 ns na v3.0). O fluxo está descrito em [Síntese em FPGA](sintese.md).
+A tabela por bloco sai de `report_utilization -hierarchical -hierarchical_depth 3`, executado no Vivado sobre o *checkpoint* `build/fpga/nexys_a7/checkpoints/post_route.dcp`. Os relatórios saem em `build/fpga/nexys_a7/reports/`, e o registro completo do Vivado, em `build/fpga/nexys_a7/logs/build.log`. Para a Nexys 4, use `BOARD=nexys4`: o dispositivo é o mesmo, mas a síntese sai sem a DDR2 (13.072 LUTs, 108,5 blocos de RAM e WNS de +0,506 ns na v3.1). O fluxo está descrito em [Síntese em FPGA](sintese.md).
