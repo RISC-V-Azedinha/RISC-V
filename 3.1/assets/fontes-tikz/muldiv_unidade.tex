@@ -1,0 +1,97 @@
+% Estrutura interna da muldiv_unit: (a) máquina de estados, (b) multiplicação nos DSPs, (c) divisão restauradora.
+% Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  est/.style    = {draw,rounded corners=3pt,fill=yellow!22,minimum width=1.80cm,minimum height=0.70cm,
+                   font=\footnotesize\ttfamily},
+  estm/.style   = {est,fill=blue!14},
+  estd/.style   = {est,fill=violet!14},
+  reg/.style    = {draw,fill=blue!5,minimum height=0.60cm,font=\footnotesize,align=center},
+  op/.style     = {draw,fill=red!16,align=center,font=\footnotesize},
+  dsp/.style    = {draw,fill=red!16,minimum width=1.40cm,minimum height=0.90cm,align=center,font=\footnotesize},
+  sig/.style    = {->,thick},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt},
+  plane/.style  = {draw,dashed,thick,gray!70!black},
+  planelbl/.style = {font=\bfseries,gray!60!black,anchor=south west}
+]
+
+% ==================================================================== %
+%  (a) MÁQUINA DE ESTADOS
+% ==================================================================== %
+\draw[plane] (-0.60,1.10) rectangle (16.60,-2.85);
+\node[planelbl] at (-0.55,1.12) {(a) Máquina de estados da unidade};
+
+\node[est]  (idle) at (0.60,-1.00) {S\_IDLE};
+\node[estm] (m1)   at (3.60,0.10)  {S\_MUL\_1};
+\node[estm] (m2)   at (6.40,0.10)  {S\_MUL\_2};
+\node[estm] (m3)   at (9.20,0.10)  {S\_MUL\_3};
+\node[estd] (dv)   at (3.60,-2.10) {S\_DIV};
+\node[estd] (dfx)  at (9.20,-2.10) {S\_DIV\_FIX};
+\node[est]  (done) at (13.20,-1.00) {S\_DONE};
+
+\draw[sig] (idle.north) |- node[pos=0.62,above,lbl] {\texttt{start}, \texttt{funct3} = \texttt{0xx}} (m1.west);
+\draw[sig] (m1) -- node[above,lbl] {$\times$} (m2);
+\draw[sig] (m2) -- node[above,lbl] {registro} (m3);
+\draw[sig] (m3.east) -| node[pos=0.25,above,lbl] {parte alta ou baixa} (done.north);
+\draw[sig] (idle.south) |- node[pos=0.62,below,lbl] {\texttt{start}, \texttt{funct3} = \texttt{1xx}} (dv.west);
+\draw[sig] (dv) -- node[above,lbl] {32 iterações, 1 bit por ciclo} (dfx);
+\draw[sig] (dfx.east) -| node[pos=0.25,below,lbl] {sinal corrigido} (done.south);
+\draw[sig] (idle.east) -- node[above,lbl,pos=0.55] {divisor = 0: resultado imediato} (done.west);
+\draw[sig] (done.east) -- ++(0.60,0) node[right,lbl,align=left] {\texttt{start} = 0\\ $\rightarrow$ \texttt{S\_IDLE}};
+
+% ==================================================================== %
+%  (b) MULTIPLICAÇÃO
+% ==================================================================== %
+\draw[plane] (-0.60,-3.50) rectangle (7.40,-9.40);
+\node[planelbl] at (-0.55,-3.48) {(b) Multiplicação (4 ciclos, DSP48)};
+
+\node[reg,minimum width=1.30cm] (a)  at (0.50,-4.50) {\texttt{rs1}};
+\node[reg,minimum width=1.30cm] (b)  at (0.50,-5.50) {\texttt{rs2}};
+\node[op,minimum width=1.30cm,minimum height=1.60cm] (ext) at (2.40,-5.00) {estende\\ p/ 33 bits\\ \scriptsize (com ou\\ \scriptsize sem sinal)};
+\draw[sig] (a) -- (a -| ext.west);
+\draw[sig] (b) -- (b -| ext.west);
+\node[reg,minimum width=1.20cm] (ra) at (4.30,-4.50) {\texttt{r\_mul\_a}};
+\node[reg,minimum width=1.20cm] (rb) at (4.30,-5.50) {\texttt{r\_mul\_b}};
+\draw[sig] (ext.east |- ra) -- (ra);
+\draw[sig] (ext.east |- rb) -- (rb);
+\node[dsp] (mul) at (4.30,-6.85) {$\times$ 33$\times$33\\ \scriptsize (DSPs)};
+\draw[sig] (ra.east) -- ++(0.35,0) |- ($(mul.east)+(0,0.20)$);
+\draw[sig] (rb.east) -- ++(0.20,0) |- ($(mul.east)+(0,-0.20)$);
+\node[reg,minimum width=1.30cm] (p)  at (1.90,-6.85) {\texttt{r\_mul\_p}};
+\node[reg,minimum width=1.30cm] (p2) at (1.90,-7.90) {\texttt{r\_mul\_p2}};
+\draw[sig] (mul.west) -- (p.east);
+\draw[sig] (p) -- (p2);
+\node[op,minimum width=2.40cm,minimum height=0.60cm] (sel) at (4.60,-7.90) {\texttt{mul}: bits 31..0\\ \texttt{mulh*}: bits 63..32};
+\draw[sig] (p2) -- (sel);
+\node[reg,minimum width=1.30cm] (res) at (4.60,-8.95) {\texttt{r\_result}};
+\draw[sig] (sel) -- (res);
+\node[lbl,anchor=west,align=left,font=\scriptsize] at (5.95,-4.95) {o bit 33 dá\\ o sinal certo\\ às quatro\\ variantes};
+\node[lbl,anchor=west,align=left,font=\scriptsize] at (5.95,-6.85) {registros antes\\ e depois: o\\ Vivado os\\ absorve no DSP};
+
+% ==================================================================== %
+%  (c) DIVISÃO
+% ==================================================================== %
+\draw[plane] (7.80,-3.50) rectangle (16.60,-9.40);
+\node[planelbl] at (7.85,-3.48) {(c) Divisão restauradora (34 ciclos)};
+
+\node[reg,minimum width=1.60cm] (rem) at (9.10,-4.55) {\texttt{rem} (33 b)};
+\node[reg,minimum width=1.60cm] (quo) at (10.80,-4.55) {\texttt{quo} (32 b)};
+\node[lbl,anchor=west,font=\scriptsize,align=left] at (11.75,-4.55) {início: \texttt{rem}=0, \texttt{quo}=$|$\texttt{rs1}$|$,\\ \texttt{den}=$|$\texttt{rs2}$|$};
+\node[op,minimum width=3.30cm,minimum height=0.60cm] (sh) at (9.95,-5.55) {desloca (\texttt{rem}, \texttt{quo}) 1 bit};
+\draw[sig] (9.95,-4.85) -- (sh);
+\node[op,minimum width=3.30cm,minimum height=0.60cm] (sub) at (9.95,-6.55) {$d$ = \texttt{rem} $-$ \texttt{den}};
+\draw[sig] (sh) -- (sub);
+\node[draw,diamond,aspect=2.4,fill=yellow!22,inner sep=1pt,font=\footnotesize] (cmp) at (9.95,-7.75) {$d \geq 0$?};
+\draw[sig] (sub) -- (cmp);
+\node[reg,minimum width=2.30cm,align=center] (sim) at (13.80,-7.15) {\texttt{rem} $\leftarrow d$\\ bit do \texttt{quo} = 1};
+\node[reg,minimum width=2.30cm,align=center] (nao) at (13.80,-8.45) {\texttt{rem} restaurado\\ bit do \texttt{quo} = 0};
+\draw[sig] (cmp.east) -- ++(0.50,0) |- node[pos=0.25,above,lbl] {sim} (sim.west);
+\draw[sig] (cmp.east) -- ++(0.50,0) |- node[pos=0.75,below,lbl] {não} (nao.west);
+\draw[sig] (sim.east) -- ++(0.45,0) |- (15.40,-5.55) -- (sh.east);
+\draw[thick] (nao.east) -- ++(0.45,0) -- (14.95+0.45,-7.15);
+\node[lbl,anchor=south,font=\scriptsize] at (13.30,-5.50) {32 vezes};
+\node[lbl,anchor=north west,align=left,font=\scriptsize] at (7.95,-8.35) {sinal no fim:\\ quociente $\leftarrow -$ se os sinais diferem;\\ resto com o sinal do dividendo};
+
+\end{tikzpicture}

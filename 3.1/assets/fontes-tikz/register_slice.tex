@@ -1,0 +1,49 @@
+% Register slice com skid buffer: registra VALID, dado e READY sem perder vazão.
+% Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  reg/.style    = {draw,fill=blue!14,minimum width=1.60cm,minimum height=1.20cm,align=center},
+  skid/.style   = {draw,fill=yellow!22,minimum width=1.60cm,minimum height=1.20cm,align=center},
+  mux/.style    = {draw,fill=gray!10,trapezium,trapezium angle=70,shape border rotate=90,minimum height=1.40cm,
+                   minimum width=0.55cm,inner sep=1pt},
+  ctl/.style    = {draw,fill=green!16,minimum width=1.90cm,minimum height=0.85cm,align=center,font=\footnotesize},
+  sig/.style    = {->,thick},
+  lbl/.style    = {font=\footnotesize,inner sep=2pt},
+  plane/.style  = {draw,dashed,thick,gray!70!black}
+]
+\draw[plane] (1.20,1.45) rectangle (9.10,-3.10);
+\node[font=\bfseries,gray!60!black,anchor=south] at (5.15,1.45) {\emph{register slice}};
+
+% entrada
+\node[lbl,anchor=east] at (0.00,0.00) {\texttt{VALID}, dado};
+\draw[thick] (0.05,0.00) -- (3.60,0.00);
+\fill (2.40,0.00) circle (1.6pt);
+\draw[sig] (2.40,0.00) -- (2.40,-1.60) -- (3.10,-1.60);
+
+\node[skid] (s) at (3.90,-1.60) {\textbf{skid}\\ \footnotesize reserva};
+\draw[fill=gray!10] (5.25,0.60) -- (5.85,0.30) -- (5.85,-0.50) -- (5.25,-0.80) -- cycle;
+\coordinate (m-w) at (5.25,-0.10); \coordinate (m-e) at (5.85,-0.10); \coordinate (m-s) at (5.55,-0.65);
+\draw[sig] (s.east) -- ++(0.55,0) |- ($(m-w)+(0,-0.35)$);
+\draw[sig] (3.60,0.00) -- ($(m-w)+(0,0.25)$);
+
+\node[reg] (r) at (7.40,-0.10) {\textbf{registro}\\ \footnotesize principal};
+\draw[sig] (m-e) -- (r.west);
+\draw[sig] (r.east) -- (10.20,-0.10);
+\node[lbl,anchor=west] at (10.25,-0.10) {\texttt{VALID}, dado};
+
+% READY
+\node[ctl] (c) at (7.10,-2.45) {controle\\ (registrado)};
+\draw[sig] (10.20,-2.45) -- (c.east);
+\node[lbl,anchor=west] at (10.25,-2.45) {\texttt{READY}};
+\draw[sig] (c.west) -- (0.05,-2.45);
+\node[lbl,anchor=east] at (0.00,-2.45) {\texttt{READY}};
+\draw[->,thin,gray] (c.north) |- ($(m-s)+(0,-0.35)$) -- (m-s);
+
+\node[lbl,anchor=south] at (0.90,1.60) {do gerenciador};
+\node[lbl,anchor=south] at (10.90,1.60) {para o \emph{crossbar}};
+
+\node[font=\footnotesize,align=left,anchor=north west,text width=11.2cm] at (0.00,-3.40)
+  {Todos os sinais que atravessam o \emph{slice} saem de registradores, então nenhum caminho combinacional passa por ele. Como o \texttt{READY} de entrada também é registrado, ele chega um ciclo atrasado: o dado que já estava a caminho nesse ciclo vai para o registro de reserva (\emph{skid}) em vez de se perder. A vazão continua de uma transferência por ciclo, com um ciclo de latência.};
+\end{tikzpicture}

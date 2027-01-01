@@ -1,0 +1,97 @@
+% Um barramento só (v1.x) contra a hierarquia AXI4-Lite + APB (v2.0): quantas chaves e árbitros cada um tem.
+% Estilo do diagrama do SoC do artigo (fig_soc.tex).
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  font=\small,
+  >={Stealth[length=2.2mm,width=1.8mm]},
+  blk/.style    = {draw,fill=blue!14,align=center},
+  fifo/.style   = {draw,fill=violet!14,align=center},
+  ppu/.style    = {draw,fill=orange!20,align=center},
+  ctrl/.style   = {draw,fill=green!16,align=center},
+  sub/.style    = {draw,fill=blue!5,align=center},
+  arr/.style    = {draw,fill=red!16,align=center},
+  cmd/.style    = {draw,fill=yellow!22,align=center},
+  mgr/.style    = {minimum width=1.75cm,minimum height=0.55cm,font=\footnotesize},
+  arb/.style    = {draw,fill=white,minimum width=0.42cm,minimum height=0.30cm,inner sep=0pt,font=\tiny},
+  chave/.style  = {circle,fill=black,inner sep=0pt,minimum size=4.2pt},
+  fio/.style    = {gray!55,line width=0.7pt},
+  apbslv/.style = {draw,minimum width=0.95cm,minimum height=0.55cm,inner sep=1pt,font=\scriptsize},
+  titulo/.style = {font=\bfseries,anchor=west},
+  nota/.style   = {font=\footnotesize,align=left,anchor=north west}
+]
+
+% ==================================================================== %
+%  (a) UM BARRAMENTO SÓ
+% ==================================================================== %
+\node[titulo] at (-0.10,1.95) {(a) Um barramento só (v1.x)};
+
+\node[blk,mgr]  (ma) at (0.80,-1.20) {CPU (dados)};
+\node[fifo,mgr] (mb) at (0.80,-2.00) {DMA leitura};
+\node[fifo,mgr] (mc) at (0.80,-2.80) {DMA escrita};
+
+\foreach \y in {-1.20,-2.00,-2.80}
+  \draw[fio] (1.675,\y) -- (8.75,\y);
+
+\foreach \k/\nome/\sty in {0/ROM/sub,1/UART/ppu,2/GPIO/ppu,3/VGA/ppu,4/DMA/fifo,5/CLINT/ctrl,
+                          6/PLIC/ctrl,7/SD/ppu,8/RAM/sub,9/NPU/arr,10/UART2/ppu} {
+  \pgfmathsetmacro{\x}{2.20+0.64*\k}
+  \draw[fio] (\x,-0.70) -- (\x,-3.30);
+  \node[\sty,draw,minimum width=0.56cm,minimum height=1.05cm,inner sep=0pt] at (\x,-0.15) {};
+  \node[rotate=90,font=\scriptsize] at (\x,-0.15) {\nome};
+  \node[arb] at (\x,-3.48) {arb};
+  \foreach \y in {-1.20,-2.00,-2.80}
+    \node[chave] at (\x,\y) {};
+}
+\draw[decorate,decoration={brace,amplitude=5pt,mirror}] (1.95,-3.75) -- (8.85,-3.75);
+\node[nota] at (1.95,-4.00)
+  {33 chaves e 11 árbitros num único \emph{crossbar}.\\
+   Todo subordinado, rápido ou lento, fica no mesmo\\
+   caminho combinacional: gerenciador $\rightarrow$ árbitro $\rightarrow$\\
+   subordinado $\rightarrow$ seleção da resposta $\rightarrow$ gerenciador.};
+
+% ==================================================================== %
+%  (b) HIERARQUIA AXI4-LITE + APB
+% ==================================================================== %
+\begin{scope}[xshift=11.40cm]
+\node[titulo] at (-0.10,1.95) {(b) Hierarquia AXI4-Lite + APB (v2.0)};
+
+\node[blk,mgr]  (na) at (0.80,-1.20) {CPU (dados)};
+\node[fifo,mgr] (nb) at (0.80,-2.00) {DMA leitura};
+\node[fifo,mgr] (nc) at (0.80,-2.80) {DMA escrita};
+
+\foreach \y in {-1.20,-2.00,-2.80}
+  \draw[fio] (1.675,\y) -- (5.05,\y);
+
+\foreach \k/\nome/\sty in {0/ROM/sub,1/RAM/sub,2/NPU/arr,3/VGA/ppu,4/Ponte/cmd} {
+  \pgfmathsetmacro{\x}{2.20+0.64*\k}
+  \draw[fio] (\x,-0.70) -- (\x,-3.30);
+  \node[\sty,draw,minimum width=0.56cm,minimum height=1.05cm,inner sep=0pt] at (\x,-0.15) {};
+  \node[rotate=90,font=\scriptsize] at (\x,-0.15) {\nome};
+  \node[arb] at (\x,-3.48) {arb};
+  \foreach \y in {-1.20,-2.00,-2.80}
+    \node[chave] at (\x,\y) {};
+}
+
+% ponte -> barramento APB
+\draw[->,thick] (4.76,0.375) -- (4.76,0.80) -- (5.60,0.80);
+\draw[very thick] (5.60,0.80) -- (12.25,0.80);
+\node[font=\footnotesize\bfseries,anchor=south west] at (5.60,0.85) {APB (um acesso por vez)};
+\foreach \k/\nome/\sty in {0/UART/ppu,1/UART2/ppu,2/GPIO/ppu,3/SD/ppu,4/DMA/fifo,5/CLINT/ctrl,6/PLIC/ctrl} {
+  \pgfmathsetmacro{\x}{6.15+1.00*\k}
+  \draw[thick] (\x,0.80) -- (\x,0.30);
+  \node[\sty,apbslv] at (\x,0.02) {\nome};
+}
+\node[nota] at (5.55,-0.55)
+  {Um seletor (\texttt{PSEL}) por periférico, sem árbitro:\\
+   só a ponte é gerenciador do APB. Periférico novo\\
+   (SPI, I\textsuperscript{2}C, \emph{timers}) entra aqui, não no \emph{crossbar}.};
+
+\draw[decorate,decoration={brace,amplitude=5pt,mirror}] (1.95,-3.75) -- (5.05,-3.75);
+\node[nota] at (1.95,-4.00)
+  {15 chaves e 5 árbitros.\\
+   Só quem move dados fica no \emph{crossbar};\\
+   os registradores de controle ficam no APB,\\
+   atrás de um registrador (a ponte).};
+\end{scope}
+
+\end{tikzpicture}
