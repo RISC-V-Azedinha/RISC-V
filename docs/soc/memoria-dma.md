@@ -21,6 +21,9 @@ O nibble superior do endereço escolhe uma região de 256 MB. Cada memória ocup
 | `0x1000_4000` | 4 KB | `dma` | Controlador de DMA (configuração) | APB | — | 2 | sim |
 | `0x1000_5000` | 4 KB | `clint` | CLINT (temporizador e interrupção de software) | APB | — | — | sempre |
 | `0x1000_6000` | 4 KB | `sysid` | Identificação do SoC (versão, relógio, núcleo e periféricos) | APB | — | — | sempre |
+| `0x1000_7000` | 4 KB | `spi` | SPI de uso geral (acelerômetro da placa e Pmod JB) | APB | — | 6 | sim |
+| `0x1000_8000` | 4 KB | `i2c` | I²C de uso geral (sensor de temperatura da placa e Pmod JC) | APB | — | 7 | sim |
+| `0x1000_9000` | 4 KB | `timer` | Temporizador com 4 saídas PWM (Pmod JD e saída de áudio) | APB | — | 8 | sim |
 | `0x1040_0000` | 4 MB | `plic` | PLIC (interrupções externas) | APB | — | — | sim |
 | `0x2000_0000` | 128 KB | `vga` | Controlador VGA 320x240 | AXI4-Lite | — | — | sim |
 | `0x2002_0000` | 4 KB | `npu` | Unidade de Processamento Neural | AXI4-Lite | — | 3 | sim |
@@ -39,7 +42,7 @@ No *crossbar*, a região `0x1` inteira vai à ponte APB, e é a ponte que escolh
 
 Um acesso a um endereço sem subordinado (uma região livre ou uma janela livre de uma região dividida) é respondido na hora com erro (`DECERR`), para que o gerenciador não fique esperando para sempre; a CPU recebe um *access fault*.
 
-**Espaço livre.** Na região `0x1` há 9 janelas de 4 KB livres para periféricos de controle novos (`0x1000_7000` a `0x1000_F000`, e muito mais acima delas, antes da PLIC); na região `0x2`, todo o espaço depois da NPU; e as regiões `0x3` a `0x7`, `0x9` a `0xB` e `0xD` a `0xF` estão vazias. Os 128 MB de cima da região `0xC` (`0xC800_0000` em diante) respondem com erro, porque a DDR2 tem 128 MB.
+**Espaço livre.** Na região `0x1` há 6 janelas de 4 KB livres para periféricos de controle novos (`0x1000_A000` a `0x1000_F000`, e muito mais acima delas, antes da PLIC); na região `0x2`, todo o espaço depois da NPU; e as regiões `0x3` a `0x7`, `0x9` a `0xB` e `0xD` a `0xF` estão vazias. Os 128 MB de cima da região `0xC` (`0xC800_0000` em diante) respondem com erro, porque a DDR2 tem 128 MB.
 
 **Por que não os endereços da SiFive para o CLINT e a PLIC.** Nos SoCs da SiFive o CLINT fica em `0x0200_0000` e a PLIC em `0x0C00_0000`, ambos na região `0x0`, que aqui é da Boot ROM e decidida só pelo nibble superior. Colocá-los lá obrigaria o roteador a comparar mais bits no caminho da ROM. Os registradores internos dos dois seguem o layout padrão (a PLIC com o limiar e o *claim* em `+0x20_0000`, por isso a janela de 4 MB), e o software os encontra por `SOC_CLINT_BASE` e `SOC_PLIC_BASE`.
 
@@ -304,6 +307,60 @@ O timer de 64 bits é implementado como dois registradores de 32 bits, permitind
 | `0x0C` | `STATUS` | RO | Bit 0 `BUSY`, bit 1 `CD` (cartão no slot) |
 
 Detalhes em [Cartão microSD](../perifericos/sd.md).
+
+---
+
+#### SPI (`0x1000_7000`)
+
+**SPI de uso geral** - Modos 0 a 3, FIFOs de 16 bytes, 4 *chip selects* (o 0 é o acelerômetro da placa; os outros, o Pmod JB) e DMA pelo `DATA`.
+
+| Offset | Nome | Acesso | Descrição |
+|--------|------|--------|-----------|
+| `0x00` | `DATA` | RW | Escrita: byte na FIFO de transmissão; leitura: byte da FIFO de recepção (bit 8 = havia byte) |
+| `0x04` | `CTRL` | RW | `EN`, `CPOL`, `CPHA`, `LSB`, `RXOFF`, `PMOD` (bits 0 a 5), `FLUSH` (bit 8) |
+| `0x08` | `DIV` | RW | `f_SCK = f_clk / (2 (DIV + 1))` |
+| `0x0C` | `CS` | RW | Bit *i*: *chip select* *i* ativo |
+| `0x10` | `STATUS` | RW | `BUSY`, `TX_FULL`, `TX_EMPTY`, `RX_VALID`, `RX_FULL`, `RX_OVF` e as ocupações |
+| `0x14` | `IE` | RW | `DONE`, `TX_HALF`, `RX_HALF` |
+| `0x18` | `COUNT` | RW | Bytes de enchimento a enviar, para só receber |
+
+Detalhes em [SPI](../perifericos/spi.md).
+
+---
+
+#### I²C (`0x1000_8000`)
+
+**I²C de uso geral** - Comandos de um byte (*start*, escrita ou leitura, *stop*), *clock stretching* e arbitragem; ligado ao sensor de temperatura da placa e, com `PMOD`, ao Pmod JC.
+
+| Offset | Nome | Acesso | Descrição |
+|--------|------|--------|-----------|
+| `0x00` | `DATA` | RW | Byte a enviar / último recebido |
+| `0x04` | `CTRL` | RW | `EN`, `PMOD` |
+| `0x08` | `DIV` | RW | `f_SCL = f_clk / (4 (DIV + 1) + 4)` |
+| `0x0C` | `CMD` | W | `START`, `STOP`, `WRITE`, `READ`, `NACK` |
+| `0x10` | `STATUS` | RW | `BUSY`, `NACK`, `ARB`, `BUS`, `DONE`, níveis do SCL e do SDA |
+| `0x14` | `IE` | RW | `DONE`, `ERRO` |
+
+Detalhes em [I²C](../perifericos/i2c.md).
+
+---
+
+#### Temporizador (`0x1000_9000`)
+
+**Temporizador com 4 saídas PWM** - Contador de 32 bits com pré-escala; as saídas vão ao Pmod JD e, a 0, à saída de áudio.
+
+| Offset | Nome | Acesso | Descrição |
+|--------|------|--------|-----------|
+| `0x00` | `CTRL` | RW | `EN`, `PMOD`, `AUDIO`, `ONESHOT` |
+| `0x04` | `PRESC` | RW | Pré-escala |
+| `0x08` | `PERIOD` | RW | Último valor do contador |
+| `0x0C` | `COUNT` | RW | Contador |
+| `0x10` | `STATUS` | RW | `WRAP` e `CMP` de cada canal |
+| `0x14` | `IE` | RW | Os mesmos bits |
+| `0x18` | `POL` | RW | Inversão das saídas |
+| `0x20`–`0x2C` | `DUTY0`–`DUTY3` | RW | Ciclo de trabalho de cada canal |
+
+Detalhes em [Temporizador e PWM](../perifericos/timer.md).
 
 ---
 

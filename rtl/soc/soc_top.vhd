@@ -85,6 +85,20 @@ entity soc_top is
         SD_RESET_o  : out std_logic;                                          -- 1 = cartão sem alimentação
         SD_CD_i     : in  std_logic := '1';                                   -- 0 = cartão no slot
 
+        -- Acelerômetro da placa (ADXL362), no chip select 0 do SPI
+        ACL_SCLK_o  : out std_logic;
+        ACL_MOSI_o  : out std_logic;
+        ACL_MISO_i  : in  std_logic := '1';
+        ACL_CSN_o   : out std_logic;
+
+        -- Sensor de temperatura da placa (ADT7420), no I²C: dreno aberto, com pull-up
+        TMP_SCL_io  : inout std_logic;
+        TMP_SDA_io  : inout std_logic;
+
+        -- Saída de áudio mono (filtro e amplificador da placa): o PWM só puxa para 0 ou solta
+        AUD_PWM_o   : out std_logic;
+        AUD_SD_o    : out std_logic;                                          -- 1 = amplificador ligado
+
         -- DDR2: porta AXI4 de 128 bits para o MIG, que fica no topo da placa (nexys_a7_top), e o fim da
         -- calibração dele, já no relógio do SoC. Sem DDR2 (G_DDR2 = false), as saídas ficam em repouso.
         ddr_awid      : out std_logic_vector(3 downto 0);
@@ -186,6 +200,16 @@ architecture rtl of soc_top is
     signal s_uart2_tx, s_uart2_rx     : std_logic;
     signal s_ja_pin_o, s_ja_pin_oe    : std_logic_vector(7 downto 0);
 
+    -- SPI (CS 0: acelerômetro da placa; com PMOD, os CS 1 a 3 e o barramento no Pmod JB), I²C (sensor de
+    -- temperatura da placa; com PMOD, também o Pmod JC) e as 4 saídas PWM do temporizador (com PMOD, no Pmod JD)
+    signal s_spi_irq, s_i2c_irq, s_timer_irq : std_logic;
+    signal s_spi_sck, s_spi_mosi, s_spi_miso, s_spi_pmod : std_logic;
+    signal s_spi_cs_n                 : std_logic_vector(3 downto 0);
+    signal s_i2c_scl_low, s_i2c_sda_low, s_i2c_scl, s_i2c_sda, s_i2c_pmod : std_logic;
+    signal s_pwm                      : std_logic_vector(3 downto 0);
+    signal s_pwm_pmod, s_pwm_audio    : std_logic;
+    signal s_jb_pin_o, s_jb_pin_oe, s_jc_pin_o, s_jc_pin_oe, s_jd_pin_o, s_jd_pin_oe : std_logic_vector(7 downto 0);
+
     -- === Controle de DEBUG ======================================================================================
     constant C_PIPE : boolean := C_CORE_ID = 3;   -- Núcleo pipeline
 
@@ -197,6 +221,10 @@ architecture rtl of soc_top is
     signal s_dbg_wake                 : std_logic;
     signal s_debug_rst                : std_logic;
     signal s_sys_rst                  : std_logic;
+    -- Reset dos periféricos APB, registrado e com um flip-flop por periférico (ver o processo abaixo)
+    signal r_per_rst                  : std_logic_vector(0 to 9) := (others => '1');
+    attribute keep : string;
+    attribute keep of r_per_rst : signal is "true";
 
     -- === DDR2 ===================================================================================================
     constant C_HAS_DDR2 : boolean := C_EN_DDR2 and G_DDR2;
@@ -264,6 +292,16 @@ begin
     -- ============================================================================================================
     s_sys_rst <= Reset_i OR s_debug_rst;
 
+    -- O reset vai a milhares de flip-flops espalhados pelo chip: saindo de um único LUT, era um dos caminhos
+    -- críticos. Os periféricos APB recebem uma cópia registrada cada (1 ciclo a mais, antes de qualquer acesso do
+    -- núcleo), e o Vivado posiciona cada flip-flop perto do seu periférico.
+    process(CLK_i)
+    begin
+        if rising_edge(CLK_i) then
+            r_per_rst <= (others => s_sys_rst);
+        end if;
+    end process;
+
     -- Fontes da PLIC: os números vêm de soc_config.yml (C_IRQ_*); um periférico fora da síntese fica em '0'.
     -- Registradas: a lógica de interrupção dos periféricos não chega à PLIC no mesmo ciclo (1 ciclo de latência,
     -- irrelevante diante do tratamento de uma interrupção).
@@ -276,6 +314,9 @@ begin
         s_plic_sources(C_IRQ_NPU)    <= s_npu_irq;
         s_plic_sources(C_IRQ_GPIO)   <= s_gpio_irq;
         s_plic_sources(C_IRQ_UART2)  <= s_uart2_irq;
+        s_plic_sources(C_IRQ_SPI)    <= s_spi_irq;
+        s_plic_sources(C_IRQ_I2C)    <= s_i2c_irq;
+        s_plic_sources(C_IRQ_TIMER)  <= s_timer_irq;
       end if;
     end process;
 
@@ -526,7 +567,7 @@ begin
     U_UART : entity work.uart_controller
         generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE )
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst,
+            clk_i => CLK_i, rst_i => r_per_rst(0),
             psel_i => s_apb_req(APS_UART).psel, penable_i => s_apb_req(APS_UART).penable, pwrite_i => s_apb_req(APS_UART).pwrite, paddr_i => s_apb_req(APS_UART).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART).pwdata, prdata_o => s_apb_rsp(APS_UART).prdata, pready_o => s_apb_rsp(APS_UART).pready, pslverr_o => s_apb_rsp(APS_UART).pslverr,
             uart_tx_pin => s_uart_tx_soc, uart_rx_pin => s_uart_rx_soc, irq_o => s_uart_irq,
             tx_busy_o => s_uart_tx_busy
@@ -536,7 +577,7 @@ begin
         U_UART2 : entity work.uart_controller
             generic map ( CLK_FREQ => CLK_FREQ, BAUD_RATE => BAUD_RATE_UART2 )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(1),
                 psel_i => s_apb_req(APS_UART2).psel, penable_i => s_apb_req(APS_UART2).penable, pwrite_i => s_apb_req(APS_UART2).pwrite, paddr_i => s_apb_req(APS_UART2).paddr(3 downto 0), pwdata_i => s_apb_req(APS_UART2).pwdata, prdata_o => s_apb_rsp(APS_UART2).prdata, pready_o => s_apb_rsp(APS_UART2).pready, pslverr_o => s_apb_rsp(APS_UART2).pslverr,
                 uart_tx_pin => s_uart2_tx, uart_rx_pin => s_uart2_rx, irq_o => s_uart2_irq, en_o => s_uart2_en
             );
@@ -551,7 +592,7 @@ begin
     GEN_GPIO: if C_EN_GPIO generate
         U_GPIO: entity work.gpio_controller
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(2),
                 psel_i => s_apb_req(APS_GPIO).psel, penable_i => s_apb_req(APS_GPIO).penable, pwrite_i => s_apb_req(APS_GPIO).pwrite, paddr_i => s_apb_req(APS_GPIO).paddr(9 downto 0), pwdata_i => s_apb_req(APS_GPIO).pwdata, prdata_o => s_apb_rsp(APS_GPIO).prdata, pready_o => s_apb_rsp(APS_GPIO).pready, pslverr_o => s_apb_rsp(APS_GPIO).pslverr,
                 irq_o => s_gpio_irq,
                 ja_i => PMOD_JA_io, jb_i => PMOD_JB_io, jc_i => PMOD_JC_io, jd_i => PMOD_JD_io,
@@ -591,19 +632,59 @@ begin
 
     s_uart2_rx <= PMOD_JA_io(2) when s_uart2_en = '1' else '1';     -- Desabilitada: linha em repouso
 
+    -- Pmod JB com o SPI (bit PMOD): pinos 1 a 4 na interface SPI do padrão Pmod (Tipo 2: CS 1, MOSI, MISO,
+    -- SCK), e os CS 2 e 3 nos pinos 7 e 8. Pmod JC com o I²C: pinos 3 (SCL) e 4 (SDA), como no Tipo 6, em dreno
+    -- aberto. Pmod JD com o temporizador: as 4 saídas PWM nos pinos 1 a 4. Os demais pinos continuam com o GPIO.
+    process(all)
+    begin
+        s_jb_pin_o <= s_jb_o; s_jb_pin_oe <= s_jb_oe;
+        s_jc_pin_o <= s_jc_o; s_jc_pin_oe <= s_jc_oe;
+        s_jd_pin_o <= s_jd_o; s_jd_pin_oe <= s_jd_oe;
+        if s_spi_pmod = '1' then
+            s_jb_pin_o(0) <= s_spi_cs_n(1); s_jb_pin_o(1) <= s_spi_mosi; s_jb_pin_o(3) <= s_spi_sck;
+            s_jb_pin_o(4) <= s_spi_cs_n(2); s_jb_pin_o(5) <= s_spi_cs_n(3);
+            s_jb_pin_oe(1 downto 0) <= "11"; s_jb_pin_oe(2) <= '0'; s_jb_pin_oe(5 downto 3) <= "111";
+        end if;
+        if s_i2c_pmod = '1' then
+            s_jc_pin_o(3 downto 2)  <= "00";
+            s_jc_pin_oe(2) <= s_i2c_scl_low; s_jc_pin_oe(3) <= s_i2c_sda_low;
+        end if;
+        if s_pwm_pmod = '1' then
+            s_jd_pin_o(3 downto 0)  <= s_pwm;
+            s_jd_pin_oe(3 downto 0) <= "1111";
+        end if;
+    end process;
+
     -- Tri-state dos Pmods: cada pino só é dirigido quando a sua direção é saída
     GEN_PMOD: for i in 0 to 7 generate
         PMOD_JA_io(i) <= s_ja_pin_o(i) when s_ja_pin_oe(i) = '1' else 'Z';
-        PMOD_JB_io(i) <= s_jb_o(i) when s_jb_oe(i) = '1' else 'Z';
-        PMOD_JC_io(i) <= s_jc_o(i) when s_jc_oe(i) = '1' else 'Z';
-        PMOD_JD_io(i) <= s_jd_o(i) when s_jd_oe(i) = '1' else 'Z';
+        PMOD_JB_io(i) <= s_jb_pin_o(i) when s_jb_pin_oe(i) = '1' else 'Z';
+        PMOD_JC_io(i) <= s_jc_pin_o(i) when s_jc_pin_oe(i) = '1' else 'Z';
+        PMOD_JD_io(i) <= s_jd_pin_o(i) when s_jd_pin_oe(i) = '1' else 'Z';
     end generate;
+
+    -- Acelerômetro (CS 0) e Pmod JB compartilham o SCK e o MOSI; o MISO vem de quem está selecionado
+    ACL_SCLK_o <= s_spi_sck;
+    ACL_MOSI_o <= s_spi_mosi;
+    ACL_CSN_o  <= s_spi_cs_n(0);
+    s_spi_miso <= ACL_MISO_i when s_spi_cs_n(0) = '0' else
+                  PMOD_JB_io(2) when s_spi_pmod = '1' else '1';
+
+    -- I²C: as duas linhas físicas (placa e Pmod) formam um barramento só; cada uma tem o seu pull-up
+    TMP_SCL_io <= '0' when s_i2c_scl_low = '1' else 'Z';
+    TMP_SDA_io <= '0' when s_i2c_sda_low = '1' else 'Z';
+    s_i2c_scl  <= TMP_SCL_io and (PMOD_JC_io(2) or not s_i2c_pmod);
+    s_i2c_sda  <= TMP_SDA_io and (PMOD_JC_io(3) or not s_i2c_pmod);
+
+    -- Áudio: o canal 0 do PWM, com o bit AUDIO; sem ele, o amplificador fica desligado
+    AUD_PWM_o <= 'Z' when s_pwm_audio = '1' and s_pwm(0) = '1' else '0';
+    AUD_SD_o  <= s_pwm_audio;
 
     GEN_VGA: if C_EN_VGA generate
         U_VGA: entity work.vga_peripheral
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(3),
                 s_axil_awaddr  => s_axs_req(AXS_VGA).awaddr,
                 s_axil_awprot  => s_axs_req(AXS_VGA).awprot,
                 s_axil_awvalid => s_axs_req(AXS_VGA).awvalid,
@@ -634,7 +715,7 @@ begin
 
     U_CLINT: entity work.clint
         port map (
-            clk_i => CLK_i, rst_i => s_sys_rst, soc_en_i => s_soc_en_sys,
+            clk_i => CLK_i, rst_i => r_per_rst(4), soc_en_i => s_soc_en_sys,
             psel_i => s_apb_req(APS_CLINT).psel, penable_i => s_apb_req(APS_CLINT).penable, pwrite_i => s_apb_req(APS_CLINT).pwrite, paddr_i => s_apb_req(APS_CLINT).paddr(4 downto 0), pwdata_i => s_apb_req(APS_CLINT).pwdata, prdata_o => s_apb_rsp(APS_CLINT).prdata, pready_o => s_apb_rsp(APS_CLINT).pready, pslverr_o => s_apb_rsp(APS_CLINT).pslverr,
             irq_timer_o => s_irq_timer, irq_soft_o => s_irq_soft, mtime_o => s_mtime
         );
@@ -642,7 +723,7 @@ begin
     GEN_PLIC: if C_EN_PLIC generate
         U_PLIC: entity work.plic
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(5),
                 psel_i => s_apb_req(APS_PLIC).psel, penable_i => s_apb_req(APS_PLIC).penable, pwrite_i => s_apb_req(APS_PLIC).pwrite, paddr_i => "00" & s_apb_req(APS_PLIC).paddr(21 downto 0), pwdata_i => s_apb_req(APS_PLIC).pwdata, prdata_o => s_apb_rsp(APS_PLIC).prdata, pready_o => s_apb_rsp(APS_PLIC).pready, pslverr_o => s_apb_rsp(APS_PLIC).pslverr,
                 Irq_Sources_i => s_plic_sources, Irq_Req_o => s_irq_external
             );
@@ -656,7 +737,7 @@ begin
         U_SD: entity work.sd_spi
             generic map ( CLK_FREQ => CLK_FREQ )
             port map (
-                clk_i => CLK_i, rst_i => s_sys_rst,
+                clk_i => CLK_i, rst_i => r_per_rst(6),
                 psel_i => s_apb_req(APS_SD).psel, penable_i => s_apb_req(APS_SD).penable, pwrite_i => s_apb_req(APS_SD).pwrite, paddr_i => s_apb_req(APS_SD).paddr(3 downto 0), pwdata_i => s_apb_req(APS_SD).pwdata, prdata_o => s_apb_rsp(APS_SD).prdata, pready_o => s_apb_rsp(APS_SD).pready, pslverr_o => s_apb_rsp(APS_SD).pslverr,
                 sd_sck_o => SD_SCK_o, sd_mosi_o => SD_CMD_o, sd_miso_i => SD_DAT0_i, sd_cs_n_o => SD_DAT_o(3), sd_reset_o => SD_RESET_o, sd_cd_n_i => SD_CD_i
             );
@@ -670,6 +751,50 @@ begin
     end generate;
 
     SD_DAT_o(2 downto 1) <= "11";                       -- Sem uso no modo SPI
+
+    GEN_SPI: if C_EN_SPI generate
+        U_SPI: entity work.spi_controller
+            generic map ( CLK_FREQ => CLK_FREQ, NUM_CS => 4 )
+            port map (
+                clk_i => CLK_i, rst_i => r_per_rst(7),
+                psel_i => s_apb_req(APS_SPI).psel, penable_i => s_apb_req(APS_SPI).penable, pwrite_i => s_apb_req(APS_SPI).pwrite, paddr_i => s_apb_req(APS_SPI).paddr(4 downto 0), pwdata_i => s_apb_req(APS_SPI).pwdata, prdata_o => s_apb_rsp(APS_SPI).prdata, pready_o => s_apb_rsp(APS_SPI).pready, pslverr_o => s_apb_rsp(APS_SPI).pslverr,
+                sck_o => s_spi_sck, mosi_o => s_spi_mosi, miso_i => s_spi_miso, cs_n_o => s_spi_cs_n,
+                irq_o => s_spi_irq, pmod_o => s_spi_pmod
+            );
+    end generate;
+    GEN_SPI_OFF: if not C_EN_SPI generate
+        s_apb_rsp(APS_SPI) <= C_APB_RSP_IDLE;
+        s_spi_sck <= '0'; s_spi_mosi <= '0'; s_spi_cs_n <= (others => '1'); s_spi_irq <= '0'; s_spi_pmod <= '0';
+    end generate;
+
+    GEN_I2C: if C_EN_I2C generate
+        U_I2C: entity work.i2c_controller
+            generic map ( CLK_FREQ => CLK_FREQ )
+            port map (
+                clk_i => CLK_i, rst_i => r_per_rst(8),
+                psel_i => s_apb_req(APS_I2C).psel, penable_i => s_apb_req(APS_I2C).penable, pwrite_i => s_apb_req(APS_I2C).pwrite, paddr_i => s_apb_req(APS_I2C).paddr(4 downto 0), pwdata_i => s_apb_req(APS_I2C).pwdata, prdata_o => s_apb_rsp(APS_I2C).prdata, pready_o => s_apb_rsp(APS_I2C).pready, pslverr_o => s_apb_rsp(APS_I2C).pslverr,
+                scl_low_o => s_i2c_scl_low, sda_low_o => s_i2c_sda_low, scl_i => s_i2c_scl, sda_i => s_i2c_sda,
+                irq_o => s_i2c_irq, pmod_o => s_i2c_pmod
+            );
+    end generate;
+    GEN_I2C_OFF: if not C_EN_I2C generate
+        s_apb_rsp(APS_I2C) <= C_APB_RSP_IDLE;
+        s_i2c_scl_low <= '0'; s_i2c_sda_low <= '0'; s_i2c_irq <= '0'; s_i2c_pmod <= '0';
+    end generate;
+
+    GEN_TIMER: if C_EN_TIMER generate
+        U_TIMER: entity work.timer_pwm
+            generic map ( NUM_CH => 4 )
+            port map (
+                clk_i => CLK_i, rst_i => r_per_rst(9),
+                psel_i => s_apb_req(APS_TIMER).psel, penable_i => s_apb_req(APS_TIMER).penable, pwrite_i => s_apb_req(APS_TIMER).pwrite, paddr_i => s_apb_req(APS_TIMER).paddr(5 downto 0), pwdata_i => s_apb_req(APS_TIMER).pwdata, prdata_o => s_apb_rsp(APS_TIMER).prdata, pready_o => s_apb_rsp(APS_TIMER).pready, pslverr_o => s_apb_rsp(APS_TIMER).pslverr,
+                pwm_o => s_pwm, irq_o => s_timer_irq, pmod_o => s_pwm_pmod, audio_o => s_pwm_audio
+            );
+    end generate;
+    GEN_TIMER_OFF: if not C_EN_TIMER generate
+        s_apb_rsp(APS_TIMER) <= C_APB_RSP_IDLE;
+        s_pwm <= (others => '0'); s_timer_irq <= '0'; s_pwm_pmod <= '0'; s_pwm_audio <= '0';
+    end generate;
 
     -- Identificação do SoC (versão, relógio, periféricos, núcleo e commit), somente leitura
     U_SYSID: entity work.sysid

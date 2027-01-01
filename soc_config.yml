@@ -42,7 +42,7 @@
 #     (o pacote VHDL e o soc_config.h); sem PERFIL, valem os arquivos gerados acima.
 # ==================================================================================================
 
-version: 3.0.0
+version: 3.1.0
 clock_hz: 100000000
 
 profiles:
@@ -152,3 +152,24 @@ subordinates:
     size: 134217728
     enabled: true
     board: true
+
+  - name: spi
+    description: SPI de uso geral (acelerômetro da placa e Pmod JB)
+    base: 0x10007000
+    bus: apb
+    irq: 6
+    enabled: true
+
+  - name: i2c
+    description: I²C de uso geral (sensor de temperatura da placa e Pmod JC)
+    base: 0x10008000
+    bus: apb
+    irq: 7
+    enabled: true
+
+  - name: timer
+    description: Temporizador com 4 saídas PWM (Pmod JD e saída de áudio)
+    base: 0x10009000
+    bus: apb
+    irq: 8
+    enabled: true

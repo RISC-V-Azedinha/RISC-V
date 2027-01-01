@@ -55,6 +55,16 @@ entity nexys_a7_top is
         SD_RESET_o  : out std_logic;
         SD_CD_i     : in  std_logic;
 
+        -- Acelerômetro (ADXL362), sensor de temperatura (ADT7420) e saída de áudio da placa
+        ACL_SCLK_o  : out std_logic;
+        ACL_MOSI_o  : out std_logic;
+        ACL_MISO_i  : in  std_logic;
+        ACL_CSN_o   : out std_logic;
+        TMP_SCL_io  : inout std_logic;
+        TMP_SDA_io  : inout std_logic;
+        AUD_PWM_o   : out std_logic;
+        AUD_SD_o    : out std_logic;
+
         -- DDR2
         ddr2_dq     : inout std_logic_vector(15 downto 0);
         ddr2_dqs_n  : inout std_logic_vector(1 downto 0);
@@ -349,6 +359,14 @@ begin
             SD_DAT_o    => SD_DAT_o,
             SD_RESET_o  => SD_RESET_o,
             SD_CD_i     => SD_CD_i,
+            ACL_SCLK_o  => ACL_SCLK_o,
+            ACL_MOSI_o  => ACL_MOSI_o,
+            ACL_MISO_i  => ACL_MISO_i,
+            ACL_CSN_o   => ACL_CSN_o,
+            TMP_SCL_io  => TMP_SCL_io,
+            TMP_SDA_io  => TMP_SDA_io,
+            AUD_PWM_o   => AUD_PWM_o,
+            AUD_SD_o    => AUD_SD_o,
             ddr_awid       => s_ddr_awid,
             ddr_awaddr     => s_ddr_awaddr,
             ddr_awlen      => s_ddr_awlen,

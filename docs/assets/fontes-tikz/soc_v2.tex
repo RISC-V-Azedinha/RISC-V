@@ -53,7 +53,7 @@
 \node[anchor=west,font=\footnotesize] at (8.45,-3.10) {reset};
 
 \node[ctrl,minimum width=2.40cm,minimum height=1.30cm] (plic) at (1.30,-4.60) {\textbf{PLIC}};
-\node[anchor=south,align=center,font=\footnotesize] at (1.30,-3.70) {fontes: UART, UART2,\\ DMA, NPU e GPIO};
+\node[anchor=south,align=center,font=\footnotesize] at (1.30,-3.70) {fontes: UARTs, DMA, NPU,\\ GPIO, SPI, I\textsuperscript{2}C e PWM};
 \draw[sig] (1.30,-3.70) -- (1.30,-3.95);
 \node[ctrl,minimum width=2.40cm,minimum height=1.80cm] (clint) at (1.30,-7.00) {\textbf{CLINT}\\ \footnotesize temporizador};
 \draw[sig] (2.50,-4.60) -- (4.10,-4.60);
@@ -183,8 +183,11 @@
     4/0x4/fifo/{\textbf{DMA} (configuração)}/{},
     5/0x5/ctrl/{\textbf{CLINT}}/{},
     6/0x400/ctrl/{\textbf{PLIC}}/{},
-    7/0x6/mem/{\textbf{ID do SoC} (\texttt{sysid})}/{versão, clock, núcleo,\\ periféricos, build}} {
-  \pgfmathsetmacro{\y}{-0.85-1.25*\i}
+    7/0x6/mem/{\textbf{ID do SoC} (\texttt{sysid})}/{versão, clock, núcleo,\\ periféricos, build},
+    8/0x7/ppu/{\textbf{SPI}}/{acelerômetro,\\ Pmod JB},
+    9/0x8/ppu/{\textbf{I\textsuperscript{2}C}}/{sensor de temperatura,\\ Pmod JC},
+    10/0x9/ppu/{\textbf{Temporizador} (PWM)}/{4 saídas: Pmod JD,\\ áudio}} {
+  \pgfmathsetmacro{\y}{-0.85-1.17*\i}
   \node[\sty,sub] at (30.10,\y) {\name};
   \draw[bus] (27.35,\y) -- (28.30,\y);
   \node[font=\footnotesize,above] at (27.80,\y+0.05) {\texttt{\addr}};
