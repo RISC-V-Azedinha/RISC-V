@@ -94,8 +94,10 @@ int hal_os_sem_take(hal_os_sem_t *s, uint32_t timeout_ms) {
         }
         /* Com timeout, não dorme: nenhuma interrupção garante acordar no prazo (o timer pode estar livre) */
         if (timeout_ms == HAL_OS_FOREVER && ligadas) asm volatile ("wfi");
-        /* Religa: a interrupção pendente é atendida aqui e libera o semáforo */
-        if (ligadas) asm volatile ("csrs mstatus, %0" :: "r"(1u << 3));
+        /* Religa: a interrupção pendente é atendida aqui e libera o semáforo. O núcleo pipeline não toma
+         * interrupção nos dois ciclos depois do commit de um CSR; sem os NOPs, o csrc do início do laço chega
+         * antes e a interrupção nunca entra. */
+        if (ligadas) asm volatile ("csrs mstatus, %0\n nop\n nop\n nop\n nop" :: "r"(1u << 3));
     }
 }
 #endif
