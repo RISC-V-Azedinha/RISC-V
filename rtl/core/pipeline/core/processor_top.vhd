@@ -97,7 +97,14 @@ architecture rtl of processor_top is
     signal r_pc       : std_logic_vector(31 downto 0) := (others => '0');   -- Próximo endereço a buscar
     signal r_pend     : std_logic := '0';                                   -- Pedido do ciclo anterior em voo
     signal r_pend_pc  : std_logic_vector(31 downto 0) := (others => '0');
-    signal r_q0, r_q1 : t_fq := C_FQ_EMPTY;                                 -- Fila (r_q0 é a cabeça)
+    -- Fila circular de 2 entradas. Os dados só são escritos pela resposta da memória (habilitação cedo, sem
+    -- depender do stall); a decisão tardia de ID mexe só nos ponteiros e na contagem.
+    type t_fq_arr is array (0 to 1) of t_fq;
+    signal r_fq       : t_fq_arr := (others => C_FQ_EMPTY);
+    signal r_fq_wr    : natural range 0 to 1 := 0;                          -- Próxima entrada livre
+    signal r_fq_rd    : natural range 0 to 1 := 0;                          -- Cabeça
+    signal r_fq_n     : natural range 0 to 2 := 0;                          -- Entradas ocupadas
+    signal s_head     : t_fq;
     signal s_resp     : t_fq;                                               -- Resposta que chega neste ciclo
     signal s_issue    : std_logic;
     signal s_lost     : std_logic;                                          -- Pedido em voo sem resposta
@@ -112,6 +119,8 @@ architecture rtl of processor_top is
     signal s_d_timm   : std_logic_vector(31 downto 0);
     signal s_d_pc4    : std_logic_vector(31 downto 0);
     signal s_d_bt     : std_logic;                                          -- Desvio para trás: previsto tomado
+    signal s_e_ld     : std_logic;
+    signal s_d_jal    : std_logic;                                          -- JAL, pelo opcode                                          -- Load ou CSR em EX (só registradores)
     signal s_d_rd1, s_d_rd2 : std_logic;                                    -- Lê rs1 / rs2 (pelo opcode, conservador)                      -- Imediato J (JAL) ou B (desvios)
     signal s_d_rs1v   : std_logic_vector(31 downto 0);
     signal s_d_rs2v   : std_logic_vector(31 downto 0);
@@ -234,12 +243,10 @@ begin
     s_resp.fault <= IMem_err_i;
 
     -- Um pedido novo só se a fila tiver lugar para ele e para o que já está em voo (só registradores no caminho)
-    process(s_run, r_halted, r_m_redir, r_q0, r_q1, r_pend)
+    process(s_run, r_halted, r_m_redir, r_fq_n, r_pend)
         variable v_n : integer range 0 to 3;
     begin
-        v_n := 0;
-        if r_q0.valid = '1' then v_n := v_n + 1; end if;
-        if r_q1.valid = '1' then v_n := v_n + 1; end if;
+        v_n := r_fq_n;
         if r_pend = '1'     then v_n := v_n + 1; end if;
         if s_run = '1' and r_halted = '0' and r_m_redir = '0' and v_n < 2 then
             s_issue <= '1';
@@ -252,7 +259,11 @@ begin
     IMem_vld_o  <= s_issue;
 
     -- A instrução em ID: a cabeça da fila ou, com a fila vazia, a resposta que chega
-    s_d <= r_q0 when r_q0.valid = '1' else s_resp;
+    s_head.valid <= '1';
+    s_head.pc    <= r_fq(r_fq_rd).pc;
+    s_head.instr <= r_fq(r_fq_rd).instr;
+    s_head.fault <= r_fq(r_fq_rd).fault;
+    s_d <= s_head when r_fq_n /= 0 else s_resp;
 
     s_kill_f <= s_m_redir or s_e_redir or s_d_redir;
 
@@ -261,15 +272,17 @@ begin
     s_lost <= r_pend and not IMem_rdy_i;
 
     process(CLK_i)
-        variable v_take : std_logic;
+        variable v_take, v_push, v_pop : boolean;
+        variable v_wr : natural range 0 to 1;
     begin
         if rising_edge(CLK_i) then
             if Reset_i = '1' then
                 r_pc      <= dbg_boot_addr_i;
                 r_pend    <= '0';
                 r_m_redir <= '0';
-                r_q0      <= C_FQ_EMPTY;
-                r_q1      <= C_FQ_EMPTY;
+                r_fq_n    <= 0;
+                r_fq_wr   <= 0;
+                r_fq_rd   <= 0;
             else
                 r_m_redir  <= s_run and s_m_redir;
                 r_m_target <= s_m_target;
@@ -296,31 +309,31 @@ begin
                     r_pend    <= s_issue and not s_kill_f and not s_lost;
                     r_pend_pc <= r_pc;
 
-                    v_take := s_d.valid and not s_stall_d;          -- ID passa a instrução para EX
-                    if r_q0.valid = '1' and v_take = '1' then
-                        -- Sai a cabeça; a resposta que chega entra no primeiro lugar livre
-                        if r_q1.valid = '1' then
-                            r_q0 <= r_q1;
-                            r_q1 <= s_resp;
-                        else
-                            r_q0 <= s_resp;
-                            r_q1.valid <= '0';
-                        end if;
-                    elsif r_q0.valid = '0' then
-                        -- Fila vazia: a resposta foi direto para ID; se ID não a levou, fica na fila
-                        if v_take = '0' then
-                            r_q0 <= s_resp;
-                        end if;
-                    elsif s_resp.valid = '1' then
-                        r_q1 <= s_resp;                             -- ID parado com a cabeça: a resposta vai atrás
+                    -- ID passa a instrução para EX; com a fila vazia, a resposta que chega vai direto e não entra nela
+                    v_take := s_d.valid = '1' and s_stall_d = '0';
+                    v_pop  := r_fq_n /= 0 and v_take;
+                    v_push := s_resp.valid = '1' and not (r_fq_n = 0 and v_take);
+
+                    -- A resposta sempre é escrita na entrada livre: se não for guardada, o ponteiro não anda e ela
+                    -- não vale nada. (Com as duas entradas ocupadas não há pedido em voo, então não há resposta.)
+                    if s_resp.valid = '1' then
+                        r_fq(r_fq_wr) <= s_resp;
                     end if;
 
-                    -- Descarte (desvio, salto ou trap): só os bits valid caem. O PC e a instrução de uma entrada
-                    -- inválida não importam, e assim o sinal de descarte, que fica pronto tarde no ciclo, vai a
-                    -- dois flip-flops em vez de zerar as ~130 entradas da fila
+                    v_wr := r_fq_wr;
+                    if v_push then v_wr := 1 - r_fq_wr; end if;
+                    r_fq_wr <= v_wr;
+                    if v_pop then r_fq_rd <= 1 - r_fq_rd; end if;
+                    if v_push and not v_pop then
+                        r_fq_n <= r_fq_n + 1;
+                    elsif v_pop and not v_push then
+                        r_fq_n <= r_fq_n - 1;
+                    end if;
+
+                    -- Descarte (desvio, salto ou trap): a fila fica vazia, com a cabeça na próxima entrada livre
                     if s_kill_f = '1' then
-                        r_q0.valid <= '0';
-                        r_q1.valid <= '0';
+                        r_fq_n  <= 0;
+                        r_fq_rd <= v_wr;
                     end if;
                 end if;
             end if;
@@ -450,11 +463,20 @@ begin
     -- Previsão estática BTFN: desvio para trás (imediato negativo, bit 31) é tomado, para a frente não. Os
     -- laços fecham com um desvio para trás, que passa a custar 1 ciclo em vez de 2. EX confirma: se errar,
     -- desvia para o outro caminho (PC + 4, guardado em r_idex.target).
-    s_d_bt  <= s_d_ctrl.branch and s_d.instr(31);
+    -- Com um load ou CSR em EX, o desvio para trás não é previsto: ele pode depender do load, e esperar o
+    -- load-use aqui punha a comparação rd x rs no caminho da BRAM até o PC. Com dependência, o desvio espera um
+    -- ciclo em ID e é previsto no seguinte (EX já tem uma bolha); sem dependência, segue como não tomado e EX
+    -- corrige se for tomado.
+    s_e_ld  <= r_idex.valid and (r_idex.ctrl.mem_read or r_idex.ctrl.csr);
+    -- Pelo opcode cru, sem o decodificador (e sua checagem de instrução ilegal) no caminho até o PC: um desvio
+    -- ilegal previsto só busca o alvo à toa, e a exceção em MEM descarta tudo
+    s_d_bt  <= '1' when s_d.instr(6 downto 0) = "1100011" and s_d.instr(31) = '1' and s_e_ld = '0' else '0';
+    s_d_jal <= '1' when s_d.instr(6 downto 0) = "1101111" else '0';
     s_d_pc4 <= std_logic_vector(unsigned(s_d.pc) + 4);
 
     -- JAL e desvio previsto tomado: o alvo não depende de registradores e é conhecido aqui
-    s_d_redir <= s_d.valid and (s_d_ctrl.jal or s_d_bt) and not s_stall_d and not s_e_redir;   -- (o desvio de MEM tem prioridade onde importa)
+    -- JAL não lê registradores e o desvio previsto não tem load em EX: nenhum dos dois cai no load-use
+    s_d_redir <= s_d.valid and (s_d_jal or s_d_bt) and not s_stall_e and not s_e_redir;   -- (o desvio de MEM tem prioridade onde importa)
 
     -- ============================================================================================================
     -- EX: encaminhamento, ULA, desvios e unidade M
